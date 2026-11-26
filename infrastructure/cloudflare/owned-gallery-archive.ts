@@ -22,9 +22,10 @@ async function check(bytes: ArrayBuffer, type: string, expected: Entry) {
   return hash;
 }
 
-async function origin(url: string, expected: Entry) {
+async function origin(url: string, expected: Entry, missingContentType?: string) {
   const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000) });
-  const type = storedGalleryContentType(response.headers.get("content-type"));
+  const header = response.headers.get("content-type");
+  const type = storedGalleryContentType(header ?? missingContentType);
   const length = Number(response.headers.get("content-length"));
   if (!response.ok || !type || length > maxBytes || !response.body) {
     await response.body?.cancel();
@@ -65,7 +66,12 @@ async function archive(bucket: R2Bucket, entry: Entry): Promise<string> {
     if (!url || !token || url !== id) throw Error("invalid_supplier_url");
     const current = await storedSupplierMedia(bucket, token);
     if (current) return check(await current.object.arrayBuffer(), current.manifest.contentType, entry);
-    const source = await origin(url, entry);
+    const source = await origin(url, entry).catch(error => {
+      // A supplier may replace the file behind a URL. The prior public mirror
+      // can recover it only when its bytes still match the pinned manifest.
+      if (!expected) throw error;
+      return origin("https://vii.spaplus.co/api/vii/supplier-media/" + token, entry);
+    });
     await archiveSupplierMedia(url, bucket, async () => new Response(source.bytes, {
       headers: { "content-type": source.type, "content-length": String(source.bytes.byteLength) },
     }));
@@ -81,7 +87,8 @@ async function archive(bucket: R2Bucket, entry: Entry): Promise<string> {
   if (current && (current.size < 1 || current.size > maxBytes)) throw Error("stored_image_size_invalid");
   if (current && expected) return check(await current.arrayBuffer(), current.httpMetadata?.contentType ?? "", entry);
   const filename = encodeURIComponent(id);
-  const source = await origin("https://www.vii.co.il/gallery/" + filename, entry)
+  const legacyType = /\.jfif$/i.test(id) ? "image/jpeg" : undefined;
+  const source = await origin("https://www.vii.co.il/gallery/" + filename, entry, legacyType)
     .catch(() => origin("https://vii.spaplus.co/api/vii/media/" + filename, entry));
   if (!current) await bucket.put(key, source.bytes, {
     onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: source.type }, customMetadata: { sha256: source.hash },
