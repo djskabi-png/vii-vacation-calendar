@@ -90,7 +90,7 @@ async function archiveOne(filename: string, bucket: R2Bucket, fetchImpl: typeof 
   }
   return { filename, bytes: bytes.byteLength, sha256 };
 }
-export async function archiveGalleryCandidate({ previous, candidate, bucket, fetchImpl = fetch, now = Date.now, resumeScope }: { previous: Entry; candidate: Entry; bucket: R2Bucket; fetchImpl?: typeof fetch; now?: () => number; resumeScope?: "vacations" | "events" }): Promise<Receipt> {
+export async function archiveGalleryCandidate({ previous, candidate, bucket, fetchImpl = fetch, now = Date.now, resumeScope, capturePlan = false }: { previous: Entry; candidate: Entry; bucket: R2Bucket; fetchImpl?: typeof fetch; now?: () => number; resumeScope?: "vacations" | "events"; capturePlan?: boolean }): Promise<Receipt> {
   const before = new Set<string>(), after = new Set<string>(); collect(previous, before); collect(candidate, after);
   const files = [...after].filter(filename => !before.has(filename));
   if (!resumeScope && files.length > CAP) throw Error("archive_batch_requires_resume");
@@ -105,6 +105,15 @@ export async function archiveGalleryCandidate({ previous, candidate, bucket, fet
     // verified files that the new candidate still references against this baseline.
     const baseline = await digest(encoder.encode(JSON.stringify([...before].sort())));
     checkpointKey = `legacy-gallery/v1/operations/catalog-${resumeScope}-baseline-${baseline}.json`;
+    if (capturePlan) {
+      const plan = JSON.stringify({ baseline, files, observedAt: new Date(now()).toISOString() });
+      if (encoder.encode(plan).byteLength <= CHECKPOINT_MAX_BYTES) {
+        await bucket.put(`operations/owned-gallery-archive/v1/catalog-plan-${resumeScope}.json`, plan,
+          { httpMetadata: { contentType: "application/json" } }).catch(() => {
+          console.error("VII staging archive plan could not be saved", resumeScope);
+        });
+      }
+    }
     checkpoint = await bucket.get(checkpointKey);
     if (checkpoint && checkpoint.size <= CHECKPOINT_MAX_BYTES) {
       const saved: unknown = JSON.parse(await checkpoint.text());

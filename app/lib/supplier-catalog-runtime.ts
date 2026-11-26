@@ -68,8 +68,13 @@ export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCa
         if (!options?.fetchImpl) throw new Error("gallery_archive_storage_unavailable");
         return;
       }
+      let capturePlan = false;
+      try {
+        const { env } = await import("cloudflare:workers");
+        capturePlan = (env as unknown as { VII_OWNER_STAGING_CATALOG_QA?: string }).VII_OWNER_STAGING_CATALOG_QA === "1";
+      } catch { /* Local fixtures do not have Worker runtime bindings. */ }
       await archiveGalleryCandidate({ previous: { detail: { rooms: archivePrevious } }, candidate: { detail: { rooms: entries } }, bucket: archive.bucket, fetchImpl: archive.fetchImpl,
-        resumeScope: world === "vacations" || world === "events" ? world : undefined });
+        resumeScope: world === "vacations" || world === "events" ? world : undefined, capturePlan });
       await archiveNewSupplierMediaCandidate({ previous: { detail: { rooms: archivePrevious } }, candidate: { detail: { rooms: entries } }, bucket: archive.bucket, fetchImpl: archive.fetchImpl });
     },
     fetchCandidate: async (previous) => {

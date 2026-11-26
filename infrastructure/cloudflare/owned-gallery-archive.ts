@@ -1,0 +1,140 @@
+import type { R2Bucket } from "../../types/cloudflare-runtime";
+import { sourceImageMagic } from "../../app/lib/catalog-media-origin-recovery.ts";
+import { PUBLIC_GALLERY_OBJECT_PREFIX, storedGalleryContentType, validGalleryFilename } from "../../app/lib/gallery-media-identity.ts";
+import { canonicalSupplierMediaSource, supplierMediaToken } from "../../app/lib/supplier-media-identity.ts";
+import { archiveSupplierMedia, storedSupplierMedia } from "../../app/lib/supplier-media-store.ts";
+
+const namespace = "operations/owned-gallery-archive/v1/";
+const stateKey = namespace + "state.json";
+const maxBytes = 12_000_000;
+const maximumBatchSize = 40;
+type Entry = ["legacy" | "spa", string, string | null, number | null];
+type Result = { kind: Entry[0]; id: string; ok: true; sha256: string } | { kind: Entry[0]; id: string; ok: false; reason: string };
+type State = { manifest: string; offsets: number[]; cursor: number; verified: number; failed: number; expiresAt: string; leasedUntil?: number };
+
+const sha256 = async (bytes: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+  .map(value => value.toString(16).padStart(2, "0")).join("");
+
+async function check(bytes: ArrayBuffer, type: string, expected: Entry) {
+  if (!bytes.byteLength || bytes.byteLength > maxBytes || !sourceImageMagic(new Uint8Array(bytes), type)) throw Error("invalid_image");
+  const hash = await sha256(bytes);
+  if (expected[2] && (hash !== expected[2] || bytes.byteLength !== expected[3])) throw Error("source_hash_mismatch");
+  return hash;
+}
+
+async function origin(url: string, expected: Entry) {
+  const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000) });
+  const type = storedGalleryContentType(response.headers.get("content-type"));
+  const length = Number(response.headers.get("content-length"));
+  if (!response.ok || !type || length > maxBytes || !response.body) {
+    await response.body?.cancel();
+    throw Error("source_response_unavailable");
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw Error("source_body_too_large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let position = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, position);
+    position += chunk.byteLength;
+  }
+  return { bytes: bytes.buffer, type, hash: await check(bytes.buffer, type, expected) };
+}
+
+async function archive(bucket: R2Bucket, entry: Entry): Promise<string> {
+  const [kind, id, expected] = entry;
+  if (expected && !/^[a-f0-9]{64}$/.test(expected)) throw Error("invalid_manifest_digest");
+  if (kind === "spa") {
+    const url = canonicalSupplierMediaSource(id);
+    const token = supplierMediaToken(url);
+    if (!url || !token || url !== id) throw Error("invalid_supplier_url");
+    const current = await storedSupplierMedia(bucket, token);
+    if (current) return check(await current.object.arrayBuffer(), current.manifest.contentType, entry);
+    const source = await origin(url, entry);
+    await archiveSupplierMedia(url, bucket, async () => new Response(source.bytes, {
+      headers: { "content-type": source.type, "content-length": String(source.bytes.byteLength) },
+    }));
+    const stored = await storedSupplierMedia(bucket, token);
+    if (!stored || await check(await stored.object.arrayBuffer(), stored.manifest.contentType, entry) !== source.hash) {
+      throw Error("readback_hash_mismatch");
+    }
+    return source.hash;
+  }
+  if (kind !== "legacy" || !validGalleryFilename(id)) throw Error("invalid_gallery_filename");
+  const key = PUBLIC_GALLERY_OBJECT_PREFIX + id;
+  const current = await bucket.get(key);
+  if (current && expected) return check(await current.arrayBuffer(), current.httpMetadata?.contentType ?? "", entry);
+  const filename = encodeURIComponent(id);
+  const source = await origin("https://www.vii.co.il/gallery/" + filename, entry)
+    .catch(() => origin("https://vii.spaplus.co/api/vii/media/" + filename, entry));
+  if (!current) await bucket.put(key, source.bytes, {
+    onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: source.type }, customMetadata: { sha256: source.hash },
+  });
+  const stored = current ?? await bucket.get(key);
+  if (!stored || await check(await stored.arrayBuffer(), stored.httpMetadata?.contentType ?? "", entry) !== source.hash) {
+    throw Error("readback_hash_mismatch");
+  }
+  return source.hash;
+}
+
+export async function runOwnedGalleryArchiveBatch(bucket: R2Bucket, now = Date.now()) {
+  const pointer = await bucket.get(stateKey);
+  if (!pointer || pointer.size > 50_000) return;
+  const state = await pointer.json<State>();
+  if (!/^[a-f0-9]{64}$/.test(state.manifest) || !Array.isArray(state.offsets) ||
+      !Number.isInteger(state.cursor) || state.cursor < 0 || state.cursor >= state.offsets.length - 1 ||
+      !(Date.parse(state.expiresAt) > now) || (state.leasedUntil ?? 0) > now) return;
+  const lease = await bucket.put(stateKey, JSON.stringify({ ...state, leasedUntil: now + 180_000 }), {
+    onlyIf: { etagMatches: pointer.etag },
+  });
+  if (!lease) return;
+  const offset = state.offsets[state.cursor];
+  const length = state.offsets[state.cursor + 1] - offset;
+  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(length) || length < 1 || length > 30_000) {
+    throw Error("invalid_archive_manifest_range");
+  }
+  const data = await bucket.get(namespace + state.manifest + ".ndjson", { range: { offset, length } });
+  if (!data) throw Error("missing_archive_manifest");
+  const entries = (await data.text()).trimEnd().split("\n").map(line => JSON.parse(line) as Entry);
+  if (!entries.length || entries.length > maximumBatchSize) throw Error("invalid_archive_batch_size");
+  const results: Result[] = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: 2 }, async () => {
+    while (next < entries.length) {
+      const entry = entries[next++];
+      try { results.push({ kind: entry[0], id: entry[1], ok: true, sha256: await archive(bucket, entry) }); }
+      catch (error) {
+        const reason = error instanceof Error && /^[a-z_]{3,50}$/.test(error.message) ? error.message : "archive_operation_failed";
+        results.push({ kind: entry[0], id: entry[1], ok: false, reason });
+      }
+    }
+  }));
+  await bucket.put(namespace + state.manifest + "/" + state.cursor + ".json", JSON.stringify(results));
+  const verified = results.filter(result => result.ok).length;
+  await bucket.put(stateKey, JSON.stringify({ ...state, cursor: state.cursor + 1, leasedUntil: 0,
+    verified: state.verified + verified, failed: state.failed + results.length - verified }), {
+    onlyIf: { etagMatches: lease.etag },
+  });
+}
+
+export default {
+  fetch: () => new Response(null, { status: 404 }),
+  async scheduled(_event: unknown, env: { UPLOADS: R2Bucket }) {
+    await runOwnedGalleryArchiveBatch(env.UPLOADS);
+  },
+};
