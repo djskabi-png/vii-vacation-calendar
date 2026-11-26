@@ -73,6 +73,7 @@ interface Env {
   VII_STATIC_MAP_PROVIDER?: string;
   VII_MAPBOX_STATIC_TOKEN?: string;
   VII_MAPTILER_API_KEY?: string;
+  VII_OWNER_STAGING_CATALOG_QA?: string;
   VII_QUALITY_ORIGIN?: string;
   VII_QUALITY_EMAIL_PROVIDER?: string;
   VII_QUALITY_EMAIL_API_KEY?: string;
@@ -96,6 +97,13 @@ interface ExecutionContext {
 
 const worker = {
   async scheduled(controller: { scheduledTime: number }, env: Env, ctx: ExecutionContext) {
+    if (env.VII_OWNER_STAGING_CATALOG_QA === "1") {
+      const database = cloudflareDatabaseForEnv(env);
+      if (!database) throw new Error("scheduled_database_unavailable");
+      const { runOwnerStagingCatalogQaTick } = await import("../app/lib/owner-staging-catalog-qa.ts");
+      ctx.waitUntil(runOwnerStagingCatalogQaTick(database, env.UPLOADS, new Date(controller.scheduledTime)));
+      return;
+    }
     const { runQualityChecks, flushQueuedQualityNotifications } = await import("../app/lib/quality-platform.ts");
     const { runSupplierCatalogScheduleTick } = await import("../app/lib/supplier-catalog-retry-runner.ts");
     const { cachedOnlineCapabilities } = await import("../app/lib/online-booking-capability-cache.ts");
