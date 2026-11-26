@@ -6,13 +6,65 @@ import { readSupplierCatalog } from "../app/lib/supplier-catalog-store.ts";
 import { runSupplierCatalogSync } from "../app/lib/supplier-catalog-sync.ts";
 import { syncSupplierCatalogWorld } from "../app/lib/supplier-catalog-runtime.ts";
 import { assertGallerySourceProjection } from "../app/lib/supplier-gallery-contract.ts";
-import { runOwnedGalleryArchiveBatch } from "../infrastructure/cloudflare/owned-gallery-archive.ts";
+import { runOwnedGalleryArchiveBatch, runOwnedGalleryArchiveTick } from "../infrastructure/cloudflare/owned-gallery-archive.ts";
 import { supplierMediaToken } from "../app/lib/supplier-media-identity.ts";
 
 async function database() { const sqlite = new DatabaseSync(":memory:"); sqlite.exec("PRAGMA foreign_keys = ON"); for (const name of ["0000_groovy_boomerang", "0001_brief_pixie", "0002_sour_tigra", "0003_catalog_diagnostics", "0013_adorable_moira_mactaggert"]) { const source = await readFile(new URL(`../drizzle/${name}.sql`, import.meta.url), "utf8"); for (const sql of source.split("--> statement-breakpoint").map(x => x.trim()).filter(Boolean)) sqlite.exec(sql); } const prepare = sql => { let values = []; return { bind(...args) { values = args; return this; }, async run() { return { meta: { changes: sqlite.prepare(sql).run(...values).changes } }; }, async first() { return sqlite.prepare(sql).get(...values) || null; }, async all() { return { results: sqlite.prepare(sql).all(...values) }; } }; }; return { prepare, async batch(xs) { sqlite.exec("BEGIN"); try { const out = []; for (const x of xs) out.push(await x.run()); sqlite.exec("COMMIT"); return out; } catch (e) { sqlite.exec("ROLLBACK"); throw e; } }, close() { sqlite.close(); } }; }
 const now = () => new Date("2026-10-12T12:00:00Z");
 const old = { supplierId: 17, summary: { name: "Place", images: ["/gallery/old.jpg"] }, detail: { features: ["Pool"], images: ["/gallery/old.jpg"], rooms: [{ id: 1701, features: ["Bed"], images: ["/gallery/old-room.jpg"] }] } };
 const jpeg = new Uint8Array([255,216,255,224,0,16,74,70,73,70,0,1]);
+
+test("private archive adds a second batch only on a clean eligible tick", async t => {
+  const fixed = Date.parse("2026-10-12T12:00:00Z");
+  const namespace = "operations/owned-gallery-archive/v1/";
+  const manifest = "b".repeat(64);
+  const stateKey = namespace + "state.json";
+  const lines = [1, 2, 3].map(id => JSON.stringify(["legacy", `${id}.jpg`, null, null]) + "\n");
+  const archive = lines.join("");
+  const state = { manifest, offsets: [0, lines[0].length, lines[0].length + lines[1].length, archive.length],
+    cursor: 0, verified: 0, failed: 0, expiresAt: new Date(fixed + 600_000).toISOString() };
+  let timestamp = fixed;
+  let failure = false;
+  let delay = 0;
+  let pauseCount = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    timestamp += delay;
+    return failure ? new Response(null, { status: 503 }) : new Response(jpeg, { headers: { "content-type": "image/jpeg" } });
+  });
+  const timing = { now: () => timestamp, pause: async ms => { pauseCount += 1; timestamp += ms; } };
+  async function run(slot) {
+    const objects = new Map();
+    const memory = {
+      async put(key, value, options) {
+        const bytes = await new Response(value).arrayBuffer();
+        const object = { bytes, etag: String(objects.size), httpMetadata: options?.httpMetadata };
+        objects.set(key, object);
+        return object;
+      },
+      async get(key, options) {
+        const entry = objects.get(key);
+        if (!entry) return null;
+        const range = options?.range;
+        const bytes = range ? entry.bytes.slice(range.offset, range.offset + range.length) : entry.bytes;
+        const text = () => new TextDecoder().decode(bytes);
+        return { ...entry, size: bytes.byteLength, text, json: () => JSON.parse(text()), arrayBuffer: () => bytes };
+      },
+    };
+    await memory.put(namespace + manifest + ".ndjson", archive);
+    await memory.put(stateKey, JSON.stringify(state));
+    await runOwnedGalleryArchiveTick(memory, fixed + slot * 60_000, timing);
+    return (await memory.get(stateKey)).json();
+  }
+  assert.equal((await run(0)).cursor, 2);
+  assert.equal(pauseCount, 1);
+  assert.equal((await run(1)).cursor, 1);
+  delay = 19_000;
+  assert.equal((await run(0)).cursor, 1);
+  delay = 0;
+  failure = true;
+  assert.deepEqual(await run(0), { ...state, cursor: 1, failed: 1, leasedUntil: 0 });
+  assert.equal(pauseCount, 1);
+});
 
 test("owned archive recovers pinned supplier photos and validates headerless legacy JFIF", async t => {
   const oldDomain = "https://www.vii.co.il/gallery/";

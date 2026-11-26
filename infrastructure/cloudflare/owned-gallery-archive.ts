@@ -8,6 +8,8 @@ const namespace = "operations/owned-gallery-archive/v1/";
 const stateKey = namespace + "state.json";
 const maxBytes = 12_000_000;
 const maximumBatchSize = 40;
+const extraBatchPauseMs = 10_000;
+const extraBatchLatestStartMs = 28_000;
 type Entry = ["legacy" | "spa", string, string | null, number | null];
 type Result = { kind: Entry[0]; id: string; ok: true; sha256: string } | { kind: Entry[0]; id: string; ok: false; reason: string };
 type State = { manifest: string; offsets: number[]; cursor: number; verified: number; failed: number; expiresAt: string; leasedUntil?: number; vacationBaseline?: string; vacationBatches?: number };
@@ -159,15 +161,31 @@ export async function runOwnedGalleryArchiveBatch(bucket: R2Bucket, now = Date.n
   }
   await bucket.put(namespace + state.manifest + "/" + state.cursor + ".json", JSON.stringify(results));
   const verified = results.filter(result => result.ok).length;
-  await bucket.put(stateKey, JSON.stringify({ ...state, cursor: state.cursor + 1, leasedUntil: 0,
+  const saved = await bucket.put(stateKey, JSON.stringify({ ...state, cursor: state.cursor + 1, leasedUntil: 0,
     verified: state.verified + verified, failed: state.failed + results.length - verified }), {
     onlyIf: { etagMatches: lease.etag },
   });
+  return Boolean(saved) && verified === results.length;
+}
+
+export async function runOwnedGalleryArchiveTick(bucket: R2Bucket, scheduledTime: number, timing = {
+  now: Date.now,
+  pause: (milliseconds: number) => new Promise<void>(resolve => setTimeout(resolve, milliseconds)),
+}) {
+  const beganAt = timing.now();
+  const clean = await runOwnedGalleryArchiveBatch(bucket, beganAt);
+  // Reserve the extra batch for one in three ticks. Both batches still share
+  // the same two-at-a-time limit and a slow or failed first batch disables it.
+  if (!clean || Math.floor(scheduledTime / 60_000) % 3 !== 0 ||
+      timing.now() - beganAt + extraBatchPauseMs > extraBatchLatestStartMs) return;
+  await timing.pause(extraBatchPauseMs);
+  const nextAt = timing.now();
+  if (nextAt - beganAt <= extraBatchLatestStartMs) await runOwnedGalleryArchiveBatch(bucket, nextAt);
 }
 
 export default {
   fetch: () => new Response(null, { status: 404 }),
-  async scheduled(_event: unknown, env: { UPLOADS: R2Bucket }) {
-    await runOwnedGalleryArchiveBatch(env.UPLOADS);
+  async scheduled(event: { scheduledTime: number }, env: { UPLOADS: R2Bucket }) {
+    await runOwnedGalleryArchiveTick(env.UPLOADS, event.scheduledTime);
   },
 };
