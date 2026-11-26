@@ -70,7 +70,8 @@ function coordinates(gps: unknown) {
 }
 
 function normalizePlace(world: World, supplierId: number, rawValue: unknown,
-  cityById: Map<number, Record<string, unknown>>, areaById: Map<number, string>, amenityIndex: SergeyAmenityIndex): SupplierCatalogEntry {
+  cityById: Map<number, Record<string, unknown>>, areaById: Map<number, string>, amenityIndex: SergeyAmenityIndex,
+  includeDetail = true): SupplierCatalogEntry {
   const raw = record(rawValue);
   const name = text(raw.name);
   const images = sergeyPlaceImages(raw.galleries);
@@ -110,7 +111,7 @@ function normalizePlace(world: World, supplierId: number, rawValue: unknown,
   const previewText = plainText(raw.preview_text);
   const slug = `${world === "vacations" ? "vacation" : "event"}-${supplierId}`;
   const policy = record(raw.policy);
-  const detail = {
+  const detail = includeDetail ? {
     images,
     galleryGroups: sergeyPlaceGalleryGroups(raw.galleries),
     features: sergeyAmenityLabels(raw.shared_amenities, amenityIndex),
@@ -155,7 +156,7 @@ function normalizePlace(world: World, supplierId: number, rawValue: unknown,
           typeof value === "string" && /^[a-zA-Z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(value)) : [],
       })),
     sourceUrl: raw.page_url,
-  };
+  } : undefined;
   const vacationTypes = world === "vacations" ? accommodationTypes(name, rooms, highlights, searchableFeatures, amenityIndex) : [];
   const eventTypes = world === "events" ? unique(rooms.map((room) => sergeyRoomType(room.roomType, amenityIndex))) : [];
   const summary = {
@@ -273,7 +274,7 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
             id: ids[index], name: listPlace.siteName, location: { city: location.cityID },
             summary: record(old.detail).summary || "", meta: { description: record(old.summary).description || "" },
             has_prices: record(old.summary).onlinePrices === true,
-          }, cities, areas, amenityIndex);
+          }, cities, areas, amenityIndex, false);
           const previewImages = unique([
             ...(Array.isArray(record(normalized.summary).images) ? record(normalized.summary).images as string[] : []),
             ...sergeyPlaceImages([{ pictures: record(old.detail).images }]),

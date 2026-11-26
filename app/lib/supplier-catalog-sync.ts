@@ -263,9 +263,12 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
     stage = "media_archive";
     await input.validateCandidate?.(candidate.entries);
     stage = "candidate_stage";
-    for (let index = 0; index < candidate.entries.length; index += 40) {
-      await stageSupplierCatalogEntries(db, input.id, input.world, candidate.entries.slice(index, index + 40));
-      completed = Math.min(candidate.entries.length, index + 40);
+    // Vacation detail rows include full galleries, rooms and reviews. A
+    // smaller batch bounds the JSON and D1 bind copies alive during staging.
+    const batchSize = input.world === "vacations" ? 8 : 40;
+    for (let index = 0; index < candidate.entries.length; index += batchSize) {
+      await stageSupplierCatalogEntries(db, input.id, input.world, candidate.entries.slice(index, index + batchSize));
+      completed = Math.min(candidate.entries.length, index + batchSize);
     }
     stage = "publish";
     await acceptSupplierCatalogRun(db, { id: input.id, world: input.world,

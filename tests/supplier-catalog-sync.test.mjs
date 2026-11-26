@@ -13,6 +13,31 @@ import { localSupplierMediaUrl } from "../app/lib/supplier-media-identity.ts";
 import {proveSupplierDetail,proveSupplierMediaDetail} from '../app/lib/supplier-detail-contract.ts';
 import {syncSupplierCatalogWorld} from '../app/lib/supplier-catalog-runtime.ts';
 
+test("a 548-place scheduled generation stays within small writes and is published atomically", async () => {
+  const db = await database();
+  const entries = Array.from({ length: 548 }, (_, index) => ({
+    supplierId: index + 1,
+    summary: { name: `Place ${index + 1}` },
+    detail: { description: "א".repeat(8_000), rooms: [{ id: index + 1 }] },
+  }));
+  const batch = db.batch.bind(db);
+  let writes = 0;
+  db.batch = async statements => {
+    if (statements.length <= 8) writes += 1;
+    // Bound both generation writes and the lightweight final transaction.
+    assert.ok(statements.length <= 9, `oversized D1 batch: ${statements.length}`);
+    return batch(statements);
+  };
+  try {
+    const result = await runSupplierCatalogSync(db, { id: "bounded-scheduled-vacations", world: "vacations",
+      source: "scheduled", baseline: entries, now: at,
+      fetchCandidate: async previous => ({ fetchedAt: at().toISOString(), entries: previous }) });
+    assert.equal(result.status, "accepted");
+    assert.equal(writes, 69);
+    assert.deepEqual((await readSupplierCatalog(db, "vacations")).entries, entries);
+  } finally { db.close(); }
+});
+
 test('targeted runtime refresh fetches one detail and preserves every other accepted place even when list changes',async()=>{
  const db=await database(),previousToken=process.env.SERGEY_VII_API_TOKEN;process.env.SERGEY_VII_API_TOKEN='fixture-target';
  const baseline=[17,18].map(supplierId=>({supplierId,summary:{name:`Place ${supplierId}`},detail:{features:['Accessible'],images:['/gallery/old.jpg'],rooms:[{id:supplierId,features:['Bed'],images:['/gallery/old.jpg']}]}}));let bad=false;const reads=[];
