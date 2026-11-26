@@ -97,9 +97,9 @@ interface ExecutionContext {
 
 const worker = {
   async scheduled(controller: { scheduledTime: number }, env: Env, ctx: ExecutionContext) {
+    const database = cloudflareDatabaseForEnv(env);
+    if (!database) throw new Error("scheduled_database_unavailable");
     if (env.VII_OWNER_STAGING_CATALOG_QA === "1") {
-      const database = cloudflareDatabaseForEnv(env);
-      if (!database) throw new Error("scheduled_database_unavailable");
       const { runOwnerStagingCatalogQaTick } = await import("../app/lib/owner-staging-catalog-qa.ts");
       ctx.waitUntil(runOwnerStagingCatalogQaTick(database, env.UPLOADS, new Date(controller.scheduledTime)));
       return;
@@ -111,8 +111,6 @@ const worker = {
     const [{ warmVacationDiscoveryCache }, { warmEventDiscoveryCache }, { warmHolidayDiscoveryCache }, { warmSpaDiscoveryCache }, { isWeeklyMapSnapshotWindow, reconcileMapSnapshots }] = await Promise.all([
       import("../app/lib/warm-vacation-discovery-cache.ts"), import("../app/lib/warm-event-discovery-cache.ts"), import("../app/lib/warm-holiday-discovery-cache.ts"), import("../app/lib/warm-spa-discovery-cache.ts"), import("../app/lib/map-snapshot-store.ts"),
     ]);
-    const database = cloudflareDatabaseForEnv(env);
-    if (!database) throw new Error("scheduled_database_unavailable");
     const { resumeDueQualityJobs } = await import("../app/lib/quality-job-platform.ts");
     ctx.waitUntil(resumeDueQualityJobs(database, env).catch(() => {
       console.error("VII quality job resume unavailable");
