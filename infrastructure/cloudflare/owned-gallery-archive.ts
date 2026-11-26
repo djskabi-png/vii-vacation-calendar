@@ -10,7 +10,7 @@ const maxBytes = 12_000_000;
 const maximumBatchSize = 40;
 type Entry = ["legacy" | "spa", string, string | null, number | null];
 type Result = { kind: Entry[0]; id: string; ok: true; sha256: string } | { kind: Entry[0]; id: string; ok: false; reason: string };
-type State = { manifest: string; offsets: number[]; cursor: number; verified: number; failed: number; expiresAt: string; leasedUntil?: number };
+type State = { manifest: string; offsets: number[]; cursor: number; verified: number; failed: number; expiresAt: string; leasedUntil?: number; vacationBaseline?: string; vacationBatches?: number };
 
 const sha256 = async (bytes: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
   .map(value => value.toString(16).padStart(2, "0")).join("");
@@ -78,6 +78,7 @@ async function archive(bucket: R2Bucket, entry: Entry): Promise<string> {
   if (kind !== "legacy" || !validGalleryFilename(id)) throw Error("invalid_gallery_filename");
   const key = PUBLIC_GALLERY_OBJECT_PREFIX + id;
   const current = await bucket.get(key);
+  if (current && (current.size < 1 || current.size > maxBytes)) throw Error("stored_image_size_invalid");
   if (current && expected) return check(await current.arrayBuffer(), current.httpMetadata?.contentType ?? "", entry);
   const filename = encodeURIComponent(id);
   const source = await origin("https://www.vii.co.il/gallery/" + filename, entry)
@@ -90,6 +91,28 @@ async function archive(bucket: R2Bucket, entry: Entry): Promise<string> {
     throw Error("readback_hash_mismatch");
   }
   return source.hash;
+}
+
+async function mergeVacationCheckpoint(bucket: R2Bucket, manifest: string, baseline: string, results: Result[]) {
+  if (!/^[a-f0-9]{64}$/.test(baseline)) throw Error("invalid_vacation_baseline");
+  const recorded = await bucket.get(namespace + manifest + ".vacation-plan.json");
+  if (!recorded || recorded.size > 1_000_000) throw Error("missing_vacation_archive_plan");
+  const plan = await recorded.json<{ baseline: string; files: string[] }>();
+  if (plan.baseline !== baseline || !Array.isArray(plan.files)) throw Error("vacation_archive_baseline_changed");
+  const eligible = new Set(plan.files);
+  const verified = results.filter(result => result.ok && result.kind === "legacy" && eligible.has(result.id));
+  if (!verified.length) return;
+  const path = PUBLIC_GALLERY_OBJECT_PREFIX + `operations/catalog-vacations-baseline-${baseline}.json`;
+  const checkpoint = await bucket.get(path);
+  if (checkpoint && checkpoint.size > 1_000_000) throw Error("invalid_vacation_archive_checkpoint");
+  const existing: unknown = checkpoint ? await checkpoint.json() : [];
+  if (!Array.isArray(existing) || !existing.every(validGalleryFilename)) throw Error("invalid_vacation_archive_checkpoint");
+  const all = [...new Set([...existing, ...verified.map(item => item.id)])].sort();
+  const stored = await bucket.put(path, JSON.stringify(all), {
+    onlyIf: checkpoint ? { etagMatches: checkpoint.etag } : { etagDoesNotMatch: "*" },
+    httpMetadata: { contentType: "application/json" },
+  });
+  if (!stored) throw Error("vacation_archive_checkpoint_changed");
 }
 
 export async function runOwnedGalleryArchiveBatch(bucket: R2Bucket, now = Date.now()) {
@@ -124,6 +147,9 @@ export async function runOwnedGalleryArchiveBatch(bucket: R2Bucket, now = Date.n
       }
     }
   }));
+  if (state.vacationBaseline && state.cursor < (state.vacationBatches ?? 0)) {
+    await mergeVacationCheckpoint(bucket, state.manifest, state.vacationBaseline, results);
+  }
   await bucket.put(namespace + state.manifest + "/" + state.cursor + ".json", JSON.stringify(results));
   const verified = results.filter(result => result.ok).length;
   await bucket.put(stateKey, JSON.stringify({ ...state, cursor: state.cursor + 1, leasedUntil: 0,

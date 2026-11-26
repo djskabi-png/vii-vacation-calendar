@@ -13,6 +13,12 @@ const qaCommandSchema = `CREATE TABLE IF NOT EXISTS vii_staging_catalog_commands
 
 export async function runOwnerStagingCatalogQaTick(db: D1Database, bucket: R2Bucket | undefined, now: Date) {
   if (!bucket) throw new Error("staging_catalog_archive_unavailable");
+  const archiveState = await bucket.get("operations/owned-gallery-archive/v1/state.json");
+  if (archiveState && archiveState.size <= 50_000) {
+    const archive = await archiveState.json<{ cursor?: number; vacationBatches?: number; expiresAt?: string }>();
+    if (archive.vacationBatches && (archive.cursor ?? 0) < archive.vacationBatches &&
+        Date.parse(archive.expiresAt ?? "") > now.getTime()) return;
+  }
   const mediaArchive = { bucket };
   const scheduled = scheduledCatalogWorld(now);
   if (scheduled === "vacations" || scheduled === "events") {
