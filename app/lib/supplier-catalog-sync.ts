@@ -209,6 +209,7 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
   loadBaseline?:()=>Promise<SupplierCatalogEntry[]>;
   fetchCandidate: (previous: SupplierCatalogEntry[]) => Promise<CatalogCandidate>;
   validateCandidate?: (entries: SupplierCatalogEntry[]) => Promise<void>;
+  reuseUnchangedDetails?: boolean;
   now?: () => Date;
 }) {
   const now = input.now || (() => new Date());
@@ -263,11 +264,16 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
     stage = "media_archive";
     await input.validateCandidate?.(candidate.entries);
     stage = "candidate_stage";
+    const reuse = active && input.reuseUnchangedDetails ? {
+      runId: active.activeRunId,
+      detailIds: new Set(candidate.entries.filter(entry => entry.detail != null
+        && entry.detail === previousById.get(entry.supplierId)?.detail).map(entry => entry.supplierId)),
+    } : undefined;
     // Vacation detail rows include full galleries, rooms and reviews. A
     // smaller batch bounds the JSON and D1 bind copies alive during staging.
     const batchSize = input.world === "vacations" ? 8 : 40;
     for (let index = 0; index < candidate.entries.length; index += batchSize) {
-      await stageSupplierCatalogEntries(db, input.id, input.world, candidate.entries.slice(index, index + batchSize));
+      await stageSupplierCatalogEntries(db, input.id, input.world, candidate.entries.slice(index, index + batchSize), reuse);
       completed = Math.min(candidate.entries.length, index + batchSize);
     }
     stage = "publish";

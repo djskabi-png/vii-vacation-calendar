@@ -184,7 +184,8 @@ export async function beginSupplierCatalogRun(db: D1Database, input: {
   return true;
 }
 
-export async function stageSupplierCatalogEntries(db: D1Database, runId: string, world: SupplierCatalogWorld, entries: SupplierCatalogEntry[]) {
+export async function stageSupplierCatalogEntries(db: D1Database, runId: string, world: SupplierCatalogWorld,
+  entries: SupplierCatalogEntry[], reuse?: { runId: string; detailIds: ReadonlySet<number> }) {
   const run = await db.prepare("SELECT status FROM supplier_catalog_runs WHERE id = ? AND world = ?")
     .bind(runId, world).first<RunRow>();
   if (run?.status !== "running" || !entries.length || entries.length > 40) throw new Error("invalid_catalog_stage");
@@ -195,17 +196,32 @@ export async function stageSupplierCatalogEntries(db: D1Database, runId: string,
     }
     ids.add(entry.supplierId);
     const summaryJson = JSON.stringify(entry.summary);
+    if (!summaryJson) throw new Error("catalog_entry_too_large");
+    const id = `${runId}:${world}:${entry.supplierId}`;
+    if (reuse?.detailIds.has(entry.supplierId)) {
+      // Copy unchanged details inside D1 instead of binding the large JSON
+      // again. A missing source or oversized combined row fails the batch.
+      return db.prepare(`INSERT INTO supplier_catalog_entries
+        (id, run_id, world, supplier_id, summary_json, detail_json)
+        SELECT ?, ?, source.world, source.supplier_id, ?, source.detail_json
+        FROM supplier_catalog_entries AS source
+        WHERE source.run_id = ? AND source.world = ? AND source.supplier_id = ?
+        AND COALESCE(length(CAST(source.detail_json AS BLOB)), 0) + ? <= ?`)
+        .bind(id, runId, summaryJson, reuse.runId, world, entry.supplierId,
+          new TextEncoder().encode(summaryJson).byteLength, rowLimitBytes);
+    }
     const detailJson = entry.detail === undefined ? null : JSON.stringify(entry.detail);
-    const byteLength = new TextEncoder().encode(summaryJson || "").length
+    const byteLength = new TextEncoder().encode(summaryJson).length
       + new TextEncoder().encode(detailJson || "").length;
-    if (!summaryJson || byteLength > rowLimitBytes) {
+    if (byteLength > rowLimitBytes) {
       throw new Error("catalog_entry_too_large");
     }
     return db.prepare(`INSERT INTO supplier_catalog_entries
       (id, run_id, world, supplier_id, summary_json, detail_json) VALUES (?, ?, ?, ?, ?, ?)`)
-      .bind(`${runId}:${world}:${entry.supplierId}`, runId, world, entry.supplierId, summaryJson, detailJson);
+      .bind(id, runId, world, entry.supplierId, summaryJson, detailJson);
   });
-  await db.batch(statements);
+  const results = await db.batch(statements);
+  if (reuse && results.some(result => result.meta.changes !== 1)) throw new Error("catalog_reused_detail_not_staged");
 }
 
 export async function acceptSupplierCatalogRun(db: D1Database, input: {
@@ -413,6 +429,7 @@ export async function readSupplierCatalog(db: D1Database, world: SupplierCatalog
   }
   if (entries.length !== state.activeCount) throw new Error("catalog_active_generation_incomplete");
   return {
+    activeRunId: state.activeRunId,
     acceptedAt: state.acceptedAt,
     entries,
   };

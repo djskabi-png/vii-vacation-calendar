@@ -17,6 +17,37 @@ test('actual publish never serializes or reparses the already pinned full-detail
  }finally{db.close();}
 });
 
+test("vacation staging copies pinned unchanged details and writes refreshed details", async () => {
+  const db = await database();
+  const oldDetail = { rooms: [{ id: 3 }], body: "תיאור".repeat(30_000) };
+  const initial = [
+    { supplierId: 1, summary: { title: "Before" }, detail: oldDetail },
+    { supplierId: 2, summary: { title: "Second" }, detail: { rooms: [{ id: 7 }] } },
+  ];
+  try {
+    await beginSupplierCatalogRun(db, { ...run("reuse-base"), world: "vacations" });
+    await stageSupplierCatalogEntries(db, "reuse-base", "vacations", initial);
+    await acceptSupplierCatalogRun(db, {
+      id: "reuse-base", world: "vacations", expectedCount: 2, added: 2, changed: 0,
+      removed: 0, finishedAt: "2026-10-12T12:01:00Z", candidate: initial,
+    });
+    await beginSupplierCatalogRun(db, { ...run("reuse-next", "2026-10-12T12:05:00Z"), world: "vacations" });
+    const updated = [
+      { supplierId: 1, summary: { title: "After" }, detail: { toJSON() { throw new Error("detail should be copied by D1"); } } },
+      { supplierId: 2, summary: { title: "Second" }, detail: { rooms: [{ id: 7 }], newField: true } },
+    ];
+    await stageSupplierCatalogEntries(db, "reuse-next", "vacations", updated, { runId: "reuse-base", detailIds: new Set([1]) });
+    await acceptSupplierCatalogRun(db, {
+      id: "reuse-next", world: "vacations", expectedCount: 2, added: 0, changed: 2,
+      removed: 0, finishedAt: "2026-10-12T12:06:00Z", previous: initial,
+      candidate: [{ ...updated[0], detail: oldDetail }, updated[1]],
+    });
+    const result = await readSupplierCatalog(db, "vacations");
+    assert.equal(result.activeRunId, "reuse-next");
+    assert.deepEqual(result.entries, [{ ...updated[0], detail: oldDetail }, updated[1]]);
+  } finally { db.close(); }
+});
+
 async function database() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");

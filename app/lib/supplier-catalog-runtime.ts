@@ -56,6 +56,9 @@ export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCa
   return runSupplierCatalogSync(db, {
     id: options?.runId || crypto.randomUUID(), world, source,
     baseline: [], loadBaseline: () => bundledCatalogBaseline(world),
+    // The vacation reader shares unchanged detail objects with the pinned
+    // active generation and the media validators only inspect those objects.
+    reuseUnchangedDetails: world === "vacations",
     validateCandidate: async entries => {
       if (world === "spa") await validateSpaEditorialCandidate(entries);
       let archive = options?.mediaArchive;
