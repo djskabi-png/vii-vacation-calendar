@@ -118,7 +118,7 @@ async function digest(value: string) {
   return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function publicCachePolicy(request: Request, url: URL, build: string, now = new Date()): Promise<PublicCachePolicy | null> {
+export async function publicCachePolicy(request: Request, url: URL, build: string, now = new Date(), catalogRevision = ""): Promise<PublicCachePolicy | null> {
   if (request.method !== "GET" || request.headers.has("Authorization") || hasPrivateCookies(request)) return null;
   if (request.headers.has("Next-Action") || request.headers.has("X-Server-Action")) return null;
   // Explicit refresh must always revalidate. Normal navigation has an empty
@@ -175,7 +175,7 @@ export async function publicCachePolicy(request: Request, url: URL, build: strin
   const variants = routingHeaders.map((name) => [name, searchProjection && name === "Accept" ? "application/json" : request.headers.get(name)]);
   if (JSON.stringify(variants).length > 8192) return null;
   const clock = kind === "data" ? null : publicDocumentClock(url.pathname, now);
-  const identity = await digest(JSON.stringify([identityUrl.origin, url.pathname, query, variants, ...(clock ? [clock] : [])]));
+  const identity = await digest(JSON.stringify([identityUrl.origin, url.pathname, query, variants, ...(clock ? [clock] : []), ...(catalogRevision ? [catalogRevision] : [])]));
   const key = `runtime-cache/public/${publicCacheVersion}/${build}/${identityUrl.hostname}/${kind}/${identity}`;
   const expiresAt = kind === "data" ? undefined : publicDocumentExpiry(url.pathname, now.getTime() + ttlSeconds * 1000, now);
   return { key, edgeUrl: `${identityUrl.origin}/__vii-cache/${publicCacheVersion}/${build}/${kind}/${identity}`, kind, ttlSeconds, home, build, expiresAt,

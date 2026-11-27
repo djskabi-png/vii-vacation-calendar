@@ -10,24 +10,57 @@ function context() {
   const pending = [];
   return { waitUntil(p) { pending.push(p); }, async settle() { while (pending.length) await Promise.allSettled(pending.splice(0)); } };
 }
-function harness() {
+function harness(revisionProbe) {
   const oldFetch = globalThis.fetch, oldCaches = globalThis.caches;
-  const entries = new Map(); let calls = 0;
+  const entries = new Map(); let calls = 0, revision;
   globalThis.caches = { default: {
     async match(key) { return entries.get(key.url)?.clone(); },
     async put(key, response) { entries.set(key.url, response.clone()); },
   } };
   globalThis.fetch = async request => {
+    if (new URL(request.url).pathname === '/api/catalog/revision' && revisionProbe) {
+      const response = revisionProbe();
+      revision = (await response.clone().json()).revision;
+      return response;
+    }
     calls++;
     const policy = await publicCachePolicy(request, new URL(request.url), build);
     const type = request.url.includes('.rsc') ? 'text/x-component' : 'text/html';
-    const response = new Response(`content-${calls}`, { headers: { 'Content-Type': type, 'Cache-Control': 'no-store, must-revalidate' } });
+    const response = new Response(`content-${calls}`, { headers: { 'Content-Type': type, 'Cache-Control': 'no-store, must-revalidate',
+      ...(revision ? {'X-VII-Catalog-Revision':revision} : {}) } });
     const ctx = context();
     const result = storePublicCache(response, policy, undefined, ctx);
     await ctx.settle(); return result;
   };
   return { entries, calls: () => calls, restore() { globalThis.fetch = oldFetch; globalThis.caches = oldCaches; } };
 }
+
+test('an accepted single-place revision invalidates warm edge variants without disabling cache hits', async () => {
+  let revision = 'current:initial';
+  const h = harness(() => Response.json({revision}, {status: revision ? 200 : 503}));
+  try {
+    const config = {...env, CATALOG_REVISIONS:'1'};
+    const req = request('/business?id=vacation-27');
+    const ctx = context();
+    const first = await edge.fetch(req, config, ctx);
+    assert.equal(await first.text(),'content-1');
+    await ctx.settle();
+    const warm = await edge.fetch(req, config, ctx);
+    assert.equal(warm.headers.get('X-VII-Edge-Delivery'),'HIT');
+    assert.equal(warm.headers.get('Cache-Control'),'no-cache, must-revalidate');
+    revision = 'current:manual-place';
+    const after = await edge.fetch(req, config, ctx);
+    assert.equal(after.headers.get('X-VII-Edge-Delivery'),'MISS');
+    assert.equal(await after.text(),'content-2');
+    await ctx.settle();
+    await (await edge.fetch(req, config, ctx)).text();
+    assert.equal(h.calls(),2);
+    revision = null;
+    const uncertain = await edge.fetch(req, config, ctx);
+    assert.equal(uncertain.headers.get('Cache-Control'),'no-store');
+    assert.equal(await uncertain.text(),'content-3');
+  } finally { h.restore(); }
+});
 function request(path, rsc = false) {
   return new Request(base + path, { headers: rsc
     ? { Accept: 'text/x-component', RSC: '1', 'X-Vinext-Interception-Context': '/' }

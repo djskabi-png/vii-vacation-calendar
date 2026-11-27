@@ -1,6 +1,6 @@
 import { withServerRequestReads } from "../app/lib/server-request-reads.ts";
 import { PUBLIC_CATALOG_NAVIGATION_HEADER, isCatalogNavigationHintCandidate } from '../shared/public-catalog-navigation.ts';
-import { catalogPlaceFreshRead } from '../shared/catalog-place-fresh-read.ts';
+import { catalogPlaceWorld } from '../shared/catalog-place-fresh-read.ts';
 import type { PublicLocale } from "./localized-html.ts";
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
@@ -249,13 +249,32 @@ const worker = {
     }
 
     const policyStarted = performance.now();
-    const placeFreshRead = catalogPlaceFreshRead(url);
-    const ordinaryCachePolicy = await publicCachePolicy(request, url, publicCacheBuild);
+    const placeWorld = catalogPlaceWorld(url);
+    const revisionProbe = url.pathname === '/api/catalog/revision';
+    const requestedWorld = revisionProbe ? url.searchParams.get('world') : placeWorld;
+    let catalogRevision: string | undefined;
+    let revisionLookupFailed = false;
+    if (requestedWorld === 'vacations' || requestedWorld === 'events') {
+      const db = cloudflareDatabaseForEnv(env);
+      if (db) {
+        try {
+          const { readCatalogPlaceRevision } = await import('../app/lib/supplier-catalog-store.ts');
+          catalogRevision = (await readCatalogPlaceRevision(db, requestedWorld)) || 'bundled';
+        } catch { revisionLookupFailed = true; }
+      }
+    }
+    if (revisionProbe) {
+      const headers = { 'Cache-Control': 'no-store' };
+      if (request.method !== 'GET') return Response.json({ error: 'method_not_allowed' }, { status: 405, headers });
+      if (requestedWorld !== 'vacations' && requestedWorld !== 'events') return Response.json({ error: 'invalid_world' }, { status: 400, headers });
+      return Response.json({ revision: catalogRevision ?? null }, { status: catalogRevision ? 200 : 503, headers });
+    }
+    const ordinaryCachePolicy = await publicCachePolicy(request, url, publicCacheBuild, new Date(), catalogRevision);
     const policyMs = Math.round(performance.now() - policyStarted);
     const catalogNavigation = ordinaryCachePolicy?.kind === 'navigation' && isCatalogNavigationHintCandidate(request);
     // A thin model depends on a caller-local fresh snapshot. It can never be
     // stored under the ordinary rich Flight cache identity.
-    const cachePolicy = catalogNavigation || placeFreshRead ? null : ordinaryCachePolicy;
+    const cachePolicy = catalogNavigation || revisionLookupFailed ? null : ordinaryCachePolicy;
     let cacheLookupMs = 0;
     const withRequestTiming = (output: Response) => appendServerTiming(output, [
       `vii-worker-policy;dur=${policyMs}`,
@@ -322,7 +341,8 @@ const worker = {
     // Generation identity belongs to the application, including uncached HTML.
     // Cache admission stays separate and must not be implied by this header.
     response.headers.set("X-VII-App-Build", publicCacheBuild);
-    if (placeFreshRead) {
+    if (catalogRevision) response.headers.set("X-VII-Catalog-Revision", catalogRevision);
+    if (revisionLookupFailed) {
       response.headers.set("Cache-Control", "no-store");
       response.headers.delete("Expires");
     }

@@ -314,12 +314,16 @@ export async function acceptSupplierCatalogRun(db: D1Database, input: {
   )) throw new Error("catalog_media_requires_review");
   const explicitInactive = explicitInactiveRemoval(previousEntries, candidateEntries, input.sourceInventory);
   const removedEntries = explicitInactive ? previousEntries.filter((entry) => !next.has(entry.supplierId)) : [];
+  const currentWriter = `EXISTS (SELECT 1 FROM supplier_catalog_state
+    WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?)`;
+  const writeFence = [input.world, input.id, state.activeRunId, input.finishedAt];
   const archiveStatements = removedEntries.map((entry) => {
     const sourceUrl = supplierSourceUrl(entry);
     return db.prepare(`INSERT INTO supplier_catalog_archive
       (id, world, supplier_id, status, summary_json, detail_json, legacy_path, canonical_path,
        source_url, status_source, first_seen_at, last_active_at, deactivated_at, reactivated_at, updated_at)
-      VALUES (?, ?, ?, 'inactive', ?, ?, ?, ?, ?, 'supplier_explicit_inactive', ?, ?, ?, NULL, ?)
+      SELECT ?, ?, ?, 'inactive', ?, ?, ?, ?, ?, 'supplier_explicit_inactive', ?, ?, ?, NULL, ?
+      WHERE ${currentWriter}
       ON CONFLICT(world, supplier_id) DO UPDATE SET status = 'inactive', summary_json = excluded.summary_json,
        detail_json = excluded.detail_json, legacy_path = COALESCE(excluded.legacy_path, supplier_catalog_archive.legacy_path),
        canonical_path = excluded.canonical_path, source_url = COALESCE(excluded.source_url, supplier_catalog_archive.source_url),
@@ -328,7 +332,7 @@ export async function acceptSupplierCatalogRun(db: D1Database, input: {
       .bind(`${input.world}:${entry.supplierId}`, input.world, entry.supplierId,
         JSON.stringify(entry.summary), entry.detail === undefined ? null : JSON.stringify(entry.detail),
         sourcePath(sourceUrl), supplierCanonicalPath(input.world, entry.supplierId), sourceUrl,
-        input.finishedAt, state.acceptedAt || input.finishedAt, input.finishedAt, input.finishedAt);
+        input.finishedAt, state.acceptedAt || input.finishedAt, input.finishedAt, input.finishedAt, ...writeFence);
   });
   const reactivationStatements = [];
   const candidateIds = candidateEntries.map((entry) => entry.supplierId);
@@ -336,15 +340,15 @@ export async function acceptSupplierCatalogRun(db: D1Database, input: {
     const ids = candidateIds.slice(index, index + 80);
     reactivationStatements.push(db.prepare(`UPDATE supplier_catalog_archive SET status = 'active',
       status_source = 'supplier_explicit_active', reactivated_at = ?, updated_at = ?
-      WHERE world = ? AND status = 'inactive' AND supplier_id IN (${ids.map(() => "?").join(",")})`)
-      .bind(input.finishedAt, input.finishedAt, input.world, ...ids));
+      WHERE world = ? AND status = 'inactive' AND supplier_id IN (${ids.map(() => "?").join(",")}) AND ${currentWriter}`)
+      .bind(input.finishedAt, input.finishedAt, input.world, ...ids, ...writeFence));
   }
   const results = await db.batch([
     ...archiveStatements,
     ...reactivationStatements,
     db.prepare(`UPDATE supplier_catalog_state SET active_run_id = ?, accepted_at = ?, active_count = ?,
-      lock_run_id = NULL, lock_until = NULL WHERE world = ? AND lock_run_id = ?`)
-      .bind(input.id, input.finishedAt, input.expectedCount, input.world, input.id),
+      lock_run_id = NULL, lock_until = NULL WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?`)
+      .bind(input.id, input.finishedAt, input.expectedCount, ...writeFence),
     db.prepare(`UPDATE supplier_catalog_runs SET status = 'accepted', finished_at = ?,
       before_count = ?, candidate_count = ?, added_count = ?, changed_count = ?, removed_count = ?, diagnostics_json = ?
       WHERE id = ? AND world = ? AND status = 'running'
@@ -440,7 +444,7 @@ export async function acceptSingleSupplierPlace(db: D1Database, input: {
       WHERE world = ? AND lock_run_id = ? AND EXISTS
         (SELECT 1 FROM supplier_catalog_runs WHERE id = ? AND status = 'accepted')`).bind(world, id, id),
   ]);
-  if (result.some(statement => statement.meta.changes !== 1)) throw new Error("catalog_publish_race");
+  if (result.length !== 3 || result.some(statement => statement.meta.changes !== 1)) throw new Error("catalog_publish_race");
 }
 
 export async function readSupplierCatalog(db: D1Database, world: SupplierCatalogWorld) {

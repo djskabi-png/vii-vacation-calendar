@@ -1254,6 +1254,7 @@
         "worker/public-cache-work.ts",
         "shared/public-document-clock.ts",
         "shared/public-business-context.ts",
+        "shared/catalog-place-fresh-read.ts",
         "worker/index.ts",
         "shared/public-catalog-navigation.ts"
         ,"shared/public-discovery-cache.ts"

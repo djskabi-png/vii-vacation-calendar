@@ -8,9 +8,9 @@ import { experienceGateway, type ExperienceGatewayEnvironment } from './experien
 import { deliverPublicRubikFont } from './font-delivery.ts';
 import { publicDocumentClock, publicDocumentExpiry } from '../../../shared/public-document-clock.ts';
 import { publicBusinessContext } from '../../../shared/public-business-context.ts';
-import { catalogPlaceFreshRead } from '../../../shared/catalog-place-fresh-read.ts';
+import { catalogPlaceWorld } from '../../../shared/catalog-place-fresh-read.ts';
 import { PUBLIC_CATALOG_NAVIGATION_HEADER, PUBLIC_CATALOG_NAVIGATION_VERSION, isCatalogNavigationHintCandidate } from '../../../shared/public-catalog-navigation.ts';
-type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket};
+type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket;CATALOG_REVISIONS?:string};
 type EdgeExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 const ORIGIN = "https://vii-vacation-calendar.adir-naor-7510.chatgpt.site";
 const EXPECTED_BUILD = "9d4fd2ff-5196-580f-e500-73dd839d4ba3";
@@ -261,7 +261,7 @@ async function fetchPublicRead(request: Request, origin: URL, stale?: Response) 
   }
 }
 
-function keyFor(request: Request, url: URL, build: string, now = new Date()) {
+function keyFor(request: Request, url: URL, build: string, now = new Date(), catalogRevision = "") {
   // Next/Vinext appends a request-specific `_rsc` cache-busting token to
   // Flight navigations. It is not application state: the actual response
   // variants are already separated by the router/RSC headers below. Keeping
@@ -282,7 +282,25 @@ function keyFor(request: Request, url: URL, build: string, now = new Date()) {
     && !(canonicalSpaPackageDocument && (key === "date" || key === "package"))).sort().map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
   const clock = publicDocumentClock(url.pathname, now);
   const variants = encodeURIComponent(variantHeaders.map((name) => `${name}:${name === "Accept" && ordinaryHtml ? "text/html" : request.headers.get(name) || ""}`).join("|"));
-  return new Request(`${url.origin}/__vii-edge/${EDGE_CACHE_VERSION}/${encodeURIComponent(url.pathname)}?${query}${query ? "&" : ""}__build=${encodeURIComponent(build)}&__variants=${variants}${clock ? `&__clock=${encodeURIComponent(clock)}` : ""}`);
+  return new Request(`${url.origin}/__vii-edge/${EDGE_CACHE_VERSION}/${encodeURIComponent(url.pathname)}?${query}${query ? "&" : ""}__build=${encodeURIComponent(build)}&__variants=${variants}${clock ? `&__clock=${encodeURIComponent(clock)}` : ""}${catalogRevision ? `&__catalog=${encodeURIComponent(catalogRevision)}` : ""}`);
+}
+
+const revisionRequests = new Map<string, Promise<string | null>>();
+async function currentRevision(origin: string, world: "vacations" | "events") {
+  const probe = new URL(`/api/catalog/revision?world=${world}`, origin).href;
+  const existing = revisionRequests.get(probe);
+  if (existing) return existing;
+  const work = (async () => {
+    try {
+      const response = await fetch(new Request(probe, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(1500) }));
+      if (!response.ok) return null;
+      const result = await response.json() as { revision?: string };
+      return typeof result.revision === "string" && /^[A-Za-z0-9_:-]{1,230}$/.test(result.revision) ? result.revision : null;
+    } catch { return null; }
+  })();
+  revisionRequests.set(probe, work);
+  try { return await work; }
+  finally { if (revisionRequests.get(probe) === work) revisionRequests.delete(probe); }
 }
 
 function deliveryTiming(headers: Headers, lookupMs: number, originMs?: number) {
@@ -338,8 +356,17 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const catalogNavigationHint = isCatalogNavigationHintCandidate(request);
   const discovery=publicDiscoveryCachePolicy(request);
   const catalog=publicCatalogRead(request,url);
-  if (catalogPlaceFreshRead(url) || !eligible(request, url)) {
-    if (safePublicRead(request, url)) return fetchPublicRead(request, new URL(url.pathname + url.search, bypassOrigin(url, env.ORIGIN)));
+  const isEligible = eligible(request, url);
+  const revisionWorld = isEligible && env.CATALOG_REVISIONS === "1" ? catalogPlaceWorld(url) : null;
+  const catalogRevision = revisionWorld ? await currentRevision(bypassOrigin(url, env.ORIGIN), revisionWorld) : null;
+  if (!isEligible || (revisionWorld && !catalogRevision)) {
+    if (safePublicRead(request, url)) {
+      const response = await fetchPublicRead(request, new URL(url.pathname + url.search, bypassOrigin(url, env.ORIGIN)));
+      if (!revisionWorld) return response;
+      const headers = new Headers(response.headers);
+      headers.set("Cache-Control", "no-store");
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
     const upstreamHeaders = new Headers(request.headers);
     upstreamHeaders.delete(PUBLIC_CATALOG_NAVIGATION_HEADER);
     const upstreamUrl = new URL(url.pathname + url.search, bypassOrigin(url, env.ORIGIN));
@@ -357,7 +384,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const cache = (globalThis.caches as unknown as { default?: Cache } | undefined)?.default;
   const expectedBuild = env.EXPECTED_BUILD || EXPECTED_BUILD;
   const clockNow = new Date(Date.now());
-  const key = keyFor(request, url, expectedBuild, clockNow);
+  const key = keyFor(request, url, expectedBuild, clockNow, catalogRevision || "");
   const lookupStarted = performance.now();
   let hit = cache && !refresh ? await boundedMatch(cache, key) : undefined;
   if(hit&&(!Number.isFinite(Number(hit.headers.get('X-VII-Cache-Until')))||Number(hit.headers.get('X-VII-Cache-Until'))<=Date.now()))hit=undefined;
@@ -389,7 +416,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     const headers = new Headers(hit.headers);
     deliveryTiming(headers, Math.round(performance.now() - lookupStarted));
     headers.delete(refreshAfterHeader);
-    headers.set("Cache-Control", `public, max-age=${discovery?0:Math.min(60, remaining)}`);
+    headers.set("Cache-Control", revisionWorld ? "no-cache, must-revalidate" : `public, max-age=${discovery?0:Math.min(60, remaining)}`);
     headers.set("X-VII-Edge-Delivery", "HIT"); headers.set("X-VII-Edge-Cache-Backend", hitLayer);
     return new Response(hit.body, { status: hit.status, headers });
   }
@@ -422,6 +449,12 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const remaining = until - Date.now();
   const declaredSize = Number(response.headers.get("Content-Length"));
   const hasUnknownSetCookie = response.headers.has("Set-Cookie") && !infrastructureSetCookieOnly(response.headers.get("Set-Cookie"));
+  if (revisionWorld && response.headers.get("X-VII-Catalog-Revision") !== catalogRevision) {
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", "no-store");
+    headers.set("X-VII-Edge-Cache-Skip", "catalog_revision_mismatch");
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
   const reason = response.status !== 200 ? "status" : !contentType.includes(expectedType) ? "content_type" : response.headers.get("X-VII-Cache-Build") !== expectedBuild ? "build_mismatch" : hasUnknownSetCookie ? "set_cookie" : /(?:^|,)\s*(?:private|no-store|no-cache)(?:\s*(?:,|=|$))/i.test(control) ? "private_or_no_store" : vary.some((name) => !allowedVary.has(name)) ? "vary" : (Number.isFinite(declaredSize) && declaredSize > maxBytes) ? "oversize" : !Number.isFinite(until) || remaining <= 0 ? "missing_expiry" : discovery&&(response.headers.get('X-VII-Discovery-Verified')!=='1'||until>discovery.expiresAt+1000)?'discovery_authority':null;
   if (catalogNavigationHint) {
     const headers = new Headers(response.headers);
@@ -431,7 +464,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
   if (reason) { const headers = new Headers(response.headers); deliveryTiming(headers, lookupMs, originMs); headers.set("X-VII-Edge-Cache-Skip", reason); return new Response(response.body, { status: response.status, headers }); }
-  const headers = new Headers(response.headers); headers.delete("Set-Cookie"); headers.set("Cache-Control", `public, max-age=${Math.min(60, Math.floor(remaining / 1000))}`); headers.set("X-VII-Edge-Delivery", "MISS"); headers.set("X-VII-Edge-Cache-Backend", cache ? "available" : "unavailable");
+  const headers = new Headers(response.headers); headers.delete("Set-Cookie"); headers.set("Cache-Control", revisionWorld ? "no-cache, must-revalidate" : `public, max-age=${Math.min(60, Math.floor(remaining / 1000))}`); headers.set("X-VII-Edge-Delivery", "MISS"); headers.set("X-VII-Edge-Cache-Backend", cache ? "available" : "unavailable");
   const storedHeaders = new Headers(headers);
   // The browser-facing response remains capped at 60s, while the internal
   // Cache API entry may live for the origin-approved hard expiry.

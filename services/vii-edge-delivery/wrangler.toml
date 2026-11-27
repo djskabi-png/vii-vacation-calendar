@@ -15,6 +15,7 @@ binding = "PUBLIC_CACHE"
 bucket_name = "vii-public-document-cache"
 
 [vars]
+CATALOG_REVISIONS = "1"
 EXPERIENCE_ENABLED = "false"
 EXPERIENCE_SAMPLE_RATE_BPS = "500"
 ORIGIN = "https://vii-vacation-calendar.adir-naor-7510.chatgpt.site"
