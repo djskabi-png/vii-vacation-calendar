@@ -12,7 +12,7 @@ const extraBatchPauseMs = 10_000;
 const extraBatchLatestStartMs = 28_000;
 type Entry = ["legacy" | "spa", string, string | null, number | null];
 type Result = { kind: Entry[0]; id: string; ok: true; sha256: string } | { kind: Entry[0]; id: string; ok: false; reason: string };
-type State = { manifest: string; offsets: number[]; cursor: number; verified: number; failed: number; expiresAt: string; leasedUntil?: number; vacationBaseline?: string; vacationBatches?: number };
+type State = { manifest: string; offsets: number[]; cursor: number; verified: number; failed: number; expiresAt: string; leasedUntil?: number; vacationBaseline?: string; vacationBatches?: number; pinnedRecoveryInput?: true };
 
 const sha256 = async (bytes: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
   .map(value => value.toString(16).padStart(2, "0")).join("");
@@ -59,16 +59,25 @@ async function origin(url: string, expected: Entry, missingContentType?: string)
   return { bytes: bytes.buffer, type, hash: await check(bytes.buffer, type, expected) };
 }
 
-async function archive(bucket: R2Bucket, entry: Entry): Promise<string> {
+async function archive(bucket: R2Bucket, entry: Entry, usePinnedRecoveryInput = false): Promise<string> {
   const [kind, id, expected] = entry;
   if (expected && !/^[a-f0-9]{64}$/.test(expected)) throw Error("invalid_manifest_digest");
+  if (usePinnedRecoveryInput && kind !== "spa") throw Error("invalid_recovery_input_kind");
   if (kind === "spa") {
     const url = canonicalSupplierMediaSource(id);
     const token = supplierMediaToken(url);
     if (!url || !token || url !== id) throw Error("invalid_supplier_url");
     const current = await storedSupplierMedia(bucket, token);
     if (current) return check(await current.object.arrayBuffer(), current.manifest.contentType, entry);
-    const source = await origin(url, entry).catch(error => {
+    const recovery = usePinnedRecoveryInput && expected
+      ? await bucket.get(namespace + "recovery-input/" + expected + ".jpeg") : null;
+    let source;
+    if (usePinnedRecoveryInput) {
+      if (!expected || !recovery || recovery.size !== entry[3] || recovery.size > maxBytes) throw Error("pinned_recovery_input_missing");
+      const bytes = await recovery.arrayBuffer();
+      const type = "image/jpeg";
+      source = { bytes, type, hash: await check(bytes, type, entry) };
+    } else source = await origin(url, entry).catch(error => {
       // A supplier may replace the file behind a URL. The prior public mirror
       // can recover it only when its bytes still match the pinned manifest.
       if (!expected) throw error;
@@ -149,7 +158,7 @@ export async function runOwnedGalleryArchiveBatch(bucket: R2Bucket, now = Date.n
   await Promise.all(Array.from({ length: 2 }, async () => {
     while (next < entries.length) {
       const entry = entries[next++];
-      try { results.push({ kind: entry[0], id: entry[1], ok: true, sha256: await archive(bucket, entry) }); }
+      try { results.push({ kind: entry[0], id: entry[1], ok: true, sha256: await archive(bucket, entry, state.pinnedRecoveryInput === true) }); }
       catch (error) {
         const reason = error instanceof Error && /^[a-z_]{3,50}$/.test(error.message) ? error.message : "archive_operation_failed";
         results.push({ kind: entry[0], id: entry[1], ok: false, reason });

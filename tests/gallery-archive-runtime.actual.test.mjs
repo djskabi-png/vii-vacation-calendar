@@ -109,6 +109,20 @@ test("owned archive recovers pinned supplier photos and validates headerless leg
   assert.equal(results.find(row => row.id === "html.jfif").ok, false);
   assert.equal(results.find(row => row.id.endsWith("invalid.jpeg")).reason, "source_hash_mismatch");
   assert.ok([...objects.keys()].some(key => key.endsWith(supplierMediaToken(spaSource) + ".json")));
+
+  const restoredUrl = "https://www.spaplus.co.il/gallery/restored-original.jpeg";
+  const recoveryManifest = "c".repeat(64);
+  const recoveryLine = JSON.stringify(["spa", restoredUrl, sha, jpeg.length]);
+  await scratch.put(namespace + recoveryManifest + ".ndjson", recoveryLine);
+  await scratch.put(namespace + "recovery-input/" + sha + ".jpeg", jpeg);
+  await scratch.put(namespace + "state.json", JSON.stringify({ manifest: recoveryManifest,
+    offsets: [0, recoveryLine.length], cursor: 0, verified: 0, failed: 0,
+    expiresAt: "2026-10-13T00:00:00Z", pinnedRecoveryInput: true }));
+  const networkCalls = fetch.mock.callCount();
+  assert.equal(await runOwnedGalleryArchiveBatch(scratch, now().getTime()), true);
+  assert.deepEqual(await (await scratch.get(namespace + recoveryManifest + "/0.json")).json(),
+    [{ kind: "spa", id: restoredUrl, ok: true, sha256: sha }]);
+  assert.equal(fetch.mock.callCount(), networkCalls);
 });
 function bucket({ valid = true, beforePut = async () => {} } = {}) { const objects = new Map(); const puts = []; const headCalls = []; return { puts, headCalls, async head(key) { headCalls.push(key); if (!key.endsWith("new.jpg")) return null; return { size: jpeg.length, httpMetadata: { contentType: valid ? "image/jpeg" : "text/html" } }; }, async put(key, value) { await beforePut(); puts.push({ key }); objects.set(key, value); return { etag: "saved" }; }, async get(key) { const data=objects.get(key)||(key.endsWith("new.jpg")?jpeg:null);return data?{size:data.length,httpMetadata:{contentType:"image/jpeg"},body:new Response(data).body}:null; } }; }
 function apiFetch(url) { const path = new URL(url).pathname; if (path.endsWith("/locations")) return Promise.resolve(Response.json({ cities: [{ id: 1, title: "City", area: 2 }], areas: [{ id: 2, title: "Area" }] })); if (path.endsWith("/types")) return Promise.resolve(Response.json({ amenities: [], amenity_categories: [], roomTypes: [] })); if (path.endsWith("/vacations")) return Promise.resolve(Response.json({ places: [{ siteID: 17, siteName: "Place", active: true, location: { cityID: 1 }, galleries: { 1: { galleryID: 1, title: "Main", pictures: ["/gallery/new.jpg"] } }, rooms: [{ roomID: 1701 }] }] })); return Promise.resolve(Response.json({ api_version: 1.1, created: now().toISOString(), id: 17, active: true, name: "Place", location: { city: 1 }, shared_amenities: [], galleries: { 1: { galleryID: 1, title: "Main", pictures: ["/gallery/new.jpg"] } }, rooms: [{ roomID: 1701, galleries: [{ galleryID: 2, title: "Unit", pictures: ["/gallery/new-room.jpg"] }], amenities: [], spaces: [] }] })); }
