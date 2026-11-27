@@ -12,7 +12,7 @@ test("public HTML and catalog reads have bounded host-aware caches with private 
   assert.match(cache, /hasPrivateCookies/);
   assert.match(cache, /X-VII-Navigation-Cache/);
   assert.match(cache, /runtime-cache\/public\/\$\{publicCacheVersion\}\/\$\{build\}/);
-  assert.match(worker, /await publicCachePolicy\(request, url, publicCacheBuild\)/);
+  assert.match(worker, /await publicCachePolicy\(request, url, publicCacheBuild, new Date\(\), catalogRevision\)/);
   assert.match(worker, /cachePolicy\?\.kind !== "document"/);
   assert.match(config, /__VII_CACHE_BUILD_ID__.*JSON.stringify\(publicCacheBuildId\)/);
 });
