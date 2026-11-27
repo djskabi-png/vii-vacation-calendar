@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { runSupplierCatalogSync, compareSupplierCatalogEntries } from "../app/lib/supplier-catalog-sync.ts";
-import { beginSupplierCatalogRun, finishSupplierCatalogRun, readSupplierCatalog, readSupplierCatalogDashboard } from "../app/lib/supplier-catalog-store.ts";
+import { activateReadySupplierCatalogs, beginSupplierCatalogRun, finishSupplierCatalogRun, readSupplierCatalog, readSupplierCatalogDashboard } from "../app/lib/supplier-catalog-store.ts";
 import { SupplierCatalogRedirectError } from "../app/lib/supplier-catalog-diagnostics.ts";
 import { catalogResponse } from "../app/api/catalog/route.ts";
 import { createSpaPlusCatalogClient } from "../app/lib/spaplus-catalog-client.ts";
@@ -12,6 +12,35 @@ import { validateSpaEditorialCandidate } from "../app/lib/spa-editorial-policy.t
 import { localSupplierMediaUrl } from "../app/lib/supplier-media-identity.ts";
 import {proveSupplierDetail,proveSupplierMediaDetail} from '../app/lib/supplier-detail-contract.ts';
 import {syncSupplierCatalogWorld} from '../app/lib/supplier-catalog-runtime.ts';
+
+test("manual vacation and scheduled event preparation keep the old pointer until atomic activation", async () => {
+  const db = await database();
+  const before = [{ supplierId: 21, summary: { name: "Before" }, detail: { rooms: [{ id: 4 }] } }];
+  const updated = [{ ...before[0], summary: { name: "After" } }];
+  const later = new Date(at().getTime() + 60_000);
+  const due = new Date(later.getTime() + 60_000);
+  try {
+    for (const [world, source] of [["vacations", "manual"], ["events", "scheduled"]]) {
+      const run = (id, entries, time, deferActivation) => runSupplierCatalogSync(db, {
+        id, world, source, baseline: before, now: () => time, deferActivation,
+        fetchCandidate: async () => ({ entries, fetchedAt: time.toISOString() }),
+      });
+      assert.equal((await run(`${world}-old`, before, at(), false)).status, "accepted");
+      assert.equal((await run(`${world}-next`, updated, later, true)).status, "ready");
+      assert.deepEqual((await readSupplierCatalog(db, world)).entries, before);
+      assert.equal((await beginSupplierCatalogRun(db, { id: `${world}-overlap`, world, source: "manual-place",
+        startedAt: due.toISOString(), lockUntil: new Date(due.getTime() + 60_000).toISOString() })), false);
+      if (world === "events") {
+        await db.prepare("UPDATE supplier_catalog_entries SET supplier_id = 22 WHERE run_id = 'events-next'").run();
+      }
+    }
+    const results = await activateReadySupplierCatalogs(db, due);
+    assert.deepEqual(Object.fromEntries(results.map(row => [row.world, row.status])), { vacations: "accepted", events: "failed" });
+    assert.deepEqual((await readSupplierCatalog(db, "vacations")).entries, updated);
+    assert.deepEqual((await readSupplierCatalog(db, "events")).entries, before);
+    assert.deepEqual(await activateReadySupplierCatalogs(db, due), []);
+  } finally { db.close(); }
+});
 
 test("a 548-place scheduled generation stays within small writes and is published atomically", async () => {
   const db = await database();

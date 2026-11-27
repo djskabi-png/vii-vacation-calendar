@@ -105,8 +105,22 @@ const worker = {
       ctx.waitUntil(runOwnerStagingCatalogQaTick(database, env.UPLOADS, new Date(controller.scheduledTime)));
       return;
     }
-    const { runQualityChecks, flushQueuedQualityNotifications } = await import("../app/lib/quality-platform.ts");
     const { runSupplierCatalogScheduleTick } = await import("../app/lib/supplier-catalog-retry-runner.ts");
+    const scheduledAt = new Date(controller.scheduledTime);
+    try {
+      const { scheduled, retries, activations } = await runSupplierCatalogScheduleTick(database, {
+        now: scheduledAt, mediaArchive: { bucket: env.UPLOADS },
+      });
+      for (const result of [...retries, ...scheduled, ...activations]) {
+        if (result.status === "failed" || result.status === "rejected") {
+          console.error("VII scheduled catalog sync did not publish", result.id, result.errorCode);
+        }
+      }
+      if ([...retries, ...scheduled].some(result => result.status === "ready")) return;
+    } catch (error) {
+      console.error("VII scheduled catalog sync unavailable", error);
+    }
+    const { runQualityChecks, flushQueuedQualityNotifications } = await import("../app/lib/quality-platform.ts");
     const { cachedOnlineCapabilities } = await import("../app/lib/online-booking-capability-cache.ts");
     const { bundledMapSnapshotCandidates } = await import("../app/lib/map-snapshot-catalog.ts");
     const [{ warmVacationDiscoveryCache }, { warmEventDiscoveryCache }, { warmHolidayDiscoveryCache }, { warmSpaDiscoveryCache }, { isWeeklyMapSnapshotWindow, reconcileMapSnapshots }] = await Promise.all([
@@ -119,7 +133,6 @@ const worker = {
     ctx.waitUntil(flushQueuedQualityNotifications(database, env).catch(() => {
       console.error("VII quality notification outbox unavailable");
     }));
-    const scheduledAt = new Date(controller.scheduledTime);
     ctx.waitUntil(runQualityChecks(database, {
       origin: env.VII_QUALITY_ORIGIN || temporaryOrigin,
       trigger: "scheduled",
@@ -166,11 +179,6 @@ const worker = {
         console.error("VII weekly map snapshot reconciliation unavailable", error);
       }));
     }
-    ctx.waitUntil(runSupplierCatalogScheduleTick(database, { now: new Date(controller.scheduledTime), mediaArchive: { bucket: env.UPLOADS } }).then(({ scheduled, retries }) => {
-      for (const result of [...retries, ...scheduled]) if (result.status !== "accepted" && result.status !== "skipped") {
-        console.error("VII scheduled catalog sync did not publish", result.id, result.errorCode);
-      }
-    }));
     ctx.waitUntil((async () => {
       const [{ readSupplierCatalog }, { bundledCatalogBaseline }, { runSupplierMediaBackfill }] = await Promise.all([
         import("../app/lib/supplier-catalog-store.ts"),

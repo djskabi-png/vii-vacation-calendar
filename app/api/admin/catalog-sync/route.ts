@@ -157,7 +157,7 @@ export async function POST(request: Request) {
     const result = target === undefined
       ? await runCatalogPullWithRetryPlan(await database(), { world, source: "manual", runId, mediaArchive: archive })
       : await syncSupplierCatalogWorld(await database(),world,'manual',{runId,detailSupplierId:target as number,mediaArchive:archive});
-    return Response.json(result, { status: result.status === "accepted" ? 200 : 409, headers });
+    return Response.json(result, { status: result.status === "accepted" ? 200 : result.status === "ready" ? 202 : 409, headers });
   } catch (error) {
     console.error("VII catalog sync unavailable", world, error);
     return Response.json({ error: "catalog_sync_unavailable" }, { status: 503, headers });

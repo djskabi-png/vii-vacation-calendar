@@ -179,7 +179,7 @@ export async function beginSupplierCatalogRun(db: D1Database, input: {
   }
   if (previousLock?.lockRunId && previousLock.lockUntil && Date.parse(previousLock.lockUntil) <= Date.parse(input.startedAt)) {
     await db.prepare(`UPDATE supplier_catalog_runs SET status = 'failed', error_code = 'lease_expired', finished_at = ?
-      WHERE id = ? AND world = ? AND status = 'running'
+      WHERE id = ? AND world = ? AND status IN ('running', 'ready')
       AND EXISTS (SELECT 1 FROM supplier_catalog_state WHERE world = ? AND lock_run_id = ?)`)
       .bind(input.startedAt, previousLock.lockRunId, input.world, input.world, input.id).run();
   }
@@ -228,6 +228,13 @@ export async function stageSupplierCatalogEntries(db: D1Database, runId: string,
   if (reuse && results.some(result => result.meta.changes !== 1)) throw new Error("catalog_reused_detail_not_staged");
 }
 
+export async function recordCatalogPreparationCheckpoint(db: D1Database, id: string, world: SupplierCatalogWorld,
+  checkpoint: string, observedAt: string) {
+  await db.prepare(`UPDATE supplier_catalog_runs SET diagnostics_json = ?
+    WHERE id = ? AND world = ? AND status = 'running'`)
+    .bind(JSON.stringify({ checkpoint, observedAt }), id, world).run();
+}
+
 export async function acceptSupplierCatalogRun(db: D1Database, input: {
   id: string;
   world: SupplierCatalogWorld;
@@ -242,6 +249,7 @@ export async function acceptSupplierCatalogRun(db: D1Database, input: {
   approvedRemoval?: boolean;
   sourceInventory?: SourceInventoryProof;
   diagnostics?: CatalogSyncDiagnostics;
+  deferActivation?: boolean;
 }) {
   const state = await db.prepare(`SELECT active_run_id AS activeRunId, active_count AS activeCount,
     accepted_at AS acceptedAt FROM supplier_catalog_state WHERE world = ? AND lock_run_id = ?`)
@@ -314,6 +322,20 @@ export async function acceptSupplierCatalogRun(db: D1Database, input: {
   )) throw new Error("catalog_media_requires_review");
   const explicitInactive = explicitInactiveRemoval(previousEntries, candidateEntries, input.sourceInventory);
   const removedEntries = explicitInactive ? previousEntries.filter((entry) => !next.has(entry.supplierId)) : [];
+  if (input.deferActivation) {
+    const plan: CatalogActivationPlan = {
+      version: 1, preparedAt: input.finishedAt, baseRunId: state.activeRunId, baseAcceptedAt: state.acceptedAt,
+      ids: candidateEntries.map(entry => entry.supplierId).sort((a, b) => a - b),
+      before: previousEntries.length, added: input.added, changed: input.changed, removed,
+      archive: removedEntries.map(entry => ({
+        id: entry.supplierId, sourceUrl: supplierSourceUrl(entry),
+        ...(state.activeRunId ? {} : { summary: JSON.stringify(entry.summary),
+          detail: entry.detail === undefined ? null : JSON.stringify(entry.detail) }),
+      })),
+      diagnostics: sanitizeCatalogDiagnostics(input.diagnostics),
+    };
+    return saveCatalogActivationPlan(db, input.id, input.world, input.finishedAt, plan);
+  }
   const currentWriter = `EXISTS (SELECT 1 FROM supplier_catalog_state
     WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?)`;
   const writeFence = [input.world, input.id, state.activeRunId, input.finishedAt];
@@ -358,6 +380,123 @@ export async function acceptSupplierCatalogRun(db: D1Database, input: {
   const stateResult = results.at(-2);
   const runResult = results.at(-1);
   if (stateResult?.meta.changes !== 1 || runResult?.meta.changes !== 1) throw new Error("catalog_publish_race");
+}
+
+type CatalogActivationPlan = {
+  version: 1; preparedAt: string; baseRunId: string | null; baseAcceptedAt: string | null; ids: number[];
+  before: number; added: number; changed: number; removed: number;
+  archive: Array<{ id: number; sourceUrl: string | null; summary?: string; detail?: string | null }>;
+  diagnostics?: CatalogSyncDiagnostics;
+};
+
+async function saveCatalogActivationPlan(db: D1Database, id: string, world: SupplierCatalogWorld,
+  readyAt: string, plan: CatalogActivationPlan) {
+  const payload = JSON.stringify(plan);
+  if (new TextEncoder().encode(payload).byteLength > 1_600_000) throw new Error("catalog_activation_plan_too_large");
+  const result = await db.batch([
+    db.prepare(`UPDATE supplier_catalog_runs SET status = 'ready', candidate_count = ?, diagnostics_json = ?
+      WHERE id = ? AND world = ? AND status = 'running' AND EXISTS (SELECT 1 FROM supplier_catalog_state
+        WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?)`)
+      .bind(plan.ids.length, payload, id, world, world, id, plan.baseRunId, readyAt),
+    db.prepare(`UPDATE supplier_catalog_state SET lock_until = ? WHERE world = ? AND lock_run_id = ?
+      AND EXISTS (SELECT 1 FROM supplier_catalog_runs WHERE id = ? AND status = 'ready')`)
+      .bind(new Date(Date.parse(readyAt) + 30 * 60_000).toISOString(), world, id, id),
+  ]);
+  if (result.length !== 2 || result.some(row => row.meta.changes !== 1)) throw new Error("catalog_publish_race");
+}
+
+/** The second invocation needs only IDs and row metadata. D1 copies archived
+ * detail bytes and atomically swaps the pointer without hydrating the catalog. */
+async function activateCatalogPlan(db: D1Database, id: string, world: SupplierCatalogWorld,
+  now: string, plan: CatalogActivationPlan) {
+  const owns = `EXISTS (SELECT 1 FROM supplier_catalog_state
+    WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?)`;
+  const activating = `EXISTS (SELECT 1 FROM supplier_catalog_runs WHERE id = ? AND status = 'activating')`;
+  const guard = [world, id, plan.baseRunId, now];
+  const archiveWrites = plan.archive.map((entry) => {
+    const from = plan.baseRunId ? "FROM supplier_catalog_entries" : "";
+    const projection = plan.baseRunId ? "summary_json, detail_json" : "?, ?";
+    const filter = plan.baseRunId ? "AND run_id = ? AND world = ? AND supplier_id = ?" : "";
+    return db.prepare(`INSERT INTO supplier_catalog_archive
+      (id, world, supplier_id, status, summary_json, detail_json, legacy_path, canonical_path, source_url,
+       status_source, first_seen_at, last_active_at, deactivated_at, reactivated_at, updated_at)
+      SELECT ?, ?, ?, 'inactive', ${projection}, ?, ?, ?, 'supplier_explicit_inactive', ?, ?, ?, NULL, ?
+      ${from} WHERE ${activating} ${filter}
+      ON CONFLICT(world, supplier_id) DO UPDATE SET status = 'inactive', summary_json = excluded.summary_json,
+       detail_json = excluded.detail_json, legacy_path = COALESCE(excluded.legacy_path, supplier_catalog_archive.legacy_path),
+       canonical_path = excluded.canonical_path, source_url = COALESCE(excluded.source_url, supplier_catalog_archive.source_url),
+       status_source = excluded.status_source, last_active_at = excluded.last_active_at,
+       deactivated_at = excluded.deactivated_at, reactivated_at = NULL, updated_at = excluded.updated_at`)
+      .bind(`${world}:${entry.id}`, world, entry.id,
+        ...(plan.baseRunId ? [] : [entry.summary, entry.detail ?? null]),
+        sourcePath(entry.sourceUrl), supplierCanonicalPath(world, entry.id), entry.sourceUrl,
+        now, plan.baseAcceptedAt || now, now, now, id, ...(plan.baseRunId ? [plan.baseRunId, world, entry.id] : []));
+  });
+  const results = await db.batch([
+    db.prepare(`UPDATE supplier_catalog_runs SET status = 'activating'
+      WHERE id = ? AND world = ? AND status = 'ready' AND ${owns}
+      AND (SELECT COUNT(*) FROM supplier_catalog_entries WHERE run_id = ? AND world = ?) = ?
+      AND NOT EXISTS (SELECT 1 FROM json_each(?) expected WHERE NOT EXISTS
+        (SELECT 1 FROM supplier_catalog_entries WHERE run_id = ? AND world = ? AND supplier_id = expected.value))
+      AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(?) archived WHERE NOT EXISTS
+        (SELECT 1 FROM supplier_catalog_entries WHERE run_id = ? AND world = ? AND supplier_id = archived.value)))`)
+      .bind(id, world, ...guard, id, world, plan.ids.length, JSON.stringify(plan.ids), id, world,
+        plan.baseRunId, JSON.stringify(plan.archive.map(row => row.id)), plan.baseRunId, world),
+    ...archiveWrites,
+    db.prepare(`UPDATE supplier_catalog_archive SET status = 'active',
+      status_source = 'supplier_explicit_active', reactivated_at = ?, updated_at = ?
+      WHERE world = ? AND status = 'inactive' AND ${activating}
+      AND supplier_id IN (SELECT supplier_id FROM supplier_catalog_entries WHERE run_id = ? AND world = ?)`)
+      .bind(now, now, world, id, id, world),
+    db.prepare(`UPDATE supplier_catalog_state SET active_run_id = ?, accepted_at = ?, active_count = ?,
+      lock_run_id = NULL, lock_until = NULL WHERE world = ? AND ${activating}`)
+      .bind(id, now, plan.ids.length, world, id),
+    db.prepare(`UPDATE supplier_catalog_runs SET status = 'accepted', finished_at = ?,
+      before_count = ?, candidate_count = ?, added_count = ?, changed_count = ?, removed_count = ?, diagnostics_json = ?
+      WHERE id = ? AND world = ? AND status = 'activating'
+      AND EXISTS (SELECT 1 FROM supplier_catalog_state WHERE world = ? AND active_run_id = ?)`)
+      .bind(now, plan.before, plan.ids.length, plan.added, plan.changed, plan.removed,
+        plan.diagnostics ? JSON.stringify(plan.diagnostics) : null, id, world, world, id),
+  ]);
+  if (results[0]?.meta.changes !== 1 || results.at(-2)?.meta.changes !== 1 || results.at(-1)?.meta.changes !== 1) {
+    throw new Error("catalog_publish_race");
+  }
+}
+
+export async function activateReadySupplierCatalogs(db: D1Database, at: Date, world?: SupplierCatalogWorld) {
+  const now = at.toISOString();
+  const rows = await db.prepare(`SELECT s.lock_run_id AS id, s.world
+    FROM supplier_catalog_state s JOIN supplier_catalog_runs r ON r.id = s.lock_run_id
+    WHERE r.status = 'ready' AND (? IS NULL OR s.world = ?) ORDER BY r.started_at`)
+    .bind(world ?? null, world ?? null).all<{ id: string; world: SupplierCatalogWorld }>();
+  const results: Array<{ id: string; world: SupplierCatalogWorld; status: "accepted" | "failed" | "skipped"; errorCode?: string }> = [];
+  for (const item of rows.results) {
+    const row = await db.prepare("SELECT diagnostics_json AS planJson FROM supplier_catalog_runs WHERE id = ? AND status = 'ready'")
+      .bind(item.id).first<{ planJson: string }>();
+    if (!row) continue;
+    try {
+      const plan: CatalogActivationPlan = JSON.parse(row.planJson);
+      if (plan?.version !== 1 || !Number.isFinite(Date.parse(plan.preparedAt)) || !Array.isArray(plan.ids)
+        || !plan.ids.length || plan.ids.length > 10_000
+        || plan.ids.some((id, index) => !Number.isSafeInteger(id) || id <= 0 || (index > 0 && id <= plan.ids[index - 1]))
+        || !Array.isArray(plan.archive)) throw new Error("catalog_activation_plan_invalid");
+      await activateCatalogPlan(db, item.id, item.world, now < plan.preparedAt ? plan.preparedAt : now, plan);
+      results.push({ ...item, status: "accepted" });
+    } catch (error) {
+      const current = await db.prepare("SELECT status FROM supplier_catalog_runs WHERE id = ?").bind(item.id).first<RunRow>();
+      if (current?.status !== "ready") {
+        results.push({ ...item, status: "skipped" });
+        continue;
+      }
+      const code = error instanceof Error ? error.message : "";
+      if (code !== "catalog_publish_race" && code !== "catalog_activation_plan_invalid" && !(error instanceof SyntaxError)) throw error;
+      const errorCode = code === "catalog_publish_race" ? "catalog_activation_fenced" : "catalog_activation_plan_invalid";
+      await finishSupplierCatalogRun(db, { ...item, status: "failed", errorCode, finishedAt: now,
+        diagnostics: { failure: { stage: "publish", category: "database", elapsedMs: 0, retryable: false } } });
+      results.push({ ...item, status: "failed", errorCode });
+    }
+  }
+  return results;
 }
 
 export async function readSupplierCatalogArchiveEntry(db: D1Database, world: SupplierCatalogWorld, supplierId: number) {
@@ -405,7 +544,7 @@ export async function finishSupplierCatalogRun(db: D1Database, input: {
   await db.batch([
     db.prepare(`UPDATE supplier_catalog_runs SET status = ?, error_code = ?, finished_at = ?,
       before_count = ?, candidate_count = ?, added_count = ?, changed_count = ?, removed_count = ?, diagnostics_json = ?
-      WHERE id = ? AND world = ? AND status IN ('requested', 'running')`)
+      WHERE id = ? AND world = ? AND status IN ('requested', 'running', 'ready')`)
       .bind(input.status, input.errorCode.slice(0, 100), input.finishedAt,
         diagnostics?.before ?? null, diagnostics?.candidate ?? null, diagnostics?.addedCount ?? null,
         diagnostics?.changedCount ?? null, diagnostics?.removedCount ?? null,
@@ -582,15 +721,16 @@ export async function readSupplierCatalogDashboard(db: D1Database) {
 /** Read one historical diagnostic only after an authenticated operator asks for it. */
 export async function readSupplierCatalogRunDiagnostics(db: D1Database, world: SupplierCatalogWorld, runId: string) {
   if (!validWorld(world) || !/^[A-Za-z0-9_-]{1,180}$/.test(runId)) return null;
-  const row = await db.prepare(`SELECT id, world, status, diagnostics_json AS diagnosticsJson
+  const row = await db.prepare(`SELECT id, world, status, error_code AS errorCode,
+    CASE WHEN status <> 'ready' THEN diagnostics_json END AS diagnosticsJson
     FROM supplier_catalog_runs WHERE id = ? AND world = ? LIMIT 1`)
-    .bind(runId, world).first<{ id: string; world: SupplierCatalogWorld; status: string; diagnosticsJson: string | null }>();
+    .bind(runId, world).first<{ id: string; world: SupplierCatalogWorld; status: string; errorCode: string | null; diagnosticsJson: string | null }>();
   if (!row) return null;
   let diagnostics: CatalogSyncDiagnostics | undefined;
   if (typeof row.diagnosticsJson === "string" && row.diagnosticsJson.length <= 1_000_000) {
     try { diagnostics = sanitizeCatalogDiagnostics(JSON.parse(row.diagnosticsJson)); } catch { diagnostics = undefined; }
   }
-  return { runId: row.id, world: row.world, status: row.status, diagnostics,
+  return { runId: row.id, world: row.world, status: row.status, ...(row.errorCode ? { errorCode: row.errorCode } : {}), diagnostics,
     diagnosticsAvailable: diagnostics !== undefined };
 }
 

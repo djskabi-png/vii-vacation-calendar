@@ -224,6 +224,6 @@ test("authenticated pull drains due retry jobs even when the requested world has
 
 test("the authenticated MCP route forwards the runner source instead of hardcoding scheduled", async () => {
   const route = await readFile(new URL("../app/mcp/route.ts", import.meta.url), "utf8");
-  assert.match(route, /syncSupplierCatalogWorld\(db, selectedWorld, source, \{ runId \}\)/);
-  assert.doesNotMatch(route, /syncSupplierCatalogWorld\(db, selectedWorld, "scheduled", \{ runId \}\)/);
+  assert.match(route, /syncSupplierCatalogWorld\(db, selectedWorld, source, \{\s*runId, mediaArchive:/);
+  assert.doesNotMatch(route, /syncSupplierCatalogWorld\(db, selectedWorld, "scheduled",/);
 });

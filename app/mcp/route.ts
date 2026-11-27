@@ -21,10 +21,14 @@ export async function POST(request: Request) {
       const db = await requiredRuntimeDatabase("catalog_database_unavailable");
       const { pullCatalogSlot } = await import("../lib/catalog-pull-mcp.ts");
       const { syncSupplierCatalogWorld } = await import("../lib/supplier-catalog-runtime.ts");
+      const { env } = await import("cloudflare:workers");
+      const bucket = (env as unknown as { UPLOADS?: import("../../types/cloudflare-runtime").R2Bucket }).UPLOADS;
       const value = await pullCatalogSlot(db, world, {
-        sync: (runId, selectedWorld, source) => syncSupplierCatalogWorld(db, selectedWorld, source, { runId }),
+        sync: (runId, selectedWorld, source) => syncSupplierCatalogWorld(db, selectedWorld, source, {
+          runId, mediaArchive: bucket ? { bucket } : undefined,
+        }),
       });
-      if (world === "vacations") {
+      if (world === "vacations" && value.status === "accepted") {
         const { cachedOnlineCapabilities } = await import("../lib/online-booking-capability-cache.ts");
         const { warmVacationDiscoveryCache } = await import("../lib/warm-vacation-discovery-cache.ts");
         const { warmHolidayDiscoveryCache } = await import("../lib/warm-holiday-discovery-cache.ts");
@@ -34,11 +38,11 @@ export async function POST(request: Request) {
           warmHolidayDiscoveryCache(db),
         ]).catch(() => console.error("VII scheduled discovery refresh unavailable"));
       }
-      if (world === "events") {
+      if (world === "events" && value.status === "accepted") {
         const { warmEventDiscoveryCache } = await import("../lib/warm-event-discovery-cache.ts");
         await warmEventDiscoveryCache(db).catch(() => console.error("VII scheduled event discovery refresh unavailable"));
       }
-      if (world === "spa") {
+      if (world === "spa" && value.status === "accepted") {
         const { warmSpaDiscoveryCache } = await import("../lib/warm-spa-discovery-cache.ts");
         await warmSpaDiscoveryCache(db).catch(() => console.error("VII scheduled spa discovery refresh unavailable"));
       }

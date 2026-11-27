@@ -1,7 +1,7 @@
 import type { D1Database } from "../../types/cloudflare-runtime";
 import { catalogInventoryDiagnostics, SupplierCatalogRedirectError, SpaCatalogJsonError, SpaEditorialReviewError, type CatalogSyncDiagnostics } from "./supplier-catalog-diagnostics.ts";
 import {
-  acceptSupplierCatalogRun, beginSupplierCatalogRun, finishSupplierCatalogRun,
+  acceptSupplierCatalogRun, beginSupplierCatalogRun, finishSupplierCatalogRun, recordCatalogPreparationCheckpoint,
   readSupplierCatalog, stageSupplierCatalogEntries,
   spaMediaWithinGuard,
   type SupplierCatalogEntry, type SupplierCatalogWorld,
@@ -210,6 +210,7 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
   fetchCandidate: (previous: SupplierCatalogEntry[]) => Promise<CatalogCandidate>;
   validateCandidate?: (entries: SupplierCatalogEntry[]) => Promise<void>;
   reuseUnchangedDetails?: boolean;
+  deferActivation?: boolean;
   now?: () => Date;
 }) {
   const now = input.now || (() => new Date());
@@ -223,12 +224,16 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
   let stage: NonNullable<CatalogSyncDiagnostics["failure"]>["stage"] = "source_fetch";
   let completed = 0;
   let total: number | undefined;
+  const checkpoint = () => input.deferActivation
+    ? recordCatalogPreparationCheckpoint(db, input.id, input.world, stage, now().toISOString())
+    : undefined;
   try {
     stage = "catalog_read";
     const active = await readSupplierCatalog(db, input.world);
     const previous = active?.entries || (input.loadBaseline ? await input.loadBaseline() : input.baseline);
     if (!previous.length) throw new Error("missing_catalog_baseline");
     stage = "source_fetch";
+    await checkpoint();
     const candidate = await input.fetchCandidate(previous);
     stage = "candidate_validation";
     total = candidate.entries.length;
@@ -236,6 +241,7 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
       throw new Error("invalid_catalog_timestamp");
     }
     stage = "candidate_compare";
+    await checkpoint();
     const diff = compareSupplierCatalogEntries(input.world, previous, candidate.entries);
     diagnostics = catalogInventoryDiagnostics(input.world, previous, candidate.entries, diff.changed);
     if(candidate.deferredDetailIds?.length)diagnostics={...diagnostics,deferredDetails:{supplierIds:candidate.deferredDetailIds,truncated:candidate.deferredDetailIdsTruncated===true}};
@@ -262,8 +268,10 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
       throw new Error("catalog_media_requires_review");
     }
     stage = "media_archive";
+    await checkpoint();
     await input.validateCandidate?.(candidate.entries);
     stage = "candidate_stage";
+    await checkpoint();
     const reuse = active && input.reuseUnchangedDetails ? {
       runId: active.activeRunId,
       detailIds: new Set(candidate.entries.filter(entry => entry.detail != null
@@ -277,14 +285,17 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
       completed = Math.min(candidate.entries.length, index + batchSize);
     }
     stage = "publish";
+    await checkpoint();
     await acceptSupplierCatalogRun(db, { id: input.id, world: input.world,
       expectedCount: candidate.entries.length, added: diff.added, changed: diff.changed,
       removed: diff.removed.length, finishedAt: now().toISOString(), baseline: input.baseline,
       previous, candidate: candidate.entries,
       sourceInventory: candidate.sourceInventory,
       diagnostics,
+      deferActivation: input.deferActivation,
       approvedRemoval: input.world === "spa" && approvedSpaCatalogTransition(previous, candidate.entries) });
-    return { status: "accepted" as const, world: input.world, id: input.id, diff, fetchedAt: candidate.fetchedAt };
+    return { status: input.deferActivation ? "ready" as const : "accepted" as const,
+      world: input.world, id: input.id, diff, fetchedAt: candidate.fetchedAt };
   } catch (error) {
     if (error instanceof SpaEditorialReviewError) diagnostics = { ...diagnostics, ...error.diagnostics };
     if (error instanceof SupplierCatalogRedirectError || error instanceof SpaCatalogJsonError) diagnostics = error.diagnostics;

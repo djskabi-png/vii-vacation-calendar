@@ -122,6 +122,7 @@ export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCa
   return runSupplierCatalogSync(db, {
     id: options?.runId || crypto.randomUUID(), world, source,
     baseline: [], loadBaseline: () => bundledCatalogBaseline(world),
+    deferActivation: world === "vacations" || world === "events",
     // The vacation reader shares unchanged detail objects with the pinned
     // active generation and the media validators only inspect those objects.
     reuseUnchangedDetails: world === "vacations",

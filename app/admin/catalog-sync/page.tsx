@@ -144,6 +144,7 @@ export default function CatalogSyncPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [awaitingActivation, setAwaitingActivation] = useState<{ world: World; id: string } | null>(null);
   const [updatedPlacePath, setUpdatedPlacePath] = useState("");
   const [forbidden, setForbidden] = useState(false);
   const [observedAt, setObservedAt] = useState(0);
@@ -165,9 +166,44 @@ export default function CatalogSyncPage() {
 
   useEffect(() => { const timer = window.setTimeout(() => void refresh(), 0); return () => window.clearTimeout(timer); }, [refresh]);
 
+  useEffect(() => {
+    if (!awaitingActivation) return;
+    const controller = new AbortController();
+    const { world, id } = awaitingActivation;
+    const deadline = Date.now() + 30 * 60_000;
+    let timer: number;
+    async function checkActivation() {
+      if (Date.now() >= deadline) {
+        setNotice("חלף זמן ההמתנה. בדקו את מצב ההרצה ביומן המשיכות.");
+        setAwaitingActivation(null);
+        void refresh();
+        return;
+      }
+      try {
+        const response = await fetch(`/api/admin/catalog-sync?world=${world}&runId=${encodeURIComponent(id)}`, {
+          cache: "no-store", signal: controller.signal,
+        });
+        const result = response.ok ? await response.json() as { status: string; errorCode?: string; diagnostics?: CatalogSyncDiagnostics } : null;
+        if (controller.signal.aborted) return;
+        if (result && ["accepted", "failed", "rejected", "skipped"].includes(result.status)) {
+          setNotice(result.status === "accepted" ? "הנתונים נבדקו ופורסמו"
+            : catalogRunExplanation(world, result.errorCode, result.diagnostics));
+          setAwaitingActivation(null);
+          void refresh();
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      timer = window.setTimeout(() => void checkActivation(), 10_000);
+    }
+    timer = window.setTimeout(() => void checkActivation(), 5_000);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [awaitingActivation, refresh]);
+
   async function pull(world: World,supplierId?:number) {
     if (!canEdit) return;
-    if (busy) return;
+    if (busy || awaitingActivation) return;
     setBusy(world);
     setNotice("");
     setUpdatedPlacePath("");
@@ -176,14 +212,16 @@ export default function CatalogSyncPage() {
       const response = await fetch("/api/admin/catalog-sync", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ world,...(supplierId===undefined?{}:{supplierId}) }),
       });
-      const result = await response.json() as { world?: World; status?: string; placePath?: string; errorCode?: string; error?: string; diagnostics?: CatalogSyncDiagnostics };
+      const result = await response.json() as { id?: string; world?: World; status?: string; placePath?: string; errorCode?: string; error?: string; diagnostics?: CatalogSyncDiagnostics };
       const onePlace = supplierId !== undefined;
       setNotice(result.status === "accepted" ? (onePlace ? "פרטי המקום עודכנו באתר" : "הנתונים נבדקו ופורסמו") :
+        result.status === "ready" ? "הקטלוג נבדק וממתין לפרסום" :
         result.status === "rejected" || result.status === "failed"
           ? catalogRunExplanation(result.world || world, result.errorCode, result.diagnostics) :
           result.status === "skipped" ? "עדכון אחר כבר פועל בתחום הזה. אפשר לנסות שוב כשהוא יסתיים." :
             "המשיכה נכשלה. הנתונים הקודמים נשמרו.");
       if (onePlace && result.status === "accepted" && result.placePath) setUpdatedPlacePath(result.placePath);
+      if (result.status === "ready" && result.id) setAwaitingActivation({ world, id: result.id });
       if (!result.status) setError(result.error || "המשיכה לא בוצעה");
       await refresh();
     } catch { setError("הקשר נותק. בדקו את יומן המשיכות לפני ניסיון נוסף."); }
@@ -241,7 +279,7 @@ export default function CatalogSyncPage() {
             <td dir="ltr" style={{ padding: 10, borderBottom: "1px solid #edf0ef" }}>{item.supplierId}</td>
             <td style={{ padding: 10, borderBottom: "1px solid #edf0ef" }}><a href={item.canonicalPath} target="_blank" rel="noopener noreferrer">פתיחת העמוד</a></td>
             <td style={{ padding: 10, borderBottom: "1px solid #edf0ef" }}>לא פעיל</td>
-            <td style={{ padding: 10, borderBottom: "1px solid #edf0ef" }}><button type="button" disabled={!canEdit || !!busy} onClick={() => void pull(item.world)}>{busy === item.world ? "בודקים מול הספק..." : "בדיקה והחזרה אם פעיל"}</button></td>
+            <td style={{ padding: 10, borderBottom: "1px solid #edf0ef" }}><button type="button" disabled={!canEdit || !!busy || !!awaitingActivation} onClick={() => void pull(item.world)}>{busy === item.world ? "בודקים מול הספק..." : "בדיקה והחזרה אם פעיל"}</button></td>
           </tr>)}</tbody>
         </table></div>
       </section>
@@ -262,8 +300,8 @@ export default function CatalogSyncPage() {
             {run?.status === "rejected" ? <p>לא יתבצע ניסיון אוטומטי נוסף, משום שהנתונים נעצרו לבדיקת בטיחות ולא בגלל תקלה זמנית.</p> : null}
             {run?.errorCode ? <><p><strong>למה העדכון נעצר:</strong> {catalogRunExplanation(id, run.errorCode, run.diagnostics)}</p><small>קוד טכני: <code dir="ltr">{run.errorCode}</code></small></> : null}
             {run?.status === "failed" || run?.status === "rejected" ? <RunDiagnostics world={id} runId={run.id} /> : null}
-            {id === "vacations" || id === "events" ? <CandidateComparison world={id} onRefresh={supplierId=>void pull(id,supplierId)} disabled={!canEdit||!!busy||running} /> : null}
-            <button type="button" disabled={!canEdit || (!!busy || running)} onClick={() => void pull(id)}>
+            {id === "vacations" || id === "events" ? <CandidateComparison world={id} onRefresh={supplierId=>void pull(id,supplierId)} disabled={!canEdit || !!busy || !!awaitingActivation || running} /> : null}
+            <button type="button" disabled={!canEdit || !!busy || !!awaitingActivation || running} onClick={() => void pull(id)}>
               <RefreshCw size={17} aria-hidden="true" /> {running ? "מושכים נתונים..." : "משוך עכשיו"}
             </button>
           </article>;

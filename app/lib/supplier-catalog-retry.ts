@@ -42,15 +42,25 @@ export async function scheduleCatalogRetry(db: D1Database, input: {
 export async function claimDueCatalogRetries(db: D1Database, now: string, limit = 4) {
   if (!Number.isFinite(Date.parse(now))) throw new Error("invalid_catalog_retry_time");
   await reconcileStaleCatalogRetries(db, now);
+  await db.prepare(`UPDATE supplier_catalog_retry_jobs AS j SET status = 'cancelled', finished_at = ?,
+    result_status = 'superseded' WHERE j.status = 'pending' AND (
+    EXISTS (SELECT 1 FROM supplier_catalog_runs r WHERE r.id = j.root_run_id AND r.world = j.world
+      AND r.status IN ('ready', 'accepted', 'rejected', 'skipped'))
+    OR EXISTS (SELECT 1 FROM supplier_catalog_state s WHERE s.world = j.world AND s.accepted_at > j.created_at))`)
+    .bind(now).run();
   const rows = await db.prepare(`SELECT id, root_run_id AS rootRunId, world, attempt, due_at AS dueAt,
     status, created_at AS createdAt, started_at AS startedAt, finished_at AS finishedAt,
     result_status AS resultStatus, result_run_id AS resultRunId, error_code AS errorCode
-    FROM supplier_catalog_retry_jobs WHERE status = 'pending' AND due_at <= ? ORDER BY due_at, id LIMIT ?`)
-    .bind(now, Math.max(1, Math.min(8, limit))).all<CatalogRetryJob>();
+    FROM supplier_catalog_retry_jobs j WHERE status = 'pending' AND due_at <= ?
+    AND NOT EXISTS (SELECT 1 FROM supplier_catalog_state s WHERE s.world = j.world AND s.lock_until > ?)
+    ORDER BY due_at, id LIMIT ?`)
+    .bind(now, now, Math.max(1, Math.min(8, limit))).all<CatalogRetryJob>();
   const claimed: CatalogRetryJob[] = [];
   for (const row of rows.results) {
-    const result = await db.prepare(`UPDATE supplier_catalog_retry_jobs SET status = 'running', started_at = ?
-      WHERE id = ? AND status = 'pending'`).bind(now, row.id).run();
+    const result = await db.prepare(`UPDATE supplier_catalog_retry_jobs AS j SET status = 'running', started_at = ?
+      WHERE id = ? AND status = 'pending'
+      AND NOT EXISTS (SELECT 1 FROM supplier_catalog_state s WHERE s.world = j.world
+        AND (s.lock_until > ? OR s.accepted_at > j.created_at))`).bind(now, row.id, now).run();
     if (result.meta.changes === 1) claimed.push({ ...row, status: "running", startedAt: now });
   }
   return claimed;

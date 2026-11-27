@@ -3,10 +3,10 @@ import { catalogPullSlot, scheduledCatalogRunId, scheduledCatalogWorld } from ".
 import { catalogWorlds, syncSupplierCatalogWorld } from "./supplier-catalog-runtime.ts";
 import { CATALOG_MAX_RETRIES, CATALOG_RETRY_DELAY_MS, cancelPendingCatalogRetries,
   claimDueCatalogRetries, finishCatalogRetry, scheduleCatalogRetry } from "./supplier-catalog-retry.ts";
-import type { SupplierCatalogWorld } from "./supplier-catalog-store.ts";
+import { activateReadySupplierCatalogs, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
 import { recordCatalogAlert, resolveCatalogAlerts } from "./supplier-catalog-alerts.ts";
 
-type SyncResult = { status: "accepted" | "rejected" | "failed" | "skipped"; id: string; errorCode?: string; retryable?: boolean };
+type SyncResult = { status: "accepted" | "ready" | "rejected" | "failed" | "skipped"; id: string; errorCode?: string; retryable?: boolean };
 type Sync = (world: SupplierCatalogWorld, source: "manual" | "scheduled" | "retry", runId: string) => Promise<SyncResult>;
 
 function runtimeSync(db: D1Database, mediaArchive?: { bucket: R2Bucket; fetchImpl?: typeof fetch }): Sync {
@@ -23,9 +23,20 @@ function after(date: Date, milliseconds: number) {
 }
 
 async function settleInitial(db: D1Database, rootRunId: string, result: SyncResult, now: string) {
-  if (result.status === "accepted" || result.status === "rejected" || result.status === "skipped" || result.retryable === false) {
+  if (result.status === "accepted" || result.status === "ready" || result.status === "rejected" || result.status === "skipped" || result.retryable === false) {
     await cancelPendingCatalogRetries(db, rootRunId, now, result.status, result.id, result.errorCode);
   }
+}
+
+export async function runCatalogReadyActivations(db: D1Database, now: Date, world?: SupplierCatalogWorld) {
+  const results = await activateReadySupplierCatalogs(db, now, world);
+  for (const result of results) {
+    if (result.status === "skipped") continue;
+    const rootRunId = result.id.replace(/_retry_[12]$/, "");
+    await cancelPendingCatalogRetries(db, rootRunId, now.toISOString(), result.status, result.id, result.errorCode);
+    await settleAlerts(db, { rootRunId, world: result.world, result, now: now.toISOString(), exhausted: true });
+  }
+  return results;
 }
 
 async function settleAlerts(db: D1Database, input: { rootRunId: string; world: SupplierCatalogWorld; result: SyncResult; now: string; exhausted?: boolean }) {
@@ -73,7 +84,7 @@ export async function runDueCatalogRetries(db: D1Database, input: { now?: Date; 
       result.status === "rejected" ? "cancelled" : "completed";
     await finishCatalogRetry(db, { id: job.id, status: terminalStatus, finishedAt: now.toISOString(),
       resultStatus: result.status, resultRunId: result.id, errorCode: result.errorCode });
-    if (result.status === "accepted" || result.status === "rejected" || result.retryable === false) {
+    if (result.status === "accepted" || result.status === "ready" || result.status === "rejected" || result.retryable === false) {
       await cancelPendingCatalogRetries(db, job.rootRunId, now.toISOString(), result.status, result.id, result.errorCode);
     }
     await settleAlerts(db, { rootRunId: job.rootRunId, world: job.world, result, now: now.toISOString(), exhausted: terminalStatus === "exhausted" });
@@ -89,6 +100,8 @@ export async function runSupplierCatalogScheduleTick(db: D1Database, input: {
   mediaArchive?: { bucket: R2Bucket; fetchImpl?: typeof fetch };
 } = {}) {
   const now = input.now || new Date();
+  const activations = await runCatalogReadyActivations(db, now);
+  if (activations.length) return { primary: activations[0], scheduled: [], retries: [], activations };
   const retries = await runDueCatalogRetries(db, { now, sync: input.sync, mediaArchive: input.mediaArchive });
   const exactWorld = scheduledCatalogWorld(now);
   const recoveryWorld = !exactWorld && (input.preferredWorld || !retries.length)
@@ -103,5 +116,5 @@ export async function runSupplierCatalogScheduleTick(db: D1Database, input: {
   for (const item of due) scheduled.push(await runCatalogPullWithRetryPlan(db, {
     world: item.world, source: "scheduled", runId: item.runId, now, sync: input.sync, mediaArchive: input.mediaArchive,
   }));
-  return { primary: scheduled.find((result) => result.status !== "skipped") || scheduled[0] || null, scheduled, retries };
+  return { primary: scheduled.find((result) => result.status !== "skipped") || scheduled[0] || null, scheduled, retries, activations };
 }

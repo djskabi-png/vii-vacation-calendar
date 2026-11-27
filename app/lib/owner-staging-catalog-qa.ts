@@ -1,6 +1,6 @@
 import type { D1Database, R2Bucket } from "../../types/cloudflare-runtime";
 import { scheduledCatalogWorld } from "./supplier-catalog-schedule.ts";
-import { runCatalogPullWithRetryPlan, runDueCatalogRetries, runSupplierCatalogScheduleTick } from "./supplier-catalog-retry-runner.ts";
+import { runCatalogPullWithRetryPlan, runCatalogReadyActivations, runDueCatalogRetries, runSupplierCatalogScheduleTick } from "./supplier-catalog-retry-runner.ts";
 
 const qaCommandSchema = `CREATE TABLE IF NOT EXISTS vii_staging_catalog_commands (
   id TEXT PRIMARY KEY CHECK (id GLOB 'qa_*'),
@@ -24,6 +24,8 @@ export async function runOwnerStagingCatalogQaTick(db: D1Database, bucket: R2Buc
   if (scheduled === "vacations" || scheduled === "events") {
     return runSupplierCatalogScheduleTick(db, { now, mediaArchive });
   }
+  const activations = await runCatalogReadyActivations(db, now);
+  if (activations.length) return { activations };
 
   await runDueCatalogRetries(db, { now, mediaArchive, limit: 2 });
   await db.prepare(qaCommandSchema).run();

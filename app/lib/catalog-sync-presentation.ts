@@ -20,7 +20,7 @@ export function catalogDiagnosticLabels(world: SupplierCatalogWorld) {
 }
 
 export function catalogRunStatusLabel(status: string | null | undefined) {
-  return ({ requested: "ממתין", running: "מתבצע עכשיו", accepted: "פורסם", rejected: "נעצר לבדיקה",
+  return ({ requested: "ממתין", running: "מתבצע עכשיו", ready: "ממתין לפרסום", accepted: "פורסם", rejected: "נעצר לבדיקה",
     failed: "נכשל", skipped: "דולג" } as Record<string, string>)[status || ""] || status || "אין עדיין";
 }
 
