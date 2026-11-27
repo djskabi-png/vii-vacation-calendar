@@ -118,7 +118,6 @@ export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCa
       ? createSergeyRoomsCatalogClient({ apiKey, fetchImpl: options?.fetchImpl })
       : createSergeyPublicCatalogClient({ apiKey, fetchImpl: options?.fetchImpl,
         detailRefreshLimit: supplierDetailRefreshLimit(world, source),forceDetailRefresh:source==='manual', now:options?.now });
-  let archivePrevious: SupplierCatalogEntry[] = [];
   return runSupplierCatalogSync(db, {
     id: options?.runId || crypto.randomUUID(), world, source,
     baseline: [], loadBaseline: () => bundledCatalogBaseline(world),
@@ -126,12 +125,11 @@ export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCa
     // The vacation reader shares unchanged detail objects with the pinned
     // active generation and the media validators only inspect those objects.
     reuseUnchangedDetails: world === "vacations",
-    validateCandidate: async entries => {
+    validateCandidate: async (entries, previous) => {
       if (world === "spa") await validateSpaEditorialCandidate(entries);
-      await validateCatalogMedia(world, archivePrevious, entries, options, true);
+      await validateCatalogMedia(world, previous, entries, options, true);
     },
     fetchCandidate: async (previous) => {
-      archivePrevious = previous;
       if(world!=="vacations"&&world!=="events")return (client as ReturnType<typeof createSpaPlusCatalogClient> | ReturnType<typeof createSergeyRoomsCatalogClient>).fetchCandidate();
       const candidate=await (client as ReturnType<typeof createSergeyPublicCatalogClient>).fetchCandidate(world,previous);
       return candidate;

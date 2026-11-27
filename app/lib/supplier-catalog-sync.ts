@@ -2,6 +2,7 @@ import type { D1Database } from "../../types/cloudflare-runtime";
 import { catalogInventoryDiagnostics, SupplierCatalogRedirectError, SpaCatalogJsonError, SpaEditorialReviewError, type CatalogSyncDiagnostics } from "./supplier-catalog-diagnostics.ts";
 import {
   acceptSupplierCatalogRun, beginSupplierCatalogRun, finishSupplierCatalogRun, recordCatalogPreparationCheckpoint,
+  planSupplierCatalogActivation, saveCatalogActivationPlan,
   readSupplierCatalog, stageSupplierCatalogEntries,
   spaMediaWithinGuard,
   type SupplierCatalogEntry, type SupplierCatalogWorld,
@@ -208,7 +209,7 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
   baseline: SupplierCatalogEntry[];
   loadBaseline?:()=>Promise<SupplierCatalogEntry[]>;
   fetchCandidate: (previous: SupplierCatalogEntry[]) => Promise<CatalogCandidate>;
-  validateCandidate?: (entries: SupplierCatalogEntry[]) => Promise<void>;
+  validateCandidate?: (entries: SupplierCatalogEntry[], previous: SupplierCatalogEntry[]) => Promise<void>;
   reuseUnchangedDetails?: boolean;
   deferActivation?: boolean;
   now?: () => Date;
@@ -227,7 +228,7 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
   const checkpoint = () => input.deferActivation
     ? recordCatalogPreparationCheckpoint(db, input.id, input.world, stage, now().toISOString())
     : undefined;
-  try {
+  async function prepareCandidate() {
     stage = "catalog_read";
     const active = await readSupplierCatalog(db, input.world);
     const previous = active?.entries || (input.loadBaseline ? await input.loadBaseline() : input.baseline);
@@ -269,33 +270,49 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
     }
     stage = "media_archive";
     await checkpoint();
-    await input.validateCandidate?.(candidate.entries);
-    stage = "candidate_stage";
-    await checkpoint();
+    await input.validateCandidate?.(candidate.entries, previous);
     const reuse = active && input.reuseUnchangedDetails ? {
       runId: active.activeRunId,
       detailIds: new Set(candidate.entries.filter(entry => entry.detail != null
         && entry.detail === previousById.get(entry.supplierId)?.detail).map(entry => entry.supplierId)),
     } : undefined;
-    // Vacation detail rows include full galleries, rooms and reviews. A
-    // smaller batch bounds the JSON and D1 bind copies alive during staging.
-    const batchSize = input.world === "vacations" ? 8 : 40;
-    for (let index = 0; index < candidate.entries.length; index += batchSize) {
-      await stageSupplierCatalogEntries(db, input.id, input.world, candidate.entries.slice(index, index + batchSize), reuse);
-      completed = Math.min(candidate.entries.length, index + batchSize);
+    if (!input.deferActivation) return { mode: "immediate" as const, active, previous, candidate, diff, reuse };
+    const plan = planSupplierCatalogActivation({
+      world: input.world, baseRunId: active?.activeRunId ?? null, baseAcceptedAt: active?.acceptedAt ?? null,
+      previous, candidate: candidate.entries, added: diff.added, changed: diff.changed, removed: diff.removed.length,
+      sourceInventory: candidate.sourceInventory, diagnostics,
+    });
+    // The staging loop only needs summaries plus changed detail bytes. Drop
+    // the parsed previous generation before sending D1 write batches.
+    const entries = candidate.entries.map(({ supplierId, summary, detail }) => ({
+      supplierId, summary, ...(reuse?.detailIds.has(supplierId) ? {} : { detail }),
+    }));
+    return { mode: "deferred" as const, entries, plan, diff, reuse, fetchedAt: candidate.fetchedAt };
+  }
+
+  try {
+    const prepared = await prepareCandidate();
+    const entries = prepared.mode === "deferred" ? prepared.entries : prepared.candidate.entries;
+    stage = "candidate_stage";
+    await checkpoint();
+    const batchSize = input.world === "vacations" ? (prepared.reuse && prepared.mode === "deferred" ? 32 : 8) : 40;
+    for (let index = 0; index < entries.length; index += batchSize) {
+      await stageSupplierCatalogEntries(db, input.id, input.world, entries.slice(index, index + batchSize), prepared.reuse);
+      completed = Math.min(entries.length, index + batchSize);
     }
     stage = "publish";
     await checkpoint();
+    if (prepared.mode === "deferred") {
+      await saveCatalogActivationPlan(db, input.id, input.world, now().toISOString(), prepared.plan);
+      return { status: "ready" as const, world: input.world, id: input.id, diff: prepared.diff, fetchedAt: prepared.fetchedAt };
+    }
+    const { candidate, previous, diff } = prepared;
     await acceptSupplierCatalogRun(db, { id: input.id, world: input.world,
       expectedCount: candidate.entries.length, added: diff.added, changed: diff.changed,
       removed: diff.removed.length, finishedAt: now().toISOString(), baseline: input.baseline,
-      previous, candidate: candidate.entries,
-      sourceInventory: candidate.sourceInventory,
-      diagnostics,
-      deferActivation: input.deferActivation,
+      previous, candidate: candidate.entries, sourceInventory: candidate.sourceInventory, diagnostics,
       approvedRemoval: input.world === "spa" && approvedSpaCatalogTransition(previous, candidate.entries) });
-    return { status: input.deferActivation ? "ready" as const : "accepted" as const,
-      world: input.world, id: input.id, diff, fetchedAt: candidate.fetchedAt };
+    return { status: "accepted" as const, world: input.world, id: input.id, diff, fetchedAt: candidate.fetchedAt };
   } catch (error) {
     if (error instanceof SpaEditorialReviewError) diagnostics = { ...diagnostics, ...error.diagnostics };
     if (error instanceof SupplierCatalogRedirectError || error instanceof SpaCatalogJsonError) diagnostics = error.diagnostics;

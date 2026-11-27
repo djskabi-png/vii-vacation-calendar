@@ -194,7 +194,9 @@ export async function stageSupplierCatalogEntries(db: D1Database, runId: string,
     .bind(runId, world).first<RunRow>();
   if (run?.status !== "running" || !entries.length || entries.length > 40) throw new Error("invalid_catalog_stage");
   const ids = new Set<number>();
-  const statements = entries.map((entry) => {
+  const statements = [];
+  const pinned: Array<{ supplierId: number; summary: string; bytes: number }> = [];
+  for (const entry of entries) {
     if (!Number.isSafeInteger(entry.supplierId) || entry.supplierId <= 0 || ids.has(entry.supplierId)) {
       throw new Error("invalid_supplier_id");
     }
@@ -203,16 +205,9 @@ export async function stageSupplierCatalogEntries(db: D1Database, runId: string,
     if (!summaryJson) throw new Error("catalog_entry_too_large");
     const id = `${runId}:${world}:${entry.supplierId}`;
     if (reuse?.detailIds.has(entry.supplierId)) {
-      // Copy unchanged details inside D1 instead of binding the large JSON
-      // again. A missing source or oversized combined row fails the batch.
-      return db.prepare(`INSERT INTO supplier_catalog_entries
-        (id, run_id, world, supplier_id, summary_json, detail_json)
-        SELECT ?, ?, source.world, source.supplier_id, ?, source.detail_json
-        FROM supplier_catalog_entries AS source
-        WHERE source.run_id = ? AND source.world = ? AND source.supplier_id = ?
-        AND COALESCE(length(CAST(source.detail_json AS BLOB)), 0) + ? <= ?`)
-        .bind(id, runId, summaryJson, reuse.runId, world, entry.supplierId,
-          new TextEncoder().encode(summaryJson).byteLength, rowLimitBytes);
+      pinned.push({ supplierId: entry.supplierId, summary: summaryJson,
+        bytes: new TextEncoder().encode(summaryJson).byteLength });
+      continue;
     }
     const detailJson = entry.detail === undefined ? null : JSON.stringify(entry.detail);
     const byteLength = new TextEncoder().encode(summaryJson).length
@@ -220,12 +215,28 @@ export async function stageSupplierCatalogEntries(db: D1Database, runId: string,
     if (byteLength > rowLimitBytes) {
       throw new Error("catalog_entry_too_large");
     }
-    return db.prepare(`INSERT INTO supplier_catalog_entries
+    statements.push(db.prepare(`INSERT INTO supplier_catalog_entries
       (id, run_id, world, supplier_id, summary_json, detail_json) VALUES (?, ?, ?, ?, ?, ?)`)
-      .bind(id, runId, world, entry.supplierId, summaryJson, detailJson);
-  });
+      .bind(id, runId, world, entry.supplierId, summaryJson, detailJson));
+  }
+  if (reuse && pinned.length) {
+    // D1 copies unchanged detail bytes in one statement per batch.
+    const data = JSON.stringify(pinned);
+    if (new TextEncoder().encode(data).byteLength > rowLimitBytes) throw new Error("catalog_entry_too_large");
+    statements.push(db.prepare(`INSERT INTO supplier_catalog_entries
+      (id, run_id, world, supplier_id, summary_json, detail_json)
+      SELECT ? || source.supplier_id, ?, source.world, source.supplier_id,
+        json_extract(candidate.value, '$.summary'), source.detail_json
+      FROM json_each(?) AS candidate JOIN supplier_catalog_entries AS source
+        ON source.supplier_id = json_extract(candidate.value, '$.supplierId')
+      WHERE source.run_id = ? AND source.world = ?
+        AND COALESCE(length(CAST(source.detail_json AS BLOB)), 0) + json_extract(candidate.value, '$.bytes') <= ?`)
+      .bind(`${runId}:${world}:`, runId, data, reuse.runId, world, rowLimitBytes));
+  }
   const results = await db.batch(statements);
-  if (reuse && results.some(result => result.meta.changes !== 1)) throw new Error("catalog_reused_detail_not_staged");
+  if (results.reduce((written, result) => written + result.meta.changes, 0) !== entries.length) {
+    throw new Error("catalog_reused_detail_not_staged");
+  }
 }
 
 export async function recordCatalogPreparationCheckpoint(db: D1Database, id: string, world: SupplierCatalogWorld,
@@ -233,6 +244,59 @@ export async function recordCatalogPreparationCheckpoint(db: D1Database, id: str
   await db.prepare(`UPDATE supplier_catalog_runs SET diagnostics_json = ?
     WHERE id = ? AND world = ? AND status = 'running'`)
     .bind(JSON.stringify({ checkpoint, observedAt }), id, world).run();
+}
+
+function validateCatalogActivationInventory(world: SupplierCatalogWorld,
+  previousEntries: SupplierCatalogEntry[], candidateEntries: SupplierCatalogEntry[],
+  input: { removed: number; approvedRemoval?: boolean; sourceInventory?: SourceInventoryProof }) {
+  const next = new Map(candidateEntries.map((row) => [row.supplierId, row]));
+  for (const row of candidateEntries) childIds(world, row);
+  let removed = 0;
+  let beforeChildren = 0;
+  let removedChildren = 0;
+  for (const old of previousEntries) {
+    const candidate = next.get(old.supplierId);
+    const oldChildren = childIds(world, old);
+    beforeChildren += oldChildren.length;
+    if (!candidate) { removed += 1; continue; }
+    const candidateChildren = new Set(childIds(world, candidate));
+    removedChildren += oldChildren.filter((id) => !candidateChildren.has(id)).length;
+  }
+  const approvedRemoval = (input.approvedRemoval === true && world === "spa"
+    && approvedSpaCatalogTransition(previousEntries, candidateEntries))
+    || reviewedInactiveTransition(world, previousEntries, candidateEntries, input.sourceInventory);
+  if(input.sourceInventory && removed && !explicitInactiveRemoval(previousEntries,candidateEntries,input.sourceInventory))throw new Error("catalog_removal_requires_review");
+  if (removed !== input.removed
+    || (!removalWithinGuard(previousEntries.length, removed, beforeChildren, removedChildren) && !approvedRemoval)) {
+    throw new Error("catalog_removal_requires_review");
+  }
+  if (world === "spa" && !spaMediaWithinGuard(
+    previousEntries,
+    candidateEntries,
+  )) throw new Error("catalog_media_requires_review");
+  const explicitInactive = explicitInactiveRemoval(previousEntries, candidateEntries, input.sourceInventory);
+  const removedEntries = explicitInactive ? previousEntries.filter((entry) => !next.has(entry.supplierId)) : [];
+  return { removed, removedEntries };
+}
+
+export function planSupplierCatalogActivation(input: {
+  world: SupplierCatalogWorld; baseRunId: string | null; baseAcceptedAt: string | null;
+  previous: SupplierCatalogEntry[]; candidate: SupplierCatalogEntry[];
+  added: number; changed: number; removed: number;
+  sourceInventory?: SourceInventoryProof; diagnostics?: CatalogSyncDiagnostics;
+}): Omit<CatalogActivationPlan, "preparedAt"> {
+  const { removed, removedEntries } = validateCatalogActivationInventory(input.world, input.previous, input.candidate, input);
+  return {
+    version: 1, baseRunId: input.baseRunId, baseAcceptedAt: input.baseAcceptedAt,
+    ids: input.candidate.map(entry => entry.supplierId).sort((a, b) => a - b),
+    before: input.previous.length, added: input.added, changed: input.changed, removed,
+    archive: removedEntries.map(entry => ({
+      id: entry.supplierId, sourceUrl: supplierSourceUrl(entry),
+      ...(input.baseRunId ? {} : { summary: JSON.stringify(entry.summary),
+        detail: entry.detail === undefined ? null : JSON.stringify(entry.detail) }),
+    })),
+    diagnostics: sanitizeCatalogDiagnostics(input.diagnostics),
+  };
 }
 
 export async function acceptSupplierCatalogRun(db: D1Database, input: {
@@ -249,7 +313,6 @@ export async function acceptSupplierCatalogRun(db: D1Database, input: {
   approvedRemoval?: boolean;
   sourceInventory?: SourceInventoryProof;
   diagnostics?: CatalogSyncDiagnostics;
-  deferActivation?: boolean;
 }) {
   const state = await db.prepare(`SELECT active_run_id AS activeRunId, active_count AS activeCount,
     accepted_at AS acceptedAt FROM supplier_catalog_state WHERE world = ? AND lock_run_id = ?`)
@@ -295,47 +358,7 @@ export async function acceptSupplierCatalogRun(db: D1Database, input: {
       throw new Error("catalog_candidate_not_accepted");
     }
   }
-  const next = new Map(candidateEntries.map((row) => [row.supplierId, row]));
-  for (const row of candidateEntries) childIds(input.world, row);
-  let removed = 0;
-  let beforeChildren = 0;
-  let removedChildren = 0;
-  for (const old of previousEntries) {
-    const candidate = next.get(old.supplierId);
-    const oldChildren = childIds(input.world, old);
-    beforeChildren += oldChildren.length;
-    if (!candidate) { removed += 1; continue; }
-    const candidateChildren = new Set(childIds(input.world, candidate));
-    removedChildren += oldChildren.filter((id) => !candidateChildren.has(id)).length;
-  }
-  const approvedRemoval = (input.approvedRemoval === true && input.world === "spa"
-    && approvedSpaCatalogTransition(previousEntries, candidateEntries))
-    || reviewedInactiveTransition(input.world, previousEntries, candidateEntries, input.sourceInventory);
-  if(input.sourceInventory && removed && !explicitInactiveRemoval(previousEntries,candidateEntries,input.sourceInventory))throw new Error("catalog_removal_requires_review");
-  if (removed !== input.removed
-    || (!removalWithinGuard(previousEntries.length, removed, beforeChildren, removedChildren) && !approvedRemoval)) {
-    throw new Error("catalog_removal_requires_review");
-  }
-  if (input.world === "spa" && !spaMediaWithinGuard(
-    previousEntries,
-    candidateEntries,
-  )) throw new Error("catalog_media_requires_review");
-  const explicitInactive = explicitInactiveRemoval(previousEntries, candidateEntries, input.sourceInventory);
-  const removedEntries = explicitInactive ? previousEntries.filter((entry) => !next.has(entry.supplierId)) : [];
-  if (input.deferActivation) {
-    const plan: CatalogActivationPlan = {
-      version: 1, preparedAt: input.finishedAt, baseRunId: state.activeRunId, baseAcceptedAt: state.acceptedAt,
-      ids: candidateEntries.map(entry => entry.supplierId).sort((a, b) => a - b),
-      before: previousEntries.length, added: input.added, changed: input.changed, removed,
-      archive: removedEntries.map(entry => ({
-        id: entry.supplierId, sourceUrl: supplierSourceUrl(entry),
-        ...(state.activeRunId ? {} : { summary: JSON.stringify(entry.summary),
-          detail: entry.detail === undefined ? null : JSON.stringify(entry.detail) }),
-      })),
-      diagnostics: sanitizeCatalogDiagnostics(input.diagnostics),
-    };
-    return saveCatalogActivationPlan(db, input.id, input.world, input.finishedAt, plan);
-  }
+  const { removed, removedEntries } = validateCatalogActivationInventory(input.world, previousEntries, candidateEntries, input);
   const currentWriter = `EXISTS (SELECT 1 FROM supplier_catalog_state
     WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?)`;
   const writeFence = [input.world, input.id, state.activeRunId, input.finishedAt];
@@ -389,15 +412,16 @@ type CatalogActivationPlan = {
   diagnostics?: CatalogSyncDiagnostics;
 };
 
-async function saveCatalogActivationPlan(db: D1Database, id: string, world: SupplierCatalogWorld,
-  readyAt: string, plan: CatalogActivationPlan) {
-  const payload = JSON.stringify(plan);
+export async function saveCatalogActivationPlan(db: D1Database, id: string, world: SupplierCatalogWorld,
+  readyAt: string, plan: Omit<CatalogActivationPlan, "preparedAt">) {
+  const payload = JSON.stringify({ ...plan, preparedAt: readyAt });
   if (new TextEncoder().encode(payload).byteLength > 1_600_000) throw new Error("catalog_activation_plan_too_large");
   const result = await db.batch([
     db.prepare(`UPDATE supplier_catalog_runs SET status = 'ready', candidate_count = ?, diagnostics_json = ?
       WHERE id = ? AND world = ? AND status = 'running' AND EXISTS (SELECT 1 FROM supplier_catalog_state
-        WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?)`)
-      .bind(plan.ids.length, payload, id, world, world, id, plan.baseRunId, readyAt),
+        WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?)
+      AND (SELECT COUNT(*) FROM supplier_catalog_entries WHERE run_id = ? AND world = ?) = ?`)
+      .bind(plan.ids.length, payload, id, world, world, id, plan.baseRunId, readyAt, id, world, plan.ids.length),
     db.prepare(`UPDATE supplier_catalog_state SET lock_until = ? WHERE world = ? AND lock_run_id = ?
       AND EXISTS (SELECT 1 FROM supplier_catalog_runs WHERE id = ? AND status = 'ready')`)
       .bind(new Date(Date.parse(readyAt) + 30 * 60_000).toISOString(), world, id, id),

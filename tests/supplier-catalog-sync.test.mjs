@@ -22,8 +22,9 @@ test("manual vacation and scheduled event preparation keep the old pointer until
   try {
     for (const [world, source] of [["vacations", "manual"], ["events", "scheduled"]]) {
       const run = (id, entries, time, deferActivation) => runSupplierCatalogSync(db, {
-        id, world, source, baseline: before, now: () => time, deferActivation,
-        fetchCandidate: async () => ({ entries, fetchedAt: time.toISOString() }),
+        id, world, source, baseline: before, now: () => time, deferActivation, reuseUnchangedDetails: true,
+        fetchCandidate: async previous => ({ entries: entries.map(entry => ({ ...entry, detail: previous[0].detail })),
+          fetchedAt: time.toISOString() }),
       });
       assert.equal((await run(`${world}-old`, before, at(), false)).status, "accepted");
       assert.equal((await run(`${world}-next`, updated, later, true)).status, "ready");
