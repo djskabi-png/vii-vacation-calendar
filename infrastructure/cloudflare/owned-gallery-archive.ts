@@ -69,13 +69,14 @@ async function archive(bucket: R2Bucket, entry: Entry, usePinnedRecoveryInput = 
     if (!url || !token || url !== id) throw Error("invalid_supplier_url");
     const current = await storedSupplierMedia(bucket, token);
     if (current) return check(await current.object.arrayBuffer(), current.manifest.contentType, entry);
+    const recoveryExtension = url.split(".").at(-1)?.toLowerCase().replace(/^(jpg|jfif)$/, "jpeg");
     const recovery = usePinnedRecoveryInput && expected
-      ? await bucket.get(namespace + "recovery-input/" + expected + ".jpeg") : null;
+      ? await bucket.get(namespace + "recovery-input/" + expected + "." + recoveryExtension) : null;
     let source;
     if (usePinnedRecoveryInput) {
-      if (!expected || !recovery || recovery.size !== entry[3] || recovery.size > maxBytes) throw Error("pinned_recovery_input_missing");
+      const type = storedGalleryContentType(recovery?.httpMetadata?.contentType);
+      if (!expected || !recovery || !type || recovery.size !== entry[3] || recovery.size > maxBytes) throw Error("pinned_recovery_input_missing");
       const bytes = await recovery.arrayBuffer();
-      const type = "image/jpeg";
       source = { bytes, type, hash: await check(bytes, type, entry) };
     } else source = await origin(url, entry).catch(error => {
       // A supplier may replace the file behind a URL. The prior public mirror

@@ -114,7 +114,7 @@ test("owned archive recovers pinned supplier photos and validates headerless leg
   const recoveryManifest = "c".repeat(64);
   const recoveryLine = JSON.stringify(["spa", restoredUrl, sha, jpeg.length]);
   await scratch.put(namespace + recoveryManifest + ".ndjson", recoveryLine);
-  await scratch.put(namespace + "recovery-input/" + sha + ".jpeg", jpeg);
+  await scratch.put(namespace + "recovery-input/" + sha + ".jpeg", jpeg, { httpMetadata: { contentType: "image/jpeg" } });
   await scratch.put(namespace + "state.json", JSON.stringify({ manifest: recoveryManifest,
     offsets: [0, recoveryLine.length], cursor: 0, verified: 0, failed: 0,
     expiresAt: "2026-10-13T00:00:00Z", pinnedRecoveryInput: true }));
