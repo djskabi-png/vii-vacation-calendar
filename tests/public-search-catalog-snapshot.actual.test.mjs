@@ -9,6 +9,7 @@ import { eventMatchesFeatureSelection } from "../app/lib/event-search-features.t
 function makeDb({ count = 2, malformed = false, ids = [7001, 7002], invalidIds = false } = {}) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(`CREATE TABLE supplier_catalog_state (world TEXT PRIMARY KEY, active_run_id TEXT, active_count INTEGER, accepted_at TEXT);
+    CREATE TABLE supplier_catalog_runs (id TEXT PRIMARY KEY, world TEXT, source TEXT, status TEXT, started_at TEXT);
     CREATE TABLE supplier_catalog_entries (supplier_id INTEGER, run_id TEXT, world TEXT, summary_json TEXT);
     CREATE TABLE vii_content_items (id TEXT PRIMARY KEY, content_type TEXT, entity_key TEXT, world TEXT, locale TEXT, status TEXT, scheduled_at TEXT, version INTEGER, published_version INTEGER);
     CREATE TABLE vii_content_versions (item_id TEXT, version INTEGER, content_json TEXT);`);

@@ -4,7 +4,7 @@ import { acceptedSergeySummaries, acceptedSergeyDetail } from "./accepted-bundle
 import { supplierDisplayDescription } from "../data/supplier-display-text.ts";
 import { projectSpaViiSite } from "./spa-editorial-policy.ts";
 import type { SpaPlusSite } from "../data/spaplus";
-import { readSupplierCatalogDetails, readSupplierCatalogEntry, readSupplierCatalogReviewDetails, readSupplierCatalogReviewPreviews, readSupplierCatalogState, readSupplierCatalogSummaries, readSupplierCatalogSelectedSummaries, readSupplierCatalogSelectedSummariesPinned, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
+import { catalogPlaceRevisionSql, readSupplierCatalogDetails, readSupplierCatalogEntry, readSupplierCatalogReviewDetails, readSupplierCatalogReviewPreviews, readSupplierCatalogState, readSupplierCatalogSummaries, readSupplierCatalogSelectedSummaries, readSupplierCatalogSelectedSummariesPinned, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
 import { runtimeCatalogDatabase } from "./published-supplier-ids.ts";
 import { publicCatalogDatabase } from "./runtime-database.ts";
 import { preparePublishedItemsRead, readPublishedItems, type ContentType, type EditorialContent } from "./content-studio.ts";
@@ -19,7 +19,7 @@ import { publicVacationSearchProperties } from './public-vacation-search.ts';
 import type { EventPlace, Property } from '../data/site-data.ts';
 import type { D1Database } from '../../types/cloudflare-runtime';
 
-const catalogCache = new Map<SupplierCatalogWorld, { runId: string; expiresAt: number; items: Promise<unknown[]> }>();
+const catalogCache = new Map<SupplierCatalogWorld, { runId: string; placeRevision: string; expiresAt: number; items: Promise<unknown[]> }>();
 const selectedCatalogCache = new Map<string, { expiresAt: number; items: Promise<unknown[]> }>();
 
 function bundled(world: SupplierCatalogWorld): unknown[] {
@@ -84,7 +84,7 @@ async function loadPublicCatalogSummariesFromDatabase<T>(db: D1Database, world: 
   // existing per-read fallbacks if the batch or either projection fails.
   const cachedBeforeBootstrap = catalogCache.get(world);
   const reusableCache = cachedBeforeBootstrap && cachedBeforeBootstrap.expiresAt > Date.now() ? cachedBeforeBootstrap : undefined;
-  const bootstrap = await readCatalogBootstrap(db, world, reusableCache?.runId || "");
+  const bootstrap = await readCatalogBootstrap(db, world, reusableCache?.runId || "", reusableCache?.placeRevision || "");
   const overlays = bootstrap.overlays;
   let state = bootstrap.state;
   try {
@@ -99,7 +99,9 @@ async function loadPublicCatalogSummariesFromDatabase<T>(db: D1Database, world: 
   }
   if (!state?.activeRunId) return projectPublicCatalogWithEditorial(world, await publicSummaries(world, bundled(world)), await overlays) as T[];
   const cached = catalogCache.get(world);
-  if (cached?.runId === state.activeRunId && cached.expiresAt > Date.now()) return projectPublicCatalogWithEditorial(world, await cached.items, await overlays) as T[];
+  const placeRevision = state.placeRevision || "";
+  const revisionKnown = state.placeRevision !== undefined || (world !== "vacations" && world !== "events");
+  if (revisionKnown && cached?.runId === state.activeRunId && cached.placeRevision === placeRevision && cached.expiresAt > Date.now()) return projectPublicCatalogWithEditorial(world, await cached.items, await overlays) as T[];
   const runId = state.activeRunId;
   const items = (async () => {
     const accepted = bootstrap.summaries && bootstrap.summaries.activeRunId === runId
@@ -108,7 +110,7 @@ async function loadPublicCatalogSummariesFromDatabase<T>(db: D1Database, world: 
     if (!accepted) throw new Error("catalog_active_generation_missing");
     return publicSummaries(world, accepted.entries.map((entry) => entry.summary));
   })();
-  catalogCache.set(world, { runId, expiresAt: Date.now() + 5 * 60_000, items });
+  catalogCache.set(world, { runId, placeRevision, expiresAt: Date.now() + 5 * 60_000, items });
   try {
     return projectPublicCatalogWithEditorial(world, await items, await overlays) as T[];
   } catch (error) {
@@ -122,7 +124,7 @@ async function loadPublicCatalogSummariesFromDatabase<T>(db: D1Database, world: 
   }
 }
 
-export async function readCatalogBootstrap(db: D1Database, world: SupplierCatalogWorld, skipSummaryRunId = ""): Promise<{
+export async function readCatalogBootstrap(db: D1Database, world: SupplierCatalogWorld, skipSummaryRunId = "", skipPlaceRevision = ""): Promise<{
   state: Awaited<ReturnType<typeof readSupplierCatalogState>>;
   overlays: Promise<{ key: string; content: EditorialContent }[]>;
   summaries?: { activeRunId: string; acceptedAt: string | null; entries: Array<{ supplierId: number; summary: unknown }> };
@@ -133,12 +135,13 @@ export async function readCatalogBootstrap(db: D1Database, world: SupplierCatalo
   try {
     const overlayRead = preparePublishedItemsRead(db, type, "he", now);
     const stateStatement = db.prepare(`SELECT active_run_id AS activeRunId, active_count AS activeCount,
-      accepted_at AS acceptedAt FROM supplier_catalog_state WHERE world = ?`).bind(world);
+      accepted_at AS acceptedAt, ${catalogPlaceRevisionSql} AS placeRevision FROM supplier_catalog_state s WHERE world = ?`).bind(world);
     const summaryStatement = db.prepare(`SELECT s.active_run_id AS activeRunId, s.active_count AS activeCount,
       s.accepted_at AS acceptedAt, e.supplier_id AS supplierId, e.summary_json AS summaryJson
       FROM supplier_catalog_state s LEFT JOIN supplier_catalog_entries e
         ON e.run_id = s.active_run_id AND e.world = s.world
-      WHERE s.world = ? AND s.active_run_id <> ? ORDER BY e.supplier_id`).bind(world, skipSummaryRunId);
+      WHERE s.world = ? AND (s.active_run_id <> ? OR COALESCE(${catalogPlaceRevisionSql}, '') <> ?)
+      ORDER BY e.supplier_id`).bind(world, skipSummaryRunId, skipPlaceRevision);
     const decodeOverlay = (result: { results: Array<{ entityKey: string; contentJson: string }> }) => overlayRead.decode(result);
     if (typeof db.batch !== "function") throw new Error("catalog_batch_unavailable");
     const [stateResult, overlayResult, summaryResult] = await db.batch([stateStatement, overlayRead.statement, summaryStatement]);
@@ -176,9 +179,10 @@ export async function publicCatalogSelectedSummaries<T>(world: SupplierCatalogWo
   // the gallery endpoint still enforce their own smaller request limit.
   const ids = [...new Set(supplierIds)].filter(id => Number.isSafeInteger(id) && id > 0).slice(0, 20);
   if (!ids.length) return [];
+  const cacheable = world !== "vacations" && world !== "events";
   const cacheKey = `${world}:${ids.slice().sort((a, b) => a - b).join(",")}`;
   const cached = selectedCatalogCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return await cached.items as T[];
+  if (cacheable && cached && cached.expiresAt > Date.now()) return await cached.items as T[];
   const fallbackEntries = bundled(world).filter(value => {
     const row = value as { id?: unknown; supplierId?: unknown };
     return ids.includes(Number(world === "spa" ? row.id : row.supplierId));
@@ -202,7 +206,7 @@ export async function publicCatalogSelectedSummaries<T>(world: SupplierCatalogWo
     // projection (including spa review policy), without a full-world DB read.
     return await publicSummaries(world, entries);
   })();
-  selectedCatalogCache.set(cacheKey, { expiresAt: Date.now() + 5 * 60_000, items });
+  if (cacheable) selectedCatalogCache.set(cacheKey, { expiresAt: Date.now() + 5 * 60_000, items });
   try {
     return await items as T[];
   } catch (error) {

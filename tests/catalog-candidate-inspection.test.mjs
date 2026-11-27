@@ -6,6 +6,10 @@ function dbFixture(entries = [{supplierId:1,summary:{name:'Old'},detail:{rooms:[
   const writes = [];
   return { writes, prepare(sql) {
     return { bind(...args) { this.args = args; return this; }, async first() {
+      if (sql.includes("JOIN supplier_catalog_entries")) {
+        const entry = entries.find(item => item.supplierId === this.args[1]);
+        return entry ? { summaryJson: JSON.stringify(entry.summary), detailJson: JSON.stringify(entry.detail), acceptedAt: "2026-11-05" } : null;
+      }
       return sql.includes("supplier_catalog_state") ? { activeRunId: "accepted", activeCount: entries.length, acceptedAt: "2026-11-05" } : null;
     }, async all() { return { results: sql.includes("supplier_catalog_entries") ? entries.map(entry=>({supplierId:entry.supplierId,summaryJson:JSON.stringify(entry.summary),detailJson:JSON.stringify(entry.detail)})) : [] }; },
       async run() { writes.push(sql); return {}; } };

@@ -238,11 +238,16 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
       const cities = new Map(locations.cities.map((value) => [Number(record(value).id), record(value)]));
       const areas = new Map(locations.areas.map((value) => [Number(record(value).id), text(record(value).title)]));
       const amenityIndex = buildSergeyAmenityIndex(types);
-      const active = list.places.map(record).filter((place) => place.active === true);
-      const ids = active.map((place) => positive(place.siteID));
-      if (!active.length || ids.some((id) => !id) || new Set(ids).size !== ids.length) {
+      const allActive = list.places.map(record).filter((place) => place.active === true);
+      const allIds = allActive.map((place) => positive(place.siteID));
+      if (!allActive.length || allIds.some((id) => !id) || new Set(allIds).size !== allIds.length) {
         throw new Error("invalid_sergey_catalog");
       }
+      // The list supplies authoritative card fields and room IDs, but a
+      // targeted pull must never normalize or fetch details for its siblings.
+      const active = options.onlyInspectedDetail
+        ? allActive.filter(place => positive(place.siteID) === options.inspectionSupplierId) : allActive;
+      const ids = active === allActive ? allIds : active.map(place => positive(place.siteID));
       const entries = new Array<SupplierCatalogEntry | null>(active.length);
       const excludedMediaIds: number[] = [];
       const deferredDetailIds: number[] = [];
@@ -387,7 +392,7 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
       return { fetchedAt: now().toISOString(), entries: entries.filter((entry): entry is SupplierCatalogEntry => entry !== null),
         deferredDetailIds:deferredDetailIds.slice(0,100),deferredDetailIdsTruncated:deferredDetailIds.length>100,
         detailProofIssues:detailProofIssues.slice(0,100),
-        sourceInventory: { listedCount: list.places.length, activeCount: active.length,
+        sourceInventory: { listedCount: list.places.length, activeCount: allActive.length,
           inactiveIds: inactiveIds.slice(0, 100), inactiveIdsTruncated: inactiveIds.length > 100,
           unknownActivityIds: unknownActivityIds.slice(0, 100), unknownActivityIdsTruncated: unknownActivityIds.length > 100,
           previousInactiveIds: previousInactiveIds.slice(0, 100), previousInactiveIdsTruncated: previousInactiveIds.length > 100,

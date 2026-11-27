@@ -8,6 +8,7 @@ function database() {
   sqlite.exec(`CREATE TABLE supplier_catalog_state (
     world TEXT PRIMARY KEY, active_run_id TEXT, active_count INTEGER, accepted_at TEXT
   );
+  CREATE TABLE supplier_catalog_runs (id TEXT PRIMARY KEY, world TEXT, source TEXT, status TEXT, started_at TEXT);
   CREATE TABLE vii_content_items (
     id TEXT PRIMARY KEY, content_type TEXT, entity_key TEXT, world TEXT, locale TEXT,
     status TEXT, scheduled_at TEXT, version INTEGER, published_version INTEGER
@@ -87,6 +88,23 @@ test('a changed accepted generation is read atomically despite a warm previous g
     assert.deepEqual(next.map(row => row.supplierId), [900013]);
     assert.deepEqual(db.summaryRowCounts, [2, 1]);
     assert.equal(db.outsideBatchAllCalls, 0);
+  } finally { sqlite.close(); }
+});
+
+test('a one-place write invalidates a warm catalog without replacing its generation', async () => {
+  const { sqlite, db } = database();
+  try {
+    accept(sqlite, 'reader-place-revision', [900031, 900032]);
+    const initial = await publicCatalogSummariesFromDatabase(db, 'events');
+    const changed = { ...initial[0], name: 'Updated place' };
+    sqlite.prepare('UPDATE supplier_catalog_entries SET summary_json=? WHERE supplier_id=?').run(JSON.stringify(changed), 900031);
+    sqlite.prepare('INSERT INTO supplier_catalog_runs VALUES (?, ?, ?, ?, ?)')
+      .run('place-edit', 'events', 'manual-place', 'accepted', '2026-11-08T01:10:00Z');
+    const after = await publicCatalogSummariesFromDatabase(db, 'events');
+    assert.equal(after[0].name, 'Updated place');
+    assert.deepEqual(after[1], initial[1]);
+    assert.deepEqual(db.summaryRowCounts, [2, 2]);
+    assert.equal((await readCatalogBootstrap(db, 'events')).state.activeRunId, 'reader-place-revision');
   } finally { sqlite.close(); }
 });
 

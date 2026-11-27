@@ -4,13 +4,14 @@ import { createSergeyRoomsCatalogClient } from "./sergey-rooms-catalog-client.ts
 import { createSpaPlusCatalogClient } from "./spaplus-catalog-client.ts";
 import { runSupplierCatalogSync } from "./supplier-catalog-sync.ts";
 import { validateSpaEditorialCandidate } from "./spa-editorial-policy.ts";
-import { readSupplierCatalog, type SupplierCatalogEntry, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
+import { acceptSingleSupplierPlace, beginSupplierCatalogRun, finishSupplierCatalogRun, readSupplierCatalog, readSupplierCatalogEntry, readSupplierCatalogState, supplierCanonicalPath, type SupplierCatalogEntry, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
 import { catalogInventoryDiagnostics, sanitizeCatalogDiagnostics } from "./supplier-catalog-diagnostics.ts";
 import { legacyGalleryFilename } from "./legacy-gallery-media.ts";
 import {validSupplierDetailProof} from './supplier-detail-contract.ts';
 import { compareSupplierCatalogEntries, catalogContentIntegrityIssues, catalogRemovalWithinGuard } from "./supplier-catalog-sync.ts";
 import { archiveGalleryCandidate } from "./gallery-candidate-archive.ts";
 import { archiveNewSupplierMediaCandidate } from "./supplier-media-candidate-archive.ts";
+import { publicCatalogEntryAllowed } from "./public-catalog-policy.ts";
 
 export const catalogWorlds: SupplierCatalogWorld[] = ["vacations", "events", "rooms", "spa"];
 
@@ -40,18 +41,83 @@ async function secret(name: "SERGEY_VII_API_TOKEN" | "SPAPLUS_VII_API_KEY") {
   return process.env[name] || "";
 }
 
+type CatalogMediaOptions = { mediaArchive?: { bucket: R2Bucket; fetchImpl?: typeof fetch }; fetchImpl?: typeof fetch };
+
+async function validateCatalogMedia(world: SupplierCatalogWorld, previous: SupplierCatalogEntry[],
+  entries: SupplierCatalogEntry[], options: CatalogMediaOptions | undefined, allowPlan: boolean) {
+  let archive = options?.mediaArchive;
+  if (!archive) try {
+    const runtime = await import("cloudflare:workers");
+    const bucket = (runtime.env as unknown as { UPLOADS?: R2Bucket }).UPLOADS;
+    if (bucket) archive = { bucket };
+  } catch { /* Explicit fetch fixtures have no production bindings. */ }
+  if (!archive) {
+    if (!options?.fetchImpl) throw new Error("gallery_archive_storage_unavailable");
+    return;
+  }
+  let capturePlan = false;
+  try {
+    const { env } = await import("cloudflare:workers");
+    capturePlan = allowPlan && (env as unknown as { VII_OWNER_STAGING_CATALOG_QA?: string }).VII_OWNER_STAGING_CATALOG_QA === "1";
+  } catch { /* Local fixtures do not have Worker runtime bindings. */ }
+  await archiveGalleryCandidate({ previous: { detail: { rooms: previous } }, candidate: { detail: { rooms: entries } }, bucket: archive.bucket, fetchImpl: archive.fetchImpl,
+    resumeScope: world === "vacations" || world === "events" ? world : undefined, capturePlan });
+  await archiveNewSupplierMediaCandidate({ previous: { detail: { rooms: previous } }, candidate: { detail: { rooms: entries } }, bucket: archive.bucket, fetchImpl: archive.fetchImpl });
+}
+
+async function refreshSupplierPlace(db: D1Database, world: "vacations" | "events", supplierId: number,
+  options?: CatalogMediaOptions & { now?: () => Date; runId?: string }) {
+  const now = options?.now ?? (() => new Date());
+  const id = options?.runId ?? crypto.randomUUID();
+  const started = now();
+  const acquired = await beginSupplierCatalogRun(db, {
+    id, world, source: "manual-place", startedAt: started.toISOString(),
+    lockUntil: new Date(started.getTime() + 2 * 60_000).toISOString(),
+  });
+  if (!acquired) return { status: "skipped" as const, world, id };
+  try {
+    const state = await readSupplierCatalogState(db, world);
+    const accepted = await readSupplierCatalogEntry(db, world, supplierId);
+    if (!state?.activeRunId || !accepted) throw new Error("invalid_supplier_refresh");
+    const previous = { supplierId, summary: accepted.summary, detail: accepted.detail };
+    const client = createSergeyPublicCatalogClient({
+      apiKey: await secret("SERGEY_VII_API_TOKEN"), fetchImpl: options?.fetchImpl, now,
+      inspectionSupplierId: supplierId, onlyInspectedDetail: true, retainUnprovedDetails: false,
+    });
+    const candidate = await client.fetchCandidate(world, [previous]);
+    const replacement = candidate.entries[0];
+    if (!replacement || replacement.supplierId !== supplierId || !publicCatalogEntryAllowed(replacement.summary)) {
+      throw new Error("invalid_supplier_refresh");
+    }
+    if (!await validSupplierDetailProof(replacement.detailProof, replacement, now(), previous)) {
+      throw new Error("catalog_content_requires_review");
+    }
+    await validateCatalogMedia(world, [previous], [replacement], options, false);
+    await acceptSingleSupplierPlace(db, { id, world, activeRunId: state.activeRunId, entry: replacement, finishedAt: now().toISOString() });
+    return { status: "accepted" as const, id, world, supplierId, placePath: supplierCanonicalPath(world, supplierId) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const errorCode = /^[a-z_]{1,100}$/.test(message) ? message : "supplier_sync_failed";
+    const status = errorCode === "catalog_content_requires_review" ? "rejected" : "failed";
+    await finishSupplierCatalogRun(db, { id, world, status, errorCode, finishedAt: now().toISOString() });
+    return { status, id, world, errorCode } as const;
+  }
+}
+
 export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCatalogWorld,
   source: "manual" | "scheduled" | "retry", options?: { fetchImpl?: typeof fetch; now?: () => Date; runId?: string; detailSupplierId?:number; mediaArchive?: { bucket: R2Bucket; fetchImpl?: typeof fetch } }) {
   const target=options?.detailSupplierId;
   if(target!==undefined&&(source!=='manual'||(world!=='vacations'&&world!=='events')||!Number.isSafeInteger(target)||target<1))throw new Error('invalid_supplier_refresh');
+  if (target !== undefined && (world === "vacations" || world === "events")) {
+    return refreshSupplierPlace(db, world, target, options);
+  }
   const apiKey = await secret(world === "spa" ? "SPAPLUS_VII_API_KEY" : "SERGEY_VII_API_TOKEN");
   const client = world === "spa"
     ? createSpaPlusCatalogClient({ apiKey, fetchImpl: options?.fetchImpl })
     : world === "rooms"
       ? createSergeyRoomsCatalogClient({ apiKey, fetchImpl: options?.fetchImpl })
       : createSergeyPublicCatalogClient({ apiKey, fetchImpl: options?.fetchImpl,
-        detailRefreshLimit: supplierDetailRefreshLimit(world, source),forceDetailRefresh:source==='manual',
-        ...(target!==undefined?{inspectionSupplierId:target,retainUnprovedDetails:false,onlyInspectedDetail:true}:{}),now:options?.now });
+        detailRefreshLimit: supplierDetailRefreshLimit(world, source),forceDetailRefresh:source==='manual', now:options?.now });
   let archivePrevious: SupplierCatalogEntry[] = [];
   return runSupplierCatalogSync(db, {
     id: options?.runId || crypto.randomUUID(), world, source,
@@ -61,34 +127,13 @@ export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCa
     reuseUnchangedDetails: world === "vacations",
     validateCandidate: async entries => {
       if (world === "spa") await validateSpaEditorialCandidate(entries);
-      let archive = options?.mediaArchive;
-      if (!archive) try {
-        const runtime = await import("cloudflare:workers");
-        const bucket = (runtime.env as unknown as { UPLOADS?: R2Bucket }).UPLOADS;
-        if (bucket) archive = { bucket };
-      } catch { /* Explicit fetch fixtures have no production bindings. */ }
-      if (!archive) {
-        if (!options?.fetchImpl) throw new Error("gallery_archive_storage_unavailable");
-        return;
-      }
-      let capturePlan = false;
-      try {
-        const { env } = await import("cloudflare:workers");
-        capturePlan = (env as unknown as { VII_OWNER_STAGING_CATALOG_QA?: string }).VII_OWNER_STAGING_CATALOG_QA === "1";
-      } catch { /* Local fixtures do not have Worker runtime bindings. */ }
-      await archiveGalleryCandidate({ previous: { detail: { rooms: archivePrevious } }, candidate: { detail: { rooms: entries } }, bucket: archive.bucket, fetchImpl: archive.fetchImpl,
-        resumeScope: world === "vacations" || world === "events" ? world : undefined, capturePlan });
-      await archiveNewSupplierMediaCandidate({ previous: { detail: { rooms: archivePrevious } }, candidate: { detail: { rooms: entries } }, bucket: archive.bucket, fetchImpl: archive.fetchImpl });
+      await validateCatalogMedia(world, archivePrevious, entries, options, true);
     },
     fetchCandidate: async (previous) => {
       archivePrevious = previous;
       if(world!=="vacations"&&world!=="events")return (client as ReturnType<typeof createSpaPlusCatalogClient> | ReturnType<typeof createSergeyRoomsCatalogClient>).fetchCandidate();
       const candidate=await (client as ReturnType<typeof createSergeyPublicCatalogClient>).fetchCandidate(world,previous);
-      if(target===undefined)return candidate;
-      const replacement=candidate.entries.find(entry=>entry.supplierId===target);
-      if(!replacement)throw new Error('invalid_supplier_refresh');
-      if(!await validSupplierDetailProof(replacement.detailProof,replacement,options?.now?.()||new Date(),previous.find(entry=>entry.supplierId===target)))throw new Error('catalog_content_requires_review');
-      return {...candidate,sourceInventory:undefined,entries:previous.map(entry=>entry.supplierId===target?replacement:entry)};
+      return candidate;
     },
     now: options?.now,
   });
@@ -97,13 +142,17 @@ export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCa
 /** Read-only provider comparison. It deliberately never stages or accepts a candidate. */
 export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract<SupplierCatalogWorld, "vacations" | "events">,
   options?: { fetchImpl?: typeof fetch; now?: () => Date; apiKey?: string; supplierId?:number }) {
-  const accepted = await readSupplierCatalog(db, world);
-  if (!accepted?.entries.length) throw new Error("missing_catalog_baseline");
-  const previous = accepted.entries;
-  if(options?.supplierId!==undefined&&!previous.some(entry=>entry.supplierId===options.supplierId))throw new Error('invalid_supplier_inspection');
+  const supplierId = options?.supplierId;
+  const acceptedPlace = supplierId === undefined ? null : await readSupplierCatalogEntry(db, world, supplierId);
+  if (supplierId !== undefined && !acceptedPlace) throw new Error("invalid_supplier_inspection");
+  const previous = acceptedPlace
+    ? [{ supplierId: acceptedPlace.supplierId, summary: acceptedPlace.summary, detail: acceptedPlace.detail }]
+    : (await readSupplierCatalog(db, world))?.entries;
+  if (!previous?.length) throw new Error("missing_catalog_baseline");
   const apiKey = options?.apiKey || await secret("SERGEY_VII_API_TOKEN");
   const client = createSergeyPublicCatalogClient({ apiKey, fetchImpl: options?.fetchImpl,
-    now: options?.now, detailRefreshLimit: supplierDetailRefreshLimit(world, "scheduled"),retainUnprovedDetails:false,inspectionSupplierId:options?.supplierId });
+    now: options?.now, detailRefreshLimit: supplierDetailRefreshLimit(world, "scheduled"), retainUnprovedDetails: false,
+    inspectionSupplierId: supplierId, onlyInspectedDetail: supplierId !== undefined });
   const candidate = await client.fetchCandidate(world, previous);
   const diff = compareSupplierCatalogEntries(world, previous, candidate.entries);
   const childCount = (entries: SupplierCatalogEntry[]) => entries.reduce((total, entry) => {

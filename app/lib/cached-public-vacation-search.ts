@@ -6,6 +6,7 @@ import { publicCatalogSummaries } from './public-catalog-read.ts';
 import { publicVacationSearchProperties } from './public-vacation-search.ts';
 import { cloudflareDatabaseForEnv } from './runtime-database.ts';
 import { readOnceInServerRequest, serverRequestContext, type ServerRequestContext } from './server-request-reads.ts';
+import { readCatalogPlaceRevision } from './supplier-catalog-store.ts';
 
 declare const __VII_CACHE_BUILD_ID__: string;
 type CacheEnvironment = NonNullable<Parameters<typeof readPublicCache>[1]>;
@@ -89,7 +90,8 @@ export function publicRegionalVacationSearch(): Promise<Property[]> {
       const db = cloudflareDatabaseForEnv(runtime.env ?? {});
       const build = typeof __VII_CACHE_BUILD_ID__ === 'string' ? __VII_CACHE_BUILD_ID__ : 'local';
       if (db && runtime.env?.UPLOADS && build !== 'local') {
-        const items = await reusePublicVacationSearch({ build, env: runtime.env,
+        const placeRevision = await readCatalogPlaceRevision(db, 'vacations');
+        const items = await reusePublicVacationSearch({ build: placeRevision ? `${build}-catalog-${placeRevision}` : build, env: runtime.env,
           context: serverRequestContext(), readFresh: () => readPublicSearchCatalogSnapshot(db, 'vacations') });
         if (items !== null) return items;
       }

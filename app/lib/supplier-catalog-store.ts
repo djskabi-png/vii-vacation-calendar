@@ -15,7 +15,7 @@ export type SupplierCatalogEntry = {
 
 type RunRow = { status: string };
 type CountRow = { count: number };
-type StateRow = { activeRunId: string | null; activeCount: number; acceptedAt: string | null };
+type StateRow = { activeRunId: string | null; activeCount: number; acceptedAt: string | null; placeRevision?: string | null };
 type EntryRow = { supplierId: number; summaryJson: string; detailJson: string | null };
 type ArchiveRow = { supplierId: number; world: SupplierCatalogWorld; status: string; summaryJson: string;
   detailJson: string | null; legacyPath: string | null; canonicalPath: string; sourceUrl: string | null;
@@ -40,6 +40,10 @@ export type SupplierCatalogArchiveEntry = {
 };
 
 const rowLimitBytes = 1_800_000;
+export const catalogPlaceRevisionSql = `(SELECT r.id FROM supplier_catalog_runs r
+  WHERE r.world = s.world AND r.source = 'manual-place' AND r.status = 'accepted'
+    AND r.started_at >= COALESCE(s.accepted_at, '')
+  ORDER BY r.started_at DESC, r.rowid DESC LIMIT 1)`;
 // A single accepted vacation generation can contain hundreds of large detail
 // documents. D1 caps the bytes returned by one statement, so the guarded sync
 // reader must never request the full generation in one result set.
@@ -407,6 +411,38 @@ export async function finishSupplierCatalogRun(db: D1Database, input: {
   ]);
 }
 
+/** The accepted full generation and its freshness timestamp stay pinned. */
+export async function acceptSingleSupplierPlace(db: D1Database, input: {
+  id: string; world: "vacations" | "events"; activeRunId: string;
+  entry: SupplierCatalogEntry; finishedAt: string;
+}) {
+  const { id, world, activeRunId, entry, finishedAt } = input;
+  const summary = JSON.stringify(entry.summary);
+  const detail = JSON.stringify(entry.detail);
+  const encoder = new TextEncoder();
+  if (!summary || !detail || encoder.encode(summary).length + encoder.encode(detail).length > rowLimitBytes) {
+    throw new Error("catalog_entry_too_large");
+  }
+  const ownsTarget = `EXISTS (SELECT 1 FROM supplier_catalog_state s
+    JOIN supplier_catalog_entries e ON e.world = s.world AND e.run_id = s.active_run_id
+    JOIN supplier_catalog_runs r ON r.id = s.lock_run_id AND r.world = s.world
+    WHERE s.world = ? AND s.active_run_id = ? AND s.lock_run_id = ? AND s.lock_until > ?
+      AND e.supplier_id = ? AND r.source = 'manual-place' AND r.status = 'running')`;
+  const fence = [world, activeRunId, id, finishedAt, entry.supplierId];
+  const result = await db.batch([
+    db.prepare(`UPDATE supplier_catalog_entries SET summary_json = ?, detail_json = ?
+      WHERE world = ? AND run_id = ? AND supplier_id = ? AND ${ownsTarget}`)
+      .bind(summary, detail, world, activeRunId, entry.supplierId, ...fence),
+    db.prepare(`UPDATE supplier_catalog_runs SET status = 'accepted', finished_at = ?,
+      before_count = 1, candidate_count = 1, added_count = 0, changed_count = 1, removed_count = 0
+      WHERE id = ? AND ${ownsTarget}`).bind(finishedAt, id, ...fence),
+    db.prepare(`UPDATE supplier_catalog_state SET lock_run_id = NULL, lock_until = NULL
+      WHERE world = ? AND lock_run_id = ? AND EXISTS
+        (SELECT 1 FROM supplier_catalog_runs WHERE id = ? AND status = 'accepted')`).bind(world, id, id),
+  ]);
+  if (result.some(statement => statement.meta.changes !== 1)) throw new Error("catalog_publish_race");
+}
+
 export async function readSupplierCatalog(db: D1Database, world: SupplierCatalogWorld) {
   const state = await db.prepare(`SELECT active_run_id AS activeRunId, active_count AS activeCount,
     accepted_at AS acceptedAt FROM supplier_catalog_state WHERE world = ?`)
@@ -477,6 +513,12 @@ export async function readSupplierCatalogState(db: D1Database, world: SupplierCa
   return db.prepare(`SELECT active_run_id AS activeRunId, active_count AS activeCount,
     accepted_at AS acceptedAt FROM supplier_catalog_state WHERE world = ?`)
     .bind(world).first<StateRow>();
+}
+
+export async function readCatalogPlaceRevision(db: D1Database, world: "vacations" | "events") {
+  const result = await db.prepare(`SELECT s.active_run_id AS activeRunId, ${catalogPlaceRevisionSql} AS placeRevision
+    FROM supplier_catalog_state s WHERE s.world = ?`).bind(world).first<Pick<StateRow, "activeRunId" | "placeRevision">>();
+  return result?.activeRunId ? `${result.activeRunId}:${result.placeRevision ?? ""}` : null;
 }
 
 /** Bounded library-card projection; never reads detail_json or another generation. */

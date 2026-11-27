@@ -8,6 +8,7 @@ import { experienceGateway, type ExperienceGatewayEnvironment } from './experien
 import { deliverPublicRubikFont } from './font-delivery.ts';
 import { publicDocumentClock, publicDocumentExpiry } from '../../../shared/public-document-clock.ts';
 import { publicBusinessContext } from '../../../shared/public-business-context.ts';
+import { catalogPlaceFreshRead } from '../../../shared/catalog-place-fresh-read.ts';
 import { PUBLIC_CATALOG_NAVIGATION_HEADER, PUBLIC_CATALOG_NAVIGATION_VERSION, isCatalogNavigationHintCandidate } from '../../../shared/public-catalog-navigation.ts';
 type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket};
 type EdgeExecutionContext = { waitUntil(promise: Promise<unknown>): void };
@@ -337,7 +338,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const catalogNavigationHint = isCatalogNavigationHintCandidate(request);
   const discovery=publicDiscoveryCachePolicy(request);
   const catalog=publicCatalogRead(request,url);
-  if (!eligible(request, url)) {
+  if (catalogPlaceFreshRead(url) || !eligible(request, url)) {
     if (safePublicRead(request, url)) return fetchPublicRead(request, new URL(url.pathname + url.search, bypassOrigin(url, env.ORIGIN)));
     const upstreamHeaders = new Headers(request.headers);
     upstreamHeaders.delete(PUBLIC_CATALOG_NAVIGATION_HEADER);

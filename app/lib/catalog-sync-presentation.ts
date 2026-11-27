@@ -25,6 +25,7 @@ export function catalogRunStatusLabel(status: string | null | undefined) {
 }
 
 export function catalogRunSourceLabel(source: string) {
+  if (source === "manual-place") return "עדכון מקום אחד";
   return source === "manual" ? "הפעלה ידנית" : source === "scheduled" ? "עדכון מתוזמן" : source === "retry" ? "ניסיון אוטומטי חוזר" : source;
 }
 
@@ -36,6 +37,8 @@ function percentage(removed: number, before: number) {
 export function catalogRunExplanation(world: SupplierCatalogWorld, errorCode: string | null | undefined,
   diagnostics?: CatalogSyncDiagnostics) {
   const labels = catalogDiagnosticLabels(world);
+  if (errorCode === "invalid_supplier_refresh") return "המקום אינו מופיע כמקום פעיל אצל הספק ובקטלוג. לא פורסם שינוי.";
+  if (errorCode === "catalog_publish_race") return "הרצה אחרת החליפה את הקטלוג בזמן העדכון. אפשר לבדוק שוב את פרטי המקום לפני עדכון נוסף.";
   if (errorCode === "catalog_content_requires_review") {
     return "בתשובת הספק זוהה שינוי בתוכן שדורש בדיקה. הקטלוג הפעיל נשמר. אפשר לפתוח את האבחון לפרטים.";
   }

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { runSupplierCatalogSync, compareSupplierCatalogEntries } from "../app/lib/supplier-catalog-sync.ts";
-import { readSupplierCatalog, readSupplierCatalogDashboard } from "../app/lib/supplier-catalog-store.ts";
+import { beginSupplierCatalogRun, finishSupplierCatalogRun, readSupplierCatalog, readSupplierCatalogDashboard } from "../app/lib/supplier-catalog-store.ts";
 import { SupplierCatalogRedirectError } from "../app/lib/supplier-catalog-diagnostics.ts";
 import { catalogResponse } from "../app/api/catalog/route.ts";
 import { createSpaPlusCatalogClient } from "../app/lib/spaplus-catalog-client.ts";
@@ -49,8 +49,13 @@ test('targeted runtime refresh fetches one detail and preserves every other acce
  };
  try{
   assert.equal((await runSupplierCatalogSync(db,{id:'target-baseline',world:'vacations',source:'test',baseline,now:at,fetchCandidate:async()=>({fetchedAt:at().toISOString(),entries:baseline})})).status,'accepted');
-  const result=await syncSupplierCatalogWorld(db,'vacations','manual',{runId:'target-detail',detailSupplierId:17,now:at,fetchImpl});assert.equal(result.status,'accepted');assert.deepEqual(reads,[17]);
-  const accepted=(await readSupplierCatalog(db,'vacations')).entries;assert.deepEqual(accepted.find(x=>x.supplierId===18),baseline[1]);assert.equal(accepted.length,2);assert.deepEqual(accepted[0].detail.features,['Accessible']);assert.deepEqual(accepted[0].detail.images,['/api/vii/media/current.jpg']);
+  await beginSupplierCatalogRun(db,{id:'full-overlap',world:'vacations',source:'scheduled',startedAt:at().toISOString(),lockUntil:new Date(at().getTime()+60000).toISOString()});
+  const blocked=await syncSupplierCatalogWorld(db,'vacations','manual',{runId:'target-blocked',detailSupplierId:17,now:at,fetchImpl});
+  assert.equal(blocked.status,'skipped');assert.deepEqual(reads,[]);
+  await finishSupplierCatalogRun(db,{id:'full-overlap',world:'vacations',status:'failed',errorCode:'fixture_complete',finishedAt:at().toISOString()});
+  const result=await syncSupplierCatalogWorld(db,'vacations','manual',{runId:'target-detail',detailSupplierId:17,now:at,fetchImpl});assert.equal(result.status,'accepted');assert.deepEqual(reads,[17]);assert.equal(result.placePath,'/business?id=vacation-17');
+  const snapshot=await readSupplierCatalog(db,'vacations');assert.equal(snapshot.activeRunId,'target-baseline');assert.equal(snapshot.acceptedAt,at().toISOString());
+  const accepted=snapshot.entries;assert.deepEqual(accepted.find(x=>x.supplierId===18),baseline[1]);assert.equal(accepted.length,2);assert.deepEqual(accepted[0].detail.features,['Accessible']);assert.deepEqual(accepted[0].detail.images,['/api/vii/media/current.jpg']);
   bad=true;const rejected=await syncSupplierCatalogWorld(db,'vacations','manual',{runId:'target-invalid',detailSupplierId:17,now:at,fetchImpl});assert.equal(rejected.status,'rejected');assert.equal(rejected.errorCode,'catalog_content_requires_review');assert.deepEqual((await readSupplierCatalog(db,'vacations')).entries,accepted);
   await assert.rejects(syncSupplierCatalogWorld(db,'vacations','scheduled',{detailSupplierId:17}),/invalid_supplier_refresh/);
  }finally{db.close();if(previousToken===undefined)delete process.env.SERGEY_VII_API_TOKEN;else process.env.SERGEY_VII_API_TOKEN=previousToken;}

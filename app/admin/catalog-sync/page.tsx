@@ -122,9 +122,9 @@ function CandidateComparison({ world,onRefresh,disabled }: { world: "vacations" 
     <label>מספר מקום לבדיקה מפורטת (לא חובה)<input type="text" inputMode="numeric" value={targetId} onChange={event=>{setTargetId(event.target.value);setResult(null);}} disabled={loading} /></label>
     <button type="button" onClick={() => void inspect()} disabled={loading}>{loading ? "בודקים את נתוני הספק..." : "בדיקת השינויים מהספק"}</button>
     <small style={{ display: "block", marginBlock: 8 }}>השוואה בלבד, ללא פרסום שינויים בקטלוג</small>
-    {result && targetId ? <button type="button" disabled={disabled||loading} onClick={()=>onRefresh(Number(targetId))}>רענון פרטי המקום שנבדק</button> : null}
+    {result?.diff.candidate && targetId ? <button type="button" disabled={disabled||loading} onClick={()=>onRefresh(Number(targetId))}>עדכן מקום אחד באתר</button> : null}
     {error ? <p role="alert">{error}</p> : null}
-    {result ? <div role="status"><p>נבדק: {date(result.fetchedAt)}</p><p>מקומות בקטלוג: {result.diff.before} · מהספק: {result.diff.candidate}</p><p>נוספו: {result.diff.added} · השתנו: {result.diff.changed} · לא התקבלו: {result.diff.removed.length}{result.diff.removedTruncated ? " ומעלה" : ""}</p>
+    {result ? <div role="status"><p>נבדק: {date(result.fetchedAt)}</p>{targetId ? <p>{result.diff.candidate ? "פרטי המקום התקבלו מהספק" : "פרטי המקום לא התקבלו מהספק"}</p> : <p>מקומות בקטלוג: {result.diff.before} · מהספק: {result.diff.candidate}</p>}<p>נוספו: {result.diff.added} · השתנו: {result.diff.changed} · לא התקבלו: {result.diff.removed.length}{result.diff.removedTruncated ? " ומעלה" : ""}</p>
       {result.sourceInventory ? <><p>רשומות ברשימת הספק: {result.sourceInventory.listedCount} · פעילות במפורש: {result.sourceInventory.activeCount}</p><details><summary>סימון פעילות אצל הספק</summary><p>סומנו כלא פעילים:</p><p dir="ltr" style={{ overflowWrap: "anywhere" }}>{result.sourceInventory.inactiveIds.join(", ") || "0"}{result.sourceInventory.inactiveIdsTruncated ? "..." : ""}</p><p>מתוך הקטלוג הקודם:</p><p dir="ltr" style={{ overflowWrap: "anywhere" }}>{result.sourceInventory.previousInactiveIds?.join(", ") || "0"}{result.sourceInventory.previousInactiveIdsTruncated ? "..." : ""}</p><p>ללא סימון פעילות:</p><p dir="ltr" style={{ overflowWrap: "anywhere" }}>{result.sourceInventory.unknownActivityIds.join(", ") || "0"}{result.sourceInventory.unknownActivityIdsTruncated ? "..." : ""}</p><p>מתוך הקטלוג הקודם ללא סימון:</p><p dir="ltr" style={{ overflowWrap: "anywhere" }}>{result.sourceInventory.previousUnknownActivityIds?.join(", ") || "0"}{result.sourceInventory.previousUnknownActivityIdsTruncated ? "..." : ""}</p></details></> : null}
       {result.diff.removalWithinGuard === false ? <p>היקף הגריעה מחייב בדיקה לפני פרסום</p> : null}
       {result.diff.removed.length ? <details><summary>מזהי המקומות שלא התקבלו</summary><p dir="ltr" style={{ overflowWrap: "anywhere" }}>{result.diff.removed.join(", ")}</p></details> : null}
@@ -144,6 +144,7 @@ export default function CatalogSyncPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [updatedPlacePath, setUpdatedPlacePath] = useState("");
   const [forbidden, setForbidden] = useState(false);
   const [observedAt, setObservedAt] = useState(0);
   const [inactiveWorld, setInactiveWorld] = useState<World | "all">("all");
@@ -169,17 +170,20 @@ export default function CatalogSyncPage() {
     if (busy) return;
     setBusy(world);
     setNotice("");
+    setUpdatedPlacePath("");
     setError("");
     try {
       const response = await fetch("/api/admin/catalog-sync", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ world,...(supplierId===undefined?{}:{supplierId}) }),
       });
-      const result = await response.json() as { world?: World; status?: string; errorCode?: string; error?: string; diagnostics?: CatalogSyncDiagnostics };
-      setNotice(result.status === "accepted" ? "הנתונים נבדקו ופורסמו" :
+      const result = await response.json() as { world?: World; status?: string; placePath?: string; errorCode?: string; error?: string; diagnostics?: CatalogSyncDiagnostics };
+      const onePlace = supplierId !== undefined;
+      setNotice(result.status === "accepted" ? (onePlace ? "פרטי המקום עודכנו באתר" : "הנתונים נבדקו ופורסמו") :
         result.status === "rejected" || result.status === "failed"
           ? catalogRunExplanation(result.world || world, result.errorCode, result.diagnostics) :
-          result.status === "skipped" ? "משיכה אחרת כבר פועלת בתחום הזה" :
+          result.status === "skipped" ? "עדכון אחר כבר פועל בתחום הזה. אפשר לנסות שוב כשהוא יסתיים." :
             "המשיכה נכשלה. הנתונים הקודמים נשמרו.");
+      if (onePlace && result.status === "accepted" && result.placePath) setUpdatedPlacePath(result.placePath);
       if (!result.status) setError(result.error || "המשיכה לא בוצעה");
       await refresh();
     } catch { setError("הקשר נותק. בדקו את יומן המשיכות לפני ניסיון נוסף."); }
@@ -198,7 +202,7 @@ export default function CatalogSyncPage() {
       <button type="button" onClick={() => void refresh()} disabled={loading || !!busy} title="רענון מצב" aria-label="רענון מצב"><RefreshCw size={18} aria-hidden="true" /></button>
     </header>
     {error ? <p role="alert">{error} {forbidden ? <a href="/api/auth/google?returnTo=%2Fadmin%2Fcatalog-sync">כניסה עם Google</a> : null}</p> : null}
-    {notice ? <p role="status">{notice}</p> : null}
+    {notice ? <p role="status">{notice}{updatedPlacePath ? <> · <a href={updatedPlacePath}>לצפייה במקום</a></> : null}</p> : null}
     {loading && !dashboard ? <p role="status">טוענים נתונים...</p> : null}
     {dashboard ? <>
       <section aria-labelledby="online-capabilities-title" style={{ marginBlock: 24, padding: 18, border: "1px solid #dce4e2", borderRadius: 12 }}>
@@ -244,7 +248,7 @@ export default function CatalogSyncPage() {
       <section aria-label="מצב התחומים" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 230px), 1fr))", gap: 16, marginBlock: 24 }}>
         {worlds.map(({ id, name }) => {
           const state = dashboard.states.find((item) => item.world === id);
-          const run = dashboard.runs.find((item) => item.world === id);
+          const run = dashboard.runs.find((item) => item.world === id && item.source !== "manual-place");
           const retry = dashboard.retryJobs.find((item) => item.world === id && (item.status === "pending" || item.status === "running"));
           const exhausted = dashboard.retryJobs.find((item) => item.world === id && item.status === "exhausted");
           const running = busy === id || (!!state?.lockRunId && !!state.lockUntil && Date.parse(state.lockUntil) > observedAt);

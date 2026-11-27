@@ -1,5 +1,6 @@
 import { withServerRequestReads } from "../app/lib/server-request-reads.ts";
 import { PUBLIC_CATALOG_NAVIGATION_HEADER, isCatalogNavigationHintCandidate } from '../shared/public-catalog-navigation.ts';
+import { catalogPlaceFreshRead } from '../shared/catalog-place-fresh-read.ts';
 import type { PublicLocale } from "./localized-html.ts";
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
@@ -248,12 +249,13 @@ const worker = {
     }
 
     const policyStarted = performance.now();
+    const placeFreshRead = catalogPlaceFreshRead(url);
     const ordinaryCachePolicy = await publicCachePolicy(request, url, publicCacheBuild);
     const policyMs = Math.round(performance.now() - policyStarted);
     const catalogNavigation = ordinaryCachePolicy?.kind === 'navigation' && isCatalogNavigationHintCandidate(request);
     // A thin model depends on a caller-local fresh snapshot. It can never be
     // stored under the ordinary rich Flight cache identity.
-    const cachePolicy = catalogNavigation ? null : ordinaryCachePolicy;
+    const cachePolicy = catalogNavigation || placeFreshRead ? null : ordinaryCachePolicy;
     let cacheLookupMs = 0;
     const withRequestTiming = (output: Response) => appendServerTiming(output, [
       `vii-worker-policy;dur=${policyMs}`,
@@ -320,6 +322,10 @@ const worker = {
     // Generation identity belongs to the application, including uncached HTML.
     // Cache admission stays separate and must not be implied by this header.
     response.headers.set("X-VII-App-Build", publicCacheBuild);
+    if (placeFreshRead) {
+      response.headers.set("Cache-Control", "no-store");
+      response.headers.delete("Expires");
+    }
     if (catalogNavigation) {
       response.headers.set('Cache-Control', 'private, no-store');
       response.headers.delete('Expires');
