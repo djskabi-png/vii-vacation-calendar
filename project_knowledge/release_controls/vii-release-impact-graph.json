@@ -899,6 +899,7 @@
         "infrastructure/cloudflare/owned-gallery-archive.ts",
         "infrastructure/cloudflare/prepare-owned-gallery-archive.mjs",
         "app/lib/supplier-catalog-runtime.ts",
+        "app/lib/supplier-catalog-retry.ts",
         "app/lib/gallery-apply-integrity.ts"
       ,"app/lib/sergey-hourly-rates.ts"
       ,"app/lib/supplier-catalog-sync.ts"
