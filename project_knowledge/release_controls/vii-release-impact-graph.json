@@ -450,6 +450,7 @@
       ],
       "requiredLocalTests": [
         "tests/booking-mode-contract.test.mjs",
+        "tests/demo-booking-runtime.actual.test.mjs",
         "tests/whatsapp-lead-contract.test.mjs",
         "tests/booking-lead-identity-actual.test.mjs",
         "tests/detail-calendar-action.actual.test.mjs",
@@ -1219,6 +1220,7 @@
         "app/components/vacation-booking-hub.tsx",
         "app/components/booking-date-fields.tsx",
         "app/booking/client-page.tsx",
+        "app/booking/page.tsx",
         "app/components/detail-sticky-dock.tsx",
         "app/lib/quoted-price-guests.ts",
         "app/lib/event-whatsapp-inquiry.ts",
