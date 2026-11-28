@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PageShell } from "../components/page-shell";
-import type { EventPlace, Property } from "../data/site-data";
+import { findFictionalProperty, type EventPlace, type Property } from "../data/site-data";
 import { hourlyPlacesFromCatalog, spaPlacesFromSites, discoveryItems } from "../data/world-data";
 import { getSpaDetails } from "../data/spa-details";
 import type { SpaPlusSite } from "../data/spaplus";
@@ -67,9 +67,14 @@ async function resolveBooking(params: Awaited<Props["searchParams"]>) {
     redirect(`${prefix}/booking?${query}`);
   }
   const offerId = params.package || params.service || params.offer || "";
-  const properties = params.place?.startsWith("vacation-") || params.world === "vacation"
+  // The public supplier catalog deliberately omits fictional inventory. Its
+  // dedicated checkout can still render the existing no-write demonstration.
+  const demoProperty = params.world === "vacation"
+    ? findFictionalProperty(params.place)
+    : undefined;
+  const properties = !demoProperty && (params.place?.startsWith("vacation-") || params.world === "vacation")
     ? await publicCatalogSummaries<Property>("vacations") : [];
-  const property = properties.find((item) => item.slug === params.place);
+  const property = demoProperty || properties.find((item) => item.slug === params.place);
   if (property) {
     const selectedUnitIndex = Math.max(0, Number(params.unitIndex || "0") - 1);
     const supplierRoomID = /^vacation-\d+$/.test(property.slug) && Number.isSafeInteger(Number(params.roomID)) && Number(params.roomID) > 0 ? Number(params.roomID) : undefined;

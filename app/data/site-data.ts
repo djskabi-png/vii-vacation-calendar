@@ -736,6 +736,10 @@ const propertyCatalog: Property[] = [
 // explicitly disclose when a tour was assembled from still images or is illustrative.
 export const visualTourProperties: Property[] = propertyCatalog.filter((property) => property.videos?.length);
 
+export function findFictionalProperty(slug?: string) {
+  return propertyCatalog.find((property) => property.slug === slug && property.demoOperations?.fictional === true);
+}
+
 const activePropertyOrder = [
   "aqua-resort",
   "kesem-harimon",
