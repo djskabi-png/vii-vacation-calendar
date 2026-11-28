@@ -25,7 +25,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Verify browser continuity and catalog changes on the upload candidate
-        run: node --test tests/cross-release-client-reference-actual.test.mjs tests/booking-date-fields.actual.test.mjs tests/supplier-catalog-sync.test.mjs tests/gallery-candidate-archive.test.mjs
+        run: node --test tests/cross-release-client-reference-actual.test.mjs tests/booking-date-fields.actual.test.mjs tests/supplier-catalog-sync.test.mjs tests/gallery-candidate-archive.test.mjs tests/cloudflare-catalog-booking-cutover.actual.test.mjs tests/google-id-token-cutover.actual.test.mjs services/vii-edge-delivery/test/owned-app-routing.actual.test.mjs
       - run: node .github/scripts/prepare-owned-cloudflare-staging.mjs --dry-run
       - run: pnpm exec wrangler deploy --dry-run --config dist/server/wrangler.owned-staging.json
       - name: Qualify the owner-controlled catalog schedule without activating it

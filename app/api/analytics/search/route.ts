@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 export function searchCaptureMode(value: unknown, isAdministrator: boolean) {
   const row = value && typeof value === "object" ? value as Record<string, unknown> : {};
   if (row.adminTestOnly === true) return isAdministrator ? "internal" : "discard";
-  if (row.consentState === "denied_or_unset") return "discard";
+  if (row.consentState !== "granted") return "discard";
   return isAdministrator ? "internal" : "public";
 }
 

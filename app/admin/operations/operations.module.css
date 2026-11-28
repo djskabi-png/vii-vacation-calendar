@@ -6,3 +6,8 @@
 .panel{scroll-margin-top:20px;padding:20px;border:1px solid #d9e7e4;border-radius:20px;background:#fff;box-shadow:0 12px 34px #153c3510;overflow:hidden}.panel h2{margin-top:0}.operationStatus{display:inline-flex;max-width:260px;white-space:normal;padding:5px 9px;border-radius:99px;background:#e9f4f2;color:#176864;font-size:.75rem;font-weight:800}.operationStatus[data-status="status_unknown"],.operationStatus[data-status="submission_started"]{background:#fff1d9;color:#815611}.operationStatus[data-status="lead_service_rejected"]{background:#fff0ed;color:#963a31}
 .integrationTruth{padding:18px;border:1px solid #c9dfda;border-inline-start:5px solid #087d84;border-radius:17px;background:#f3faf8}.integrationTruth strong{font-size:1.05rem}.integrationTruth p{margin:7px 0;color:#456862}.integrationTruth small{color:#627d78}
 @media(max-width:760px){.page{padding:20px 12px 74px}.hero{padding:20px}.summary{grid-template-columns:1fr}.filters{align-items:stretch}.filters>*{width:100%}.filters input,.filters select,.filters button{width:100%}.panel{padding:14px}}
+
+.bookingDates{display:grid;gap:4px;margin:0}
+.bookingDates dt{font-size:.75rem;color:#456862}
+.bookingDates dd{margin:0;font-weight:700}
+.bookingDates time{unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}

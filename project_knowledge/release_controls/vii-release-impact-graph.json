@@ -987,6 +987,9 @@
         "app/join/partner-onboarding.tsx",
         "app/account/page.tsx"
       ,"app/api/auth/session/route.ts"
+      ,"app/api/auth/google/route.ts"
+      ,"app/api/auth/google/callback/route.ts"
+      ,"app/lib/google-id-token.ts"
       ,"app/components/account-access.tsx"
       ,"app/components/error-recovery-surface.tsx"
       ,"app/error.tsx"
@@ -1256,6 +1259,7 @@
         "shared/public-document-clock.ts",
         "shared/public-business-context.ts",
         "shared/catalog-place-fresh-read.ts",
+        "shared/catalog-place-revision.ts",
         "worker/index.ts",
         "shared/public-catalog-navigation.ts"
         ,"shared/public-discovery-cache.ts"
@@ -1511,6 +1515,7 @@
         "app/components/nearby-search-notice.tsx",
         "app/lib/homepage-search-href.ts",
         "app/lib/nearby-page-content.ts",
+        "app/lib/nearby-recommendations.ts",
         "app/lib/world-popular-search-defaults.ts",
         "app/lib/nearby-page-metadata.ts",
         "app/vacations/near-me/",

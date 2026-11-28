@@ -38,7 +38,7 @@ import { eventSlotCopy } from "../../i18n/event-slot-copy";
 import { MapSplitResultList } from "../../components/map-split-result-list";
 import type { EventSlot } from "../../lib/vii-live-search";
 import { trackSearchResults } from "../../lib/analytics";
-import { completePlaceSearchResults, nearbySearchRecommendations, PLACE_SEARCH_MINIMUM_RESULTS } from "../../lib/nearby-recommendations";
+import { completePlaceSearchResults, nearbyEventResults, PLACE_SEARCH_MINIMUM_RESULTS } from "../../lib/nearby-recommendations";
 import { NearbySearchNotice } from "../../components/nearby-search-notice";
 import { useManagedGeography } from "../../components/use-managed-geography";
 import { RegionalAvailability } from "../../components/regional-availability";
@@ -232,7 +232,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
     if (filtered.length >= PLACE_SEARCH_MINIMUM_RESULTS || area === "הכל" || area === "כל הארץ") return [];
     // Broaden geography only. Availability affects truthful ordering, never catalog inclusion.
     const eligible = eventPlaces.filter((place) => matchesHardFilters(place));
-    return nearbySearchRecommendations(eligible, area, managedGeography, { key: (place) => place.slug });
+    return nearbyEventResults(eligible, area, filtered.length, managedGeography);
   }, [accessibleOnly, area, eventFrom, eventPlaces, eventType, eventTypes, facilities, facility, filtered.length, guests, managedGeography, noNoiseLimit, supplierSearch.results, supplierSearch.status, type, types]);
   const resultSet = useMemo(() => {
     const complete = completePlaceSearchResults(filtered, nearbyRecovery, (place) => place.slug);

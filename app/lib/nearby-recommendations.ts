@@ -102,6 +102,13 @@ export function nearbySearchRecommendations<T extends CoordinatePlace>(
     .slice(0, PLACE_SEARCH_MINIMUM_RESULTS).map((candidate) => candidate.item);
 }
 
+export function nearbyEventResults<T extends CoordinatePlace & { slug: string }>(
+  eligible: readonly T[], area: string, exactCount: number, geography: readonly PublicGeographyNode[],
+): T[] {
+  if (exactCount >= PLACE_SEARCH_MINIMUM_RESULTS || area === "הכל" || area === "כל הארץ") return [];
+  return nearbySearchRecommendations(eligible, area, geography, { key: (place) => place.slug });
+}
+
 /** Only geography is relaxed. Callers must supply their already eligible public pool. */
 export function nearbyRecommendations<T extends CoordinatePlace>(
   pool: readonly T[], origin: CoordinatePlace,

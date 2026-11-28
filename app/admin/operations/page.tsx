@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, RefreshCw, X } from "lucide-react";
+import { SavedBookingDateFields } from "../../components/booking-date-fields";
 import styles from "./operations.module.css";
 
 type Booking = { id: string; world: string; placeId: string; placeName: string; destination: string;
@@ -103,7 +104,15 @@ export default function OperationsPage() {
         </tr></thead><tbody>{report.bookings.map((item) => <tr key={item.id}>
           <td style={cell}>{date(item.createdAt)}</td><td style={cell}><code dir="ltr">{item.id}</code></td>
           <td style={cell}>{item.world}</td><td style={cell}>{item.placeName}</td>
-          <td style={cell}>{item.arrivalDate ? `${item.arrivalDate}${item.departureDate ? ` עד ${item.departureDate}` : ""}` : "לא נמסר"}</td>
+          <td style={cell}>{item.arrivalDate ? (
+            <dl className={styles.bookingDates}>
+              <SavedBookingDateFields
+                value={item.departureDate ? `${item.arrivalDate} עד ${item.departureDate}` : item.arrivalDate}
+                language="he"
+                stay={item.world === "vacation"}
+              />
+            </dl>
+          ) : "לא נמסר"}</td>
           <td style={cell}>{item.destination === "sergey" ? "סרגיי" : "מערכת לידים"}</td>
           <td style={cell}><span className={styles.operationStatus} data-status={item.status}>{statusText[item.status] || item.status}</span></td><td style={cell}>{item.supplierId || "—"}</td><td style={cell}>{item.amount != null ? `${item.amount.toLocaleString("he-IL")} ${item.currency || "ILS"}` : "לא נמסר"}</td>
         </tr>)}</tbody></table></div>

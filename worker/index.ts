@@ -18,12 +18,17 @@ import { transformResponsiveImage, type NativeImageBinding } from "./responsive-
 
 declare const __VII_CACHE_BUILD_ID__: string;
 const publicCacheBuild = typeof __VII_CACHE_BUILD_ID__ === "string" ? __VII_CACHE_BUILD_ID__ : "local";
-let appHandlerPromise: Promise<any> | undefined;
-function appHandler() {
-  return appHandlerPromise ||= import("vinext/server/app-router-entry").then(module => module.default).catch(error => {
-    appHandlerPromise = undefined;
-    throw error;
-  });
+type AppHandler = typeof import("vinext/server/app-router-entry").default;
+let loadedAppHandler: AppHandler | undefined;
+
+async function appHandler(): Promise<AppHandler> {
+  if (loadedAppHandler) return loadedAppHandler;
+
+  // A pending promise belongs to the Worker request that created it. Cache the
+  // loaded handler so a cancelled cold request cannot break other requests.
+  const { default: handler } = await import("vinext/server/app-router-entry");
+  loadedAppHandler = handler;
+  return handler;
 }
 
 const temporaryOrigin = "https://vii.spaplus.co";

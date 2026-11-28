@@ -23,6 +23,7 @@ const copy: Record<SiteLanguage, {
   essentialDescription: string;
   analyticsTitle: string;
   analyticsDescription: string;
+  policy: string;
   save: string;
   allowAll: string;
   essentialsOnly: string;
@@ -30,32 +31,36 @@ const copy: Record<SiteLanguage, {
   preferences: string;
 }> = {
   he: {
-    aria: "העדפות פרטיות", title: "הפרטיות שלכם חשובה",
-    description: "קבצים חיוניים שומרים על תפקוד האתר. כלים נוספים יופעלו רק לפי הבחירה שלכם.",
-    essentialTitle: "קבצים חיוניים", essentialDescription: "נדרשים לתפקוד תקין של האתר.",
-    analyticsTitle: "מדידה ושיפור", analyticsDescription: "מסייעים להבין כיצד משפרים את חוויית הגלישה.",
-    save: "שמירת הבחירה", allowAll: "אישור הכל", essentialsOnly: "חיוניים בלבד", back: "חזרה", preferences: "העדפות",
+    aria: "העדפות פרטיות", title: "עוגיות והעדפות פרטיות",
+    description: "האתר סופר בקשות לדפים במצטבר מרגע הכניסה. כלים נוספים למדידה ולשיווק מופעלים רק לאחר אישור.",
+    essentialTitle: "עוגיות חיוניות", essentialDescription: "משמשות לתפעול האתר, לאבטחה ולשמירת העדפות.",
+    analyticsTitle: "מדידה ושיווק", analyticsDescription: "כלים אלה מסייעים למדוד שימוש באתר ואת פעילות השיווק.",
+    policy: "מדיניות הפרטיות",
+    save: "שמירת ההעדפות", allowAll: "אישור כלים נוספים", essentialsOnly: "חיוניים בלבד", back: "חזרה", preferences: "שינוי העדפות",
   },
   en: {
-    aria: "Privacy preferences", title: "Your privacy matters",
-    description: "Essential cookies keep the site working. Optional tools are enabled only with your permission.",
-    essentialTitle: "Essential cookies", essentialDescription: "Required for the site to work properly.",
-    analyticsTitle: "Analytics and improvement", analyticsDescription: "Help us understand how to improve your browsing experience.",
-    save: "Save my choice", allowAll: "Allow all", essentialsOnly: "Essentials only", back: "Back", preferences: "Preferences",
+    aria: "Privacy preferences", title: "Cookies and privacy preferences",
+    description: "We count page requests in aggregate from your first visit. Optional analytics and marketing tools run only with your permission.",
+    essentialTitle: "Essential cookies", essentialDescription: "Support site operations, security and saved preferences.",
+    analyticsTitle: "Analytics and marketing", analyticsDescription: "These tools help us measure site usage and marketing activity.",
+    policy: "Privacy policy",
+    save: "Save preferences", allowAll: "Allow optional tools", essentialsOnly: "Essentials only", back: "Back", preferences: "Change preferences",
   },
   ru: {
-    aria: "Настройки конфиденциальности", title: "Ваша конфиденциальность важна",
-    description: "Необходимые файлы cookie обеспечивают работу сайта. Дополнительные инструменты включаются только с вашего согласия.",
-    essentialTitle: "Необходимые файлы cookie", essentialDescription: "Нужны для корректной работы сайта.",
-    analyticsTitle: "Аналитика и улучшение", analyticsDescription: "Помогают нам улучшать удобство использования сайта.",
-    save: "Сохранить выбор", allowAll: "Разрешить все", essentialsOnly: "Только необходимые", back: "Назад", preferences: "Настройки",
+    aria: "Настройки конфиденциальности", title: "Файлы cookie и конфиденциальность",
+    description: "Мы ведём суммарный подсчёт запросов страниц с первого посещения. Дополнительные инструменты аналитики и маркетинга включаются только с вашего согласия.",
+    essentialTitle: "Необходимые файлы cookie", essentialDescription: "Обеспечивают работу сайта, безопасность и сохранение настроек.",
+    analyticsTitle: "Аналитика и маркетинг", analyticsDescription: "Эти инструменты помогают оценивать использование сайта и эффективность маркетинга.",
+    policy: "Политика конфиденциальности",
+    save: "Сохранить настройки", allowAll: "Разрешить дополнительные инструменты", essentialsOnly: "Только необходимые", back: "Назад", preferences: "Изменить настройки",
   },
   fr: {
-    aria: "Préférences de confidentialité", title: "Votre vie privée compte",
-    description: "Les cookies essentiels assurent le bon fonctionnement du site. Les outils facultatifs ne sont activés qu’avec votre accord.",
-    essentialTitle: "Cookies essentiels", essentialDescription: "Nécessaires au bon fonctionnement du site.",
-    analyticsTitle: "Mesure et amélioration", analyticsDescription: "Nous aident à améliorer votre expérience de navigation.",
-    save: "Enregistrer mon choix", allowAll: "Tout autoriser", essentialsOnly: "Essentiels uniquement", back: "Retour", preferences: "Préférences",
+    aria: "Préférences de confidentialité", title: "Cookies et confidentialité",
+    description: "Nous comptabilisons les requêtes de pages de façon agrégée dès votre arrivée. Les outils facultatifs de mesure et de marketing ne sont activés qu’avec votre accord.",
+    essentialTitle: "Cookies essentiels", essentialDescription: "Servent au fonctionnement du site, à sa sécurité et à la mémorisation de vos préférences.",
+    analyticsTitle: "Mesure et marketing", analyticsDescription: "Ces outils nous aident à mesurer l’utilisation du site et l’activité marketing.",
+    policy: "Politique de confidentialité",
+    save: "Enregistrer les préférences", allowAll: "Autoriser les outils facultatifs", essentialsOnly: "Essentiels uniquement", back: "Retour", preferences: "Modifier les préférences",
   },
 };
 
@@ -122,7 +127,7 @@ export function CookieConsent() {
 
   return (
     <aside id="privacy-settings" className={`cookie-card ${settings ? "cookie-card--settings" : "cookie-card--notice"}`} aria-label={labels.aria}>
-      <div><strong>{labels.title}</strong><p>{labels.description}</p></div>
+      <div><strong>{labels.title}</strong><p>{labels.description} <a className="cookie-policy-link" href={language === "he" ? "/legal/privacy" : `/${language}/legal/privacy`}>{labels.policy}</a></p></div>
       {settings && (
         <div className="cookie-settings">
           <label><input type="checkbox" checked disabled /> <span><strong>{labels.essentialTitle}</strong><small>{labels.essentialDescription}</small></span></label>
@@ -143,11 +148,12 @@ export function CookieConsent() {
 }
 
 export function CookiePreferencesButton() {
+  const { language } = useSiteLanguage();
   function openPreferences(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
     window.dispatchEvent(new Event(OPEN_EVENT));
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${SETTINGS_HASH}`);
   }
 
-  return <a href={SETTINGS_HASH} className="footer-privacy-button" onClick={openPreferences}>העדפות פרטיות</a>;
+  return <a href={SETTINGS_HASH} className="footer-privacy-button" onClick={openPreferences}>{copy[language].aria}</a>;
 }

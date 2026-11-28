@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const eventRegionLabels = ["מישור החוף והשפלה", "חיפה וחוף הכרמל", "מישור החוף הדרומי", "תל אביב", "ראשון לציון", "נשר"];
 
-function eventRegionItems(eventPlaces: EventPlace[], translate: (value: string) => string, language: SiteLanguage): EventRegionCarouselItem[] {
+function eventRegionItems(eventPlaces: EventPlace[], language: SiteLanguage): EventRegionCarouselItem[] {
   const usedImages = new Set<string>();
   return eventRegionLabels.flatMap((label) => {
     const matchingPlaces = eventPlaces.filter((place) => place.area === label || place.location === label);
@@ -47,10 +47,9 @@ function eventRegionItems(eventPlaces: EventPlace[], translate: (value: string) 
     if (!visual) return [];
     usedImages.add(visual.image);
     return [{
-      label: translate(label),
+      label,
       href: localizedPath(eventSearchHref(label), language),
       image: visual.image,
-      venueCount: matchingPlaces.length,
     }];
   });
 }
@@ -82,7 +81,7 @@ export default async function EventsPage() {
     heroImages: sourcePresentation.heroImages.map((image) => ({ ...image, alt: translate(image.alt) })),
     quickSearches: sourcePresentation.quickSearches.map((item) => ({ ...item, label: translate(item.label), note: translate(item.note), imageAlt: translate(item.imageAlt), href: localizedPath(item.href, language) })),
   };
-  const regions = eventRegionItems(eventPlaces, translate, language);
+  const regions = eventRegionItems(eventPlaces, language);
   const placeFallback = { he: { name: "מקום לאירועים", location: "ישראל", type: "מתחם אירועים" }, en: { name: "Event venue", location: "Israel", type: "Event venue" }, ru: { name: "Площадка для мероприятий", location: "Израиль", type: "Площадка для мероприятий" }, fr: { name: "Lieu événementiel", location: "Israël", type: "Lieu événementiel" } }[language];
   const localizePlace = (place: EventPlace) => ({
     name: localizedBusinessText(place.name, language, translate, latinBusinessAlias(place.name) || placeFallback.name),

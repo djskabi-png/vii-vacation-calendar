@@ -1,15 +1,20 @@
 import { readJsonBody } from '../../../shared/request-body.ts';
 
 type Holiday = { id?: unknown; from?: unknown; till?: unknown; exactStay?: unknown };
-type Options = { origin: string; build: string; fetcher?: typeof fetch; now?: () => number };
+type Options = { origin: string; build: string; now?: () => number } & (
+  { fetcher?: typeof fetch; ownedFetch?: never } |
+  { ownedFetch: (request: Request) => Promise<Response>; fetcher?: never }
+);
 const periods = ['tomorrow', 'weekend', 'friday-weekend', 'thursday', 'friday'] as const;
 
 // The managed application exports a cron handler, but its installed triggers
 // are not exposed by Sites. Use the already installed edge cron as a second
 // reader of the SAME lease-protected snapshots. Never create another cache or
 // retry a supplier operation: a refreshing response waits for the next tick.
-export async function warmHolidaySnapshots({ origin, build, fetcher = fetch, now = Date.now }: Options) {
-  if (origin !== 'https://vii-vacation-calendar.adir-naor-7510.chatgpt.site' || !build || build.startsWith('pending-')) throw new Error('holiday_warm_identity');
+export async function warmHolidaySnapshots({ origin, build, fetcher, ownedFetch, now = Date.now }: Options) {
+  const requiredOrigin = ownedFetch ? 'https://vii.spaplus.co' : 'https://vii-vacation-calendar.adir-naor-7510.chatgpt.site';
+  if (origin !== requiredOrigin || !build || build.startsWith('pending-')) throw new Error('holiday_warm_identity');
+  const readOrigin = ownedFetch ?? fetcher ?? fetch;
   const deadline = now() + 55_000;
   const report = { attempted: 0, verified: 0, preparing: 0, failed: 0 };
   async function read(path: string) {
@@ -20,7 +25,7 @@ export async function warmHolidaySnapshots({ origin, build, fetcher = fetch, now
     try {
       // Workers rejects redirect:"error" during Request construction. Manual
       // mode plus strict200 admission also prevents following any redirect.
-      const response = await fetcher(new Request(origin + path, { headers: { Accept: 'application/json' }, redirect: 'manual', signal: controller.signal }));
+      const response = await readOrigin(new Request(origin + path, { headers: { Accept: 'application/json' }, redirect: 'manual', signal: controller.signal }));
       if (response.status !== 200 || response.headers.get('X-VII-App-Build') !== build || !response.headers.get('Content-Type')?.includes('application/json')) throw new Error('holiday_warm_response');
       return await readJsonBody<Record<string, unknown>>(new Request('https://warm.invalid', { method: 'POST', body: response.body, duplex: 'half' } as RequestInit), { maxBytes: 1024 * 1024, deadlineMs: Math.max(1, Math.min(4_000, deadline - now())), signal: controller.signal });
     } finally { clearTimeout(timer); }

@@ -40,10 +40,8 @@ export type SupplierCatalogArchiveEntry = {
 };
 
 const rowLimitBytes = 1_800_000;
-export const catalogPlaceRevisionSql = `(SELECT r.id FROM supplier_catalog_runs r
-  WHERE r.world = s.world AND r.source = 'manual-place' AND r.status = 'accepted'
-    AND r.started_at >= COALESCE(s.accepted_at, '')
-  ORDER BY r.started_at DESC, r.rowid DESC LIMIT 1)`;
+import { catalogPlaceRevisionSql } from "../../shared/catalog-place-revision.ts";
+export { catalogPlaceRevisionSql, readCatalogPlaceRevision } from "../../shared/catalog-place-revision.ts";
 // A single accepted vacation generation can contain hundreds of large detail
 // documents. D1 caps the bytes returned by one statement, so the guarded sync
 // reader must never request the full generation in one result set.
@@ -680,12 +678,6 @@ export async function readSupplierCatalogState(db: D1Database, world: SupplierCa
   return db.prepare(`SELECT active_run_id AS activeRunId, active_count AS activeCount,
     accepted_at AS acceptedAt FROM supplier_catalog_state WHERE world = ?`)
     .bind(world).first<StateRow>();
-}
-
-export async function readCatalogPlaceRevision(db: D1Database, world: "vacations" | "events") {
-  const result = await db.prepare(`SELECT s.active_run_id AS activeRunId, ${catalogPlaceRevisionSql} AS placeRevision
-    FROM supplier_catalog_state s WHERE s.world = ?`).bind(world).first<Pick<StateRow, "activeRunId" | "placeRevision">>();
-  return result?.activeRunId ? `${result.activeRunId}:${result.placeRevision ?? ""}` : null;
 }
 
 /** Bounded library-card projection; never reads detail_json or another generation. */

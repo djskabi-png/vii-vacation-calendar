@@ -6,6 +6,14 @@ const stagingId = "23aa3e6f-8ba4-4e00-aa79-28c7207562e8";
 const dryRun = process.argv.includes("--dry-run");
 const enableCatalogQa = process.argv.includes("--enable-catalog-qa");
 const rehearseCron = process.argv.includes("--rehearse-cron");
+const rehearseGoogleIdToken = process.argv.includes("--rehearse-google-id-token");
+const productionRuntimeCandidate = process.argv.includes("--production-runtime-candidate");
+if ((rehearseGoogleIdToken || productionRuntimeCandidate) && (enableCatalogQa || rehearseCron)) {
+  throw new Error("The Google login rehearsal uses an inactive private Worker version only.");
+}
+if (productionRuntimeCandidate && rehearseGoogleIdToken) {
+  throw new Error("Choose either the private rehearsal configuration or the production runtime candidate.");
+}
 if (rehearseCron && !dryRun) {
   throw new Error("The cron rehearsal requires --dry-run. It must not deploy or activate a schedule.");
 }
@@ -34,10 +42,14 @@ const config = {
   }],
   r2_buckets: [{ binding: "UPLOADS", bucket_name: "vii-owned-migration-staging-media" }],
   images: { binding: "IMAGES" },
-  vars: { VII_OWNER_STAGING_CATALOG_QA: "1" },
+  vars: productionRuntimeCandidate ? { VII_GOOGLE_AUTH_MODE: "oidc-id-token" } : {
+    VII_OWNER_STAGING_CATALOG_QA: "1",
+    ...(rehearseGoogleIdToken ? { VII_GOOGLE_AUTH_MODE: "oidc-id-token" } : {}),
+  },
   // Cloudflare ticks in UTC. The Worker chooses due slots in Asia/Jerusalem.
   ...(rehearseCron ? { triggers: { crons: ["*/10 * * * *"] } } : enableCatalogQa ? { triggers: { crons: ["*/2 * * * *"] } } : {}),
 };
-const outputPath = new URL(rehearseCron ? "../../dist/server/wrangler.owned-cron-rehearsal.json"
-  : "../../dist/server/wrangler.owned-staging.json", import.meta.url);
+const outputName = productionRuntimeCandidate ? "wrangler.owned-production-candidate.json"
+  : rehearseCron ? "wrangler.owned-cron-rehearsal.json" : "wrangler.owned-staging.json";
+const outputPath = new URL(`../../dist/server/${outputName}`, import.meta.url);
 await writeFile(outputPath, JSON.stringify(config, null, 2) + "\n");

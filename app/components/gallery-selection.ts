@@ -1,4 +1,5 @@
 import type { Property } from "../data/site-data";
+import { verifiedBedroomGroupsFromRoom } from "../lib/verified-sleeping-rooms.ts";
 
 export type GallerySelectionItem = {
   category: "place" | "units" | "bedrooms" | "guests";
@@ -29,22 +30,30 @@ export function resolveGalleryTopic<T extends GallerySelectionItem>(items: T[], 
 
 export type GallerySelectionTab = "all" | GallerySelectionItem["category"] | "videos";
 
+function sleepingAlbumNames(title: string) {
+  return title.normalize("NFC").split(/\s*[+&]\s*/u).map(name => name.trim()
+    .replace(/^(?:מיני\s+)?סוויט(?:ת|ות|ה)\s+[-–—:]?\s*/u, "").trim());
+}
+
 export function generalPlaceGallery({ images, galleryGroups, roomOptions }: Pick<Property, "images" | "galleryGroups" | "roomOptions">) {
   if (!galleryGroups?.length || !roomOptions?.length) return { images, galleryGroups, roomOptions };
 
   const roomGalleries = roomOptions.map(room => ({
     name: room.name.trim().normalize("NFC"),
+    sleepingNames: new Set(verifiedBedroomGroupsFromRoom(room).flatMap(group => sleepingAlbumNames(group.title))),
     images: new Set(room.images?.length ? room.images : room.image ? [room.image] : []),
   }));
   // Supplier place records can duplicate named unit galleries inside their
-  // general image list. Require both the unit name and a shared source,
-  // since the supplier may expose only a subset on the unit record.
+  // general image list. Match a unit by title and shared media, or by the
+  // verified bedrooms it contains, and only move a uniquely owned album.
   const unitGroups = new Map<(typeof galleryGroups)[number], number>();
   for (const group of galleryGroups) {
     const title = group.title.trim().normalize("NFC");
+    const albumNames = sleepingAlbumNames(title);
     const matches = roomGalleries
       .map((room, index) => ({ room, index }))
-      .filter(({ room }) => room.name === title && group.images.some(image => room.images.has(image)));
+      .filter(({ room }) => (room.name === title && group.images.some(image => room.images.has(image)))
+        || albumNames.every(name => name && room.sleepingNames.has(name)));
     if (matches.length === 1) unitGroups.set(group, matches[0].index);
   }
   if (!unitGroups.size) return { images, galleryGroups, roomOptions };

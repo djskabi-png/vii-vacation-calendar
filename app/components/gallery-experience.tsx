@@ -224,9 +224,10 @@ export function GalleryExperience({ property, open, initialIndex = 0, initialTab
     setMobileViewer(false);
   }
 
+  const topicTitle = topic ? current?.topic : undefined;
   return <div ref={dialog} className="story-gallery" role="dialog" aria-modal="true" aria-labelledby="story-gallery-title">
     <header className="story-gallery__header">
-      <div><span>{topic ? `גלריית ${current?.topic || "תמונות"}` : "גלריית תמונות"}</span><h2 id="story-gallery-title">{topic ? `${current?.topic || "תמונות"} · ${property.name}` : property.name}</h2></div>
+      <div><span>{tab === "videos" ? translate(tabLabels.videos) : translate(tabLabels.all)}</span><h2 id="story-gallery-title">{topicTitle && topicTitle !== property.name ? `${topicTitle} · ${property.name}` : property.name}</h2></div>
       <div className="story-gallery__count" aria-live="polite">{tab === "videos" ? `${property.videos?.length || 0} סרטונים` : tab === "guests" && !guestPhotos.length ? "עדיין אין תמונות אורחים" : mobileViewer ? `${selected + 1} מתוך ${visibleItems.length}` : `${visibleItems.length} תמונות`}</div>
       <button ref={closeButton} className="story-gallery__close" type="button" onClick={onClose} aria-label="סגירת הגלריה">סגירה</button>
     </header>

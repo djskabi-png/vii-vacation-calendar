@@ -161,9 +161,11 @@ export function trackWhatsAppHandoff(details: WhatsAppLeadDetails) {
 let adminSearchCaptureCheck: Promise<boolean> | null = null;
 
 async function searchCapturePrivacy() {
-  if (window.localStorage.getItem("vii-cookie-choice") === "all") {
-    return { consentState: "granted" as const, adminTestOnly: false };
-  }
+  try {
+    if (window.localStorage.getItem("vii-cookie-choice") === "all") {
+      return { consentState: "granted" as const, adminTestOnly: false };
+    }
+  } catch { return null; }
   adminSearchCaptureCheck ||= fetch("/api/analytics/search", {
     method: "GET",
     cache: "no-store",
@@ -175,9 +177,11 @@ async function searchCapturePrivacy() {
     : null;
 }
 
-async function captureSearchEvent(event: Record<string, unknown>) {
+async function captureSearchEvent(makeEvent: () => Record<string, unknown> | null) {
   const privacy = await searchCapturePrivacy();
   if (!privacy) return;
+  const event = makeEvent();
+  if (!event) return;
   await fetch("/api/analytics/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -189,7 +193,7 @@ async function captureSearchEvent(event: Record<string, unknown>) {
 
 export function trackSearchSubmitted(details: { world: "vacation" | "events" | "spa" | "hourly"; location: string; hasDate: boolean }) {
   if (typeof window === "undefined") return;
-  void captureSearchEvent({ eventId: crypto.randomUUID(), world: details.world, location: details.location.slice(0, 80), hasDate: details.hasDate });
+  void captureSearchEvent(() => ({ eventId: crypto.randomUUID(), world: details.world, location: details.location.slice(0, 80), hasDate: details.hasDate }));
 }
 
 const trackedSearchResults = new Set<string>();
@@ -203,12 +207,18 @@ export function trackSearchResults(details: {
 }) {
   if (typeof window === "undefined") return;
   const pagePath = `${window.location.pathname}${window.location.search}`;
-  const signature = JSON.stringify({ pagePath, resultCount: details.resultCount, filters: details.filters, consent: window.localStorage.getItem("vii-cookie-choice") });
-  if (trackedSearchResults.has(signature)) return;
-  trackedSearchResults.add(signature);
-  const key = "vii-search-session";
-  let sessionId = window.sessionStorage.getItem(key);
-  if (!sessionId) { sessionId = crypto.randomUUID(); window.sessionStorage.setItem(key, sessionId); }
-  const event = { eventId: crypto.randomUUID(), sessionId, pagePath, ...details };
-  void captureSearchEvent(event);
+  void captureSearchEvent(() => {
+    try {
+      const signature = JSON.stringify({ pagePath, resultCount: details.resultCount, filters: details.filters, consent: window.localStorage.getItem("vii-cookie-choice") });
+      if (trackedSearchResults.has(signature)) return null;
+      const key = "vii-search-session";
+      let sessionId = window.sessionStorage.getItem(key);
+      if (!sessionId) {
+        sessionId = crypto.randomUUID();
+        window.sessionStorage.setItem(key, sessionId);
+      }
+      trackedSearchResults.add(signature);
+      return { eventId: crypto.randomUUID(), sessionId, pagePath, ...details };
+    } catch { return null; }
+  });
 }

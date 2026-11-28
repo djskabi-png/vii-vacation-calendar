@@ -4,7 +4,7 @@
 
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ModernDateInput } from "../components/modern-date-input";
-import { Info } from "lucide-react";
+import { Info, Play } from "lucide-react";
 import { GalleryActionContent } from "../components/gallery-action-content";
 import Link from "next/link";
 import { UnifiedAmenityList } from "../components/unified-amenity-list";
@@ -440,6 +440,9 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
           <PropertyGallery images={placeGalleryImages} name={localizedPropertyName} onOpen={(index) => openGallery("all", index)} />
           <FavoriteButton compact className="property-gallery__favorite" id={property.slug} world={activeWorld} name={localizedPropertyName} location={`${localizedLocation}, ${localizedArea}`} image={property.image} href={`/business?id=${property.slug}${activeWorld === offerings[0].world ? "" : `&mode=${activeWorld}`}`} meta={safeBusinessText(property.type, businessCopy.name)} />
         </div>
+        {property.videos?.some(video => video.embedUrl) ? <div className="shell property-video-action">
+          <button type="button" className="button secondary" onClick={() => openGallery("videos", 0)}><Play size={17} aria-hidden="true" />{translate("סרטונים")}</button>
+        </div> : null}
         <DetailReviewSummary
           className="shell detail-mobile-review-summary"
           rating={visibleReviewSummary.score}

@@ -35,6 +35,12 @@
     "ru": "площадок",
     "fr": "lieux"
   },
+  "vicinitySuffix": {
+    "he": "באזור ובסביבה",
+    "en": "in and around this area",
+    "ru": "в районе и поблизости",
+    "fr": "dans la zone et aux alentours"
+  },
   "areaSuffix": {
     "he": "באזור",
     "en": "in this area",

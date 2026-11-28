@@ -11,7 +11,10 @@ const translations = JSON.parse(await readFile(new URL("../app/data/event-region
 test("event regions use matching public inventory for truthful imagery and counts", () => {
   assert.match(page, /eventPlaces\.filter\(\(place\) => place\.area === label \|\| place\.location === label\)/);
   assert.match(page, /matchingPlaces\.find\(\(place\) => !usedImages\.has\(place\.image\)\)/);
-  assert.match(page, /venueCount: matchingPlaces\.length/);
+  assert.doesNotMatch(page, /venueCount: matchingPlaces\.length/);
+  assert.match(component, /usePublishedCatalog\("events", asEventPlace\)/);
+  assert.match(component, /matchesEventSearchLocation\(place, label\)/);
+  assert.match(component, /nearbyEventResults\(places, label, exact\.length, geography\)/);
   assert.match(page, /href: localizedPath\(eventSearchHref\(label\), language\)/);
   assert.match(page, /<EventRegionCarousel items=\{regions\} \/>/);
 });
@@ -23,7 +26,7 @@ test("event region carousel has usable controls, links and localized direction",
   assert.match(component, /type="button"[\s\S]{0,180}disabled=\{!boundary\.previous\} aria-label=\{copy\.previous\}/);
   assert.match(component, /type="button"[\s\S]{0,180}disabled=\{!boundary\.next\} aria-label=\{copy\.next\}/);
   assert.match(component, /dir=\{isRtl \? "rtl" : "ltr"\}/);
-  assert.match(component, /aria-label=\{`\$\{label\}, \$\{countLabel\}`\}/);
+  assert.match(component, /aria-label=\{countLabel \? `\$\{label\}, \$\{countLabel\}` : label\}/);
 });
 
 test("event region carousel copy is complete in every public language", () => {
@@ -31,7 +34,7 @@ test("event region carousel copy is complete in every public language", () => {
     for (const language of ["he", "en", "ru", "fr"]) assert.ok(values[language]);
   }
   assert.match(component, /carouselText\("previous", language\)/);
-  assert.match(component, /venueCountLabel\(item\.venueCount, language\)/);
+  assert.match(component, /venueCountLabel\(total\.count, total\.includesNearby, language\)/);
 });
 
 test("event region carousel is media-led, snap-scrolling and mobile-safe", () => {

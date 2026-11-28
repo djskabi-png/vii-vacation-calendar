@@ -10,9 +10,17 @@ import { publicDocumentClock, publicDocumentExpiry } from '../../../shared/publi
 import { publicBusinessContext } from '../../../shared/public-business-context.ts';
 import { catalogPlaceWorld } from '../../../shared/catalog-place-fresh-read.ts';
 import { PUBLIC_CATALOG_NAVIGATION_HEADER, PUBLIC_CATALOG_NAVIGATION_VERSION, isCatalogNavigationHintCandidate } from '../../../shared/public-catalog-navigation.ts';
-type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket;CATALOG_REVISIONS?:string};
+import { readCatalogPlaceRevision } from "../../../shared/catalog-place-revision.ts";
+import type { D1Database } from "../../../types/cloudflare-runtime";
+type OriginFetch = (request: Request) => Promise<Response>;
+type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {
+  ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket;CATALOG_REVISIONS?:string;
+  VII_ORIGIN_MODE?:string;OWNED_APP?:{fetch:OriginFetch};
+  CATALOG_DB?: Pick<D1Database, "prepare">;
+};
 type EdgeExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 const ORIGIN = "https://vii-vacation-calendar.adir-naor-7510.chatgpt.site";
+const OWNED_ORIGIN = "https://vii.spaplus.co";
 const EXPECTED_BUILD = "9d4fd2ff-5196-580f-e500-73dd839d4ba3";
 const EDGE_CACHE_VERSION = "v23";
 const refreshAfterHeader = "X-VII-Edge-Refresh-After";
@@ -228,11 +236,11 @@ function temporaryFailureResponse(request: Request, attempts: 1 | 2, failure: "o
   return new Response(body, { status: 503, headers });
 }
 
-async function fetchPublicRead(request: Request, origin: URL, stale?: Response) {
+async function fetchPublicRead(request: Request, origin: URL, fetchOrigin: OriginFetch, stale?: Response) {
   const anonymous = anonymousPublicRequest(origin, request, isCatalogNavigationHintCandidate(request));
   let failed: Response | undefined;
   try {
-    const response = await fetch(anonymous);
+    const response = await fetchOrigin(anonymous);
     if (response.status < 500) return publicReadAttemptResponse(response, 1);
     failed = response;
   } catch (error) {
@@ -249,7 +257,8 @@ async function fetchPublicRead(request: Request, origin: URL, stale?: Response) 
   // Exactly one changed, read-only retry. Private/API/action/POST traffic
   // never enters this helper, and a second failure is returned unchanged.
   try {
-    const retry = await fetch(new Request(anonymous, { headers, cache: "reload", redirect: "manual" }));
+    // The Workers runtime supports no-cache for revalidation, but rejects reload.
+    const retry = await fetchOrigin(new Request(anonymous, { headers, cache: "no-cache", redirect: "manual" }));
     if (retry.status < 500) return publicReadAttemptResponse(retry, 2);
     await retry.body?.cancel().catch(() => undefined);
     console.warn("VII public origin returned repeated 5xx", { build: EXPECTED_BUILD, pathname: new URL(request.url).pathname, status: retry.status, attempts: 2 });
@@ -261,7 +270,7 @@ async function fetchPublicRead(request: Request, origin: URL, stale?: Response) 
   }
 }
 
-function keyFor(request: Request, url: URL, build: string, now = new Date(), catalogRevision = "") {
+function keyFor(request: Request, url: URL, build: string, now = new Date(), catalogRevision = "", owned = false) {
   // Next/Vinext appends a request-specific `_rsc` cache-busting token to
   // Flight navigations. It is not application state: the actual response
   // variants are already separated by the router/RSC headers below. Keeping
@@ -282,28 +291,48 @@ function keyFor(request: Request, url: URL, build: string, now = new Date(), cat
     && !(canonicalSpaPackageDocument && (key === "date" || key === "package"))).sort().map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&");
   const clock = publicDocumentClock(url.pathname, now);
   const variants = encodeURIComponent(variantHeaders.map((name) => `${name}:${name === "Accept" && ordinaryHtml ? "text/html" : request.headers.get(name) || ""}`).join("|"));
-  return new Request(`${url.origin}/__vii-edge/${EDGE_CACHE_VERSION}/${encodeURIComponent(url.pathname)}?${query}${query ? "&" : ""}__build=${encodeURIComponent(build)}&__variants=${variants}${clock ? `&__clock=${encodeURIComponent(clock)}` : ""}${catalogRevision ? `&__catalog=${encodeURIComponent(catalogRevision)}` : ""}`);
+  const cacheVersion = owned ? `${EDGE_CACHE_VERSION}-owned` : EDGE_CACHE_VERSION;
+  return new Request(`${url.origin}/__vii-edge/${cacheVersion}/${encodeURIComponent(url.pathname)}?${query}${query ? "&" : ""}__build=${encodeURIComponent(build)}&__variants=${variants}${clock ? `&__clock=${encodeURIComponent(clock)}` : ""}${catalogRevision ? `&__catalog=${encodeURIComponent(catalogRevision)}` : ""}`);
 }
 
 const revisionRequests = new Map<string, Promise<string | null>>();
-async function currentRevision(origin: string, world: "vacations" | "events") {
+async function currentRevision(origin: string, world: "vacations" | "events", fetchOrigin: OriginFetch, owned: boolean) {
   const probe = new URL(`/api/catalog/revision?world=${world}`, origin).href;
-  const existing = revisionRequests.get(probe);
-  if (existing) return existing;
-  const work = (async () => {
+  const readRevision = async () => {
     try {
-      const response = await fetch(new Request(probe, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(1500) }));
+      const response = await fetchOrigin(new Request(probe, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(1500) }));
       if (!response.ok) return null;
       const result = await response.json() as { revision?: string };
       return typeof result.revision === "string" && /^[A-Za-z0-9_:-]{1,230}$/.test(result.revision) ? result.revision : null;
     } catch { return null; }
-  })();
+  };
+  // Service-binding I/O belongs to the incoming Worker invocation.
+  if (owned) return readRevision();
+  const existing = revisionRequests.get(probe);
+  if (existing) return existing;
+  const work = readRevision();
   revisionRequests.set(probe, work);
   try { return await work; }
   finally { if (revisionRequests.get(probe) === work) revisionRequests.delete(probe); }
 }
 
-function deliveryTiming(headers: Headers, lookupMs: number, originMs?: number) {
+// The owned edge can read the same committed D1 revision as the application
+// without starting a second Worker invocation. A timeout bypasses shared cache.
+async function readOwnedCatalogRevision(db: Pick<D1Database, "prepare">, world: "vacations" | "events") {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      readCatalogPlaceRevision(db, world).then(value => value || "bundled"),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 1500); }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+function deliveryTiming(headers: Headers, lookupMs: number, originMs?: number, revisionMs?: number) {
   headers.set("X-VII-Edge-Lookup-Ms", String(lookupMs));
   // Origin cache timings can be retained inside stored public HTML. These
   // distinct names always describe this delivery, never the original fill.
@@ -323,7 +352,7 @@ function deliveryTiming(headers: Headers, lookupMs: number, originMs?: number) {
     }
     entries.push(existing.slice(start).trim());
     const current = entries
-      .filter((value) => !/^vii-edge-(?:lookup|origin)\s*(?:;|$)/i.test(value));
+      .filter((value) => !/^vii-edge-(?:lookup|origin|catalog-revision)\s*(?:;|$)/i.test(value));
     if (current.length) headers.set("Server-Timing", current.join(", "));
     else headers.delete("Server-Timing");
   }
@@ -332,6 +361,7 @@ function deliveryTiming(headers: Headers, lookupMs: number, originMs?: number) {
     headers.set("X-VII-Edge-Origin-Ms", String(originMs));
     timings.push(`vii-edge-origin;dur=${originMs}`);
   }
+  if (revisionMs !== undefined) timings.push(`vii-edge-catalog-revision;dur=${revisionMs}`);
   headers.append("Server-Timing", timings.join(", "));
 }
 
@@ -346,35 +376,54 @@ function publicSecurityHeaders(response: Response, request: Request) {
 }
 
 async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionContext, refresh = false): Promise<Response> {
+  const url = new URL(request.url);
+  const owned = env.VII_ORIGIN_MODE === "owned";
+  const ownedApp = env.OWNED_APP;
+  if (owned && url.origin !== OWNED_ORIGIN) {
+    return new Response(null, { status: 421, headers: { "Cache-Control": "no-store" } });
+  }
+  if (owned && (!ownedApp || !env.EXPECTED_BUILD || env.EXPECTED_BUILD.startsWith("pending-"))) {
+    return temporaryFailureResponse(request, 0, "owned_origin_unconfigured");
+  }
+  const fetchOrigin: OriginFetch = owned && ownedApp
+    ? upstream => ownedApp.fetch(upstream)
+    : upstream => fetch(upstream);
+  const privateOrigin = owned ? OWNED_ORIGIN : bypassOrigin(url, env.ORIGIN);
   if (env.QUALITY_CONTROL_ENABLED === "true") {
     const experience = await experienceGateway(request, env);
     if (experience) return experience;
     const quality = await qualityGateway(request, env);
     if (quality) return quality;
   }
-  const url = new URL(request.url);
   const catalogNavigationHint = isCatalogNavigationHintCandidate(request);
   const discovery=publicDiscoveryCachePolicy(request);
   const catalog=publicCatalogRead(request,url);
   const isEligible = eligible(request, url);
   const revisionWorld = isEligible && env.CATALOG_REVISIONS === "1" ? catalogPlaceWorld(url) : null;
-  const catalogRevision = revisionWorld ? await currentRevision(bypassOrigin(url, env.ORIGIN), revisionWorld) : null;
+  const revisionStarted = performance.now();
+  const catalogRevision = revisionWorld
+    ? owned && env.CATALOG_DB
+      ? await readOwnedCatalogRevision(env.CATALOG_DB, revisionWorld)
+      : await currentRevision(privateOrigin, revisionWorld, fetchOrigin, owned)
+    : null;
+  const revisionMs = Math.round(performance.now() - revisionStarted);
   if (!isEligible || (revisionWorld && !catalogRevision)) {
     if (safePublicRead(request, url)) {
-      const response = await fetchPublicRead(request, new URL(url.pathname + url.search, bypassOrigin(url, env.ORIGIN)));
+      const response = await fetchPublicRead(request, new URL(url.pathname + url.search, privateOrigin), fetchOrigin);
       if (!revisionWorld) return response;
       const headers = new Headers(response.headers);
       headers.set("Cache-Control", "no-store");
+      headers.append("Server-Timing", `vii-edge-catalog-revision;dur=${revisionMs}`);
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     const upstreamHeaders = new Headers(request.headers);
     upstreamHeaders.delete(PUBLIC_CATALOG_NAVIGATION_HEADER);
-    const upstreamUrl = new URL(url.pathname + url.search, bypassOrigin(url, env.ORIGIN));
+    const upstreamUrl = new URL(url.pathname + url.search, privateOrigin);
     const originalUpstream = new Request(upstreamUrl, request);
     const upstream = originalUpstream.method === "GET" || originalUpstream.method === "HEAD"
       ? new Request(upstreamUrl, { method: originalUpstream.method, headers: upstreamHeaders, redirect: "manual", signal: originalUpstream.signal })
       : new Request(upstreamUrl, { method: originalUpstream.method, headers: upstreamHeaders, body: originalUpstream.body, redirect: "manual", signal: originalUpstream.signal, duplex: "half" } as RequestInit);
-    const response=deliverPublicRubikFont(request, await fetch(new Request(upstream, { redirect: "manual" })));
+    const response=deliverPublicRubikFont(request, await fetchOrigin(new Request(upstream, { redirect: "manual" })));
     if((response.status===404||response.status===410)&&retainedAssetRequest(request)){
       const retained=await readRetainedAsset(request,env.PUBLIC_CACHE);
       if(retained){void response.body?.cancel().catch(()=>undefined);return retained;}
@@ -384,7 +433,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const cache = (globalThis.caches as unknown as { default?: Cache } | undefined)?.default;
   const expectedBuild = env.EXPECTED_BUILD || EXPECTED_BUILD;
   const clockNow = new Date(Date.now());
-  const key = keyFor(request, url, expectedBuild, clockNow, catalogRevision || "");
+  const key = keyFor(request, url, expectedBuild, clockNow, catalogRevision || "", owned);
   const lookupStarted = performance.now();
   let hit = cache && !refresh ? await boundedMatch(cache, key) : undefined;
   if(hit&&(!Number.isFinite(Number(hit.headers.get('X-VII-Cache-Until')))||Number(hit.headers.get('X-VII-Cache-Until'))<=Date.now()))hit=undefined;
@@ -414,7 +463,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     }
     const remaining = Math.floor((hitExpiry - Date.now()) / 1000);
     const headers = new Headers(hit.headers);
-    deliveryTiming(headers, Math.round(performance.now() - lookupStarted));
+    deliveryTiming(headers, Math.round(performance.now() - lookupStarted), undefined, revisionWorld ? revisionMs : undefined);
     headers.delete(refreshAfterHeader);
     headers.set("Cache-Control", revisionWorld ? "no-cache, must-revalidate" : `public, max-age=${discovery?0:Math.min(60, remaining)}`);
     headers.set("X-VII-Edge-Delivery", "HIT"); headers.set("X-VII-Edge-Cache-Backend", hitLayer);
@@ -423,10 +472,11 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const ordinaryDocument = !url.pathname.endsWith(".rsc") && !request.headers.has("RSC") && !request.headers.has("Next-Router-State-Tree")
     && (request.headers.get("Accept") || "").includes("text/html");
   const canonicalSpaPackageDocument = ordinaryDocument && datedSpaPackageEntry(url);
-  const origin = new URL(url.pathname + (canonicalSpaPackageDocument ? "" : url.search), anonymousDocumentOrigin(url, env.ORIGIN));
+  const documentOrigin = owned ? OWNED_ORIGIN : anonymousDocumentOrigin(url, env.ORIGIN);
+  const origin = new URL(url.pathname + (canonicalSpaPackageDocument ? "" : url.search), documentOrigin);
   const lookupMs = Math.round(performance.now() - lookupStarted);
   const originStarted = performance.now();
-  let response = publicDocumentRedirect(await fetchPublicRead(request, origin, staleGlobal), origin, url);
+  let response = publicDocumentRedirect(await fetchPublicRead(request, origin, fetchOrigin, staleGlobal), origin, url);
   response = qualifyDatedSpaPackageEntry(response, url, expectedBuild);
   const originExpiry = Number(response.headers.get("X-VII-Cache-Until"));
   if (Number.isFinite(originExpiry) && originExpiry > 0 && publicDocumentClock(url.pathname)) {
@@ -453,6 +503,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     const headers = new Headers(response.headers);
     headers.set("Cache-Control", "no-store");
     headers.set("X-VII-Edge-Cache-Skip", "catalog_revision_mismatch");
+    deliveryTiming(headers, lookupMs, originMs, revisionMs);
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
   const reason = response.status !== 200 ? "status" : !contentType.includes(expectedType) ? "content_type" : response.headers.get("X-VII-Cache-Build") !== expectedBuild ? "build_mismatch" : hasUnknownSetCookie ? "set_cookie" : /(?:^|,)\s*(?:private|no-store|no-cache)(?:\s*(?:,|=|$))/i.test(control) ? "private_or_no_store" : vary.some((name) => !allowedVary.has(name)) ? "vary" : (Number.isFinite(declaredSize) && declaredSize > maxBytes) ? "oversize" : !Number.isFinite(until) || remaining <= 0 ? "missing_expiry" : discovery&&(response.headers.get('X-VII-Discovery-Verified')!=='1'||until>discovery.expiresAt+1000)?'discovery_authority':null;
@@ -460,10 +511,10 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     const headers = new Headers(response.headers);
     headers.set("Cache-Control", "private, no-store");
     headers.set("X-VII-Edge-Cache-Skip", "client_catalog_navigation");
-    deliveryTiming(headers, lookupMs, originMs);
+    deliveryTiming(headers, lookupMs, originMs, revisionWorld ? revisionMs : undefined);
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   }
-  if (reason) { const headers = new Headers(response.headers); deliveryTiming(headers, lookupMs, originMs); headers.set("X-VII-Edge-Cache-Skip", reason); return new Response(response.body, { status: response.status, headers }); }
+  if (reason) { const headers = new Headers(response.headers); deliveryTiming(headers, lookupMs, originMs, revisionWorld ? revisionMs : undefined); headers.set("X-VII-Edge-Cache-Skip", reason); return new Response(response.body, { status: response.status, headers }); }
   const headers = new Headers(response.headers); headers.delete("Set-Cookie"); headers.set("Cache-Control", revisionWorld ? "no-cache, must-revalidate" : `public, max-age=${Math.min(60, Math.floor(remaining / 1000))}`); headers.set("X-VII-Edge-Delivery", "MISS"); headers.set("X-VII-Edge-Cache-Backend", cache ? "available" : "unavailable");
   const storedHeaders = new Headers(headers);
   // The browser-facing response remains capped at 60s, while the internal
@@ -479,7 +530,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     ]);
   }).catch(()=>undefined));
   const clientHeaders = new Headers(response.headers); clientHeaders.delete(refreshAfterHeader); clientHeaders.set("X-VII-Edge-Delivery", "MISS");
-  deliveryTiming(clientHeaders, lookupMs, originMs);
+  deliveryTiming(clientHeaders, lookupMs, originMs, revisionWorld ? revisionMs : undefined);
   return new Response(stored.body, { status: stored.status, headers: clientHeaders });
 }
 type EdgeScheduledController = { scheduledTime: number; cron: string; noRetry?: () => void };
@@ -488,19 +539,28 @@ export default { fetch: async (request: Request, env: DeliveryEnv, ctx: EdgeExec
     return publicSecurityHeaders(await serve(request, env, ctx), request);
   } catch (error) {
     if (request.signal.aborted || error instanceof Error && error.name === "AbortError") throw error;
-    console.error("VII edge request contained", { build: env.EXPECTED_BUILD || EXPECTED_BUILD, method: request.method, pathname: new URL(request.url).pathname, reason: error instanceof Error ? error.name : "unknown" });
+    const reason = error instanceof Error && /different request|will never generate a response/.test(error.message)
+      ? "request_scoped_io" : error instanceof Error ? error.name : "unknown";
+    const frame = error instanceof Error ? /^\s*at ([\w$.]+) \(/m.exec(error.stack || "")?.[1] : undefined;
+    console.error("VII edge request contained", { build: env.EXPECTED_BUILD || EXPECTED_BUILD, method: request.method, pathname: new URL(request.url).pathname, reason, frame });
     return publicSecurityHeaders(temporaryFailureResponse(request, 1, "edge_unexpected"), request);
   }
 }, async scheduled(_controller: EdgeScheduledController, env: DeliveryEnv, ctx: EdgeExecutionContext) {
-  if ((env.EXPECTED_BUILD || EXPECTED_BUILD).startsWith("pending-")) return;
+  const expectedBuild = env.EXPECTED_BUILD || EXPECTED_BUILD;
+  if (expectedBuild.startsWith("pending-")) return;
+  const owned = env.VII_ORIGIN_MODE === "owned";
+  const ownedApp = env.OWNED_APP;
+  if (owned && (!ownedApp || !env.EXPECTED_BUILD)) return;
   const core = warmCoreDocuments((request, ownedContext) => serve(request, env, ownedContext), ctx, _controller.scheduledTime)
-    .then(report => console.log('VII core document warming', { build: env.EXPECTED_BUILD || EXPECTED_BUILD, cron: _controller.cron, ...report }))
-    .catch(error => { console.warn('VII core document warming unavailable', { build: env.EXPECTED_BUILD || EXPECTED_BUILD, reason: error instanceof Error ? error.name : 'unknown' }); });
+    .then(report => console.log('VII core document warming', { build: expectedBuild, cron: _controller.cron, ...report }))
+    .catch(error => { console.warn('VII core document warming unavailable', { build: expectedBuild, reason: error instanceof Error ? error.name : 'unknown' }); });
   const minute = new Date(_controller.scheduledTime).getUTCMinutes();
   const holiday = minute % 10 === 0
-    ? warmHolidaySnapshots({ origin: env.ORIGIN || ORIGIN, build: env.EXPECTED_BUILD || EXPECTED_BUILD })
-      .then(report => console.log('VII discovery snapshot warming', { build: env.EXPECTED_BUILD || EXPECTED_BUILD, cron: _controller.cron, ...report }))
-      .catch(error => { console.warn('VII discovery snapshot warming unavailable', { build: env.EXPECTED_BUILD || EXPECTED_BUILD, reason: error instanceof Error && /^(?:holiday_warm_[a-z_]+|request_body_timeout|request_cancelled|body_too_large|invalid_json)$/.test(error.message) ? error.message : error instanceof Error ? error.name : 'unknown' }); })
+    ? warmHolidaySnapshots(owned && ownedApp
+      ? { origin: OWNED_ORIGIN, build: expectedBuild, ownedFetch: request => ownedApp.fetch(request) }
+      : { origin: env.ORIGIN || ORIGIN, build: expectedBuild })
+      .then(report => console.log('VII discovery snapshot warming', { build: expectedBuild, cron: _controller.cron, ...report }))
+      .catch(error => { console.warn('VII discovery snapshot warming unavailable', { build: expectedBuild, reason: error instanceof Error && /^(?:holiday_warm_[a-z_]+|request_body_timeout|request_cancelled|body_too_large|invalid_json)$/.test(error.message) ? error.message : error instanceof Error ? error.name : 'unknown' }); })
     : Promise.resolve();
   ctx.waitUntil(core); ctx.waitUntil(holiday);
   await Promise.all([core, holiday]);

@@ -67,8 +67,40 @@ test("expired administrator checks never become public pending content", async (
 test("no-consent search capture is allowed only for an authenticated administrator test", () => {
   assert.equal(searchCaptureMode({ consentState: "denied_or_unset", adminTestOnly: true }, true), "internal");
   assert.equal(searchCaptureMode({ consentState: "denied_or_unset", adminTestOnly: true }, false), "discard");
+  assert.equal(searchCaptureMode({}, false), "discard");
   assert.equal(searchCaptureMode({ consentState: "granted", adminTestOnly: false }, false), "public");
   assert.equal(searchCaptureMode({ consentState: "granted", adminTestOnly: false }, true), "internal");
+});
+
+test("a public visitor's search session is created only after analytics consent", async () => {
+  const source = fs.readFileSync(new URL("../app/lib/analytics.ts", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exports = {};
+  const stored = new Map();
+  const requests = [];
+  let choice = null;
+  const browser = {
+    location: { pathname: "/search", search: "" },
+    localStorage: { getItem: () => choice },
+    sessionStorage: { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) },
+  };
+  new Function("exports", "window", "fetch", outputText)(exports, browser, async (_url, init) => {
+    requests.push(init.method);
+    return new Response(null, { status: 200 });
+  });
+  const details = { world: "vacation", location: "חיפה", hasDate: false, resultCount: 4, filters: {} };
+  const settled = () => new Promise(resolve => setImmediate(resolve));
+  exports.trackSearchResults(details);
+  await settled();
+  assert.equal(stored.size, 0);
+  assert.deepEqual(requests, ["GET"]);
+  choice = "all";
+  exports.trackSearchResults(details);
+  await settled();
+  assert.ok(stored.has("vii-search-session"));
+  assert.deepEqual(requests, ["GET", "POST"]);
 });
 
 test("anonymous search capability probe is an empty private negative response without granting capture", async () => {

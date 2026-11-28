@@ -10,7 +10,9 @@ test("desktop amenities keep one disclosure and group expanded facts by supplier
   assert.match(business, /<UnifiedAmenityList groups=\{propertyAmenityGroups\} \/>/);
   assert.doesNotMatch(business, /balanceFeatureGroups|property-feature-groups__column/);
   assert.match(css, /\.unified-amenities__list\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/s);
-  assert.match(css, /\.unified-amenities__groups\s*\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/s);
+  assert.match(css, /\.unified-amenities__groups\s*\{[^}]*border:/s);
+  assert.doesNotMatch(css, /\.unified-amenities__group\s*\{[^}]*border:/s);
+  assert.match(css, /\.unified-amenities__group \+ \.unified-amenities__group\s*\{[^}]*border-block-start:/s);
   assert.doesNotMatch(css, /\.unified-amenities__list li\s*\{[^}]*border:/s);
 });
 

@@ -3,16 +3,20 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
 import carouselTranslations from "../data/event-region-carousel-translations.json";
 import { scrollSliderRailToCard, useSliderRailBoundaries } from "./slider-rail-controls";
+import { useManagedGeography } from "./use-managed-geography";
+import { usePublishedCatalog } from "../lib/use-published-catalog";
+import { matchesEventSearchLocation } from "../lib/event-search-taxonomy";
+import { nearbyEventResults, PLACE_SEARCH_MINIMUM_RESULTS } from "../lib/nearby-recommendations";
+import type { EventPlace } from "../data/site-data";
 
 export type EventRegionCarouselItem = {
   label: string;
   href: string;
   image: string;
-  venueCount: number;
 };
 
 type CarouselTranslationKey = keyof typeof carouselTranslations;
@@ -21,7 +25,9 @@ function carouselText(key: CarouselTranslationKey, language: SiteLanguage) {
   return carouselTranslations[key][language];
 }
 
-function venueCountLabel(count: number, language: SiteLanguage) {
+const asEventPlace = (value: unknown) => value as EventPlace;
+
+function venueCountLabel(count: number, includesNearby: boolean, language: SiteLanguage) {
   const lastTwo = count % 100;
   const last = count % 10;
   const form: CarouselTranslationKey = count === 1
@@ -29,7 +35,7 @@ function venueCountLabel(count: number, language: SiteLanguage) {
     : language === "ru" && !(lastTwo >= 11 && lastTwo <= 14) && last >= 2 && last <= 4
       ? "venueFew"
       : "venueMany";
-  return `${count} ${carouselText(form, language)} ${carouselText("areaSuffix", language)}`;
+  return `${count} ${carouselText(form, language)} ${carouselText(includesNearby ? "vicinitySuffix" : "areaSuffix", language)}`;
 }
 
 function ChevronIcon({ direction }: { direction: "left" | "right" }) {
@@ -47,6 +53,17 @@ function RegionPinIcon() {
 
 export function EventRegionCarousel({ items }: { items: EventRegionCarouselItem[] }) {
   const { language, translate } = useSiteLanguage();
+  const { items: places, loading, error } = usePublishedCatalog("events", asEventPlace);
+  const geography = useManagedGeography();
+  const counts = useMemo(() => items.map(({ label }) => {
+    if (loading || error) return null;
+    const exact = places.filter((place) => matchesEventSearchLocation(place, label));
+    if (exact.length < PLACE_SEARCH_MINIMUM_RESULTS && !geography.length) return null;
+    const nearby = nearbyEventResults(places, label, exact.length, geography);
+    const exactIds = new Set(exact.map((place) => place.slug));
+    const count = new Set([...exactIds, ...nearby.map((place) => place.slug)]).size;
+    return { count, includesNearby: count > exactIds.size };
+  }), [error, geography, items, loading, places]);
   const railRef = useRef<HTMLElement>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -116,13 +133,14 @@ export function EventRegionCarousel({ items }: { items: EventRegionCarouselItem[
     <nav ref={railRef} className="event-region-carousel__rail" data-horizontal-rail aria-label={translate("מקומות לאירועים לפי אזור")}>
       {items.map((item, index) => {
         const label = translate(item.label);
-        const countLabel = venueCountLabel(item.venueCount, language);
+        const total = counts[index];
+        const countLabel = total ? venueCountLabel(total.count, total.includesNearby, language) : null;
         return <Link
           ref={(node) => { itemRefs.current[index] = node; }}
           key={item.label}
           className="event-region-carousel__card"
           href={item.href}
-          aria-label={`${label}, ${countLabel}`}
+          aria-label={countLabel ? `${label}, ${countLabel}` : label}
         >
           <img src={item.image} alt="" title="" data-image-role="decorative" loading="lazy" decoding="async" />
           <span className="event-region-carousel__shade" />
@@ -130,7 +148,7 @@ export function EventRegionCarousel({ items }: { items: EventRegionCarouselItem[
           <span className="event-region-carousel__content">
             <small>{copy.category}</small>
             <strong>{label}</strong>
-            <span>{countLabel}</span>
+            <span style={{ minBlockSize: "1.25em" }}>{countLabel}</span>
           </span>
           <span className="event-region-carousel__action" aria-hidden="true">
             <ChevronIcon direction={isRtl ? "left" : "right"} />

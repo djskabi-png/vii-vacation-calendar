@@ -14,6 +14,11 @@ export class RequestBodyError extends Error {
 }
 
 export async function readJsonBody<T = unknown>(request: Request, options: RequestBodyReadOptions = {}): Promise<T> {
+  const text = await readTextBody(request, options);
+  try { return JSON.parse(text) as T; } catch { throw new RequestBodyError(400, "invalid_json"); }
+}
+
+export async function readTextBody(request: Request, options: RequestBodyReadOptions = {}): Promise<string> {
   const maxBytes = options.maxBytes ?? 8_192;
   const deadlineMs = options.deadlineMs ?? 2_000;
   const signal = options.signal ?? request.signal;
@@ -47,7 +52,7 @@ export async function readJsonBody<T = unknown>(request: Request, options: Reque
       text += decoder.decode(result.value, { stream: true });
     }
     text += decoder.decode();
-    try { return JSON.parse(text) as T; } catch { throw new RequestBodyError(400, "invalid_json"); }
+    return text;
   } finally {
     if (timer) clearTimeout(timer);
     signal.removeEventListener("abort", onAbort);

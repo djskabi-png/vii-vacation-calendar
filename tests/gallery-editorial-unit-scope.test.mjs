@@ -75,3 +75,21 @@ test('legacy unit topic resolves to the unit entity when place shares its title'
  assert.equal(resolveGalleryTopic(items,'סוויטה','units'),'unit:4602');
  assert.equal(resolveGalleryTopic(items,'סוויטה','all'),'place:0:סוויטה');
 });
+
+
+test('verified room albums move out of the general gallery without losing shared pictures', () => {
+ const general = { title: 'גלריה כללית', images: ['pool.jpg', 'shared.jpg'] };
+ const suites = { title: 'סוויטות אודם + שוהם', images: ['suite.jpg', 'shared.jpg'] };
+ const unmatched = { title: 'מיוחד לחורף', images: ['winter.jpg'] };
+ const room = { name: 'המתחם', bedrooms: 2, images: ['room.jpg'], featureGroups: [
+   { title: 'סוויטת אודם', items: ['מיטה זוגית'] },
+   { title: 'סוויטת שוהם', items: ['מיטה זוגית'] },
+ ] };
+ const result = generalPlaceGallery({
+   images: ['pool.jpg', 'shared.jpg', 'suite.jpg', 'winter.jpg'],
+   galleryGroups: [general, suites, unmatched], roomOptions: [room],
+ });
+ assert.deepEqual(result.galleryGroups, [general, unmatched]);
+ assert.deepEqual(result.images, ['pool.jpg', 'shared.jpg', 'winter.jpg']);
+ assert.deepEqual(result.roomOptions[0].images, ['room.jpg', 'suite.jpg', 'shared.jpg']);
+});
