@@ -40,10 +40,11 @@ export async function runCatalogReadyActivations(db: D1Database, now: Date, worl
   const results = await activateReadySupplierCatalogs(db, now, world,
     archive ? (id, files) => archiveStagedVacationGallery(id, files, archive, mediaArchive?.fetchImpl) : undefined);
   for (const result of results) {
-    if (result.status === "skipped" || result.status === "archiving") continue;
-    const rootRunId = result.id.replace(/_retry_[12]$/, "");
-    await cancelPendingCatalogRetries(db, rootRunId, now.toISOString(), result.status, result.id, result.errorCode);
-    await settleAlerts(db, { rootRunId, world: result.world, result, now: now.toISOString(), exhausted: true });
+    const { id, world, status, errorCode } = result;
+    if (status === "skipped" || status === "archiving") continue;
+    const rootRunId = id.replace(/_retry_[12]$/, "");
+    await cancelPendingCatalogRetries(db, rootRunId, now.toISOString(), status, id, errorCode);
+    await settleAlerts(db, { rootRunId, world, result: { id, status, errorCode }, now: now.toISOString(), exhausted: true });
   }
   return results;
 }
