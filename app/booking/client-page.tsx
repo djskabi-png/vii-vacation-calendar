@@ -179,11 +179,11 @@ export default function BookingPageClient(props: Props) {
     ? <ViewedItemTracker id={`${props.placeId}:${props.offerId}`} world="spa" name={`${props.offerName}, ${props.placeName}`} location={props.placeName} image={props.placeImage} href={viewedOfferHref} meta={props.price} />
     : null;
   const translatedPlaceName = translate(props.placeName);
-  const bookingReturnNavigation = <nav className="booking-return-nav" aria-label={returnCopy.label} data-keep-same-tab="true">
-    <Link className="booking-return-nav__business" href={businessReturnUrl}>
+  const bookingReturnNavigation = <nav className="booking-return-nav" aria-label={props.demoProperty ? returnCopy.site : returnCopy.label} data-keep-same-tab="true">
+    {!props.demoProperty ? <Link className="booking-return-nav__business" href={businessReturnUrl}>
       <span aria-hidden="true">‹</span>
       <strong>{returnCopy.business}<small>{translatedPlaceName}</small></strong>
-    </Link>
+    </Link> : null}
     <Link className="booking-return-nav__site" href={localizedPath("/", language)}>{returnCopy.site}</Link>
   </nav>;
   const vacationPriceSummary = pricing ? <div className="booking-price-breakdown" aria-label={labels.total}>
@@ -425,7 +425,7 @@ export default function BookingPageClient(props: Props) {
           <b>{supplierSiteID && currentTotal ? <CurrencyText text={`₪ ${currentTotal.toLocaleString("he-IL")} `} /> : <CurrencyText text={props.price} />}</b>
           {reference ? <code dir="ltr">{reference}</code> : null}
         </div>
-        <div className="booking-success__actions"><button className="button secondary" type="button" onClick={() => window.print()}>הדפסת הסיכום</button><Link className="button primary" href="/account">לצפייה בהזמנות שלי</Link><Link className="button subtle" href="/">חזרה לדף הבית</Link></div>
+        <div className="booking-success__actions"><button className="button secondary" type="button" onClick={() => window.print()}>הדפסת הסיכום</button>{!props.demoProperty ? <Link className="button primary" href="/account">לצפייה בהזמנות שלי</Link> : null}<Link className="button subtle" href="/">חזרה לדף הבית</Link></div>
       </section>
       {props.demoProperty ? <section className="booking-notification-preview" aria-labelledby="booking-notification-preview-title">
         <header>
