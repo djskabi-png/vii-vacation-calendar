@@ -9,7 +9,7 @@ import { catalogInventoryDiagnostics, sanitizeCatalogDiagnostics } from "./suppl
 import { legacyGalleryFilename } from "./legacy-gallery-media.ts";
 import {validSupplierDetailProof} from './supplier-detail-contract.ts';
 import { compareSupplierCatalogEntries, catalogContentIntegrityIssues, catalogRemovalWithinGuard } from "./supplier-catalog-sync.ts";
-import { archiveGalleryCandidate } from "./gallery-candidate-archive.ts";
+import { archiveGalleryCandidate, galleryArchiveDelta } from "./gallery-candidate-archive.ts";
 import { archiveNewSupplierMediaCandidate } from "./supplier-media-candidate-archive.ts";
 import { publicCatalogEntryAllowed } from "./public-catalog-policy.ts";
 
@@ -44,7 +44,7 @@ async function secret(name: "SERGEY_VII_API_TOKEN" | "SPAPLUS_VII_API_KEY") {
 type CatalogMediaOptions = { mediaArchive?: { bucket: R2Bucket; fetchImpl?: typeof fetch }; fetchImpl?: typeof fetch };
 
 async function validateCatalogMedia(world: SupplierCatalogWorld, previous: SupplierCatalogEntry[],
-  entries: SupplierCatalogEntry[], options: CatalogMediaOptions | undefined, allowPlan: boolean) {
+  entries: SupplierCatalogEntry[], options: CatalogMediaOptions | undefined, fullCatalog: boolean) {
   let archive = options?.mediaArchive;
   if (!archive) try {
     const runtime = await import("cloudflare:workers");
@@ -58,11 +58,15 @@ async function validateCatalogMedia(world: SupplierCatalogWorld, previous: Suppl
   let capturePlan = false;
   try {
     const { env } = await import("cloudflare:workers");
-    capturePlan = allowPlan && (env as unknown as { VII_OWNER_STAGING_CATALOG_QA?: string }).VII_OWNER_STAGING_CATALOG_QA === "1";
+    capturePlan = fullCatalog && (env as unknown as { VII_OWNER_STAGING_CATALOG_QA?: string }).VII_OWNER_STAGING_CATALOG_QA === "1";
   } catch { /* Local fixtures do not have Worker runtime bindings. */ }
-  await archiveGalleryCandidate({ previous: { detail: { rooms: previous } }, candidate: { detail: { rooms: entries } }, bucket: archive.bucket, fetchImpl: archive.fetchImpl,
+  const previousMedia = { detail: { rooms: previous } };
+  const candidateMedia = { detail: { rooms: entries } };
+  const stageGallery = world === "vacations" && fullCatalog;
+  if (!stageGallery) await archiveGalleryCandidate({ previous: previousMedia, candidate: candidateMedia, bucket: archive.bucket, fetchImpl: archive.fetchImpl,
     resumeScope: world === "vacations" || world === "events" ? world : undefined, capturePlan });
-  await archiveNewSupplierMediaCandidate({ previous: { detail: { rooms: previous } }, candidate: { detail: { rooms: entries } }, bucket: archive.bucket, fetchImpl: archive.fetchImpl });
+  await archiveNewSupplierMediaCandidate({ previous: previousMedia, candidate: candidateMedia, bucket: archive.bucket, fetchImpl: archive.fetchImpl });
+  if (stageGallery) return galleryArchiveDelta(previousMedia, candidateMedia).files;
 }
 
 async function refreshSupplierPlace(db: D1Database, world: "vacations" | "events", supplierId: number,
@@ -127,7 +131,7 @@ export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCa
     reuseUnchangedDetails: world === "vacations",
     validateCandidate: async (entries, previous) => {
       if (world === "spa") await validateSpaEditorialCandidate(entries);
-      await validateCatalogMedia(world, previous, entries, options, true);
+      return validateCatalogMedia(world, previous, entries, options, true);
     },
     fetchCandidate: async (previous) => {
       if(world!=="vacations"&&world!=="events")return (client as ReturnType<typeof createSpaPlusCatalogClient> | ReturnType<typeof createSergeyRoomsCatalogClient>).fetchCandidate();

@@ -209,7 +209,7 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
   baseline: SupplierCatalogEntry[];
   loadBaseline?:()=>Promise<SupplierCatalogEntry[]>;
   fetchCandidate: (previous: SupplierCatalogEntry[]) => Promise<CatalogCandidate>;
-  validateCandidate?: (entries: SupplierCatalogEntry[], previous: SupplierCatalogEntry[]) => Promise<void>;
+  validateCandidate?: (entries: SupplierCatalogEntry[], previous: SupplierCatalogEntry[]) => Promise<void | string[]>;
   reuseUnchangedDetails?: boolean;
   deferActivation?: boolean;
   now?: () => Date;
@@ -270,7 +270,7 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
     }
     stage = "media_archive";
     await checkpoint();
-    await input.validateCandidate?.(candidate.entries, previous);
+    const galleryFiles = await input.validateCandidate?.(candidate.entries, previous);
     const reuse = active && input.reuseUnchangedDetails ? {
       runId: active.activeRunId,
       detailIds: new Set(candidate.entries.filter(entry => entry.detail != null
@@ -282,6 +282,7 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
       previous, candidate: candidate.entries, added: diff.added, changed: diff.changed, removed: diff.removed.length,
       sourceInventory: candidate.sourceInventory, diagnostics,
     });
+    if (galleryFiles?.length) plan.galleryFiles = galleryFiles;
     // The staging loop only needs summaries plus changed detail bytes. Drop
     // the parsed previous generation before sending D1 write batches.
     const entries = candidate.entries.map(({ supplierId, summary, detail }) => ({
@@ -304,7 +305,8 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
     await checkpoint();
     if (prepared.mode === "deferred") {
       await saveCatalogActivationPlan(db, input.id, input.world, now().toISOString(), prepared.plan);
-      return { status: "ready" as const, world: input.world, id: input.id, diff: prepared.diff, fetchedAt: prepared.fetchedAt };
+      return { status: "ready" as const, world: input.world, id: input.id, diff: prepared.diff, fetchedAt: prepared.fetchedAt,
+        ...(prepared.plan.galleryFiles?.length ? { pendingGallery: true } : {}) };
     }
     const { candidate, previous, diff } = prepared;
     await acceptSupplierCatalogRun(db, { id: input.id, world: input.world,

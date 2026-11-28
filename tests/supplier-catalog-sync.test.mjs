@@ -12,6 +12,7 @@ import { validateSpaEditorialCandidate } from "../app/lib/spa-editorial-policy.t
 import { localSupplierMediaUrl } from "../app/lib/supplier-media-identity.ts";
 import {proveSupplierDetail,proveSupplierMediaDetail} from '../app/lib/supplier-detail-contract.ts';
 import {syncSupplierCatalogWorld} from '../app/lib/supplier-catalog-runtime.ts';
+import { runCatalogPullWithRetryPlan, runSupplierCatalogScheduleTick } from "../app/lib/supplier-catalog-retry-runner.ts";
 
 test("manual vacation and scheduled event preparation keep the old pointer until atomic activation", async () => {
   const db = await database();
@@ -40,6 +41,72 @@ test("manual vacation and scheduled event preparation keep the old pointer until
     assert.deepEqual((await readSupplierCatalog(db, "vacations")).entries, updated);
     assert.deepEqual((await readSupplierCatalog(db, "events")).entries, before);
     assert.deepEqual(await activateReadySupplierCatalogs(db, due), []);
+  } finally { db.close(); }
+});
+
+test("a large gallery continues on the original manual or scheduled run and publishes only after R2 verification", async () => {
+  const db = await database();
+  const before = [{ supplierId: 21, summary: { name: "Before" }, detail: null }];
+  const jpg = new Uint8Array([255,216,255,224,0,16,74,70,73,70,0,1]);
+  const objects = new Map();
+  let nextEtag = 0;
+  const reads = [];
+  const bucket = {
+    async head(key) { return objects.get(key) || null; },
+    async get(key) { return objects.get(key) || null; },
+    async put(key, value, options) {
+      const old = objects.get(key);
+      if (options.onlyIf.etagMatches && options.onlyIf.etagMatches !== old?.etag) return null;
+      if (options.onlyIf.etagDoesNotMatch === "*" && old) return null;
+      const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      const entry = { size: bytes.length, etag: String(++nextEtag), httpMetadata: options.httpMetadata,
+        text: async () => new TextDecoder().decode(bytes), get body() { return new Response(bytes).body; } };
+      objects.set(key, entry);
+      return entry;
+    },
+  };
+  const mediaArchive = { bucket, fetchImpl: async url => {
+    reads.push(url);
+    return new Response(jpg, { headers: { "content-type": "image/jpeg" } });
+  } };
+  try {
+    await runSupplierCatalogSync(db, { id: "old-vacation-media", world: "vacations", source: "fixture",
+      baseline: before, now: at, fetchCandidate: async () => ({ entries: before, fetchedAt: at().toISOString() }) });
+    for (const [index, source] of ["manual", "scheduled"].entries()) {
+      const start = new Date(at().getTime() + (index + 1) * 30 * 60_000);
+      const id = `vacations-${source}-large-gallery`;
+      const files = Array.from({ length: 26 }, (_, position) => `photo-${source}-${position}.jpg`);
+      const names = files.map(name => `/api/vii/media/${name}`);
+      const candidate = [{ ...before[0], summary: { name: source, images: names } }];
+      let pulls = 0;
+      const sync = async (world, origin, runId) => {
+        assert.equal(world, "vacations");
+        assert.equal(origin, source);
+        assert.equal(runId, id);
+        return runSupplierCatalogSync(db, { id, world, source, baseline: before, now: () => start, deferActivation: true,
+          fetchCandidate: async () => { pulls++; return { entries: candidate, fetchedAt: start.toISOString() }; },
+          validateCandidate: async () => files });
+      };
+      const staged = await runCatalogPullWithRetryPlan(db, { world: "vacations", source, runId: id, now: start, sync });
+      assert.equal(staged.pendingGallery, true);
+      const old = (await readSupplierCatalog(db, "vacations")).activeRunId;
+      assert.notEqual(old, id);
+      const first = await activateReadySupplierCatalogs(db, start, "vacations");
+      assert.deepEqual(first, [{ id, world: "vacations", status: "archiving" }]);
+      const runTick = minutes => runSupplierCatalogScheduleTick(db, {
+        now: new Date(start.getTime() + minutes * 60_000), mediaArchive,
+        sync: async (_world, _source, attemptId) => ({ id: attemptId, status: "skipped" }),
+      });
+      assert.equal((await runTick(2)).activations[0].status, "archiving");
+      assert.equal(reads.length, 26 * index + 24);
+      assert.equal((await readSupplierCatalog(db, "vacations")).activeRunId, old);
+      assert.deepEqual((await runTick(4)).activations, [{ id, world: "vacations", status: "accepted" }]);
+      assert.equal((await readSupplierCatalog(db, "vacations")).activeRunId, id);
+      assert.deepEqual((await readSupplierCatalog(db, "vacations")).entries, candidate);
+      assert.equal(reads.length, 26 * (index + 1));
+      assert.equal(pulls, 1);
+      assert.equal(await db.prepare("SELECT id FROM supplier_catalog_retry_jobs WHERE root_run_id = ? AND started_at IS NOT NULL").bind(id).first(), null);
+    }
   } finally { db.close(); }
 });
 
@@ -133,7 +200,7 @@ test('actual atomic reviewed inactive generation accepts only the exact source p
 async function database() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
-  for (const name of ["0000_groovy_boomerang", "0001_brief_pixie", "0002_sour_tigra", "0003_catalog_diagnostics", "0013_adorable_moira_mactaggert"]) {
+  for (const name of ["0000_groovy_boomerang", "0001_brief_pixie", "0002_sour_tigra", "0003_catalog_diagnostics", "0007_catalog_retry_queue", "0013_adorable_moira_mactaggert"]) {
     const source = await readFile(new URL(`../drizzle/${name}.sql`, import.meta.url), "utf8");
     for (const sql of source.split("--> statement-breakpoint").map((part) => part.trim()).filter(Boolean)) sqlite.exec(sql);
   }

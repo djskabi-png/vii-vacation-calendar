@@ -25,4 +25,5 @@ test("fictional vacation checkout renders without looking up supplier inventory"
   assert.match(html, /להמחשה השתמשו בפרטים פיקטיביים בלבד/);
   assert.doesNotMatch(html, /<input[^>]*name="privacy"/);
   assert.doesNotMatch(html, /<a[^>]*href="\/business\?id=villa-palumbo-demo/);
+  assert.match(html, /<button[^>]*disabled[^>]*>טוענים את טופס ההזמנה…<\/button>/);
 });

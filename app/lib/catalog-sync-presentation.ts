@@ -20,7 +20,7 @@ export function catalogDiagnosticLabels(world: SupplierCatalogWorld) {
 }
 
 export function catalogRunStatusLabel(status: string | null | undefined) {
-  return ({ requested: "ממתין", running: "מתבצע עכשיו", ready: "ממתין לפרסום", accepted: "פורסם", rejected: "נעצר לבדיקה",
+  return ({ requested: "ממתין", running: "מתבצע עכשיו", archiving: "מארכב תמונות", ready: "ממתין לפרסום", accepted: "פורסם", rejected: "נעצר לבדיקה",
     failed: "נכשל", skipped: "דולג" } as Record<string, string>)[status || ""] || status || "אין עדיין";
 }
 
@@ -81,6 +81,7 @@ export function catalogRunExplanation(world: SupplierCatalogWorld, errorCode: st
   if (failure?.stage === "media_archive") {
     if (errorCode === "archive_batch_requires_resume") return "ארכוב התמונות דורש הרצה נוספת. הבדיקה תמשיך לפי ההתקדמות שנשמרה.";
     if (errorCode === "gallery_archive_storage_unavailable") return "מחסן התמונות הקבוע אינו זמין. הקטלוג הקודם נשמר.";
+    if (errorCode === "catalog_gallery_archive_deadline") return "ארכוב התמונות לא הושלם בחלון הזמן. הקטלוג הקודם נשמר.";
     return "אימות התמונות למחסן הקבוע נעצר לפני הפרסום. הקטלוג הקודם נשמר.";
   }
   if (failure?.stage === "candidate_stage" || failure?.stage === "catalog_read" || failure?.stage === "publish") {

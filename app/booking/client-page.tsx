@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CalendarIcon } from "../site-header";
 import { saveBooking } from "../lib/account";
 import { SpaAppointmentPicker } from "../components/spa-appointment-picker";
@@ -66,6 +66,10 @@ const priceCopy = {
   fr: { total: "Total pour l’ensemble du séjour", night: "par nuit", nights: "nuits", oneNight: "une nuit", whole: "villa entière", guests: "voyageurs", taxIncluded: "TVA et toutes les taxes obligatoires incluses", taxPending: "Les taxes et frais seront affichés avant confirmation" },
 } as const;
 
+const subscribeToCheckoutReadiness = () => () => undefined;
+const checkoutIsInteractive = () => true;
+const checkoutIsServerRendered = () => false;
+
 function countStayNights(from: string, till: string) {
   const start = Date.parse(`${from}T00:00:00Z`);
   const end = Date.parse(`${till}T00:00:00Z`);
@@ -76,6 +80,7 @@ function countStayNights(from: string, till: string) {
 export default function BookingPageClient(props: Props) {
   const { language, translate } = useSiteLanguage();
   const { account } = useAccountAccess();
+  const interactive = useSyncExternalStore(subscribeToCheckoutReadiness, checkoutIsInteractive, checkoutIsServerRendered);
   const formRef = useRef<HTMLFormElement>(null);
   const paymentTriggerRef = useRef<HTMLButtonElement>(null);
   const paymentDialogRef = useRef<HTMLElement>(null);
@@ -496,7 +501,7 @@ export default function BookingPageClient(props: Props) {
             {props.world !== "spa" && scheduleError ? <p className="booking-form__schedule-error form-wide" role="alert">{translate(scheduleError)}</p> : null}
             {props.world !== "spa" ? <label>כמות אורחים או משתתפים<input name="guests" type="number" min="1" value={guests} onChange={(event) => setGuests(event.target.value)} required /></label> : null}
           </>}
-          <div className="booking-form__actions form-wide"><button className="button primary" type="button" onClick={() => nextStep(1)}>המשך לפרטי המזמין</button></div>
+          <div className="booking-form__actions form-wide"><button className="button primary" type="button" disabled={!interactive} onClick={() => nextStep(1)}>{interactive ? "המשך לפרטי המזמין" : translate("טוענים את טופס ההזמנה…")}</button></div>
           {!isManage && props.world === "spa" && !spaAppointmentReady ? <p className="booking-form__hint form-wide" role="status">בחרו הרכב, תאריך ושעה כדי להמשיך.</p> : null}
         </section>
 

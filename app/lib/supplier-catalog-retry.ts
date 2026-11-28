@@ -45,7 +45,7 @@ export async function claimDueCatalogRetries(db: D1Database, now: string, limit 
   await db.prepare(`UPDATE supplier_catalog_retry_jobs AS j SET status = 'cancelled', finished_at = ?,
     result_status = 'superseded' WHERE j.status = 'pending' AND (
     EXISTS (SELECT 1 FROM supplier_catalog_runs r WHERE r.id = j.root_run_id AND r.world = j.world
-      AND r.status IN ('ready', 'accepted', 'rejected', 'skipped'))
+      AND r.status IN ('ready', 'archiving', 'accepted', 'rejected', 'skipped'))
     OR EXISTS (SELECT 1 FROM supplier_catalog_state s WHERE s.world = j.world AND s.accepted_at > j.created_at))`)
     .bind(now).run();
   const rows = await db.prepare(`SELECT id, root_run_id AS rootRunId, world, attempt, due_at AS dueAt,

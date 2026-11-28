@@ -3,6 +3,7 @@ import { sanitizeCatalogDiagnostics, type CatalogSyncDiagnostics } from "./suppl
 import { approvedSpaCatalogTransition } from "./spa-catalog-approval.ts";
 import type { SupplierDetailProof } from "./supplier-detail-contract.ts";
 import { reviewedInactiveTransition, explicitInactiveRemoval, type SourceInventoryProof } from "./reviewed-catalog-inventory.ts";
+import { validGalleryFilename } from "./gallery-media-identity.ts";
 
 export type SupplierCatalogWorld = "vacations" | "events" | "rooms" | "spa";
 
@@ -177,7 +178,7 @@ export async function beginSupplierCatalogRun(db: D1Database, input: {
   }
   if (previousLock?.lockRunId && previousLock.lockUntil && Date.parse(previousLock.lockUntil) <= Date.parse(input.startedAt)) {
     await db.prepare(`UPDATE supplier_catalog_runs SET status = 'failed', error_code = 'lease_expired', finished_at = ?
-      WHERE id = ? AND world = ? AND status IN ('running', 'ready')
+      WHERE id = ? AND world = ? AND status IN ('running', 'ready', 'archiving')
       AND EXISTS (SELECT 1 FROM supplier_catalog_state WHERE world = ? AND lock_run_id = ?)`)
       .bind(input.startedAt, previousLock.lockRunId, input.world, input.world, input.id).run();
   }
@@ -408,21 +409,24 @@ type CatalogActivationPlan = {
   before: number; added: number; changed: number; removed: number;
   archive: Array<{ id: number; sourceUrl: string | null; summary?: string; detail?: string | null }>;
   diagnostics?: CatalogSyncDiagnostics;
+  galleryFiles?: string[];
 };
 
 export async function saveCatalogActivationPlan(db: D1Database, id: string, world: SupplierCatalogWorld,
   readyAt: string, plan: Omit<CatalogActivationPlan, "preparedAt">) {
   const payload = JSON.stringify({ ...plan, preparedAt: readyAt });
   if (new TextEncoder().encode(payload).byteLength > 1_600_000) throw new Error("catalog_activation_plan_too_large");
+  const status = plan.galleryFiles?.length ? "archiving" : "ready";
+  const lease = status === "archiving" ? 2 * 60 * 60_000 : 30 * 60_000;
   const result = await db.batch([
-    db.prepare(`UPDATE supplier_catalog_runs SET status = 'ready', candidate_count = ?, diagnostics_json = ?
+    db.prepare(`UPDATE supplier_catalog_runs SET status = ?, candidate_count = ?, diagnostics_json = ?
       WHERE id = ? AND world = ? AND status = 'running' AND EXISTS (SELECT 1 FROM supplier_catalog_state
         WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?)
       AND (SELECT COUNT(*) FROM supplier_catalog_entries WHERE run_id = ? AND world = ?) = ?`)
-      .bind(plan.ids.length, payload, id, world, world, id, plan.baseRunId, readyAt, id, world, plan.ids.length),
+      .bind(status, plan.ids.length, payload, id, world, world, id, plan.baseRunId, readyAt, id, world, plan.ids.length),
     db.prepare(`UPDATE supplier_catalog_state SET lock_until = ? WHERE world = ? AND lock_run_id = ?
-      AND EXISTS (SELECT 1 FROM supplier_catalog_runs WHERE id = ? AND status = 'ready')`)
-      .bind(new Date(Date.parse(readyAt) + 30 * 60_000).toISOString(), world, id, id),
+      AND EXISTS (SELECT 1 FROM supplier_catalog_runs WHERE id = ? AND status = ?)`)
+      .bind(new Date(Date.parse(readyAt) + lease).toISOString(), world, id, id, status),
   ]);
   if (result.length !== 2 || result.some(row => row.meta.changes !== 1)) throw new Error("catalog_publish_race");
 }
@@ -430,7 +434,7 @@ export async function saveCatalogActivationPlan(db: D1Database, id: string, worl
 /** The second invocation needs only IDs and row metadata. D1 copies archived
  * detail bytes and atomically swaps the pointer without hydrating the catalog. */
 async function activateCatalogPlan(db: D1Database, id: string, world: SupplierCatalogWorld,
-  now: string, plan: CatalogActivationPlan) {
+  now: string, plan: CatalogActivationPlan, status: "ready" | "archiving") {
   const owns = `EXISTS (SELECT 1 FROM supplier_catalog_state
     WHERE world = ? AND lock_run_id = ? AND active_run_id IS ? AND lock_until > ?)`;
   const activating = `EXISTS (SELECT 1 FROM supplier_catalog_runs WHERE id = ? AND status = 'activating')`;
@@ -456,13 +460,13 @@ async function activateCatalogPlan(db: D1Database, id: string, world: SupplierCa
   });
   const results = await db.batch([
     db.prepare(`UPDATE supplier_catalog_runs SET status = 'activating'
-      WHERE id = ? AND world = ? AND status = 'ready' AND ${owns}
+      WHERE id = ? AND world = ? AND status = ? AND ${owns}
       AND (SELECT COUNT(*) FROM supplier_catalog_entries WHERE run_id = ? AND world = ?) = ?
       AND NOT EXISTS (SELECT 1 FROM json_each(?) expected WHERE NOT EXISTS
         (SELECT 1 FROM supplier_catalog_entries WHERE run_id = ? AND world = ? AND supplier_id = expected.value))
       AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM json_each(?) archived WHERE NOT EXISTS
         (SELECT 1 FROM supplier_catalog_entries WHERE run_id = ? AND world = ? AND supplier_id = archived.value)))`)
-      .bind(id, world, ...guard, id, world, plan.ids.length, JSON.stringify(plan.ids), id, world,
+      .bind(id, world, status, ...guard, id, world, plan.ids.length, JSON.stringify(plan.ids), id, world,
         plan.baseRunId, JSON.stringify(plan.archive.map(row => row.id)), plan.baseRunId, world),
     ...archiveWrites,
     db.prepare(`UPDATE supplier_catalog_archive SET status = 'active',
@@ -485,16 +489,18 @@ async function activateCatalogPlan(db: D1Database, id: string, world: SupplierCa
   }
 }
 
-export async function activateReadySupplierCatalogs(db: D1Database, at: Date, world?: SupplierCatalogWorld) {
+export async function activateReadySupplierCatalogs(db: D1Database, at: Date, world?: SupplierCatalogWorld,
+  archiveGallery?: (id: string, files: string[]) => Promise<boolean>) {
   const now = at.toISOString();
-  const rows = await db.prepare(`SELECT s.lock_run_id AS id, s.world
+  const rows = await db.prepare(`SELECT s.lock_run_id AS id, s.world, r.status AS phase, s.lock_until AS lockUntil
     FROM supplier_catalog_state s JOIN supplier_catalog_runs r ON r.id = s.lock_run_id
-    WHERE r.status = 'ready' AND (? IS NULL OR s.world = ?) ORDER BY r.started_at`)
-    .bind(world ?? null, world ?? null).all<{ id: string; world: SupplierCatalogWorld }>();
-  const results: Array<{ id: string; world: SupplierCatalogWorld; status: "accepted" | "failed" | "skipped"; errorCode?: string }> = [];
-  for (const item of rows.results) {
-    const row = await db.prepare("SELECT diagnostics_json AS planJson FROM supplier_catalog_runs WHERE id = ? AND status = 'ready'")
-      .bind(item.id).first<{ planJson: string }>();
+    WHERE r.status IN ('ready', 'archiving') AND (? IS NULL OR s.world = ?) ORDER BY r.started_at`)
+    .bind(world ?? null, world ?? null).all<{ id: string; world: SupplierCatalogWorld; phase: "ready" | "archiving"; lockUntil: string }>();
+  const results: Array<{ id: string; world: SupplierCatalogWorld; status: "accepted" | "failed" | "skipped" | "archiving"; errorCode?: string }> = [];
+  for (const { id, world: itemWorld, phase, lockUntil } of rows.results) {
+    const item = { id, world: itemWorld };
+    const row = await db.prepare("SELECT diagnostics_json AS planJson FROM supplier_catalog_runs WHERE id = ? AND status = ?")
+      .bind(id, phase).first<{ planJson: string }>();
     if (!row) continue;
     try {
       const plan: CatalogActivationPlan = JSON.parse(row.planJson);
@@ -502,19 +508,30 @@ export async function activateReadySupplierCatalogs(db: D1Database, at: Date, wo
         || !plan.ids.length || plan.ids.length > 10_000
         || plan.ids.some((id, index) => !Number.isSafeInteger(id) || id <= 0 || (index > 0 && id <= plan.ids[index - 1]))
         || !Array.isArray(plan.archive)) throw new Error("catalog_activation_plan_invalid");
-      await activateCatalogPlan(db, item.id, item.world, now < plan.preparedAt ? plan.preparedAt : now, plan);
+      if (phase === "archiving") {
+        if (itemWorld !== "vacations" || !Array.isArray(plan.galleryFiles) || !plan.galleryFiles.length
+          || !plan.galleryFiles.every(validGalleryFilename)) throw new Error("catalog_activation_plan_invalid");
+        if (now >= lockUntil) throw new Error("catalog_gallery_archive_deadline");
+        if (!archiveGallery || !await archiveGallery(id, plan.galleryFiles)) {
+          results.push({ ...item, status: "archiving" });
+          continue;
+        }
+      }
+      await activateCatalogPlan(db, id, itemWorld, now < plan.preparedAt ? plan.preparedAt : now, plan, phase);
       results.push({ ...item, status: "accepted" });
     } catch (error) {
       const current = await db.prepare("SELECT status FROM supplier_catalog_runs WHERE id = ?").bind(item.id).first<RunRow>();
-      if (current?.status !== "ready") {
+      if (current?.status !== phase) {
         results.push({ ...item, status: "skipped" });
         continue;
       }
       const code = error instanceof Error ? error.message : "";
-      if (code !== "catalog_publish_race" && code !== "catalog_activation_plan_invalid" && !(error instanceof SyntaxError)) throw error;
-      const errorCode = code === "catalog_publish_race" ? "catalog_activation_fenced" : "catalog_activation_plan_invalid";
+      const archiveFailure = phase === "archiving" && code !== "catalog_publish_race" && code !== "catalog_activation_plan_invalid";
+      if (!archiveFailure && code !== "catalog_publish_race" && code !== "catalog_activation_plan_invalid" && !(error instanceof SyntaxError)) throw error;
+      const errorCode = archiveFailure ? (/^(?:catalog_gallery_archive_deadline|archive_[a-z0-9_]{1,65})$/.test(code) ? code : "gallery_archive_failed")
+        : code === "catalog_publish_race" ? "catalog_activation_fenced" : "catalog_activation_plan_invalid";
       await finishSupplierCatalogRun(db, { ...item, status: "failed", errorCode, finishedAt: now,
-        diagnostics: { failure: { stage: "publish", category: "database", elapsedMs: 0, retryable: false } } });
+        diagnostics: { failure: { stage: archiveFailure ? "media_archive" : "publish", category: archiveFailure ? "resource_or_runtime" : "database", elapsedMs: 0, retryable: false } } });
       results.push({ ...item, status: "failed", errorCode });
     }
   }
@@ -566,7 +583,7 @@ export async function finishSupplierCatalogRun(db: D1Database, input: {
   await db.batch([
     db.prepare(`UPDATE supplier_catalog_runs SET status = ?, error_code = ?, finished_at = ?,
       before_count = ?, candidate_count = ?, added_count = ?, changed_count = ?, removed_count = ?, diagnostics_json = ?
-      WHERE id = ? AND world = ? AND status IN ('requested', 'running', 'ready')`)
+      WHERE id = ? AND world = ? AND status IN ('requested', 'running', 'ready', 'archiving')`)
       .bind(input.status, input.errorCode.slice(0, 100), input.finishedAt,
         diagnostics?.before ?? null, diagnostics?.candidate ?? null, diagnostics?.addedCount ?? null,
         diagnostics?.changedCount ?? null, diagnostics?.removedCount ?? null,
@@ -738,7 +755,7 @@ export async function readSupplierCatalogDashboard(db: D1Database) {
 export async function readSupplierCatalogRunDiagnostics(db: D1Database, world: SupplierCatalogWorld, runId: string) {
   if (!validWorld(world) || !/^[A-Za-z0-9_-]{1,180}$/.test(runId)) return null;
   const row = await db.prepare(`SELECT id, world, status, error_code AS errorCode,
-    CASE WHEN status <> 'ready' THEN diagnostics_json END AS diagnosticsJson
+    CASE WHEN status NOT IN ('ready', 'archiving') THEN diagnostics_json END AS diagnosticsJson
     FROM supplier_catalog_runs WHERE id = ? AND world = ? LIMIT 1`)
     .bind(runId, world).first<{ id: string; world: SupplierCatalogWorld; status: string; errorCode: string | null; diagnosticsJson: string | null }>();
   if (!row) return null;

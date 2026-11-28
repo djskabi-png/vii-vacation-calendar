@@ -24,8 +24,8 @@ export async function runOwnerStagingCatalogQaTick(db: D1Database, bucket: R2Buc
   if (scheduled === "vacations" || scheduled === "events") {
     return runSupplierCatalogScheduleTick(db, { now, mediaArchive });
   }
-  const activations = await runCatalogReadyActivations(db, now);
-  if (activations.length) return { activations };
+  const activations = await runCatalogReadyActivations(db, now, undefined, mediaArchive);
+  if (activations.some(result => result.status !== "archiving")) return { activations };
 
   await runDueCatalogRetries(db, { now, mediaArchive, limit: 2 });
   await db.prepare(qaCommandSchema).run();

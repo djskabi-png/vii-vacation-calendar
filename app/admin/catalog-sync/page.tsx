@@ -212,10 +212,10 @@ export default function CatalogSyncPage() {
       const response = await fetch("/api/admin/catalog-sync", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ world,...(supplierId===undefined?{}:{supplierId}) }),
       });
-      const result = await response.json() as { id?: string; world?: World; status?: string; placePath?: string; errorCode?: string; error?: string; diagnostics?: CatalogSyncDiagnostics };
+      const result = await response.json() as { id?: string; world?: World; status?: string; pendingGallery?: boolean; placePath?: string; errorCode?: string; error?: string; diagnostics?: CatalogSyncDiagnostics };
       const onePlace = supplierId !== undefined;
       setNotice(result.status === "accepted" ? (onePlace ? "פרטי המקום עודכנו באתר" : "הנתונים נבדקו ופורסמו") :
-        result.status === "ready" ? "הקטלוג נבדק וממתין לפרסום" :
+        result.status === "ready" ? (result.pendingGallery ? "מארכבים את התמונות החדשות. הקטלוג יתפרסם אוטומטית בסיום." : "הקטלוג נבדק וממתין לפרסום") :
         result.status === "rejected" || result.status === "failed"
           ? catalogRunExplanation(result.world || world, result.errorCode, result.diagnostics) :
           result.status === "skipped" ? "עדכון אחר כבר פועל בתחום הזה. אפשר לנסות שוב כשהוא יסתיים." :

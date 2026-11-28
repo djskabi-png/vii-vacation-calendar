@@ -59,11 +59,11 @@ export async function pullCatalogSlot(db: D1Database, world: SupplierCatalogWorl
   const run = await readRun(db, slot.id, world);
   if (!run || run.source !== "scheduled") throw new Error("catalog_result_unavailable");
   const state = await readSupplierCatalogState(db, world);
-  const status = ["requested", "running", "ready", "accepted", "rejected", "failed", "skipped"].includes(run.status)
+  const status = ["requested", "running", "archiving", "ready", "accepted", "rejected", "failed", "skipped"].includes(run.status)
     ? run.status : "unknown";
   const errorCode = run.errorCode === "catalog_removal_requires_review" || run.errorCode === "catalog_media_requires_review"
     ? run.errorCode : run.errorCode ? "catalog_pull_failed" : null;
-  if (run.status === "accepted" || run.status === "ready" || run.status === "rejected") await cancelPendingCatalogRetries(db, slot.id,
+  if (["accepted", "archiving", "ready", "rejected"].includes(run.status)) await cancelPendingCatalogRetries(db, slot.id,
     now.toISOString(), run.status, run.id, run.errorCode || undefined);
   return { ...slot, source: "scheduled", status, repeated: !!previous, persisted: true,
     candidateCount: run.candidateCount, activeCount: state?.activeCount || 0,

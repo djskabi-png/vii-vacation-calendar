@@ -69,7 +69,7 @@ async function archiveOne(filename: string, bucket: R2Bucket, fetchImpl: typeof 
     if (recorded !== undefined && (!/^[a-f0-9]{64}$/i.test(recorded) || recorded.toLowerCase() !== sha256)) throw Error("archive_existing_checksum_mismatch");
     return { filename, bytes: bytes.byteLength, sha256, skipped: true };
   }
-  if (clock() > deadline) throw Error("archive_batch_requires_resume");
+  if (clock() >= deadline) throw new ArchiveBudgetExpired();
   const response = await fetchImpl(`https://www.vii.co.il/gallery/${encodeURIComponent(filename)}`, { redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(Math.min(8_000, Math.max(1, deadline - clock()))) });
   if (response.status >= 300 && response.status < 400) { await response.body?.cancel(); throw Error("archive_source_redirect"); }
   if (!response.ok) { await response.body?.cancel(); throw Error(`archive_source_http_${response.status}`); }
@@ -90,9 +90,13 @@ async function archiveOne(filename: string, bucket: R2Bucket, fetchImpl: typeof 
   }
   return { filename, bytes: bytes.byteLength, sha256 };
 }
-export async function archiveGalleryCandidate({ previous, candidate, bucket, fetchImpl = fetch, now = Date.now, resumeScope, capturePlan = false }: { previous: Entry; candidate: Entry; bucket: R2Bucket; fetchImpl?: typeof fetch; now?: () => number; resumeScope?: "vacations" | "events"; capturePlan?: boolean }): Promise<Receipt> {
+export function galleryArchiveDelta(previous: Entry, candidate: Entry) {
   const before = new Set<string>(), after = new Set<string>(); collect(previous, before); collect(candidate, after);
-  const files = [...after].filter(filename => !before.has(filename));
+  return { before, files: [...after].filter(filename => !before.has(filename)) };
+}
+
+export async function archiveGalleryCandidate({ previous, candidate, bucket, fetchImpl = fetch, now = Date.now, resumeScope, capturePlan = false, runId }: { previous: Entry; candidate: Entry; bucket: R2Bucket; fetchImpl?: typeof fetch; now?: () => number; resumeScope?: "vacations" | "events"; capturePlan?: boolean; runId?: string }): Promise<Receipt> {
+  const { before, files } = galleryArchiveDelta(previous, candidate);
   if (!resumeScope && files.length > CAP) throw Error("archive_batch_requires_resume");
   if (!files.length) return { archived: [], skipped: [], complete: true };
   let checkpointKey: string | undefined;
@@ -104,7 +108,8 @@ export async function archiveGalleryCandidate({ previous, candidate, bucket, fet
     // Supplier details can refresh between attempts. Only carry receipts for
     // verified files that the new candidate still references against this baseline.
     const baseline = await digest(encoder.encode(JSON.stringify([...before].sort())));
-    checkpointKey = `legacy-gallery/v1/operations/catalog-${resumeScope}-baseline-${baseline}.json`;
+    checkpointKey = runId ? `legacy-gallery/v1/operations/catalog-${resumeScope}-run-${runId}.json`
+      : `legacy-gallery/v1/operations/catalog-${resumeScope}-baseline-${baseline}.json`;
     if (capturePlan) {
       const plan = JSON.stringify({ baseline, files, observedAt: new Date(now()).toISOString() });
       if (encoder.encode(plan).byteLength <= CHECKPOINT_MAX_BYTES) {
@@ -120,7 +125,7 @@ export async function archiveGalleryCandidate({ previous, candidate, bucket, fet
       if (!Array.isArray(saved) || saved.some(filename => typeof filename !== "string")) throw Error("archive_checkpoint_invalid");
       const savedFiles = new Set(saved);
       for (const filename of files) if (savedFiles.has(filename)) verified.add(filename);
-    } else if (!checkpoint) {
+    } else if (!checkpoint && !runId) {
       const fingerprint = await digest(encoder.encode(JSON.stringify(files)));
       const legacy = await bucket.get(`legacy-gallery/v1/operations/catalog-${resumeScope}-${fingerprint}.json`);
       if (legacy && legacy.size <= 32) {
@@ -129,7 +134,7 @@ export async function archiveGalleryCandidate({ previous, candidate, bucket, fet
           for (const filename of files.slice(0, cursor)) verified.add(filename);
         }
       }
-    } else {
+    } else if (checkpoint) {
       throw Error("archive_checkpoint_invalid");
     }
   }
@@ -140,9 +145,15 @@ export async function archiveGalleryCandidate({ previous, candidate, bucket, fet
   let cursor = 0;
   async function worker() {
     while (cursor < end) {
-      if (now() >= deadline) throw Error("archive_batch_requires_resume");
+      if (now() >= deadline) throw new ArchiveBudgetExpired();
       const filename = pending[cursor++];
-      const result = await archiveOne(filename, bucket, fetchImpl, deadline, now);
+      let result: Awaited<ReturnType<typeof archiveOne>>;
+      try {
+        result = await archiveOne(filename, bucket, fetchImpl, deadline, now);
+      } catch (error) {
+        if (runId && error instanceof Error && error.name === "TimeoutError") throw new ArchiveBudgetExpired();
+        throw error;
+      }
       verified.add(filename);
       if (result.skipped) skipped.push(filename);
       else archived.push({ filename, bytes: result.bytes, sha256: result.sha256 });
@@ -159,6 +170,20 @@ export async function archiveGalleryCandidate({ previous, candidate, bucket, fet
     if (!stored) throw new ArchiveBudgetExpired();
   }
   const failure = results.find(result => result.status === "rejected"); if (failure) throw failure.reason;
-  if (verified.size < files.length || now() >= deadline) throw Error("archive_batch_requires_resume");
+  if (verified.size < files.length) throw new ArchiveBudgetExpired();
   return { archived, skipped, complete: true };
+}
+
+/** Archive at most one bounded batch for this exact, already staged run. */
+export async function archiveStagedVacationGallery(runId: string, files: string[], bucket: R2Bucket, fetchImpl?: typeof fetch) {
+  try {
+    await archiveGalleryCandidate({
+      previous: {}, candidate: { detail: { images: files.map(file => `/api/vii/media/${file}`) } },
+      bucket, fetchImpl, resumeScope: "vacations", runId,
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof ArchiveBudgetExpired) return false;
+    throw error;
+  }
 }

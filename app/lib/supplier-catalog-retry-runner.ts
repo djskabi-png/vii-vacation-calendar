@@ -5,6 +5,7 @@ import { CATALOG_MAX_RETRIES, CATALOG_RETRY_DELAY_MS, cancelPendingCatalogRetrie
   claimDueCatalogRetries, finishCatalogRetry, scheduleCatalogRetry } from "./supplier-catalog-retry.ts";
 import { activateReadySupplierCatalogs, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
 import { recordCatalogAlert, resolveCatalogAlerts } from "./supplier-catalog-alerts.ts";
+import { archiveStagedVacationGallery } from "./gallery-candidate-archive.ts";
 
 type SyncResult = { status: "accepted" | "ready" | "rejected" | "failed" | "skipped"; id: string; errorCode?: string; retryable?: boolean };
 type Sync = (world: SupplierCatalogWorld, source: "manual" | "scheduled" | "retry", runId: string) => Promise<SyncResult>;
@@ -28,10 +29,18 @@ async function settleInitial(db: D1Database, rootRunId: string, result: SyncResu
   }
 }
 
-export async function runCatalogReadyActivations(db: D1Database, now: Date, world?: SupplierCatalogWorld) {
-  const results = await activateReadySupplierCatalogs(db, now, world);
+export async function runCatalogReadyActivations(db: D1Database, now: Date, world?: SupplierCatalogWorld,
+  mediaArchive?: { bucket: R2Bucket; fetchImpl?: typeof fetch }) {
+  let bucket = mediaArchive?.bucket;
+  if (!bucket) try {
+    const { env } = await import("cloudflare:workers");
+    bucket = (env as unknown as { UPLOADS?: R2Bucket }).UPLOADS;
+  } catch { /* Local callers may omit storage. The staged run stays pending. */ }
+  const archive = bucket;
+  const results = await activateReadySupplierCatalogs(db, now, world,
+    archive ? (id, files) => archiveStagedVacationGallery(id, files, archive, mediaArchive?.fetchImpl) : undefined);
   for (const result of results) {
-    if (result.status === "skipped") continue;
+    if (result.status === "skipped" || result.status === "archiving") continue;
     const rootRunId = result.id.replace(/_retry_[12]$/, "");
     await cancelPendingCatalogRetries(db, rootRunId, now.toISOString(), result.status, result.id, result.errorCode);
     await settleAlerts(db, { rootRunId, world: result.world, result, now: now.toISOString(), exhausted: true });
@@ -100,8 +109,9 @@ export async function runSupplierCatalogScheduleTick(db: D1Database, input: {
   mediaArchive?: { bucket: R2Bucket; fetchImpl?: typeof fetch };
 } = {}) {
   const now = input.now || new Date();
-  const activations = await runCatalogReadyActivations(db, now);
-  if (activations.length) return { primary: activations[0], scheduled: [], retries: [], activations };
+  const activations = await runCatalogReadyActivations(db, now, undefined, input.mediaArchive);
+  const finished = activations.find(result => result.status !== "archiving");
+  if (finished) return { primary: finished, scheduled: [], retries: [], activations };
   const retries = await runDueCatalogRetries(db, { now, sync: input.sync, mediaArchive: input.mediaArchive });
   const exactWorld = scheduledCatalogWorld(now);
   const recoveryWorld = !exactWorld && (input.preferredWorld || !retries.length)
@@ -113,8 +123,11 @@ export async function runSupplierCatalogScheduleTick(db: D1Database, input: {
     : recoveryWorld && recoverySlot ? [{ world: recoveryWorld,
       runId: input.preferredWorld ? `${recoverySlot.id}_heartbeat_${heartbeatWindow}` : recoverySlot.id }] : [];
   const scheduled: SyncResult[] = [];
-  for (const item of due) scheduled.push(await runCatalogPullWithRetryPlan(db, {
-    world: item.world, source: "scheduled", runId: item.runId, now, sync: input.sync, mediaArchive: input.mediaArchive,
-  }));
+  for (const item of due) {
+    if (activations.some(result => result.world === item.world && result.status === "archiving")) continue;
+    scheduled.push(await runCatalogPullWithRetryPlan(db, {
+      world: item.world, source: "scheduled", runId: item.runId, now, sync: input.sync, mediaArchive: input.mediaArchive,
+    }));
+  }
   return { primary: scheduled.find((result) => result.status !== "skipped") || scheduled[0] || null, scheduled, retries, activations };
 }
