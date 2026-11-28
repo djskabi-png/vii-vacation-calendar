@@ -20,5 +20,8 @@ test("fictional vacation checkout renders without looking up supplier inventory"
   );
 
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /זו המחשה בלבד\. לא נשלחת הזמנה ולא מתבצע חיוב/);
+  const html = await response.text();
+  assert.match(html, /זו המחשה בלבד\. לא נשלחת הזמנה ולא מתבצע חיוב/);
+  assert.match(html, /להמחשה השתמשו בפרטים פיקטיביים בלבד/);
+  assert.doesNotMatch(html, /<input[^>]*name="privacy"/);
 });

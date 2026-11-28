@@ -108,11 +108,10 @@ async function resolveBooking(params: Awaited<Props["searchParams"]>) {
     supplierRoomVerified: Boolean(supplierRoomID && selectedUnit),
     phone: property.contact?.phone,
     illustrative: property.capacityScope !== "unit" && (params.illustrative === "1" || property.demoOperations?.fictional === true),
-    demoOwnerEmail: property.demoOperations?.ownerEmail,
     demoProperty: property.demoOperations?.fictional === true,
     placeImage: property.image,
     includedGuests: selectedUnit?.basisGuests || selectedUnit?.guests || property.guests,
-    vacationProperty: property,
+    vacationProperty: demoProperty ? undefined : property,
     cancellationTerms: currentSupplierDetail?.policy.cancellationTerms || acceptedDetail?.policy.cancellationTerms || staticSupplierDetail?.policy.cancellationTerms,
     };
   }

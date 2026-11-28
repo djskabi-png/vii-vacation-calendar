@@ -42,7 +42,6 @@ type Props = {
   onlineReady?: boolean;
   phone?: string;
   illustrative?: boolean;
-  demoOwnerEmail?: string;
   demoProperty?: boolean;
   placeImage?: string;
   includedGuests?: number;
@@ -197,14 +196,14 @@ export default function BookingPageClient(props: Props) {
   </div> : null;
 
   useEffect(() => {
-    if (!account) return;
+    if (!account || props.demoProperty) return;
     const timer = window.setTimeout(() => {
       setName(account.name);
       setPhone(account.phone || "");
       setEmail(account.email);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [account]);
+  }, [account, props.demoProperty]);
 
   const closePayment = useCallback(() => {
     if (state === "submitting") return;
@@ -438,7 +437,7 @@ export default function BookingPageClient(props: Props) {
           <article><small>לקוח, מייל</small><strong>{email || "כתובת מלאה טרם נמסרה"}</strong><p>התקבלה בקשת הזמנה לוילה פלומבו. התאריכים, האורחים והמחיר נשמרו בהמחשה, ללא חיוב.</p><em>לא נשלח</em></article>
           <article><small>לקוח, מסרון</small><strong dir="ltr">{phone || "מספר טרם נמסר"}</strong><p>בקשת ההזמנה התקבלה. מספר ההמחשה הוא PALUMBO-DEMO.</p><em>לא נשלח</em></article>
           <article><small>לקוח, וואטסאפ</small><strong dir="ltr">{phone || "מספר טרם נמסר"}</strong><p>סיכום קצר עם שם המקום, התאריכים, המחיר וקישור לצפייה בהזמנה.</p><em>לא נשלח</em></article>
-          <article><small>בעל המקום, מייל</small><strong dir="ltr">{props.demoOwnerEmail || "adir@wplus.co.il"}</strong><p>התקבלה הזמנה חדשה עם פרטי הלקוח, התאריכים, ההרכב והמחיר שנבחר.</p><em>לא נשלח</em></article>
+          <article><small>בעל המקום, מייל</small><strong dir="ltr">owner@example.invalid</strong><p>התקבלה הזמנה חדשה עם פרטי הלקוח, התאריכים, ההרכב והמחיר שנבחר.</p><em>לא נשלח</em></article>
           <article><small>בעל המקום, מסרון</small><strong>מספר בעל המקום טרם נמסר</strong><p>התראה קצרה על הזמנה חדשה וקישור למערכת הניהול.</p><em>לא נשלח</em></article>
           <article><small>בעל המקום, וואטסאפ</small><strong>מספר בעל המקום טרם נמסר</strong><p>כרטיס הזמנה מסודר עם אפשרות לצפות, לאשר או ליצור קשר עם הלקוח.</p><em>לא נשלח</em></article>
         </div>
@@ -480,7 +479,7 @@ export default function BookingPageClient(props: Props) {
           {props.offerDuration ? <div><dt>משך הטיפול</dt><dd>{props.offerDuration}</dd></div> : null}
           {localizedOfferIncludes?.length ? <div><dt>מה כלול</dt><dd>{localizedOfferIncludes.join(" · ")}</dd></div> : null}
         </dl> : null}
-        <ul>{usesSpaPayment ? <><li>בוחרים תשלום עכשיו או במקום</li><li>הכרטיס מוזן רק בחלון סליקה מאובטח</li><li>בשלב ההמחשה לא נאספים פרטי כרטיס</li></> : <><li>כרטיס אשראי יימסר לביטחון בשיחת טלפון לאחר ההזמנה בלבד</li><li>במהלך ההזמנה לא ייגבה תשלום</li><li>תוך מספר שעות מסיום ההזמנה תקבלו אישור סופי בדואר האלקטרוני</li></>}</ul>
+        {!props.demoProperty ? <ul>{usesSpaPayment ? <><li>בוחרים תשלום עכשיו או במקום</li><li>הכרטיס מוזן רק בחלון סליקה מאובטח</li><li>בשלב ההמחשה לא נאספים פרטי כרטיס</li></> : <><li>כרטיס אשראי יימסר לביטחון בשיחת טלפון לאחר ההזמנה בלבד</li><li>במהלך ההזמנה לא ייגבה תשלום</li><li>תוך מספר שעות מסיום ההזמנה תקבלו אישור סופי בדואר האלקטרוני</li></>}</ul> : null}
       </aside>
 
       <form ref={formRef} className="booking-form booking-form--steps" onSubmit={submit}>
@@ -503,17 +502,17 @@ export default function BookingPageClient(props: Props) {
 
         <section data-booking-step="2" hidden={step !== 2} aria-labelledby="booking-step-two-title">
           <header><span>שלב 2 מתוך 3</span><h2 id="booking-step-two-title">פרטי המזמין</h2></header>
-          <div className="form-wide"><AccountFormPrompt /></div>
-          <label>שם מלא<input name="name" autoComplete="name" minLength={2} value={name} onChange={(event) => setName(event.target.value)} required /></label>
-          <label>טלפון<input name="phone" type="tel" inputMode="tel" autoComplete="tel" minLength={7} value={phone} onChange={(event) => setPhone(event.target.value)} required /></label>
-          <label>דואר אלקטרוני<input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required={Boolean(supplierSiteID)} /></label>
+          <div className="form-wide">{props.demoProperty ? <p>להמחשה השתמשו בפרטים פיקטיביים בלבד.</p> : <AccountFormPrompt />}</div>
+          <label>שם מלא<input name="name" autoComplete={props.demoProperty ? "off" : "name"} minLength={2} value={name} onChange={(event) => setName(event.target.value)} required /></label>
+          <label>טלפון<input name="phone" type="tel" inputMode="tel" autoComplete={props.demoProperty ? "off" : "tel"} minLength={7} value={phone} onChange={(event) => setPhone(event.target.value)} required /></label>
+          <label>דואר אלקטרוני<input name="email" type="email" autoComplete={props.demoProperty ? "off" : "email"} value={email} onChange={(event) => setEmail(event.target.value)} required={Boolean(supplierSiteID)} /></label>
           <label className="form-wide">{isManage ? "מה תרצו לעדכן?" : "בקשות מיוחדות"}<textarea name="notes" rows={4} maxLength={1500} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
           <label className="form-honey" aria-hidden="true">אתר החברה<input name="company_site" tabIndex={-1} autoComplete="off" /></label>
           {!isManage && props.cancellationTerms ? <details className="booking-place-policy form-wide">
             <summary>מדיניות הביטול של {props.placeName}</summary>
             <div><p><CurrencyText text={props.cancellationTerms} /></p></div>
           </details> : null}
-          <label className="consent legal-consent form-wide"><input name="privacy" type="checkbox" required /><span>קראתי והסכמתי {props.cancellationTerms ? <>למדיניות הביטול של המקום, </> : null}ל<Link href="/legal/terms">תקנון האתר</Link> ול<Link href="/legal/privacy">מדיניות הפרטיות</Link>, ואני מאשר או מאשרת שימוש בפרטים לצורך הטיפול בהזמנה.</span></label>
+          {!props.demoProperty ? <label className="consent legal-consent form-wide"><input name="privacy" type="checkbox" required /><span>קראתי והסכמתי {props.cancellationTerms ? <>למדיניות הביטול של המקום, </> : null}ל<Link href="/legal/terms">תקנון האתר</Link> ול<Link href="/legal/privacy">מדיניות הפרטיות</Link>, ואני מאשר או מאשרת שימוש בפרטים לצורך הטיפול בהזמנה.</span></label> : null}
           <div className="booking-form__actions form-wide"><button className="button secondary" type="button" onClick={() => setStep(1)}>חזרה</button><button className="button primary" type="button" onClick={() => nextStep(2)}>המשך לסיכום</button></div>
         </section>
 
@@ -533,7 +532,7 @@ export default function BookingPageClient(props: Props) {
               <label><input type="radio" name="paymentMethod" value="pay_at_venue" checked={paymentMethod === "pay_at_venue"} onChange={() => setPaymentMethod("pay_at_venue")} required /><span><b>תשלום במקום</b><small>הכרטיס משמש לביטחון ההזמנה בלבד ואינו מחויב עכשיו.</small></span></label>
             </div>
             <small className="booking-payment-choice__notice">המחשה בלבד. לא מתבצע תשלום ואין להזין פרטי כרטיס אמיתי.</small>
-          </fieldset> : <div className="booking-approval-note form-wide"><strong>מה קורה אחרי השליחה?</strong><p>בקשת ההזמנה תועבר ישירות למקום. נציג מטעם המקום יצור איתך קשר תוך 24 שעות לתיאום הפרטים, אישור המחיר והזמינות והשלמת ההזמנה. לא יבוצע חיוב דרך V.</p></div>}
+          </fieldset> : !props.demoProperty ? <div className="booking-approval-note form-wide"><strong>מה קורה אחרי השליחה?</strong><p>בקשת ההזמנה תועבר ישירות למקום. נציג מטעם המקום יצור איתך קשר תוך 24 שעות לתיאום הפרטים, אישור המחיר והזמינות והשלמת ההזמנה. לא יבוצע חיוב דרך V.</p></div> : null}
           <div className="booking-form__actions form-wide">
             <button className="button secondary" type="button" onClick={() => setStep(2)}>עריכת הפרטים</button>
             {usesSpaPayment ? <button ref={paymentTriggerRef} className="button primary" type="button" onClick={openPayment}>המשך לתשלום</button> : <button className="button primary" disabled={state === "submitting"} type="submit">{state === "submitting" ? "שולחים..." : props.illustrative ? "סיום המחשת ההזמנה" : isManage ? "שליחת בקשת שינוי" : "שליחת בקשת הזמנה"}</button>}
