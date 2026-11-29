@@ -67,3 +67,15 @@ test("an uncertain send remains visible and a repeated event does not send a sec
   assert.equal(aimed, 1);
   assert.equal((await db.prepare("SELECT status FROM vii_operations_email_attempts").first()).status, "unknown");
 });
+
+test("Cloudflare Email Sending uses the existing binding without a key and sends a separate message per recipient", async () => {
+  const db = store();
+  const env = { ...mailEnv, VII_OPERATIONS_EMAIL_PROVIDER: "cloudflare", VII_OPERATIONS_EMAIL_FROM: "notices@example.com" };
+  const messages = [];
+  const binding = { send: async (message) => { messages.push(message); return { messageId: "cloudflare-id" }; } };
+  const unexpectedFetch = () => { throw new Error("outside transport must not be called"); };
+  assert.equal((await readNotificationSettings(db, env, binding)).providerConfigured, true);
+  await deliverOperationsNotification(db, "booking", "VII-cloudflare", env, unexpectedFetch, binding);
+  assert.deepEqual(messages.map(({ from, to }) => [from, to]), [["notices@example.com", "operations@example.com"]]);
+  assert.equal((await db.prepare("SELECT status FROM vii_operations_email_attempts").first()).status, "accepted");
+});

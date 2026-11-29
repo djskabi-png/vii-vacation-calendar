@@ -19,11 +19,27 @@ export function parseRecipients(input: unknown): string[] | null {
   return [...emails];
 }
 
-function provider(env = process.env) {
+type EmailMessage = { from: string; to: string; subject: string; text: string; html: string };
+type EmailBinding = { send: (message: EmailMessage) => Promise<{ messageId: string }> };
+
+async function runtimeEmailBinding(): Promise<EmailBinding | undefined> {
+  const moduleName = "cloudflare:workers";
+  try {
+    const runtime = await import(/* @vite-ignore */ moduleName);
+    return (runtime.env as { VII_OPERATIONS_EMAIL?: EmailBinding }).VII_OPERATIONS_EMAIL;
+  } catch { return undefined; }
+}
+
+async function provider(env = process.env, binding?: EmailBinding) {
   const name = (env.VII_OPERATIONS_EMAIL_PROVIDER || env.VII_JOIN_EMAIL_PROVIDER || env.VII_QUALITY_EMAIL_PROVIDER || "").trim().toLowerCase();
+  if (name === "cloudflare") {
+    const email = binding || await runtimeEmailBinding();
+    const from = env.VII_OPERATIONS_EMAIL_FROM?.trim() || "";
+    return { email, key: "", from, configured: Boolean(email && emailPattern.test(from)) };
+  }
   const key = (env.VII_OPERATIONS_EMAIL_API_KEY || env.VII_JOIN_EMAIL_API_KEY || env.VII_QUALITY_EMAIL_API_KEY || "").trim();
   const from = (env.VII_OPERATIONS_EMAIL_FROM || env.VII_JOIN_EMAIL_FROM || env.VII_QUALITY_EMAIL_FROM || "").trim();
-  return { key, from, configured: name === "resend" && Boolean(key && from) };
+  return { email: undefined, key, from, configured: name === "resend" && Boolean(key && from) };
 }
 
 export async function notificationDatabase() {
@@ -42,14 +58,14 @@ export async function notificationDatabase() {
   return db;
 }
 
-export async function readNotificationSettings(db: D1Database, env = process.env) {
+export async function readNotificationSettings(db: D1Database, env = process.env, binding?: EmailBinding) {
   const row = await db.prepare("SELECT recipients, version FROM vii_operations_email_settings WHERE id = 1")
     .first<{ recipients: string; version: number }>();
   const recipients: NotificationRecipients = row ? JSON.parse(row.recipients) : {
     booking: parseRecipients((env.VII_BOOKING_COPY_RECIPIENTS || "").split(",").map((email) => email.trim()).filter(Boolean)) || [],
     review: [],
   };
-  return { recipients, version: row?.version || 0, providerConfigured: provider(env).configured };
+  return { recipients, version: row?.version || 0, providerConfigured: (await provider(env, binding)).configured };
 }
 
 export async function saveNotificationSettings(db: D1Database, recipients: NotificationRecipients, version: number, actor: string) {
@@ -59,7 +75,7 @@ export async function saveNotificationSettings(db: D1Database, recipients: Notif
     : db.prepare("UPDATE vii_operations_email_settings SET recipients = ?, updated_by = ?, updated_at = ?, version = version + 1 WHERE id = 1 AND version = ?").bind(...params, version);
   const result = await statement.run();
   if (result.meta.changes !== 1) return null;
-  return { recipients, version: version + 1, providerConfigured: provider().configured };
+  return { recipients, version: version + 1, providerConfigured: (await provider()).configured };
 }
 
 export async function latestNotificationAttempts(db: D1Database) {
@@ -68,11 +84,11 @@ export async function latestNotificationAttempts(db: D1Database) {
   return rows.flatMap((row) => row.results);
 }
 
-export async function deliverOperationsNotification(db: D1Database, kind: NotificationKind, reference: string, env = process.env, fetcher = fetch) {
-  const settings = await readNotificationSettings(db, env);
+export async function deliverOperationsNotification(db: D1Database, kind: NotificationKind, reference: string, env = process.env, fetcher = fetch, binding?: EmailBinding) {
+  const settings = await readNotificationSettings(db, env, binding);
   const recipients = settings.recipients[kind];
   if (!recipients.length) return;
-  const config = provider(env);
+  const config = await provider(env, binding);
   const attempt = await db.prepare(`INSERT INTO vii_operations_email_attempts (kind, reference, status, created_at)
     VALUES (?, ?, ?, ?) ON CONFLICT(kind, reference) DO NOTHING`)
     .bind(kind, reference, config.configured ? "sending" : "provider_missing", new Date().toISOString()).run();
@@ -85,7 +101,14 @@ export async function deliverOperationsNotification(db: D1Database, kind: Notifi
   const html = `<div dir="rtl" lang="he"><p>${subject}</p><p>אסמכתה <bdi dir="ltr">${safeReference}</bdi></p><p><a href="${link}">לפרטים במערכת הניהול</a></p></div>`;
   let status = "unknown";
   let ids: string[] = [];
-  try {
+  if (config.email) {
+    const email = config.email;
+    const results = await Promise.allSettled(recipients.map((to) => email.send({ from: config.from, to, subject, text, html })));
+    ids = results.flatMap((result) => result.status === "fulfilled" && result.value.messageId ? [result.value.messageId] : []);
+    if (ids.length === recipients.length) status = "accepted";
+    else if (results.every((result) => result.status === "rejected" &&
+      ["E_SENDER_DOMAIN_NOT_AVAILABLE", "E_SENDER_DOMAIN_NOT_CONFIGURED", "E_RECIPIENT_PLAN_RESTRICTED", "E_RECIPIENT_NOT_ALLOWED"].includes(result.reason?.code))) status = "failed";
+  } else try {
     const response = await fetcher("https://api.resend.com/emails/batch", {
       method: "POST",
       headers: { Authorization: `Bearer ${config.key}`, "Content-Type": "application/json", "Idempotency-Key": `vii-ops/${kind}/${reference}` },
