@@ -263,10 +263,15 @@ const worker = {
     }
 
     if (request.method === "GET" && url.pathname === "/api/vii/stay-calendar") {
+      const routeStarted = performance.now();
       const { GET } = await import("../app/api/vii/stay-calendar/route.ts");
+      const routeLoadMs = Math.round(performance.now() - routeStarted);
       const response = await GET(request);
       response.headers.set("X-VII-App-Build", publicCacheBuild);
-      return appendServerTiming(response, [`vii-worker-entry;dur=${Math.round(performance.now() - workerStarted)}`]);
+      return appendServerTiming(response, [
+        `vii-calendar-route-load;dur=${routeLoadMs}`,
+        `vii-worker-entry;dur=${Math.round(performance.now() - workerStarted)}`,
+      ]);
     }
 
     const policyStarted = performance.now();

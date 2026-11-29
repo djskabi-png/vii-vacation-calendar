@@ -1,12 +1,19 @@
-import catalog from "../data/sergey-public-catalog.json" with { type: "json" };
 import type { D1Database } from "../../types/cloudflare-runtime";
 import type { SupplierCatalogWorld } from "./supplier-catalog-store.ts";
 import { runtimeDatabase } from "./runtime-database.ts";
 
-const bundled = {
-  vacations: new Set(catalog.places.filter((place) => place.world === "vacations").map((place) => place.supplierId)),
-  events: new Set(catalog.places.filter((place) => place.world === "events").map((place) => place.supplierId)),
-};
+type PublishedWorld = Extract<SupplierCatalogWorld, "vacations" | "events">;
+const bundledIds = new Map<PublishedWorld, ReadonlySet<number>>();
+
+async function bundledSupplierIds(world: PublishedWorld) {
+  const cached = bundledIds.get(world);
+  if (cached) return cached;
+
+  const { default: catalog } = await import("../data/sergey-public-catalog.json", { with: { type: "json" } });
+  const ids = new Set(catalog.places.filter((place) => place.world === world).map((place) => place.supplierId));
+  bundledIds.set(world, ids);
+  return ids;
+}
 
 export async function runtimeCatalogDatabase(): Promise<D1Database | null> {
   try {
@@ -14,10 +21,10 @@ export async function runtimeCatalogDatabase(): Promise<D1Database | null> {
   } catch { return null; }
 }
 
-export async function publishedSupplierIds(world: Extract<SupplierCatalogWorld, "vacations" | "events">,
+export async function publishedSupplierIds(world: PublishedWorld,
   database?: D1Database | null): Promise<ReadonlySet<number>> {
   const db = database === undefined ? await runtimeCatalogDatabase() : database;
-  if (!db) return bundled[world];
+  if (!db) return bundledSupplierIds(world);
   // The bundled catalog is the immutable, release-tested last-known public
   // generation. A temporary database read failure must not take every dated
   // search and calendar request offline. An accepted generation that can be
@@ -30,8 +37,8 @@ export async function publishedSupplierIds(world: Extract<SupplierCatalogWorld, 
       FROM supplier_catalog_state s
       LEFT JOIN supplier_catalog_entries e ON e.run_id = s.active_run_id AND e.world = s.world
       WHERE s.world = ? ORDER BY e.supplier_id`).bind(world).all<PublishedRow>()).results;
-  } catch { return bundled[world]; }
-  if (!rows[0]?.activeRunId) return bundled[world];
+  } catch { return bundledSupplierIds(world); }
+  if (!rows[0]?.activeRunId) return bundledSupplierIds(world);
   const ids = rows.flatMap(row => row.supplierId === null ? [] : [row.supplierId]);
   if (ids.length !== rows[0].activeCount) throw new Error("catalog_active_generation_incomplete");
   return new Set(ids);

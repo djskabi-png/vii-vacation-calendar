@@ -415,12 +415,12 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     : null;
   const revisionMs = Math.round(performance.now() - revisionStarted);
   if (!isEligible || (revisionWorld && !catalogRevision)) {
+    const originStarted = performance.now();
     if (safePublicRead(request, url)) {
       const response = await fetchPublicRead(request, new URL(url.pathname + url.search, privateOrigin), fetchOrigin);
-      if (!revisionWorld) return response;
       const headers = new Headers(response.headers);
-      headers.set("Cache-Control", "no-store");
-      headers.append("Server-Timing", `vii-edge-catalog-revision;dur=${revisionMs}`);
+      deliveryTiming(headers, 0, Math.round(performance.now() - originStarted), revisionWorld ? revisionMs : undefined);
+      if (revisionWorld) headers.set("Cache-Control", "no-store");
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     const upstreamHeaders = new Headers(request.headers);
@@ -434,6 +434,11 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     if((response.status===404||response.status===410)&&retainedAssetRequest(request)){
       const retained=await readRetainedAsset(request,env.PUBLIC_CACHE);
       if(retained){void response.body?.cancel().catch(()=>undefined);return retained;}
+    }
+    if (request.method === "GET" && url.pathname === "/api/vii/stay-calendar") {
+      const headers = new Headers(response.headers);
+      deliveryTiming(headers, 0, Math.round(performance.now() - originStarted));
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     return response;
   }
