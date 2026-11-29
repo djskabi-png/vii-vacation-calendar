@@ -96,7 +96,8 @@ export async function deliverOperationsNotification(db: D1Database, kind: Notifi
 
   const subject = kind === "booking" ? "בקשת הזמנה חדשה ב־VII" : "חוות דעת חדשה ב־VII";
   const safeReference = reference.replace(/[&<>"']/g, "");
-  const link = "https://vii.spaplus.co/admin/operations";
+  const consoleUrl = "https://vii.spaplus.co/admin/operations";
+  const link = kind === "booking" ? `${consoleUrl}?q=${encodeURIComponent(reference)}` : consoleUrl;
   const text = `${subject}\nאסמכתה ${reference}\nלפרטים במערכת הניהול: ${link}`;
   const html = `<div dir="rtl" lang="he"><p>${subject}</p><p>אסמכתה <bdi dir="ltr">${safeReference}</bdi></p><p><a href="${link}">לפרטים במערכת הניהול</a></p></div>`;
   let status = "unknown";

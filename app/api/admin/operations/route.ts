@@ -22,24 +22,29 @@ export async function GET(request: Request) {
     const till = /^\d{4}-\d{2}-\d{2}$/.test(params.get("till") || "") ? `${params.get("till")}T23:59:59.999Z` : "";
     const bookingFilters: string[] = [];
     const bookingArgs: unknown[] = [];
-    if (query) { bookingFilters.push("(b.id LIKE ? OR b.place_name LIKE ? OR b.supplier_id LIKE ?)"); bookingArgs.push(pattern, pattern, pattern); }
+    if (query) {
+      bookingFilters.push("(b.id LIKE ? OR b.place_id LIKE ? OR b.place_name LIKE ? OR b.supplier_id LIKE ? OR i.booking_id = ? OR i.order_id = ?)");
+      const id = /^\d{1,15}$/.test(query) ? Number(query) : null;
+      bookingArgs.push(pattern, pattern, pattern, pattern, id, id);
+    }
     if (world) { bookingFilters.push("b.world = ?"); bookingArgs.push(world); }
     if (status) { bookingFilters.push("b.status = ?"); bookingArgs.push(status); }
     if (from) { bookingFilters.push("b.created_at >= ?"); bookingArgs.push(from); }
     if (till) { bookingFilters.push("b.created_at <= ?"); bookingArgs.push(till); }
     const bookingWhere = bookingFilters.length ? ` WHERE ${bookingFilters.join(" AND ")}` : "";
     const reviewWhere = query ? " WHERE (id LIKE ? OR place_name LIKE ?)" : "";
+    const bookingSource = "vii_booking_audit b LEFT JOIN vii_booking_supplier_identifiers i ON i.id = b.id";
     const bookingRows = db.prepare(`SELECT b.id, b.world, b.place_id AS placeId, b.place_name AS placeName,
       b.destination, b.status, b.supplier_id AS supplierId, b.created_at AS createdAt, b.updated_at AS updatedAt,
       c.arrival_date AS arrivalDate, c.departure_date AS departureDate,
-      f.amount, f.currency
-      FROM vii_booking_audit b LEFT JOIN vii_booking_context c ON c.id = b.id
+      f.amount, f.currency, i.booking_id AS supplierBookingId, i.order_id AS supplierOrderId, i.room_id AS supplierRoomId
+      FROM ${bookingSource} LEFT JOIN vii_booking_context c ON c.id = b.id
       LEFT JOIN vii_booking_financials f ON f.id = b.id
       ${bookingWhere} ORDER BY b.created_at DESC LIMIT 100 OFFSET ?`);
     const reviewRows = db.prepare(`SELECT id, subject_type AS subjectType, subject_id AS subjectId,
       place_name AS placeName, author, rating, status, created_at AS createdAt
       FROM guest_reviews${reviewWhere} ORDER BY created_at DESC LIMIT 100 OFFSET ?`);
-    const bookingCount = db.prepare(`SELECT COUNT(*) AS count FROM vii_booking_audit b${bookingWhere}`);
+    const bookingCount = db.prepare(`SELECT COUNT(*) AS count FROM ${bookingSource}${bookingWhere}`);
     const reviewCount = db.prepare(`SELECT COUNT(*) AS count FROM guest_reviews${reviewWhere}`);
     const [bookings, reviews, bookingTotal, reviewTotal] = await Promise.allSettled([
       bookingRows.bind(...bookingArgs, offset).all(),

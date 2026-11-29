@@ -36,7 +36,8 @@ export async function POST(request: Request) {
     });
     try {
       await recordBookingAudit({ id: receipt.reference, world: "vacation", placeId: `vacation-${body.siteID}`,
-        placeName: `vacation-${body.siteID}`, destination: "sergey", status: "supplier_accepted",
+        placeName: `vacation-${body.siteID}`, destination: "sergey", status: receipt.status === "pending_approval" ? "supplier_pending" : "supplier_accepted",
+        supplierBookingId: receipt.bookingID, supplierOrderId: receipt.systemOrderID, supplierRoomId: Number(body.roomID),
         supplierId: String(receipt.bookingID ?? receipt.systemOrderID ?? ""), arrivalDate: String(body.from || ""),
         departureDate: String(body.till || ""), amount: Number(body.expectedTotal) || null, currency: "ILS" });
     } catch (error) { console.error("VII booking audit unavailable after supplier acceptance", error); }

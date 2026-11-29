@@ -9,6 +9,9 @@ export type BookingAudit = {
   destination: "sergey" | "vii_leads";
   status: "submission_started" | "supplier_pending" | "supplier_accepted" | "supplier_cancelled" | "supplier_rejected" | "lead_service_accepted" | "lead_service_rejected" | "status_unknown";
   supplierId?: string | null;
+  supplierBookingId?: number | null;
+  supplierOrderId?: number | null;
+  supplierRoomId?: number | null;
   arrivalDate?: string | null;
   departureDate?: string | null;
   amount?: number | null;
@@ -27,6 +30,9 @@ export async function operationsDatabase(): Promise<D1Database> {
     db.prepare(`CREATE TABLE IF NOT EXISTS vii_booking_context (
       id TEXT PRIMARY KEY NOT NULL, arrival_date TEXT, departure_date TEXT,
       updated_at TEXT NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS vii_booking_supplier_identifiers (
+      id TEXT PRIMARY KEY NOT NULL, booking_id INTEGER, order_id INTEGER, room_id INTEGER
     )`),
     db.prepare("CREATE INDEX IF NOT EXISTS idx_vii_booking_context_arrival ON vii_booking_context(arrival_date)"),
     db.prepare(`CREATE TABLE IF NOT EXISTS vii_booking_financials (
@@ -90,25 +96,34 @@ export async function applySpaProviderBookingReceipt(entry: { id: string; eventI
 export async function recordBookingAudit(entry: BookingAudit) {
   const db = await operationsDatabase();
   const now = new Date().toISOString();
-  await db.prepare(`INSERT INTO vii_booking_audit
+  const statements = [db.prepare(`INSERT INTO vii_booking_audit
     (id, world, place_id, place_name, destination, status, supplier_id, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET status = excluded.status, supplier_id = excluded.supplier_id,
       updated_at = excluded.updated_at`)
     .bind(entry.id.slice(0, 100), entry.world.slice(0, 40), entry.placeId.slice(0, 100),
       entry.placeName.slice(0, 160), entry.destination, entry.status,
-      entry.supplierId?.slice(0, 100) || null, now, now).run();
+      entry.supplierId?.slice(0, 100) || null, now, now)];
+  if (entry.supplierBookingId || entry.supplierOrderId || entry.supplierRoomId) {
+    statements.push(db.prepare(`INSERT INTO vii_booking_supplier_identifiers (id, booking_id, order_id, room_id)
+      VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET
+        booking_id = COALESCE(excluded.booking_id, booking_id),
+        order_id = COALESCE(excluded.order_id, order_id),
+        room_id = COALESCE(excluded.room_id, room_id)`)
+      .bind(entry.id.slice(0, 100), entry.supplierBookingId ?? null, entry.supplierOrderId ?? null, entry.supplierRoomId ?? null));
+  }
   if (entry.arrivalDate || entry.departureDate) {
-    await db.prepare(`INSERT INTO vii_booking_context (id, arrival_date, departure_date, updated_at)
+    statements.push(db.prepare(`INSERT INTO vii_booking_context (id, arrival_date, departure_date, updated_at)
       VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET arrival_date = excluded.arrival_date,
       departure_date = excluded.departure_date, updated_at = excluded.updated_at`)
-      .bind(entry.id.slice(0, 100), entry.arrivalDate || null, entry.departureDate || null, now).run();
+      .bind(entry.id.slice(0, 100), entry.arrivalDate || null, entry.departureDate || null, now));
   }
   if (Number.isFinite(entry.amount) || entry.currency) {
-    await db.prepare(`INSERT INTO vii_booking_financials (id, amount, currency, updated_at)
+    statements.push(db.prepare(`INSERT INTO vii_booking_financials (id, amount, currency, updated_at)
       VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET amount = excluded.amount,
       currency = excluded.currency, updated_at = excluded.updated_at`)
       .bind(entry.id.slice(0, 100), Number.isFinite(entry.amount) ? entry.amount : null,
-        entry.currency?.slice(0, 8).toUpperCase() || null, now).run();
+        entry.currency?.slice(0, 8).toUpperCase() || null, now));
   }
+  await db.batch(statements);
 }

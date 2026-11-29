@@ -11,3 +11,12 @@
 .bookingDates dt{font-size:.75rem;color:#456862}
 .bookingDates dd{margin:0;font-weight:700}
 .bookingDates time{unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.bookings { display: grid; gap: 8px; }
+.booking { border: 1px solid #d8e7e3; border-radius: 12px; padding: 10px 12px; }
+.booking summary { cursor: pointer; line-height: 1.8; overflow-wrap: anywhere; }
+.booking summary > * { margin-inline-end: 12px; }
+.booking summary code { color: #31565d; }
+.bookingDetail { margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; }
+.bookingDetail dt { font-size: .82rem; color: #456862; }
+.bookingDetail dd { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }

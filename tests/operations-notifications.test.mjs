@@ -55,6 +55,8 @@ test("each booking or review is sent once and email addresses are isolated per m
   assert.deepEqual(calls.map(({ messages }) => messages.map(({ to }) => to)), [[["one@example.com"], ["two@example.com"]], [["review@example.com"]]]);
   assert.deepEqual(calls.map(({ key }) => key), ["vii-ops/booking/VII-test-reference", "vii-ops/review/VII-test-reference"]);
   assert.match(calls[0].messages[0].html, /dir="rtl"/);
+  assert.match(calls[0].messages[0].html, /\/admin\/operations\?q=VII-test-reference/);
+  assert.doesNotMatch(calls[1].messages[0].html, /\?q=/);
   assert.equal((await db.prepare("SELECT status FROM vii_operations_email_attempts WHERE kind = ?").bind("booking").first()).status, "accepted");
 });
 

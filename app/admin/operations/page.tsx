@@ -7,7 +7,8 @@ import styles from "./operations.module.css";
 
 type Booking = { id: string; world: string; placeId: string; placeName: string; destination: string;
   status: string; supplierId: string | null; createdAt: string; updatedAt: string; arrivalDate: string | null;
-  departureDate: string | null; amount: number | null; currency: string | null };
+  departureDate: string | null; amount: number | null; currency: string | null;
+  supplierBookingId: number | null; supplierOrderId: number | null; supplierRoomId: number | null };
 type Review = { id: string; subjectType: string; subjectId: string; placeName: string; author: string;
   rating: number; status: string; createdAt: string; updatedAt: string };
 type ManualCheck = { id: string; date: string; reporter: string; bookingDelivered: boolean;
@@ -24,6 +25,7 @@ const statusText: Record<string, string> = {
   status_unknown: "תוצאת שליחה לא ידועה; לבדוק לפי אסמכתה, בלי לשלוח שוב",
   pending: "ממתינה לטיפול ב-V", approved: "אושרה ב-V", rejected: "נדחתה ב-V",
 };
+const worlds: Record<string, string> = { vacation: "נופש", spa: "ספא", events: "אירועים", hourly: "חדרים לפי שעה", activities: "אטרקציות", corporate: "אירועי חברה" };
 function date(value: string) { return new Date(value).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" }); }
 
 export default function OperationsPage() {
@@ -32,6 +34,7 @@ export default function OperationsPage() {
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
   const [query, setQuery] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState<string | null>(null);
   const [world, setWorld] = useState("");
   const [status, setStatus] = useState("");
   const [from, setFrom] = useState("");
@@ -58,9 +61,25 @@ export default function OperationsPage() {
     finally { setLoading(false); }
   }, [world, status, from, till]);
   useEffect(() => {
-    const timer = window.setTimeout(() => void refresh(0, ""), 0);
+    const initial = new URL(window.location.href).searchParams.get("q")?.trim().slice(0, 100) || "";
+    setQuery(initial);
+    setAppliedQuery(initial);
+  }, []);
+  useEffect(() => {
+    if (appliedQuery === null) return;
+    const timer = window.setTimeout(() => void refresh(0, appliedQuery), 0);
     return () => window.clearTimeout(timer);
-  }, [refresh]);
+  }, [appliedQuery, refresh]);
+
+  function submitSearch() {
+    const term = query.trim().slice(0, 100);
+    const url = new URL(window.location.href);
+    if (term) url.searchParams.set("q", term);
+    else url.searchParams.delete("q");
+    window.history.replaceState(null, "", url);
+    if (term === appliedQuery) void refresh(0, term);
+    else setAppliedQuery(term);
+  }
   const moderateReview = useCallback(async (id: string, status: "approved" | "rejected") => {
     setModerating(id);
     setError("");
@@ -78,11 +97,11 @@ export default function OperationsPage() {
       <div><h1 style={{ margin: 0, fontSize: "1.7rem" }}>הזמנות וחוות דעת</h1>
         <p>יומן בדיקה של פעולות V. אישור של מערכת לידים אינו הוכחה שהספק קיבל את הבקשה.</p>
         <a href="/admin/catalog-sync">סנכרון קטלוגים</a></div>
-      <button className={styles.refresh} type="button" onClick={() => void refresh(0, query)} disabled={loading} aria-label="רענון הדוח" title="רענון הדוח"><RefreshCw size={18} aria-hidden="true" /></button>
+      <button className={styles.refresh} type="button" onClick={() => void refresh(0, appliedQuery || "")} disabled={loading} aria-label="רענון הדוח" title="רענון הדוח"><RefreshCw size={18} aria-hidden="true" /></button>
     </header>
-    <form className={styles.filters} onSubmit={(event) => { event.preventDefault(); void refresh(0, query); }}>
-      <label htmlFor="operation-query">חיפוש לפי אסמכתה או מקום</label>
-      <input id="operation-query" value={query} onChange={(event) => setQuery(event.target.value)} style={{ minWidth: 240 }} />
+    <form className={styles.filters} onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
+      <label htmlFor="operation-query">חיפוש לפי אסמכתה, מספר הזמנה או מקום</label>
+      <input id="operation-query" value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} />
       <select aria-label="תחום הזמנה" value={world} onChange={(event) => setWorld(event.target.value)}><option value="">כל התחומים</option><option value="vacation">נופש</option><option value="spa">ספא</option><option value="events">אירועים</option><option value="hourly">חדרים לפי שעה</option></select>
       <select aria-label="מצב הזמנה" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">כל המצבים</option>{Object.entries(statusText).filter(([key]) => !["pending", "approved", "rejected"].includes(key)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
       <label>מתאריך <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
@@ -99,23 +118,37 @@ export default function OperationsPage() {
       </aside>) : null}
     {loading ? <p role="status">טוענים נתונים...</p> : error ? <div><p role="alert">{error}</p>{forbidden ? <a href="/api/auth/google?returnTo=%2Fadmin%2Foperations">כניסה עם Google</a> : null}</div> : report ? <>
       <section className={styles.panel} aria-labelledby="bookings-title"><h2 id="bookings-title">בקשות הזמנה</h2>
-        <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", textAlign: "right" }}><thead><tr>
-          {['נוצרה', 'אסמכתה', 'תחום', 'מקום', 'מועד מבוקש', 'יעד', 'מצב', 'מזהה ספק', 'סכום'].map((label) => <th key={label} scope="col" style={cell}>{label}</th>)}
-        </tr></thead><tbody>{report.bookings.map((item) => <tr key={item.id}>
-          <td style={cell}>{date(item.createdAt)}</td><td style={cell}><code dir="ltr">{item.id}</code></td>
-          <td style={cell}>{item.world}</td><td style={cell}>{item.placeName}</td>
-          <td style={cell}>{item.arrivalDate ? (
-            <dl className={styles.bookingDates}>
-              <SavedBookingDateFields
-                value={item.departureDate ? `${item.arrivalDate} עד ${item.departureDate}` : item.arrivalDate}
-                language="he"
-                stay={item.world === "vacation"}
-              />
-            </dl>
-          ) : "לא נמסר"}</td>
-          <td style={cell}>{item.destination === "sergey" ? "סרגיי" : "מערכת לידים"}</td>
-          <td style={cell}><span className={styles.operationStatus} data-status={item.status}>{statusText[item.status] || item.status}</span></td><td style={cell}>{item.supplierId || "—"}</td><td style={cell}>{item.amount != null ? `${item.amount.toLocaleString("he-IL")} ${item.currency || "ILS"}` : "לא נמסר"}</td>
-        </tr>)}</tbody></table></div>
+        <div className={styles.bookings}>{report.bookings.map((item) => <details
+          className={styles.booking}
+          key={item.id}
+          open={!!appliedQuery && [item.id, item.supplierId, item.supplierBookingId, item.supplierOrderId].some((value) =>
+            value != null && String(value).toLowerCase() === appliedQuery.toLowerCase())}
+        >
+          <summary>
+            <strong>{item.placeName || item.placeId}</strong>
+            <code dir="ltr">{item.id}</code>
+            <span className={styles.operationStatus} data-status={item.status}>{statusText[item.status] || item.status}</span>
+          </summary>
+          <dl className={styles.bookingDetail}>
+            <div><dt>תחום</dt><dd>{worlds[item.world] || item.world}</dd></div>
+            <div><dt>מערכת ההזמנה</dt><dd>{item.destination === "sergey" ? "BizOnline" : "מערכת הלידים של ספא פלוס"}</dd></div>
+            <div><dt>מזהה מקום</dt><dd><bdi>{item.placeId}</bdi></dd></div>
+            <div><dt>מספר הזמנה אצל הספק</dt><dd>{item.supplierBookingId ?? "לא נמסר"}</dd></div>
+            <div><dt>מספר הזמנה במערכת הספק</dt><dd>{item.supplierOrderId ?? "לא נמסר"}</dd></div>
+            {item.supplierId && !item.supplierBookingId && !item.supplierOrderId ? <div><dt>אסמכתה שהתקבלה מהספק</dt><dd><bdi>{item.supplierId}</bdi></dd></div> : null}
+            {item.supplierRoomId ? <div><dt>מזהה יחידה</dt><dd>{item.supplierRoomId}</dd></div> : null}
+            <div><dt>נוצרה</dt><dd>{date(item.createdAt)}</dd></div>
+            <div><dt>עדכון אחרון</dt><dd>{date(item.updatedAt)}</dd></div>
+            <div><dt>סכום</dt><dd>{item.amount != null ? `${item.amount.toLocaleString("he-IL")} ${item.currency || "ILS"}` : "לא נמסר"}</dd></div>
+          </dl>
+          {item.arrivalDate ? <dl className={styles.bookingDates}>
+            <SavedBookingDateFields
+              value={item.departureDate ? `${item.arrivalDate} עד ${item.departureDate}` : item.arrivalDate}
+              language="he"
+              stay={item.world === "vacation"}
+            />
+          </dl> : null}
+        </details>)}</div>
         {!report.bookings.length ? <p>לא נמצאו בקשות הזמנה.</p> : null}
       </section>
       <section className={styles.panel} aria-labelledby="reviews-title"><h2 id="reviews-title">חוות דעת שנשלחו ל-V</h2>
@@ -130,7 +163,7 @@ export default function OperationsPage() {
         {!report.reviews.length ? <p>לא נמצאו חוות דעת.</p> : null}
       </section>
       {(report.bookings.length < report.bookingTotal || report.reviews.length < report.reviewTotal) ?
-        <button type="button" onClick={() => void refresh(report.offset + 100, query)} disabled={loading} style={{ marginTop: 24 }}>עוד רשומות</button> : null}
+        <button type="button" onClick={() => void refresh(report.offset + 100, appliedQuery || "")} disabled={loading} style={{ marginTop: 24 }}>עוד רשומות</button> : null}
     </> : null}
   </main>;
 }

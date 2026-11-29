@@ -23,7 +23,11 @@ test("operations report distinguishes supplier receipt, lead acceptance and loca
     readFile(new URL("../app/api/leads/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/admin/operations/route.ts", import.meta.url), "utf8"),
   ]);
-  assert.match(booking, /status: "supplier_accepted"/);
+  assert.match(booking, /receipt.status === "pending_approval" \? "supplier_pending" : "supplier_accepted"/);
+  assert.match(booking, /supplierBookingId: receipt.bookingID, supplierOrderId: receipt.systemOrderID/);
+  assert.match(page, /searchParams.get\("q"\)/);
+  assert.match(page, /<details/);
+  assert.match(reviews, /i.booking_id = \? OR i.order_id = \?/);
   assert.match(booking, /status: "status_unknown"/);
   assert.match(leads, /status: "lead_service_accepted"/);
   assert.match(page, /מסירה לספק לא אומתה/);
