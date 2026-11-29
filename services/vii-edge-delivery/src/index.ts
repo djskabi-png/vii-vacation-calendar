@@ -202,7 +202,8 @@ function staleRecoveryResponse(response: Response, attempts: 1 | 2, failure: "or
   return new Response(response.body, { status: 200, headers });
 }
 
-function temporaryFailureResponse(request: Request, attempts: 1 | 2, failure: "origin_5xx" | "origin_transport" | "edge_unexpected") {
+function temporaryFailureResponse(request: Request, attempts: 0 | 1 | 2,
+  failure: "origin_5xx" | "origin_transport" | "edge_unexpected" | "owned_origin_unconfigured") {
   const url = new URL(request.url);
   const headers = new Headers({
     "Cache-Control": "private, no-store, must-revalidate",

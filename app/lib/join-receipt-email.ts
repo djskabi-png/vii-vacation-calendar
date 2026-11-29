@@ -1,4 +1,5 @@
 type JoinReceiptEnvironment = {
+  [name: string]: string | undefined;
   VII_JOIN_EMAIL_PROVIDER?: string;
   VII_JOIN_EMAIL_API_KEY?: string;
   VII_JOIN_EMAIL_FROM?: string;

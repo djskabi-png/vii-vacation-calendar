@@ -56,7 +56,7 @@ export function getHourlyDetails(item: DiscoveryItem, suppliedPlace?: HourlyPlac
     ...(rate.weekend ? [{ duration: `${room.name || "חדר"} · ${rate.duration} · סוף שבוע`, price: `₪ ${rate.weekend}` }] : []),
   ])) || [];
   const rooms = place?.rooms || [];
-  const sharedAmenities = place?.features || [];
+  const sharedAmenities: string[] = place?.features || [];
   const commonRoomAmenities = (rooms[0]?.features || []).filter(amenity =>
     !sharedAmenities.includes(amenity) && rooms.every(room => room.features.includes(amenity)),
   );
