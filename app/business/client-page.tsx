@@ -661,10 +661,10 @@ export function BusinessComplementarySections({ property, trailInventory = [], c
   const localTrails = nearbyTrails(property.area, property.location, 6, { inventory: trailInventory, lat: property.lat, lng: property.lng });
   const nearbyCopy = nearbyRecommendationCopy[language];
   const providers = providerInventory.filter((item) => item.world === "providers" && item.image);
-  const matchingProviders = [...providers.filter((item) => item.id === "masu-home-wellness"), ...providers.filter((item) => item.id !== "masu-home-wellness")].slice(0, 6);
+
   return (<section className="section property-complements">
           <div className="shell">
-            <section className="property-provider-strip" aria-labelledby="matching-providers-title"><div className="section-head"><div><h2 id="matching-providers-title">{translate("ספקים שמגיעים אליכם")}</h2></div><Link href="/providers">{translate("לכל הספקים")}</Link></div><HomeMobileRail shufflePlaces id="vacation-detail-providers" label={translate("ספקים שמגיעים אליכם")} className="property-provider-strip__rail">{matchingProviders.map((item) => <DiscoveryCard key={item.id} item={item} />)}</HomeMobileRail></section>
+            <section className="property-provider-strip" aria-labelledby="matching-providers-title"><div className="section-head"><div><h2 id="matching-providers-title">{translate("ספקים שמגיעים אליכם")}</h2></div><Link href="/providers">{translate("לכל הספקים")}</Link></div><HomeMobileRail shufflePlaces placeLimit={6} id="vacation-detail-providers" label={translate("ספקים שמגיעים אליכם")} className="property-provider-strip__rail">{providers.map((item) => <DiscoveryCard key={item.id} item={item} />)}</HomeMobileRail></section>
             <div className="property-complements__intro">
               <div className="section-head">
                 <div><h2>{`${translate("מה יש בסביבה של")} ${localizedPropertyName}?`}</h2></div>

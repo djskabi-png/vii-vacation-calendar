@@ -21,6 +21,7 @@ export async function GET(request: Request) {
     const now = new Date();
     const days = spaDealDays(now);
     const full = params.get("full") === "1";
+    const rotationPool = !full && params.get("pool") === "1";
     const requestedDate = params.get("date");
     const rotationSeed = (params.get("rotation") || "default").slice(0, 128);
     // An explicit "spa today" page keeps today's calendar date after the
@@ -54,8 +55,8 @@ export async function GET(request: Request) {
     const offers = Object.fromEntries((full ? offerDays : coveredDays).map(date => [date, Object.fromEntries(audiences.map(audience => {
       const allDeals = orderSpaDealExposure(selectSpaPackageDeals(sites, availability, date, audience), promotionWeights.filter(entry=>entry.world==='spa').map((entry) => ({ supplierId: entry.supplierId, weight: entry.weight })), `${rotationSeed}:${region?.label||'all'}:${date}:${audience}`);
       const discoveryDeals = full ? allDeals : spaSliderRepresentatives(allDeals);
-      if (!region) return [audience, full ? allDeals : discoveryDeals.slice(0, 20)];
-      const selected = selectRegionalOffers(discoveryDeals, locations, region.label, { placeId: deal => deal.siteId, key: deal => `${deal.siteId}:${deal.packageId}`, limit: full ? undefined : 20 });
+      if (!region) return [audience, full || rotationPool ? discoveryDeals : discoveryDeals.slice(0, 20)];
+      const selected = selectRegionalOffers(discoveryDeals, locations, region.label, { placeId: deal => deal.siteId, key: deal => `${deal.siteId}:${deal.packageId}`, limit: full || rotationPool ? undefined : 20 });
       if (selected.expanded) (expandedRegions[date] ||= {})[audience] = true;
       return [audience, selected.offers];
     }))]));

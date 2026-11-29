@@ -64,10 +64,11 @@ async function BusinessComplementaryContent({ property }: { property: Property }
     bundledPublicCatalogSummaries<SpaPlusSite>("spa").catch(() => [] as SpaPlusSite[]),
     managedDiscoveryItems(fallbackAttractions, "attractions").catch(() => fallbackAttractions),
   ]);
-  const complementaryInventory = nearbyRecommendations([...spaPlacesFromSites(spaSites), ...attractions], property, { key: (item) => `${item.world}:${item.id}`, limit: 6 }).items;
-  const localTrails = nearbyTrails(property.area, property.location, 6, { inventory: trailInventory, lat: property.lat, lng: property.lng });
+  const rotationSeed = crypto.randomUUID();
+  const complementaryInventory = nearbyRecommendations([...spaPlacesFromSites(spaSites), ...attractions], property, { key: (item) => `${item.world}:${item.id}`, limit: 6, rotationSeed }).items;
+  const localTrails = nearbyTrails(property.area, property.location, 6, { inventory: trailInventory, lat: property.lat, lng: property.lng, rotationSeed });
   const providers = discoveryItems.filter((item) => item.world === "providers" && item.image);
-  const providerInventory = [...providers.filter((item) => item.id === "masu-home-wellness"), ...providers.filter((item) => item.id !== "masu-home-wellness")].slice(0, 6);
+  const providerInventory = providers;
   return <BusinessComplementarySections property={{ name: property.name, area: property.area, location: property.location, lat: property.lat, lng: property.lng }} trailInventory={localTrails} complementaryInventory={complementaryInventory} providerInventory={providerInventory} />;
 }
 
@@ -98,7 +99,7 @@ export default async function Page({ searchParams }: Props) {
   // Public pages render from the accepted platform snapshot. Supplier refreshes
   // belong to the ingestion pipeline and must never sit on the visitor's
   // critical path or turn a slow upstream API into a slow business page.
-  const relatedProperties = nearbyRecommendations(properties, property, { key: (item) => item.slug, exclude: property.slug, limit: 3 }).items;
+  const relatedProperties = nearbyRecommendations(properties, property, { key: (item) => item.slug, exclude: property.slug, limit: 3, rotationSeed: crypto.randomUUID() }).items;
   const propertyWithVerifiedVideo = attachVerifiedSupplierVideo(property);
   const initialProperty = propertyWithVerifiedVideo;
   const supplierDetailUrl = supplierId ? `/api/vii/place-detail?world=vacations&id=${supplierId}` : undefined;

@@ -45,6 +45,7 @@ import { ShareButton } from "../../components/share-dialog";
 import { providerDepthLocation } from "../../lib/world-depth-policy";
 import { activityRegion, activityType } from "../../lib/activity-discovery-taxonomy";
 import { HomeMobileRail } from "../../components/home-mobile-rail";
+import { useDocumentSeed } from "../../components/use-document-seed";
 import { useSiteLanguage } from "../../i18n/locale-provider";
 import { latinBusinessAlias, localizedBusinessList, localizedBusinessText } from "../../i18n/localized-business-content";
 import { hourlyBreadcrumbsForLocation } from "../../data/world-search-landings";
@@ -379,8 +380,9 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
   }[language];
   const localizedBreadcrumbs = (items: Array<{ name: string; path?: string }>, prefix: string) =>
     localizedPlaceBreadcrumbs(items, language, prefix, value => safeDetailText(value, latinBusinessAlias(value) || detailCopy.location));
+  const relatedRotation = useDocumentSeed();
   const related = nearbyRecommendations((relatedItems || discoveryItems).filter((entry) => entry.world === item.world && hasListingMedia(entry)), item,
-    { key: (entry) => entry.id, exclude: item.id }).items;
+    { key: (entry) => entry.id, exclude: item.id, rotationSeed: relatedRotation }).items;
   const spaDetails = item.world === "spa" ? initialSpaDetails || getSpaDetails(item.id) : undefined;
   const providerDetails = item.world === "providers" ? getProviderDetails(item.id) : undefined;
   const providerBreadcrumbs = item.world === "providers" ? providerSearchBreadcrumbs(item) : null;

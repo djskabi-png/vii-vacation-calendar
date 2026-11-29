@@ -36,9 +36,19 @@ export function orderDiscoveryItems<T>(items: readonly T[], options: DiscoveryOr
   return options.online ? prioritizeOnlineFirst(items, options.online, compare) : [...items].sort(compare);
 }
 
-export function orderDiscoveryRail<T>(items: readonly T[], options: DiscoveryOrder<T> & { limit?: number }): T[] {
-  const ordered = orderDiscoveryItems(items, options);
+export function orderDiscoveryRail<T>(items: readonly T[], options: DiscoveryOrder<T> & { limit?: number; rotateEligible?: boolean }): T[] {
   const requestedLimit = options.limit ?? 20;
   const limit = Number.isFinite(requestedLimit) ? Math.max(0, Math.min(20, Math.floor(requestedLimit))) : 20;
+  if (options.rotateEligible) {
+    const ranked = items.map(item => {
+      const id = options.id(item);
+      const weight = 1 + (options.promotionWeight?.(item) ?? 0);
+      const draw = (discoverySeedRank(id, options.seed) + 1) / 4_294_967_297;
+      return { item, id, rank: -Math.log(draw) / weight };
+    });
+    return ranked.sort((left, right) => left.rank - right.rank || String(left.id).localeCompare(String(right.id)))
+      .slice(0, limit).map(entry => entry.item);
+  }
+  const ordered = orderDiscoveryItems(items, options);
   return ordered.slice(0, limit);
 }

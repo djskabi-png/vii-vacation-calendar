@@ -126,7 +126,7 @@ export default async function Page({ params }: Props) {
     {indexable ? <StructuredData data={discoverySchema(item)} /> : null}
     {itemFaq(item, spaSite, hourlyPlace).length ? <StructuredData data={faqSchema(itemFaq(item, spaSite, hourlyPlace))} /> : null}
     <StructuredData data={breadcrumbSchema(itemBreadcrumbs)} />
-    <DiscoveryPlacePage initialId={item.id} initialItem={item} {...placeRecommendationPayload(item, items)}
+    <DiscoveryPlacePage initialId={item.id} initialItem={item} {...placeRecommendationPayload(item, items, crypto.randomUUID())}
       initialSpaDetails={spaSite ? getSpaDetails(item.id, spaSite) : undefined}
       initialHourlyDetails={hourlyPlace ? getHourlyDetails(item, hourlyPlace) : undefined} />
   </>;

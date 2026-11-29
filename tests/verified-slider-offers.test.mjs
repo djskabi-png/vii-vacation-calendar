@@ -20,7 +20,8 @@ test("verified slider keeps API order, removes invalid duplicates and caps after
 
 test("verified vacation and event rails apply stable weighted exposure after supplier acceptance", () => {
   const vacation = readFileSync(new URL("../app/components/home-live-deals.tsx", import.meta.url), "utf8");
-  assert.match(vacation, /canonicalVerifiedSliderItems\(eligibleDeals, deal => deal\.siteID\)/);
+  assert.match(vacation, /canonicalVerifiedItems\(eligibleDeals, deal => deal\.siteID\)/);
+  assert.match(vacation, /orderDiscoveryRail\(pool, \{ \.\.\.options, rotateEligible: true \}\)/);
   assert.match(vacation, /useDocumentSeed/);
   assert.match(vacation, /orderDiscoveryItems/);
 

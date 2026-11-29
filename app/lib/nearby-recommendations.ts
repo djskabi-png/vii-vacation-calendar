@@ -1,5 +1,6 @@
 import { distanceKm, nearbyPlacesForSelection, type CoordinatePlace, type PublicGeographyNode } from "./geography-search.ts";
 import { canonicalSearchLocation } from "./geographic-names.ts";
+import { discoverySeedCompare } from "./discovery-slider-order.ts";
 
 // Existing coarse region centers used by TrailMap. They are NOT trail locations.
 export const nearbyRegionCenters: Record<string, { lat: number; lng: number }> = {
@@ -112,7 +113,7 @@ export function nearbyEventResults<T extends CoordinatePlace & { slug: string }>
 /** Only geography is relaxed. Callers must supply their already eligible public pool. */
 export function nearbyRecommendations<T extends CoordinatePlace>(
   pool: readonly T[], origin: CoordinatePlace,
-  options: { key: (item: T) => string; exclude?: string; limit?: number; minimum?: number; radiusKm?: number },
+  options: { key: (item: T) => string; exclude?: string; limit?: number; minimum?: number; radiusKm?: number; rotationSeed?: string },
 ) {
   const limit = Math.max(0, Math.floor(options.limit ?? 6));
   const minimum = Math.min(limit, Math.max(0, Math.floor(options.minimum ?? 3)));
@@ -132,7 +133,9 @@ export function nearbyRecommendations<T extends CoordinatePlace>(
     const sameRegion = !!originRegion && originRegion === (nearbyRegion(item.area) || nearbyRegion(item.location));
     const local = exact ? distance <= radius : sameLocation || sameRegion;
     return [{ item, distance, local, index }];
-  }).sort((a, b) => Number(b.local) - Number(a.local) || a.distance - b.distance || a.index - b.index);
+  }).sort((a, b) => Number(b.local) - Number(a.local)
+    || (a.local && b.local && options.rotationSeed ? discoverySeedCompare(options.key(a.item), options.key(b.item), options.rotationSeed) : 0)
+    || a.distance - b.distance || a.index - b.index);
   const localCount = ranked.filter((entry) => entry.local).length;
   const amount = !point ? Math.min(limit, ranked.length)
     : localCount >= minimum ? Math.min(limit, localCount) : Math.min(ranked.length, minimum);

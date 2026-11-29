@@ -98,7 +98,7 @@ export function EventLastMinute({ places, sectionId = "event-last-minute", regio
     if (offer?.available !== true || !offer.from || !offer.slot) return [];
     return [{ place, offer }];
   }), item => item.place.slug);
-  const candidates=orderDiscoveryItems(rawCandidates,{id:item=>item.place.slug,seed:`${documentSeed}:events:${date}:${guests}:${selectedSlot}`,promotionWeight:item=>promotionWeight(item.place.slug)});
+  const candidates=(layout === "grid" ? orderDiscoveryItems : orderDiscoveryRail)(rawCandidates,{id:item=>item.place.slug,seed:`${documentSeed}:events:${date}:${guests}:${selectedSlot}`,promotionWeight:item=>promotionWeight(item.place.slug),rotateEligible:true});
   const confirmed = new Set(candidates.map(({ place }) => place.slug));
   const additionalPlaces = orderDiscoveryRail(places.flatMap((place) => {
     if (!place.image || confirmed.has(place.slug)) return [];
@@ -108,11 +108,9 @@ export function EventLastMinute({ places, sectionId = "event-last-minute", regio
     id: place => place.slug,
     promotionWeight:place=>promotionWeight(place.slug),
     seed: `${documentSeed}:${sectionId}:${date}:more`,
-    // Without a selected date, an accepted supplier advertising floor is the
-    // useful commercial fact. Keep those cards first instead of letting the
-    // daily rotation make the restored starting-price field look missing.
-    priority: place => supplierStartingPrice(startingPrices[place.slug] ?? place) ? 0 : 1,
-  }).slice(0, Math.max(0, 20 - candidates.length));
+    rotateEligible: true,
+    limit: Math.max(0, 20 - candidates.length),
+  });
   const pagePath = eventDealPagePath((activePreset || "lastminute") as EventDealPresetId);
   const searchPath = scope ? `${pagePath}?${new URLSearchParams({ region: scope.label })}` : pagePath;
   const allLabel = ({ he: ["לכל אירועי הרגע האחרון", "לכל המקומות הפנויים לחמישי", "לכל המקומות הפנויים לשישי"], en: ["All last-minute event venues", "All Thursday venues", "All Friday venues"], ru: ["Все площадки в последний момент", "Все площадки в четверг", "Все площадки в пятницу"], fr: ["Tous les lieux de dernière minute", "Tous les lieux du jeudi", "Tous les lieux du vendredi"] } as const)[language][selectedPreset === "thursday" ? 1 : selectedPreset === "friday" ? 2 : 0];

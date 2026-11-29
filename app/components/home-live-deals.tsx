@@ -22,10 +22,10 @@ import { discoveryJson } from "../lib/discovery-client-cache.ts";
 import { capHomeHolidayTabs } from "../lib/home-slider-contract.ts";
 import {useDocumentSeed} from "./use-document-seed";
 import {usePublicPromotionWeights} from "./use-public-promotion-weights";
-import {orderDiscoveryItems} from "../lib/discovery-slider-order";
+import {orderDiscoveryItems, orderDiscoveryRail} from "../lib/discovery-slider-order";
 import {isHomeDealOnlineEligible} from "../lib/vacation-online-first";
 import {matchesSearchLocation} from "../data/search-taxonomy";
-import { canonicalVerifiedItems, canonicalVerifiedSliderItems } from "../lib/verified-slider-offers.ts";
+import { canonicalVerifiedItems } from "../lib/verified-slider-offers.ts";
 import { permanentHomePeriodLandings } from "../lib/home-period-landings.ts";
 import { HOME_OFFER_MAX_AGE_MS, homeOfferCheckedAt, isFreshHomeOffer, validHomeOfferResponse } from "../lib/home-offer-freshness.ts";
 import { DISCOVERY_RECOVERY_BUDGET_MS, discoveryRecoveryDelay } from "../lib/discovery-recovery-policy.ts";
@@ -464,13 +464,14 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
     ? scopedData?.key === selectionKey && isFreshHomeOffer(scopedData.value) ? scopedData.value : null
     : null);
   const eligibleDeals = useMemo(() => retainedData?.deals?.filter(deal => !clock || eligibleDealDate(deal.from, clock.now)) || [], [retainedData?.deals, clock?.key]);
-  // Preserve accepted identities and truth cohorts before weighted exposure.
-  // Each independent search rotates equal-weight eligible venues; the
-  // selected search remains stable through map/list and pagination changes.
-  const displayedDeals = useMemo(() => orderDiscoveryItems(layout === "grid"
-    ? canonicalVerifiedItems(eligibleDeals, deal => deal.siteID)
-    : canonicalVerifiedSliderItems(eligibleDeals, deal => deal.siteID),
-  {id:deal=>deal.siteID,seed:`${documentSeed}:vacation:${period}:${guests}`,online:deal=>isHomeDealOnlineEligible(deal),priority:deal=>scope&&!matchesSearchLocation({location:deal.city,area:deal.area},scope.label)?1:0,promotionWeight:deal=>promotionWeight(deal.siteID)}), [eligibleDeals,layout,documentSeed,period,guests,scope?.label,promotionWeight]);
+  const displayedDeals = useMemo(() => {
+    const pool = canonicalVerifiedItems(eligibleDeals, deal => deal.siteID);
+    const options = { id: (deal: HomeDeal) => deal.siteID, seed: `${documentSeed}:vacation:${mode}:${mode === "holidays" ? holidayId : period}:${guests}`,
+      promotionWeight: (deal: HomeDeal) => promotionWeight(deal.siteID) };
+    return layout === "rail" ? orderDiscoveryRail(pool, { ...options, rotateEligible: true })
+      : orderDiscoveryItems(pool, { ...options, online: isHomeDealOnlineEligible,
+        priority: deal => scope && !matchesSearchLocation({ location: deal.city, area: deal.area }, scope.label) ? 1 : 0 });
+  }, [eligibleDeals,layout,documentSeed,mode,holidayId,period,guests,scope?.label,promotionWeight]);
   // Full pages retain every verified identity, but mount expensive card
   // contents in small paint-separated batches. Rails keep their existing
   // viewport activation and 20-card presentation boundary.

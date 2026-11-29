@@ -1,5 +1,6 @@
 import { distanceKm } from "../lib/geography-search.ts";
 import { nearbyPoint, nearbyRegion } from "../lib/nearby-recommendations.ts";
+import { discoverySeedCompare } from "../lib/discovery-slider-order.ts";
 
 export type TrailDifficulty = "קל" | "בינוני" | "למיטיבי לכת";
 
@@ -436,7 +437,7 @@ export function getTrail(slug: string) {
 }
 
 export function nearbyTrails(area: string, location: string, limit = 6,
-  options: { inventory?: readonly Trail[]; excludeSlug?: string; lat?: number; lng?: number } = {}) {
+  options: { inventory?: readonly Trail[]; excludeSlug?: string; lat?: number; lng?: number; rotationSeed?: string } = {}) {
   const origin = nearbyPoint({ area, location, lat: options.lat, lng: options.lng });
   const mainArea = nearbyRegion(area) || nearbyRegion(location);
   const seen = new Set<string>();
@@ -448,7 +449,8 @@ export function nearbyTrails(area: string, location: string, limit = 6,
       if (area === tag || area.includes(tag)) return Math.max(score, 1);
       return score;
     }, trail.mainArea === mainArea ? 1 : 0), distance: origin && nearbyPoint({ area: trail.mainArea }) ? distanceKm(origin, nearbyPoint({ area: trail.mainArea })!) : Infinity }))
-    .sort((a, b) => b.score - a.score || a.distance - b.distance || a.index - b.index);
+    .sort((a, b) => (options.rotationSeed && a.score > 0 && b.score > 0 ? discoverySeedCompare(a.trail.slug, b.trail.slug, options.rotationSeed) : b.score - a.score)
+      || a.distance - b.distance || a.index - b.index);
   const matches = ranked.filter(({ score }) => score > 0).length;
   return ranked.slice(0, Math.min(Math.max(0, limit), Math.max(matches, 3)))
     .map(({ trail }) => trail);

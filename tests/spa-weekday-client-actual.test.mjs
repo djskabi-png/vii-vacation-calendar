@@ -15,17 +15,21 @@ function actualFunction(name, ctx) {
   const code = ts.transpileModule(found.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   return new Function("ctx", `with(ctx){${code};return ${name};}`)(ctx);
 }
-function actualOffers(layout) {
+function actualOffers(layout, documentSeed = "fixture") {
   let declaration;
   function visit(node) { if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "offers") declaration = node; ts.forEachChild(node, visit); }
   visit(ast); assert.ok(declaration);
   const code = ts.transpileModule(`const offers = ${declaration.initializer.getText(ast)};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const dataOffers = Array.from({ length: 35 }, (_, i) => ({ siteId: i + 1, packageId: `p-${i + 1}`, price: i + 1 }));
-  return new Function("ctx", `with(ctx){${code};return offers;}`)({ data: { offers: { "2026-11-06": { single: dataOffers } } }, date: "2026-11-06", audience: "single", layout, documentSeed: "fixture", orderDiscoveryItems, orderDiscoveryRail });
+  return new Function("ctx", `with(ctx){${code};return offers;}`)({ data: { offers: { "2026-11-06": { single: dataOffers } } }, date: "2026-11-06", audience: "single", layout, documentSeed, orderDiscoveryItems, orderDiscoveryRail, promotionWeight: () => 0 });
 }
 test("actual component initializer renders all grid offers but keeps rail bounded", () => {
   const grid = actualOffers("grid"); const rail = actualOffers("rail");
-  assert.equal(grid.length, 35); assert.equal(rail.length, 20); assert.deepEqual(rail, grid.slice(0, 20));
+  assert.deepEqual(grid.map(item => item.price), Array.from({length:35}, (_, index) => index + 1));
+  assert.equal(rail.length, 20);
+  assert.ok(rail.some(item => item.siteId > 20));
+  assert.notDeepEqual(rail, actualOffers("rail", "fresh-document"));
+  assert.deepEqual(rail, actualOffers("rail"));
 });
 test("actual component initializes the derived date before the pending-date ref", () => {
   const datePosition = source.indexOf('const date =');

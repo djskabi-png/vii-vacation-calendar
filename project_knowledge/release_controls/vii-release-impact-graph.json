@@ -1499,6 +1499,8 @@
       "match": [
         "app/components/use-document-seed.ts",
         "app/components/use-public-promotion-weights.ts",
+        "app/components/home-mobile-rail.tsx",
+        "app/lib/place-rail-children.ts",
         "app/lib/discovery-promotion-drafts.ts",
         "app/lib/discovery-slider-order.ts",
         "app/lib/discovery-exposure-scope.ts",

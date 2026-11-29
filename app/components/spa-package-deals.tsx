@@ -82,7 +82,7 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
    // Availability has one transport identity per scope. Putting presentation
    // rotation in this URL fragmented both browser and edge caches into cold
    // variants. Fair per-document ordering remains in orderDiscoveryRail.
-   discoveryJson<DealResponse>(`/api/spa/deals?${new URLSearchParams({clock:clockKey,...(regionLabel?{region:regionLabel}:{}),...(fullDateRequest?{full:"1",date:requestDate}:{})})}`,`stored-media:${clockKey}:${requestDate || "all"}`,{signal:controller.signal, timeoutMs:5_000, totalTimeoutMs:7_000, retries:1, cache:"default", persist:true, freshMs:120_000, staleMs:900_000,
+   discoveryJson<DealResponse>(`/api/spa/deals?${new URLSearchParams({clock:clockKey,...(regionLabel?{region:regionLabel}:{}),...(fullDateRequest?{full:"1",date:requestDate}:{pool:"1"})})}`,`stored-media:${clockKey}:${requestDate || "all"}`,{signal:controller.signal, timeoutMs:5_000, totalTimeoutMs:7_000, retries:1, cache:"default", persist:true, freshMs:120_000, staleMs:900_000,
    shouldCache:value=>(value as DealResponse|null)?.availabilityStatus==="verified"})
    .then((body:DealResponse)=>{if(!Array.isArray(body.days)||!body.offers||!body.checkedAt||body.region!==regionLabel) throw new Error("invalid"); if(!controller.signal.aborted){
     const followup = scheduleSpaDealFollowup(body.availabilityStatus, followupCountRef.current, ()=>{if(!controller.signal.aborted) setAttempt(value=>value+1);});
@@ -95,7 +95,7 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
     if(followup){followupCountRef.current = followup.nextCount; followupTimer = followup.timer as number; }}})
    .catch(()=>{if(!controller.signal.aborted) setResult(current=>current.key===requestKey&&current.data?{...current,status:"ready"}:{key:requestKey,data:null,status:"error"});});
   return ()=>{controller.abort(); if(followupTimer !== undefined) window.clearTimeout(followupTimer);};
- },[active,attempt,regionLabel,clockKey,requestKey,requestDate,fullDateRequest,unsupportedDate,documentSeed]);
+ },[active,attempt,regionLabel,clockKey,requestKey,requestDate,fullDateRequest,unsupportedDate]);
  useEffect(()=>{
   const refresh=()=>{if(data && Date.now()-Date.parse(data.checkedAt)>300_000){setResult(current=>({...current,status:"loading"}));setAttempt(value=>value+1);}};
   window.addEventListener("focus",refresh); return ()=>window.removeEventListener("focus",refresh);
@@ -127,7 +127,7 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
  }
  const requestPending=!unsupportedDate && (status==="loading" || Boolean(data && data.region!==regionLabel));
  const refreshing=requestPending && data!==null;
- const offers=data ? (layout === "grid" ? orderDiscoveryItems : orderDiscoveryRail)(data.offers[date]?.[audience] || [], { id: offer => `${offer.siteId}:${offer.packageId}`, seed: `${documentSeed}:spa:${date}:${audience}`, promotionWeight:offer=>promotionWeight(offer.siteId), priority: offer => offer.price }) : [];
+ const offers=data ? (layout === "grid" ? orderDiscoveryItems : orderDiscoveryRail)(data.offers[date]?.[audience] || [], { id: offer => `${offer.siteId}:${offer.packageId}`, seed: `${documentSeed}:spa:${date}:${audience}`, promotionWeight:offer=>promotionWeight(offer.siteId), priority: offer => offer.price, rotateEligible:true }) : [];
  const visibleOffers=offers;
  const expandedRegion=!!scope && status==="ready" && data?.region===regionLabel && data?.expandedRegions?.[date]?.[audience]===true;
  const linkDate=date || (clock && validSpaDealDate(requestedDate)?normalizeDealDate(requestedDate,clock.now):"");
@@ -152,7 +152,7 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
    {!unsupportedDate&&status==="error"?<div role="alert" className={`event-rail-status${data?" event-rail-status--overlay":""}`}><p>{text.error}</p><button type="button" className="button secondary" onClick={()=>{followupCountRef.current=0;setResult({key:requestKey,data:null,status:"loading"});setAttempt(value=>value+1);}}>{text.retry}</button></div>:null}
    {!unsupportedDate&&status==="ready"&&!offers.length?<p className="event-rail-status">{text.empty}</p>:null}
    {expandedRegion && offers.length > 0 ? <p className="regional-availability__expansion">{regionalExpansionCopy[language]}</p> : null}
-   {visibleOffers.length?<><div className="spa-package-deals__context"><p>{`${text.requested}: ${formatDate(date)}`}</p>{data?.availabilityStatus!=="refreshing"&&!expandedRegion ? <span>{text.order}</span> : null}</div><EventRail key={`${date}-${audience}`} title={title}>{visibleOffers.map((offer,index)=>{
+   {visibleOffers.length?<><div className="spa-package-deals__context"><p>{`${text.requested}: ${formatDate(date)}`}</p>{layout === "grid" && data?.availabilityStatus!=="refreshing"&&!expandedRegion ? <span>{text.order}</span> : null}</div><EventRail key={`${date}-${audience}`} title={title}>{visibleOffers.map((offer,index)=>{
     const href=localizedPath(offer.href,language); const title=localizedSpaPackageTitle(offer,language,translate);
     const siteName=localizedBusinessText(offer.siteName,language,translate,latinBusinessAlias(offer.siteNameEN) || latinBusinessAlias(offer.siteName) || `Spa ${offer.siteId}`);
     const city=localizedBusinessText(offer.city,language,translate,"");

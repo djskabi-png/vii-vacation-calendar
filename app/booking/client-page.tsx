@@ -124,6 +124,9 @@ export default function BookingPageClient(props: Props) {
   const supplierBookingReady = Boolean(supplierSiteID && supplierQuote.status === "ready" && supplierQuote.roomIDs.length === 1 && supplierQuote.quote?.availability === "available"
     && supplierQuote.quote.nightlyPrice && supplierQuote.onlineBooking && props.supplierRoomVerified && props.supplierRoomID && supplierQuote.roomIDs.includes(props.supplierRoomID));
   const supplierPhoneOnly = Boolean(supplierSiteID && supplierQuote.status === "ready" && supplierQuote.quote?.availability === "available" && supplierQuote.quote.nightlyPrice && !supplierQuote.onlineBooking);
+  const editableSupplierStay = Boolean(supplierSiteID && props.supplierRoomVerified && props.supplierRoomID && !isManage);
+  const supplierDatesComplete = countStayNights(arrival, departure) > 0;
+  const supplierCheckUnavailable = supplierQuote.status === "error" || (supplierQuote.status === "ready" && !supplierQuote.quote);
   const onlineReady = props.world !== "vacation" || (supplierSiteID ? supplierBookingReady : liveSourceEnabled ? liveBookingReady : Boolean(props.onlineReady));
   const usesSpaPayment = props.world === "spa" && !isManage;
   const bookedDates = arrival || departure
@@ -247,6 +250,7 @@ export default function BookingPageClient(props: Props) {
     };
   }, [closePayment, paymentOpen, successExplanationOpen]);
   function validateStep(currentStep: 1 | 2) {
+    if (editableSupplierStay && !onlineReady) return false;
     const section = formRef.current?.querySelector<HTMLElement>(`[data-booking-step="${currentStep}"]`);
     const controls = Array.from(section?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select") || []);
     const invalid = controls.find((control) => !control.checkValidity());
@@ -279,6 +283,7 @@ export default function BookingPageClient(props: Props) {
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (editableSupplierStay && !onlineReady) return;
     if (props.illustrative) { setReference(demoReference); setState("success"); return; }
     if (step !== 3 || state === "submitting" || state === "success") return;
     const values = new FormData(event.currentTarget);
@@ -389,7 +394,7 @@ export default function BookingPageClient(props: Props) {
     }
   }
 
-  if ((supplierSiteID && supplierQuote.status === "loading") || (liveSourceEnabled && liveAvailability.status === "loading")) return <main id="main-content" className="booking-page shell">
+  if (!editableSupplierStay && ((supplierSiteID && supplierQuote.status === "loading") || (liveSourceEnabled && liveAvailability.status === "loading"))) return <main id="main-content" className="booking-page shell">
     {viewedOfferTracker}
     {bookingReturnNavigation}
     <section className="booking-unavailable booking-unavailable--checking" aria-live="polite" aria-labelledby="booking-check-title">
@@ -401,7 +406,7 @@ export default function BookingPageClient(props: Props) {
     </section>
   </main>;
 
-  if (!onlineReady) return <main id="main-content" className="booking-page shell">
+  if (!onlineReady && !editableSupplierStay) return <main id="main-content" className="booking-page shell">
     {viewedOfferTracker}
     {bookingReturnNavigation}
     <section className="booking-unavailable" aria-labelledby="booking-phone-title">
@@ -478,7 +483,7 @@ export default function BookingPageClient(props: Props) {
         <small>מה מזמינים</small>
         <h2><CurrencyText text={props.offerName} /></h2>
         <strong>{props.placeName}</strong>
-        {vacationPriceSummary || <p><CurrencyText text={props.price} /></p>}
+        {vacationPriceSummary || (editableSupplierStay && !onlineReady ? null : <p><CurrencyText text={props.price} /></p>)}
         {props.world === "spa" ? <dl className="booking-summary__package">
           {props.offerAudience ? <div><dt>מתאים ל</dt><dd>{props.offerAudience}</dd></div> : null}
           {props.offerDuration ? <div><dt>משך הטיפול</dt><dd>{props.offerDuration}</dd></div> : null}
@@ -501,7 +506,12 @@ export default function BookingPageClient(props: Props) {
             {props.world !== "spa" && scheduleError ? <p className="booking-form__schedule-error form-wide" role="alert">{translate(scheduleError)}</p> : null}
             {props.world !== "spa" ? <label>כמות אורחים או משתתפים<input name="guests" type="number" min="1" value={guests} onChange={(event) => setGuests(event.target.value)} required /></label> : null}
           </>}
-          <div className="booking-form__actions form-wide"><button className="button primary" type="button" disabled={!interactive} onClick={() => nextStep(1)}>{interactive ? "המשך לפרטי המזמין" : translate("טוענים את טופס ההזמנה…")}</button></div>
+          {editableSupplierStay && !onlineReady ? <div className="booking-form__hint form-wide" role="status">
+            <p>{translate(!supplierDatesComplete ? "בחרו תאריך הגעה ועזיבה כדי לבדוק זמינות." : supplierQuote.status === "loading" ? "בודקים זמינות ומחיר עדכניים" : supplierCheckUnavailable ? "לא הצלחנו לאמת זמינות כרגע. אפשר לנסות שוב או לבחור תאריכים אחרים." : supplierPhoneOnly ? "היחידה פנויה בתאריכים האלה. אפשר להזמין ישירות מול המקום." : (supplierQuote.quote?.minimumNights || 0) > countStayNights(arrival, departure) ? `בתאריכים האלה נדרשים לפחות ${supplierQuote.quote?.minimumNights} לילות. אפשר לשנות את התאריכים בלוח.` : "היחידה אינה זמינה להזמנה מהירה בתאריכים האלה. אפשר לשנות את התאריכים בלוח.")}</p>
+            {supplierCheckUnavailable && supplierDatesComplete ? <button className="button secondary" type="button" onClick={supplierQuote.retry}>{translate("לנסות שוב")}</button> : null}
+            {supplierPhoneOnly && supplierPhoneLink(props.phone) ? <DirectPhoneLink phone={props.phone} placeName={props.placeName} className="phone-reveal phone-reveal--visible" /> : null}
+          </div> : null}
+          <div className="booking-form__actions form-wide"><button className="button primary" type="button" disabled={!interactive || (editableSupplierStay && !onlineReady)} onClick={() => nextStep(1)}>{interactive ? "המשך לפרטי המזמין" : translate("טוענים את טופס ההזמנה…")}</button></div>
           {!isManage && props.world === "spa" && !spaAppointmentReady ? <p className="booking-form__hint form-wide" role="status">בחרו הרכב, תאריך ושעה כדי להמשיך.</p> : null}
         </section>
 

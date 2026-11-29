@@ -120,12 +120,7 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
     { href: "#reviews", label: translate("חוות דעת") },
     { href: "#event-booking", label: translate("הזמנה") },
   ], [place.description, place.features, translate]);
-  const eventProviders = useMemo(() => {
-    const masu = providerInventory.find((item) => item.id === "masu-home-wellness");
-    const otherProviders = providerInventory.filter((item) => item.id !== "masu-home-wellness");
-    const start = place.slug.length % otherProviders.length;
-    return [masu, ...otherProviders.slice(start), ...otherProviders.slice(0, start)].filter((item): item is DiscoveryItem => Boolean(item)).slice(0, 3);
-  }, [place.slug, providerInventory]);
+  const eventProviders = providerInventory.filter((item) => item.image);
 
   function submitInquiry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -203,7 +198,7 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
         <section className="section property-complements">
           <div className="shell">
             <div className="section-head"><div><h2>ספקים שיכולים להשלים את החגיגה</h2></div><Link href="/providers">לכל הספקים</Link></div>
-            <HomeMobileRail shufflePlaces id="event-detail-providers" label={translate("ספקים לאירוע")} className="discovery-grid discovery-grid--compact">{eventProviders.map((item) => <DiscoveryCard key={item.id} item={item} />)}</HomeMobileRail>
+            <HomeMobileRail shufflePlaces placeLimit={3} id="event-detail-providers" label={translate("ספקים לאירוע")} className="discovery-grid discovery-grid--compact">{eventProviders.map((item) => <DiscoveryCard key={item.id} item={item} />)}</HomeMobileRail>
           </div>
         </section>
 

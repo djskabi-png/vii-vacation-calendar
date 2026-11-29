@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function TrailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const publishedTrails = await managedTrails(trails); const trail = publishedTrails.find((item) => item.slug === slug); if (!trail) notFound();
-  const related = nearbyTrails(trail.mainArea, trail.region, 6, { inventory: publishedTrails, excludeSlug: trail.slug });
+  const related = nearbyTrails(trail.mainArea, trail.region, 6, { inventory: publishedTrails, excludeSlug: trail.slug, rotationSeed: crypto.randomUUID() });
   const origin = { location: trail.region, area: trail.mainArea };
   const publicVacations = properties.filter((property) => property.active !== false && property.indexable !== false && Boolean(property.image));
   const vacationNearby = nearbyRecommendations(publicVacations, origin, { key: (property) => property.slug, limit: 3, minimum: 0 }).items;

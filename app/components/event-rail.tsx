@@ -6,7 +6,7 @@ import { orderPlaceRailChildren } from "../lib/place-rail-children";
 import { useDocumentSeed } from "./use-document-seed";
 import { useSiteLanguage } from "../i18n/locale-provider";
 
-export function EventRail({ title, children, shufflePlaces = false, warmAheadImages = false, railId: providedRailId, showControls = true }: { title: string; children: ReactNode; shufflePlaces?: boolean; warmAheadImages?: boolean; railId?: string; showControls?: boolean }) {
+export function EventRail({ title, children, shufflePlaces = false, placeLimit, warmAheadImages = false, railId: providedRailId, showControls = true }: { title: string; children: ReactNode; shufflePlaces?: boolean; placeLimit?: number; warmAheadImages?: boolean; railId?: string; showControls?: boolean }) {
   const rail = useRef<HTMLDivElement>(null);
   const warmedImages = useRef(new Set<string>());
   const imagePreloaders = useRef<HTMLImageElement[]>([]);
@@ -14,7 +14,7 @@ export function EventRail({ title, children, shufflePlaces = false, warmAheadIma
   const railId = providedRailId || generatedRailId;
   const seed = useDocumentSeed();
   const { language } = useSiteLanguage();
-  const rendered = shufflePlaces ? orderPlaceRailChildren(children, `${seed}:${title}`) : children;
+  const rendered = shufflePlaces ? orderPlaceRailChildren(children, `${seed}:${railId}`, placeLimit) : children;
   useLayoutEffect(() => {
     if (rail.current) rail.current.scrollLeft = 0;
   }, [seed, title]);

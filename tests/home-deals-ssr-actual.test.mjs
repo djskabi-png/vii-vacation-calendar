@@ -8,7 +8,7 @@ import {homeDealDates,homeDealPeriods} from '../app/lib/home-deal-dates.ts';
 import {dealClockKey,eligibleDealDate} from '../app/lib/deal-clock.ts';
 import {acceptedHomeDealsSeed} from '../app/lib/home-deals-seed.ts';
 import * as freshness from '../app/lib/home-offer-freshness.ts';
-import {orderDiscoveryItems} from '../app/lib/discovery-slider-order.ts';
+import {orderDiscoveryItems, orderDiscoveryRail} from '../app/lib/discovery-slider-order.ts';
 import {isHomeDealOnlineEligible} from '../app/lib/vacation-online-first.ts';
 import {canonicalVerifiedItems,canonicalVerifiedSliderItems} from '../app/lib/verified-slider-offers.ts';
 import test from 'node:test';
@@ -23,7 +23,7 @@ function fixture(clock=null) {
  const mocks={
  './use-document-seed':{useDocumentSeed:()=> '0'},
  './use-public-promotion-weights':{usePublicPromotionWeights:()=>()=>0},
- '../lib/discovery-slider-order':{orderDiscoveryItems},
+ '../lib/discovery-slider-order':{orderDiscoveryItems, orderDiscoveryRail},
  '../lib/vacation-online-first':{isHomeDealOnlineEligible},
  '../data/search-taxonomy':{matchesSearchLocation:()=>true},
  './use-paced-rail-render':hookModule.exports,
