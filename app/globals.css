@@ -4699,6 +4699,8 @@ body:has(.share-dialog-layer) .smart-concierge { display: none; }
 .legal-page h1 { font-size: clamp(2.3rem,5vw,4rem); }
 .legal-page .lead { font-size: 1.15rem; color: var(--ink-soft); }
 .legal-page h2 { margin-top: 42px; font-size: 1.5rem; }
+.legal-page .footer-privacy-button { color: var(--teal-dark); }
+.legal-page .footer-privacy-button:hover, .legal-page .footer-privacy-button:focus-visible { color: var(--ink); }
 .handoff-grid { display: grid; grid-template-columns: 1fr .8fr; gap: 40px; }
 .handoff-grid article { padding: 18px 0; border-bottom: 1px solid var(--line); }
 .handoff-grid article p { color: var(--ink-soft); margin: 4px 0 0; }
