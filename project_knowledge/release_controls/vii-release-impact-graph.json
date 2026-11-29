@@ -880,6 +880,8 @@
         "app/lib/vacation-online-first.ts",
         "db/schema.ts",
         "drizzle/meta/_journal.json",
+        "drizzle/0014_supplier_catalog_generation_index.sql",
+        "drizzle/meta/0014_snapshot.json",
         "app/lib/business-amenities-cache.ts",
         "app/lib/sergey-amenities.ts",
         "app/lib/gallery-api-audit-job.ts",
@@ -1224,6 +1226,9 @@
       "ownerBox": "booking",
       "match": [
         "app/components/vacation-booking-hub.tsx",
+        "app/components/use-vii-stay-calendar.ts",
+        "app/api/vii/stay-calendar/route.ts",
+        "app/lib/vii-stay-calendar.ts",
         "app/components/booking-date-fields.tsx",
         "app/booking/client-page.tsx",
         "app/booking/page.tsx",
