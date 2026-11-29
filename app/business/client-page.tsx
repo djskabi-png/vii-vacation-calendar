@@ -119,7 +119,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const { language, translate } = useSiteLanguage();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const openStayCalendar = useCallback(() => {
-    delete (window as Window & { __viiEarlyCalendarTrigger?: Element }).__viiEarlyCalendarTrigger;
+    delete (window as Window & { __viiEarlyCalendarIntent?: { url: string; at: number } }).__viiEarlyCalendarIntent;
     setCalendarOpen(true);
   }, []);
   const [dates, setDates] = useState(initialDates || "");
@@ -321,8 +321,8 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const vacationAvailabilityMode: "live" | "demo" | "inquiry" = ((supplierSiteID && canQuerySupplierDates) || usesLiveLegacyAvailability) ? "live" : property.demoOperations?.fictional ? "demo" : "inquiry";
   const canCheckVacationDates = activeWorld === "vacation" && vacationAvailabilityMode !== "inquiry" && property.guests > 0;
   useLayoutEffect(() => {
-    const trigger = (window as Window & { __viiEarlyCalendarTrigger?: Element }).__viiEarlyCalendarTrigger;
-    if (canCheckVacationDates && trigger?.isConnected) openStayCalendar();
+    const intent = (window as Window & { __viiEarlyCalendarIntent?: { url: string; at: number } }).__viiEarlyCalendarIntent;
+    if (canCheckVacationDates && intent?.url === location.pathname + location.search && Date.now() - intent.at < 10_000) openStayCalendar();
   }, [canCheckVacationDates, openStayCalendar, property.slug]);
   const effectiveVacationAvailability = vacationAvailabilityMode !== "inquiry" ? resolvedAvailability : null;
   // A quote supplied in a link is useful only for properties without a live source.
