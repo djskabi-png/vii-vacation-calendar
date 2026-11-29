@@ -1013,6 +1013,8 @@
         "app/lib/legacy-search-intent-source.ts",
         "app/lib/legacy-landing-editorial.ts",
         "app/lib/world-location-path.ts",
+        "app/lib/location-slug.ts",
+        "app/lib/accommodation-city-slug.ts",
         "app/lib/world-location-pages.ts",
         "app/data/legacy-vacation-intents.generated.json",
         "app/data/supplier-legacy-links.ts",
@@ -1061,6 +1063,7 @@
       "match": [
         "app/vacations/",
         "app/business/",
+        "app/destinations/",
         "app/components/property-card.tsx",
         "app/components/vacation-geography-nav.tsx",
         "app/lib/public-vacation-search.ts",
@@ -1464,6 +1467,7 @@
       "ownerBox": "request-lifecycle",
       "match": [
         "app/lib/server-request-reads.ts",
+        "app/lib/vacation-business-route.ts",
         "proxy.ts"
       ]
     },

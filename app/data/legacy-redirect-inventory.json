@@ -20,8 +20,8 @@
     "liveOwnedContentCorpusCount": 4894
   },
   "stats": {
-    "total": 6079,
-    "redirects": 6076,
+    "total": 6078,
+    "redirects": 6075,
     "gone": 3,
     "managedSearchRedirects": 2620,
     "managedSearchAliases": 2,
@@ -550,7 +550,6 @@
     "/events/s/Luzit/11235131489": "/search/events/legacy-event-de906e23",
     "/events/s/Mazliah/11235131056": "/search/events/legacy-event-0a3f73ee",
     "/events/s/mishmar_hashiva/11235131033": "/events",
-    "/events/s/nesher/11235130813": "/events",
     "/events/s/Nesher/11235130813": "/search/events/nesher-4530ba3f",
     "/events/s/Netanya/11235131627": "/search/events/netanya-ecb12777",
     "/events/s/North/11235130549": "/search/events/north-93454dfc",

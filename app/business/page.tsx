@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import BusinessPage, { BusinessComplementarySections } from "./client-page";
 import { getListingOfferings, properties as bundledProperties, propertyFaq, type BusinessWorld, type Property } from "../data/site-data";
-import { supplierDisplayDescription } from "../data/supplier-display-text";
-import { bundledPublicCatalogSelectedSummaries, bundledPublicCatalogSummaries, publicCatalogSelectedSummaries } from "../lib/public-catalog-read.ts";
+import { bundledPublicCatalogSummaries } from "../lib/public-catalog-read.ts";
 import { StructuredData } from "../components/structured-data";
 import { breadcrumbSchema, faqSchema, lodgingSchema } from "../lib/seo";
 import { vacationBreadcrumbTrailForProperty } from "../data/vacation-landings";
@@ -23,7 +22,7 @@ import { serverPublicCopy } from "../i18n/server-public-copy";
 import { localizedPath } from "../i18n/locale-routing";
 import { attachVerifiedSupplierVideo } from "../lib/verified-supplier-videos";
 import InactiveBusinessPage, { inactiveBusinessMetadata } from "../components/inactive-business-page";
-import { inactiveBusiness } from "../lib/inactive-business-archive.ts";
+import { resolveInactiveVacationProperty, resolveVacationProperty as resolveProperty } from "../lib/vacation-business-route.ts";
 
 type QueryValue = string | string[] | undefined;
 type BusinessParams = { id?: QueryValue; mode?: QueryValue; dates?: QueryValue; from?: QueryValue; till?: QueryValue; guests?: QueryValue; rooms?: QueryValue; adults?: QueryValue; children?: QueryValue; infants?: QueryValue; roomID?: QueryValue; price?: QueryValue; illustrative?: QueryValue; source?: QueryValue; period?: QueryValue };
@@ -37,28 +36,11 @@ function normalizedParams(params: BusinessParams) {
   return Object.fromEntries(Object.entries(params).map(([key, value]) => [key, queryValue(value)])) as Record<keyof BusinessParams, string | undefined>;
 }
 
-const resolveProperty = cache(async (id?: string) => {
-  const slug = supplierLegacySlug(id, "vacations") || id;
-  const supplierId = /^vacation-(\d+)$/.exec(slug || "")?.[1];
-  if (supplierId) {
-    const [property] = await bundledPublicCatalogSelectedSummaries<Property>("vacations", [Number(supplierId)]);
-    if (property) return { ...property, description: supplierDisplayDescription(property) };
-    // A missing bundled identity may have been reactivated since this release
-    // was built. Read only that one accepted runtime row before considering
-    // the historical inactive archive; normal place loads stay bundle-first.
-    const [reactivated] = await publicCatalogSelectedSummaries<Property>("vacations", [Number(supplierId)]);
-    if (reactivated) return { ...reactivated, description: supplierDisplayDescription(reactivated) };
-    return undefined;
-  }
-  return id ? bundledProperties.find((item) => item.slug === slug) : bundledProperties[0];
-});
-
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const id = queryValue((await searchParams).id);
   const property = await resolveProperty(id);
   if (!property) {
-    const supplierId = Number(/^vacation-(\d+)$/.exec(id || "")?.[1]);
-    const archived = supplierId ? await inactiveBusiness("vacations", supplierId) : null;
+    const archived = await resolveInactiveVacationProperty(id);
     return archived ? inactiveBusinessMetadata(archived) : { title: "המקום אינו זמין", robots: { index: false, follow: false } };
   }
   const { language, translate } = await serverPublicCopy();
@@ -108,7 +90,7 @@ export default async function Page({ searchParams }: Props) {
   const supplierId = /^vacation-(\d+)$/.exec(params.id || "")?.[1];
   const property = await resolveProperty(params.id);
   if (!property) {
-    const archived = supplierId ? await inactiveBusiness("vacations", Number(supplierId)) : null;
+    const archived = await resolveInactiveVacationProperty(params.id);
     if (archived) return <InactiveBusinessPage place={archived} />;
     notFound();
   }

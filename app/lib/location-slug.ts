@@ -1,4 +1,4 @@
-import { accommodationCitySlug } from "../data/accommodation-landings.ts";
+import { accommodationCitySlug } from "./accommodation-city-slug.ts";
 import { canonicalSearchLocation } from "./geographic-names.ts";
 
 const approvedLocationSlugs: Record<string, string> = {

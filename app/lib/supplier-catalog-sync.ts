@@ -296,7 +296,7 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
     const entries = prepared.mode === "deferred" ? prepared.entries : prepared.candidate.entries;
     stage = "candidate_stage";
     await checkpoint();
-    const batchSize = input.world === "vacations" ? (prepared.reuse && prepared.mode === "deferred" ? 32 : 8) : 40;
+    const batchSize = input.world === "vacations" ? (prepared.reuse && prepared.mode === "deferred" ? 128 : 8) : 40;
     for (let index = 0; index < entries.length; index += batchSize) {
       await stageSupplierCatalogEntries(db, input.id, input.world, entries.slice(index, index + batchSize), prepared.reuse);
       completed = Math.min(entries.length, index + batchSize);

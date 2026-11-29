@@ -1,4 +1,6 @@
 {
+  "מארכב תמונות": {"en":"Archiving images","fr":"Archivage des images","ru":"Архивирование изображений"},
+  "ארכוב התמונות לא הושלם בחלון הזמן. הקטלוג הקודם נשמר.": {"en":"Image archiving did not finish in time. The previous catalog was kept.","fr":"L’archivage des images n’a pas abouti dans le délai prévu. Le catalogue précédent a été conservé.","ru":"Архивирование изображений не завершилось вовремя. Предыдущий каталог сохранён."},
   "ממתין לפרסום": {"en":"Awaiting publication","ru":"Ожидает публикации","fr":"En attente de publication"},
   "עדכון מקום אחד": {"en":"Single-place update","ru":"Обновление одного объекта","fr":"Mise à jour d’un seul lieu"},
   "המקום אינו מופיע כמקום פעיל אצל הספק ובקטלוג. לא פורסם שינוי.": {"en":"This place is not active in both the supplier feed and the catalog. No change was published.","ru":"Объект не отмечен активным одновременно у поставщика и в каталоге. Изменения не опубликованы.","fr":"Ce lieu n’est pas actif à la fois chez le fournisseur et dans le catalogue. Aucun changement n’a été publié."},

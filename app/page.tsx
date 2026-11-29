@@ -61,7 +61,7 @@ export default async function HomePage() {
 
         <section className="section shell home-page-section" aria-labelledby="destination-title">
           <div className="section-head"><div><h2 id="destination-title">יעדים שכיף לברוח אליהם</h2></div><Link href="/destinations">לכל היעדים</Link></div>
-          <div className="destination-grid">{destinations.map((destination, index) => <Link key={destination.name} className={`destination-tile destination-tile--${index + 1}`} href={localizedPath(`/search?location=${encodeURIComponent(destination.name)}`, language)} prefetch={false}><img src={destination.image} alt={destination.name} title={destination.name} loading="lazy" decoding="async" /><span><strong>{destination.name}</strong><small>{destination.subtitle}</small></span></Link>)}</div>
+          <div className="destination-grid">{destinations.map((destination, index) => <Link key={destination.name} className={`destination-tile destination-tile--${index + 1}`} href={localizedPath(destination.href, language)} prefetch={false}><img src={destination.image} alt={destination.name} title={destination.name} loading="lazy" decoding="async" /><span><strong>{destination.name}</strong><small>{destination.subtitle}</small></span></Link>)}</div>
         </section>
 
         <section className="section shell why-section home-page-section" aria-labelledby="why-title">

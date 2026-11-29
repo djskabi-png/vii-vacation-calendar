@@ -147,7 +147,7 @@ export function CookieConsent() {
   );
 }
 
-export function CookiePreferencesButton() {
+export function CookiePreferencesButton({ pageLanguage }: { pageLanguage?: SiteLanguage } = {}) {
   const { language } = useSiteLanguage();
   function openPreferences(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -155,5 +155,5 @@ export function CookiePreferencesButton() {
     window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${SETTINGS_HASH}`);
   }
 
-  return <a href={SETTINGS_HASH} className="footer-privacy-button" onClick={openPreferences}>{copy[language].aria}</a>;
+  return <a href={SETTINGS_HASH} className="footer-privacy-button" onClick={openPreferences}>{copy[pageLanguage ?? language].aria}</a>;
 }

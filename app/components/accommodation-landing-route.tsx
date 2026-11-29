@@ -32,6 +32,13 @@ export async function accommodationLandingMetadata(categoryId: AccommodationCate
   const publishedProperties = publicVacationSearchProperties(await bundledPublicCatalogSummaries<Property>("vacations"));
   const landing = accommodationLandingForPath(categoryId, regionSlug, publishedProperties);
   if (!landing) return { robots: { index: false, follow: true } };
+  const keepEmptyLanding = !landing.region && (categoryId === "luxury-suites" || categoryId === "indian-tents");
+  if (!landing.listings.length && !keepEmptyLanding) {
+    const locale = (await headers()).get("x-vii-locale");
+    const prefix = locale && locale !== "he" ? `/${locale}` : "";
+    redirect(landing.region ? `${prefix}/search?location=${encodeURIComponent(landing.region.label)}` : `${prefix}/search`);
+  }
+
   const editorial = await legacyLandingEditorial(landing.path, (await headers()).get("x-vii-locale") || "he");
   if (editorial?.content) {
     const { metaTitle, metaDescription, title, indexable } = editorial.content;
@@ -73,12 +80,6 @@ export async function AccommodationLandingRoute({ categoryId, regionSlug, search
       redirect(`${locale && locale !== "he" ? `/${locale}` : ""}${canonical}`);
     }
   }
-  if (!landing.listings.length) {
-    const locale = (await headers()).get("x-vii-locale");
-    const prefix = locale && locale !== "he" ? `/${locale}` : "";
-    redirect(landing.region ? `${prefix}/search?location=${encodeURIComponent(landing.region.label)}` : `${prefix}/search`);
-  }
-
   const editorial = (await legacyLandingEditorial(landing.path, (await headers()).get("x-vii-locale") || "he"))?.content;
   const pageTitle = editorial?.title || landing.title;
   const pageDescription = editorial?.summary || landing.description;
@@ -166,7 +167,7 @@ export async function AccommodationLandingRoute({ categoryId, regionSlug, search
       structuredListings.map((property) => ({ name: property.name, path: `/business?id=${property.slug}`, image: property.image })),
     )} />
     <StructuredData data={breadcrumbSchema(breadcrumbs)} />
-    <StructuredData data={faqSchema(faqs)} />
+    {landing.listings.length || editorial ? <StructuredData data={faqSchema(faqs)} /> : null}
     <PublishedCatalogSeed world="vacations" entries={initialListings} complete={false}><SearchExperience landing={{
       path: landing.path,
       title: pageTitle,
@@ -179,9 +180,9 @@ export async function AccommodationLandingRoute({ categoryId, regionSlug, search
       area: landing.region?.label,
       listingSlugs: landing.listings.map((property) => property.slug),
       guideTitle: editorial?.body.startsWith("## ") ? editorial.body.split("\n\n", 1)[0].slice(3) : guideTitle,
-      guideParagraphs: editorial ? editorial.body.split(/\n{2,}/).filter(Boolean).slice(editorial.body.startsWith("## ") ? 1 : 0) : guideParagraphs,
+      guideParagraphs: editorial ? editorial.body.split(/\n{2,}/).filter(Boolean).slice(editorial.body.startsWith("## ") ? 1 : 0) : landing.listings.length ? guideParagraphs : [pageDescription],
       guideHasLegacyHeadings: Boolean(editorial),
-      faqs,
+      faqs: landing.listings.length || editorial ? faqs : [],
       relatedLinks,
     }} /></PublishedCatalogSeed>
   </>;

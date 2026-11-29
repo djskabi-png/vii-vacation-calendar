@@ -187,11 +187,12 @@ export async function beginSupplierCatalogRun(db: D1Database, input: {
   return true;
 }
 
-export async function stageSupplierCatalogEntries(db: D1Database, runId: string, world: SupplierCatalogWorld,
-  entries: SupplierCatalogEntry[], reuse?: { runId: string; detailIds: ReadonlySet<number> }) {
-  const run = await db.prepare("SELECT status FROM supplier_catalog_runs WHERE id = ? AND world = ?")
-    .bind(runId, world).first<RunRow>();
-  if (run?.status !== "running" || !entries.length || entries.length > 40) throw new Error("invalid_catalog_stage");
+type CatalogDetailReuse = { runId: string; detailIds: ReadonlySet<number> };
+
+function prepareCatalogStageStatements(db: D1Database, runId: string, world: SupplierCatalogWorld,
+  entries: SupplierCatalogEntry[], reuse?: CatalogDetailReuse) {
+  const encoder = new TextEncoder();
+  let payloadBytes = 0;
   const ids = new Set<number>();
   const statements = [];
   const pinned: Array<{ supplierId: number; summary: string; bytes: number }> = [];
@@ -205,15 +206,16 @@ export async function stageSupplierCatalogEntries(db: D1Database, runId: string,
     const id = `${runId}:${world}:${entry.supplierId}`;
     if (reuse?.detailIds.has(entry.supplierId)) {
       pinned.push({ supplierId: entry.supplierId, summary: summaryJson,
-        bytes: new TextEncoder().encode(summaryJson).byteLength });
+        bytes: encoder.encode(summaryJson).byteLength });
       continue;
     }
     const detailJson = entry.detail === undefined ? null : JSON.stringify(entry.detail);
-    const byteLength = new TextEncoder().encode(summaryJson).length
-      + new TextEncoder().encode(detailJson || "").length;
+    const byteLength = encoder.encode(summaryJson).length
+      + encoder.encode(detailJson || "").length;
     if (byteLength > rowLimitBytes) {
       throw new Error("catalog_entry_too_large");
     }
+    payloadBytes += byteLength;
     statements.push(db.prepare(`INSERT INTO supplier_catalog_entries
       (id, run_id, world, supplier_id, summary_json, detail_json) VALUES (?, ?, ?, ?, ?, ?)`)
       .bind(id, runId, world, entry.supplierId, summaryJson, detailJson));
@@ -221,7 +223,9 @@ export async function stageSupplierCatalogEntries(db: D1Database, runId: string,
   if (reuse && pinned.length) {
     // D1 copies unchanged detail bytes in one statement per batch.
     const data = JSON.stringify(pinned);
-    if (new TextEncoder().encode(data).byteLength > rowLimitBytes) throw new Error("catalog_entry_too_large");
+    const bytes = encoder.encode(data).byteLength;
+    payloadBytes += bytes;
+    if (bytes > rowLimitBytes) throw new Error("catalog_entry_too_large");
     statements.push(db.prepare(`INSERT INTO supplier_catalog_entries
       (id, run_id, world, supplier_id, summary_json, detail_json)
       SELECT ? || source.supplier_id, ?, source.world, source.supplier_id,
@@ -232,10 +236,37 @@ export async function stageSupplierCatalogEntries(db: D1Database, runId: string,
         AND COALESCE(length(CAST(source.detail_json AS BLOB)), 0) + json_extract(candidate.value, '$.bytes') <= ?`)
       .bind(`${runId}:${world}:`, runId, data, reuse.runId, world, rowLimitBytes));
   }
-  const results = await db.batch(statements);
-  if (results.reduce((written, result) => written + result.meta.changes, 0) !== entries.length) {
-    throw new Error("catalog_reused_detail_not_staged");
+  return { statements, payloadBytes };
+}
+
+export async function stageSupplierCatalogEntries(db: D1Database, runId: string, world: SupplierCatalogWorld,
+  entries: SupplierCatalogEntry[], reuse?: CatalogDetailReuse) {
+  const run = await db.prepare("SELECT status FROM supplier_catalog_runs WHERE id = ? AND world = ?")
+    .bind(runId, world).first<RunRow>();
+  const groupSize = world === "vacations" && reuse ? 32 : 40;
+  if (run?.status !== "running" || !entries.length || entries.length > (groupSize === 32 ? 128 : 40)) {
+    throw new Error("invalid_catalog_stage");
   }
+  // Combine up to four groups into one D1 call. Bound the copied JSON
+  // payload and retain the small-group path for unusually large records.
+  let pending: ReturnType<typeof prepareCatalogStageStatements>["statements"] = [];
+  let pendingBytes = 0;
+  let written = 0;
+  async function flush() {
+    if (!pending.length) return;
+    const results = await db.batch(pending);
+    written += results.reduce((sum, result) => sum + result.meta.changes, 0);
+    pending = [];
+    pendingBytes = 0;
+  }
+  for (let offset = 0; offset < entries.length; offset += groupSize) {
+    const group = prepareCatalogStageStatements(db, runId, world, entries.slice(offset, offset + groupSize), reuse);
+    if (pendingBytes + group.payloadBytes > rowLimitBytes) await flush();
+    pending.push(...group.statements);
+    pendingBytes += group.payloadBytes;
+  }
+  await flush();
+  if (written !== entries.length) throw new Error("catalog_reused_detail_not_staged");
 }
 
 export async function recordCatalogPreparationCheckpoint(db: D1Database, id: string, world: SupplierCatalogWorld,

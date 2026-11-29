@@ -135,6 +135,40 @@ test("a 548-place scheduled generation stays within small writes and is publishe
   } finally { db.close(); }
 });
 
+test("the scheduled vacation update reuses pinned details in five bounded D1 writes", async () => {
+  const db = await database();
+  const baseline = Array.from({ length: 549 }, (_, index) => ({
+    supplierId: index + 1,
+    summary: { name: `Place ${index + 1}` },
+    detail: { description: "א".repeat(8_000), rooms: [{ id: index + 1 }] },
+  }));
+  const world = "vacations";
+  const start = new Date(at().getTime() + 60_000);
+  const run = (id, time, fetchCandidate, deferActivation) => runSupplierCatalogSync(db, {
+    id, world, source: "scheduled", baseline, now: () => time, deferActivation,
+    reuseUnchangedDetails: true,
+    fetchCandidate: async previous => ({ entries: fetchCandidate(previous), fetchedAt: time.toISOString() }),
+  });
+  try {
+    assert.equal((await run("pinned-vacations-old", at(), entries => entries, false)).status, "accepted");
+    const batch = db.batch.bind(db);
+    let stageBatches = 0;
+    db.batch = async statements => {
+      if (statements.some(statement => statement.sql.includes("INSERT INTO supplier_catalog_entries"))) stageBatches++;
+      return batch(statements);
+    };
+    const modified = { summary: { name: "Updated" }, detail: { ...baseline[0].detail, description: "New detail" } };
+    const result = await run("pinned-vacations-next", start, entries => entries.map((entry, index) =>
+      index === 0 ? { ...entry, ...modified } : entry), true);
+    assert.equal(result.status, "ready", JSON.stringify(result));
+    assert.equal(stageBatches, 5);
+    assert.equal((await readSupplierCatalog(db, world)).activeRunId, "pinned-vacations-old");
+    assert.deepEqual(await activateReadySupplierCatalogs(db, start, world), [{ id: "pinned-vacations-next", world, status: "accepted" }]);
+    const published = await readSupplierCatalog(db, world);
+    assert.deepEqual(published.entries, baseline.map((entry, index) => index === 0 ? { ...entry, ...modified } : entry));
+  } finally { db.close(); }
+});
+
 test('targeted runtime refresh fetches one detail and preserves every other accepted place even when list changes',async()=>{
  const db=await database(),previousToken=process.env.SERGEY_VII_API_TOKEN;process.env.SERGEY_VII_API_TOKEN='fixture-target';
  const baseline=[17,18].map(supplierId=>({supplierId,summary:{name:`Place ${supplierId}`},detail:{features:['Accessible'],images:['/gallery/old.jpg'],rooms:[{id:supplierId,features:['Bed'],images:['/gallery/old.jpg']}]}}));let bad=false;const reads=[];
@@ -207,6 +241,7 @@ async function database() {
   const prepare = (sql) => {
     let values = [];
     return {
+      sql,
       bind(...args) { values = args; return this; },
       async run() { return { meta: { changes: sqlite.prepare(sql).run(...values).changes } }; },
       async first() { return sqlite.prepare(sql).get(...values) || null; },

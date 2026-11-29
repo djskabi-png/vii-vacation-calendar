@@ -350,7 +350,19 @@ const worker = {
     const handler = await appHandler();
     const appLoadMs = Math.round(performance.now() - appLoadStarted);
     const appRenderStarted = performance.now();
-    const response = await handler.fetch(new Request(request, { headers: requestHeaders }), env, ctx);
+    const appResponse = handler.fetch(new Request(request, { headers: requestHeaders }), env, ctx);
+    const businessId = /^\/(?:en\/|ru\/|fr\/)?business\/?$/.test(url.pathname)
+      ? url.searchParams.getAll("id").at(-1) : undefined;
+    let response = await appResponse;
+    if (businessId && (request.method === "GET" || request.method === "HEAD") && response.status === 200
+      && response.headers.get("Content-Type")?.includes("text/html")) {
+      // The streamed loading shell can commit 200 before notFound() resolves.
+      // Resolve the same identity before forwarding headers, sharing the page's reads.
+      const { vacationBusinessIsMissing } = await import("../app/lib/vacation-business-route.ts");
+      if (await vacationBusinessIsMissing(businessId)) {
+        response = new Response(response.body, { status: 404, headers: response.headers });
+      }
+    }
     // Generation identity belongs to the application, including uncached HTML.
     // Cache admission stays separate and must not be implied by this header.
     response.headers.set("X-VII-App-Build", publicCacheBuild);

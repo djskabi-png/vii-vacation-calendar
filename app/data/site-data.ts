@@ -943,10 +943,10 @@ export const eventPlaces: EventPlace[] = sergeyPublicCatalog.places
 
 
 export const destinations = [
-  { name: "אילת", subtitle: "ים, שמש ומקומות אירוח שלמים", image: properties[0].image },
-  { name: "גליל עליון", subtitle: "נוף ירוק, סוויטות ומתחמי ספא", image: properties[5].image },
-  { name: "סובב כנרת", subtitle: "חופשה רגועה ליד המים", image: properties[2].image },
-  { name: "מישור החוף", subtitle: "חופשה קרובה בלי להתפשר", image: properties[1].image },
+  { name: "אילת", href: "/vacations/eilat", subtitle: "ים, שמש ומקומות אירוח שלמים", image: properties[0].image },
+  { name: "גליל עליון", href: "/vacations/search/city-glyl-alyvn-1admy", subtitle: "נוף ירוק, סוויטות ומתחמי ספא", image: properties[5].image },
+  { name: "סובב כנרת", href: "/vacations/kinneret", subtitle: "חופשה רגועה ליד המים", image: properties[2].image },
+  { name: "מישור החוף", href: "/vacations/search/coastal-plain", subtitle: "חופשה קרובה בלי להתפשר", image: properties[1].image },
 ];
 
 export const guides = [
