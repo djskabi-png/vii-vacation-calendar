@@ -142,7 +142,10 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const closeUnitDetails = useCallback(() => setSelectedRoomIndex(null), []);
   const supplierProperty = useMemo<Property>(() => {
     const base = initialProperty;
-    if (!supplierDetail) return base;
+    if (!supplierDetail) {
+      const featureGroups = base.featureGroups?.length ? base.featureGroups : legacyPlaceFeatureGroups(base.slug);
+      return featureGroups?.length ? { ...base, featureGroups } : base;
+    }
     const supplierBedrooms = supplierDetail ? totalBedroomCountFromRooms(supplierDetail.rooms) : 0;
     const supplierFeatureGroups = (supplierDetail.featureGroups || []).filter((group) => group.title.trim() && group.items.length);
     const supplierFeatures = [...new Set([...(supplierDetail.features || []), ...supplierFeatureGroups.flatMap((group) => group.items)])];
@@ -360,9 +363,12 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
     .filter((highlight, index, items) => items.findIndex((item) => item.label === highlight.label) === index)
     .slice(0, 5);
   const featureGroups = resolvedBusinessFeatureGroups(liveFeatureGroups, property.featureGroups);
+  // Place cards can carry unit previews. Before the supplier detail settles,
+  // use accepted shared groups and never use a card preview as shared facts.
+  const flatSharedFeatures = supplierSiteID ? supplierDetail?.features || [] : property.features;
   const displayFeatureGroups = propertyAmenityGroupsForDisplay(
     featureGroups,
-    property.features,
+    flatSharedFeatures,
     [...(property.highlights || []).map((highlight) => highlight.label), ...(property.roomOptions || []).flatMap((room) => room.features || [])],
   );
   const propertyAmenityGroups = displayFeatureGroups.map((group) => ({

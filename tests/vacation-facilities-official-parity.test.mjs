@@ -151,3 +151,10 @@ test("property presentation preserves shared topics and excludes room facts and 
   assert.deepEqual(propertyAmenityGroupsForDisplay([], flat, separate), [{ title: "מתקנים", items: ["בריכה"] }]);
   assert.deepEqual(propertyAmenityGroupsForDisplay([], ["נוף פתוח"], separate), []);
 });
+
+test("the initial supplier page uses accepted place groups instead of transient card preview features", async () => {
+  const source = await readFile(new URL("../app/business/client-page.tsx", import.meta.url), "utf8");
+  assert.match(source, /if \(!supplierDetail\) \{\s*const featureGroups = base.featureGroups\?\.length \? base.featureGroups : legacyPlaceFeatureGroups\(base.slug\)/);
+  assert.match(source, /const flatSharedFeatures = supplierSiteID \? supplierDetail\?\.features \|\| \[\] : property\.features/);
+  assert.match(source, /propertyAmenityGroupsForDisplay\(\s*featureGroups,\s*flatSharedFeatures/);
+});
