@@ -859,6 +859,7 @@
         "app/lib/sergey-rooms-catalog-client.ts",
         "app/lib/sergey-public-catalog-projection.ts",
         "app/lib/supplier-catalog-store.ts",
+        "app/lib/published-supplier-ids.ts",
         "app/lib/supplier-detail-contract.ts",
         "app/lib/schema-initializer.ts",
         "app/lib/max-compounds-api.ts",

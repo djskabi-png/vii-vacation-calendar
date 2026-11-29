@@ -431,4 +431,3 @@ test('verified spa discovery lease survives a slow service hop and remains bound
     h.restore();
   }
 });
-
