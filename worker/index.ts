@@ -1,3 +1,4 @@
+import type { DeliveryEnv } from "../services/vii-edge-delivery/src/index.ts";
 import { withServerRequestReads } from "../app/lib/server-request-reads.ts";
 import { publicCatalogRequestRevision } from "../app/lib/public-catalog-request-revision.ts";
 import { PUBLIC_CATALOG_NAVIGATION_HEADER, isCatalogNavigationHintCandidate } from '../shared/public-catalog-navigation.ts';
@@ -70,6 +71,12 @@ function withLaunchSeo(response: Response, url: URL, primary: boolean) {
 }
 
 interface Env {
+  VII_COLOCATED_EDGE?: string;
+  PUBLIC_CACHE?: DeliveryEnv["PUBLIC_CACHE"];
+  QUALITY_CONTROL?: DeliveryEnv["QUALITY_CONTROL"];
+  QUALITY_CONTROL_ENABLED?: string;
+  EXPERIENCE_ENABLED?: string;
+  EXPERIENCE_SAMPLE_RATE_BPS?: string;
   ASSETS: Fetcher;
   DB: D1Database;
   UPLOADS: R2Bucket;
@@ -539,4 +546,23 @@ const worker = {
   },
 };
 
-export default worker;
+export { worker as originWorker };
+
+export default {
+  scheduled: worker.scheduled,
+  async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    if (env?.VII_COLOCATED_EDGE !== "1" || new URL(request.url).origin !== temporaryOrigin) {
+      return worker.fetch(request, env, ctx);
+    }
+
+    const { default: edge } = await import("../services/vii-edge-delivery/src/index.ts");
+    return edge.fetch(request, {
+      ...env,
+      VII_ORIGIN_MODE: "owned",
+      EXPECTED_BUILD: publicCacheBuild,
+      CATALOG_REVISIONS: "1",
+      CATALOG_DB: env.DB,
+      OWNED_APP: { fetch: (upstream) => worker.fetch(upstream, env, ctx) },
+    }, ctx);
+  },
+};

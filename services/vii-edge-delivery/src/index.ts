@@ -13,7 +13,7 @@ import { PUBLIC_CATALOG_NAVIGATION_HEADER, PUBLIC_CATALOG_NAVIGATION_VERSION, is
 import { readCatalogPlaceRevision } from "../../../shared/catalog-place-revision.ts";
 import type { D1Database } from "../../../types/cloudflare-runtime";
 type OriginFetch = (request: Request) => Promise<Response>;
-type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {
+export type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {
   ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket;CATALOG_REVISIONS?:string;
   VII_ORIGIN_MODE?:string;VII_PRIMARY_HOST_ENABLED?:string;OWNED_APP?:{fetch:OriginFetch};
   CATALOG_DB?: Pick<D1Database, "prepare">;

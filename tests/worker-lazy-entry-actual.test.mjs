@@ -15,7 +15,7 @@ import { rewriteOriginStream } from '../worker/stream-origin.ts';
 const source=await readFile(new URL('../worker/index.ts',import.meta.url),'utf8');
 const transform=context=>root=>{
   const visit=node=>{
-    if(ts.isImportDeclaration(node)||ts.isExportAssignment(node))return undefined;
+    if(ts.isImportDeclaration(node)||ts.isExportAssignment(node)||ts.isExportDeclaration(node))return undefined;
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='vinext/server/app-router-entry') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadApp'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='./public-gallery-media.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadGallery'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/.well-known/vii-quality-jwks.json/route.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadQualityKeys'),undefined,[]);
