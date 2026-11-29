@@ -5,8 +5,9 @@ import { publishedSupplierIds } from "../app/lib/published-supplier-ids.ts";
 function fakeDb(state, ids = [], fail = false) {
   return { prepare(sql) {
     if (fail) throw new Error("database_unavailable");
-    return { bind() { return this; }, async first() { return state; },
-      async all() { return { results: ids.map((supplierId) => ({ supplierId })) }; } };
+    assert.match(sql, /LEFT JOIN supplier_catalog_entries/);
+    return { bind() { return this; },
+      async all() { return { results: state ? (ids.length ? ids : [null]).map(supplierId => ({ ...state, supplierId })) : [] }; } };
   } };
 }
 

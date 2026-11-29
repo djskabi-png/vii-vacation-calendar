@@ -118,6 +118,10 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const supplierDetail = useDeferredSupplierDetail(supplierDetailUrl, initialSupplierDetail);
   const { language, translate } = useSiteLanguage();
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const openStayCalendar = useCallback(() => {
+    delete (window as Window & { __viiEarlyCalendarTrigger?: Element }).__viiEarlyCalendarTrigger;
+    setCalendarOpen(true);
+  }, []);
   const [dates, setDates] = useState(initialDates || "");
   const displayDates = dates || formatInitialStay(initialFrom, initialTill, language);
   const [dateRange, setDateRange] = useState({ from: initialFrom || "", till: initialTill || "" });
@@ -316,6 +320,10 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const usesLiveLegacyAvailability = Boolean(legacyAvailabilitySourceFor(property.slug));
   const vacationAvailabilityMode: "live" | "demo" | "inquiry" = ((supplierSiteID && canQuerySupplierDates) || usesLiveLegacyAvailability) ? "live" : property.demoOperations?.fictional ? "demo" : "inquiry";
   const canCheckVacationDates = activeWorld === "vacation" && vacationAvailabilityMode !== "inquiry" && property.guests > 0;
+  useLayoutEffect(() => {
+    const trigger = (window as Window & { __viiEarlyCalendarTrigger?: Element }).__viiEarlyCalendarTrigger;
+    if (canCheckVacationDates && trigger?.isConnected) openStayCalendar();
+  }, [canCheckVacationDates, openStayCalendar, property.slug]);
   const effectiveVacationAvailability = vacationAvailabilityMode !== "inquiry" ? resolvedAvailability : null;
   // A quote supplied in a link is useful only for properties without a live source.
   // For migrated listings the source response always wins, so an old shared link
@@ -459,7 +467,8 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
           name={localizedPropertyName}
           sections={sectionLinks}
           onlineHref={activeWorld === "vacation" ? (canCheckVacationDates ? "#booking-summary" : undefined) : onlineBooking || vacationPhoneFallback ? bookingActionHref : undefined}
-          onOnlineAction={canCheckVacationDates ? () => setCalendarOpen(true) : undefined}
+          onOnlineAction={canCheckVacationDates ? openStayCalendar : undefined}
+          calendarLaunch={canCheckVacationDates}
           onlineLabel={activeWorld === "events" ? "בדיקת תאריך לאירוע" : activeWorld === "vacation" ? "בדיקת תאריך והזמנה" : "הזמנה אונליין"}
           phone={phoneBooking || (activeWorld === "vacation" && !canCheckVacationDates) ? property.contact?.phone : undefined}
           rating={visibleReviewSummary.score}
@@ -489,7 +498,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
               phone={property.contact?.phone}
               phoneHref={phoneHref}
               illustrative={initialIllustrative || vacationAvailabilityMode === "demo" || Boolean(effectiveVacationAvailability?.illustrative)}
-              onOpenCalendar={() => setCalendarOpen(true)}
+              onOpenCalendar={openStayCalendar}
               onGuestsChange={setGuests}
               onRetryAvailability={supplierSiteID ? supplierQuote.retry : liveLegacyAvailability.retry}
             /> : activeWorld === "vacation" ? <section id="booking-summary" className="property-about"><h2>בירור אירוח</h2><p>פרטי היחידות והקיבולת עדיין לא נמסרו. אפשר לפנות למקום לבירור.</p>{phoneHref ? <a className="button primary" href={phoneHref}>שיחה עם המקום</a> : null}</section> : null}
@@ -581,9 +590,9 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
                         : canCheckVacationDates && supplierSiteID && roomAvailable && roomFitsParty ? <div className="room-card__contact-actions"><strong className="room-card__contact-title">{translate("הזמנות בטלפון")}</strong>{phoneHref ? <a className="button primary" href={phoneHref} aria-label={`${translate("חיוג להזמנה במספר")} ${property.contact?.phone}`}>{property.contact?.phone}</a> : null}{ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={`פנייה עבור ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}`} initialDate={dateRange.from} initialTill={dateRange.till} initialGuests={guests} buttonLabel={translate("שלחו הודעה בוואטסאפ")} buttonClassName="stay-card__contact stay-card__contact--whatsapp" /> : null}</div>
                         : !canCheckVacationDates ? <div className="room-card__contact-actions"><strong className="room-card__contact-title">{translate("הזמינות נבדקת ישירות מול המקום")}</strong>{phoneHref ? <a className="button primary" href={phoneHref}>{translate("התקשרו למקום")}</a> : null}{ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={`${unitCopy.check} ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}`} initialDate={dateRange.from} initialTill={dateRange.till} initialGuests={guests} buttonLabel={translate("שלחו הודעה בוואטסאפ")} buttonClassName="stay-card__contact stay-card__contact--whatsapp" /> : null}</div>
                             : (supplierSiteID ? supplierUnitQuote?.status === "error" : liveLegacyAvailability.status === "error") ? <button className="button secondary" type="button" onClick={supplierSiteID ? supplierUnitQuotes.retry : liveLegacyAvailability.retry}>{unitCopy.retry}</button>
-                              : roomUnavailable ? <button className="button secondary" type="button" onClick={() => setCalendarOpen(true)}>{unitCopy.otherDate}</button>
+                              : roomUnavailable ? <button className="button secondary" type="button" data-vii-calendar-launch onClick={openStayCalendar}>{unitCopy.otherDate}</button>
                                 : roomAvailable && !roomFitsParty && ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={`בדיקת שילוב יחידות עם ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}`} initialDate={dateRange.from} initialTill={dateRange.till} initialGuests={guests} buttonLabel="בדיקת שילוב יחידות" buttonClassName="button secondary" />
-                                  : <button className="button secondary" type="button" onClick={() => setCalendarOpen(true)}>{hasSelectedDates ? `${unitCopy.check} ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}` : unitActionLabel(unitCopy.dates, safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`))}</button>
+                                  : <button className="button secondary" type="button" data-vii-calendar-launch onClick={openStayCalendar}>{hasSelectedDates ? `${unitCopy.check} ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}` : unitActionLabel(unitCopy.dates, safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`))}</button>
                       : onlineBooking ? <Link className="button primary" href={bookingActionHref}>הזמנה אונליין</Link> : phoneHref ? <Link className="button primary" href="#booking-summary">טלפון להזמנה</Link> : null}</div>
                   </div>
                 </article>;

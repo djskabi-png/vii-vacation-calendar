@@ -385,3 +385,50 @@ test('an origin analytics Set-Cookie header still blocks shared response admissi
  const responseHeaders=headers();responseHeaders.set('Set-Cookie','_ga=from-server; Path=/');const h=harness({headers:responseHeaders});
  try{const response=await worker.fetch(new Request('https://edge.test/search',{headers:{Accept:'text/html',Cookie:'_ga=existing'}}),{ORIGIN:'https://vii-vacation-calendar.adir-naor-7510.chatgpt.site',EXPECTED_BUILD:'test-build'},h.ctx);assert.equal(response.headers.get('X-VII-Edge-Cache-Skip'),'set_cookie');assert.equal(h.stats().writes.length,0);}finally{h.restore();}
 });
+
+import { dealClockKey } from '../../../app/lib/deal-clock.ts';
+import { publicDiscoveryCachePolicy } from '../../../shared/public-discovery-cache.ts';
+
+test('verified spa discovery lease survives a slow service hop and remains bounded', async () => {
+  const start = Date.parse('2026-11-29T16:00:00Z');
+  const request = new Request('https://vii.spaplus.co/api/spa/deals?' + new URLSearchParams({ clock: dealClockKey(new Date(start)), pool: '1' }), {
+    headers: { Accept: 'application/json' },
+  });
+  const expected = publicDiscoveryCachePolicy(request, new Date(start)).expiresAt;
+  const originalNow = Date.now;
+  const h = harness({ headers: headers() });
+  try {
+    for (const [extension, verified, wantCache] of [[2700, true, true], [600000, true, false], [2700, false, false]]) {
+      let calls = 0;
+      const isolated = new Request(request);
+      const env = {
+        VII_ORIGIN_MODE: 'owned', EXPECTED_BUILD: 'test-build',
+        OWNED_APP: { fetch() {
+          calls++;
+          Date.now = () => start + 2700;
+          const response = { 'Content-Type': 'application/json', 'X-VII-Cache-Build': 'test-build',
+            'Cache-Control': 'public, max-age=60', 'X-VII-Cache-Until': String(expected + extension) };
+          if (verified) response['X-VII-Discovery-Verified'] = '1';
+          return new Response('{"availabilityStatus":"verified"}', { headers: response });
+        } },
+      };
+      h.stats().entries.clear();
+      Date.now = () => start;
+      const first = await worker.fetch(isolated, env, h.ctx);
+      assert.equal(first.headers.get('X-VII-Edge-Delivery'), wantCache ? 'MISS' : null);
+      if (!wantCache) {
+        assert.equal(first.headers.get('X-VII-Edge-Cache-Skip'), 'discovery_authority');
+        continue;
+      }
+      assert.equal(Number(first.headers.get('X-VII-Cache-Until')), expected);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      const second = await worker.fetch(new Request(request), env, h.ctx);
+      assert.equal(second.headers.get('X-VII-Edge-Delivery'), 'HIT');
+      assert.equal(calls, 1);
+    }
+  } finally {
+    Date.now = originalNow;
+    h.restore();
+  }
+});
+

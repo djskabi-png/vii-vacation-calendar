@@ -272,6 +272,7 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
     <button
       ref={launchRef}
       type="button"
+      data-vii-calendar-launch={hasDates ? undefined : true}
       className={`vacation-booking-hub__launcher vacation-booking-hub__launcher--${hasDates ? "selected" : "empty"}`}
       onClick={() => hasDates ? setDialogOpen(true) : onOpenCalendar()}
       aria-haspopup="dialog"

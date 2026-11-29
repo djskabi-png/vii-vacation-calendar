@@ -1,6 +1,6 @@
 import catalog from "../data/sergey-public-catalog.json" with { type: "json" };
 import type { D1Database } from "../../types/cloudflare-runtime";
-import { readSupplierCatalogState, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
+import type { SupplierCatalogWorld } from "./supplier-catalog-store.ts";
 import { runtimeDatabase } from "./runtime-database.ts";
 
 const bundled = {
@@ -22,16 +22,17 @@ export async function publishedSupplierIds(world: Extract<SupplierCatalogWorld, 
   // generation. A temporary database read failure must not take every dated
   // search and calendar request offline. An accepted generation that can be
   // read but is incomplete still fails closed below.
-  let state;
-  try { state = await readSupplierCatalogState(db, world); }
-  catch { return bundled[world]; }
-  if (!state?.activeRunId) return bundled[world];
-  let rows;
+  type PublishedRow = { activeRunId: string | null; activeCount: number; supplierId: number | null };
+  let rows: PublishedRow[];
   try {
-    rows = await db.prepare(`SELECT supplier_id AS supplierId FROM supplier_catalog_entries
-      WHERE run_id = ? AND world = ? ORDER BY supplier_id`)
-      .bind(state.activeRunId, world).all<{ supplierId: number }>();
+    rows = (await db.prepare(`SELECT s.active_run_id AS activeRunId, s.active_count AS activeCount,
+        e.supplier_id AS supplierId
+      FROM supplier_catalog_state s
+      LEFT JOIN supplier_catalog_entries e ON e.run_id = s.active_run_id AND e.world = s.world
+      WHERE s.world = ? ORDER BY e.supplier_id`).bind(world).all<PublishedRow>()).results;
   } catch { return bundled[world]; }
-  if (rows.results.length !== state.activeCount) throw new Error("catalog_active_generation_incomplete");
-  return new Set(rows.results.map((row) => row.supplierId));
+  if (!rows[0]?.activeRunId) return bundled[world];
+  const ids = rows.flatMap(row => row.supplierId === null ? [] : [row.supplierId]);
+  if (ids.length !== rows[0].activeCount) throw new Error("catalog_active_generation_incomplete");
+  return new Set(ids);
 }

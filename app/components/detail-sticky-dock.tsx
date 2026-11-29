@@ -12,6 +12,7 @@ type DetailStickyDockProps = {
   onlineHref?: string;
   onlineLabel?: string;
   onOnlineAction?: () => void;
+  calendarLaunch?: boolean;
   phone?: string;
   rating?: number;
   reviewCount?: number;
@@ -62,6 +63,7 @@ export function DetailStickyDock({
   onlineHref,
   onlineLabel = "הזמנה אונליין",
   onOnlineAction,
+  calendarLaunch,
   phone,
   rating,
   reviewCount,
@@ -88,7 +90,7 @@ export function DetailStickyDock({
 
         <div className="detail-sticky-dock__actions">
           {phoneHref ? <DirectPhoneLink className="detail-sticky-dock__phone" phone={phone} placeName={name} /> : null}
-          {onOnlineAction ? <button className="button primary detail-sticky-dock__primary" type="button" onClick={onOnlineAction}>{onlineLabel}</button> : onlineHref ? onlineHref.startsWith("#")
+          {onOnlineAction ? <button className="button primary detail-sticky-dock__primary" type="button" data-vii-calendar-launch={calendarLaunch || undefined} onClick={onOnlineAction}>{onlineLabel}</button> : onlineHref ? onlineHref.startsWith("#")
             ? <a className="button primary detail-sticky-dock__primary" href={onlineHref}>{onlineLabel}</a>
             : <Link className="button primary detail-sticky-dock__primary" href={onlineHref}>{onlineLabel}</Link>
           : null}

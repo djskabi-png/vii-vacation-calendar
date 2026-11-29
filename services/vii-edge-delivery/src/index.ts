@@ -402,7 +402,8 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     if (quality) return quality;
   }
   const catalogNavigationHint = isCatalogNavigationHintCandidate(request);
-  const discovery=publicDiscoveryCachePolicy(request);
+  const clockNow = new Date(Date.now());
+  const discovery=publicDiscoveryCachePolicy(request, clockNow);
   const catalog=publicCatalogRead(request,url);
   const isEligible = eligible(request, url);
   const revisionWorld = isEligible && env.CATALOG_REVISIONS === "1" ? catalogPlaceWorld(url) : null;
@@ -438,7 +439,6 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   }
   const cache = (globalThis.caches as unknown as { default?: Cache } | undefined)?.default;
   const expectedBuild = env.EXPECTED_BUILD || EXPECTED_BUILD;
-  const clockNow = new Date(Date.now());
   const key = keyFor(request, url, expectedBuild, clockNow, catalogRevision || "", owned);
   const lookupStarted = performance.now();
   let hit = cache && !refresh ? await boundedMatch(cache, key) : undefined;
@@ -484,7 +484,17 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const originStarted = performance.now();
   let response = publicDocumentRedirect(await fetchPublicRead(request, origin, fetchOrigin, staleGlobal), origin, url);
   response = qualifyDatedSpaPackageEntry(response, url, expectedBuild);
-  const originExpiry = Number(response.headers.get("X-VII-Cache-Until"));
+  let originExpiry = Number(response.headers.get("X-VII-Cache-Until"));
+  // The origin computes its discovery lease after the service hop. Admit a
+  // verified lease issued during this request, capped at the edge's earlier
+  // boundary so network transit cannot force verified offers off the cache.
+  if (discovery && response.headers.get("X-VII-Discovery-Verified") === "1"
+    && originExpiry > discovery.expiresAt && originExpiry <= Date.now() + discovery.ttlSeconds * 1000 + 1000) {
+    const headers = new Headers(response.headers);
+    originExpiry = discovery.expiresAt;
+    headers.set("X-VII-Cache-Until", String(originExpiry));
+    response = new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
   if (Number.isFinite(originExpiry) && originExpiry > 0 && publicDocumentClock(url.pathname)) {
     const capped = publicDocumentExpiry(url.pathname, originExpiry, clockNow);
     const headers = new Headers(response.headers);

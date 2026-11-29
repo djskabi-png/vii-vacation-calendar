@@ -17,6 +17,19 @@ import { breadcrumbSchema, collectionSchema, faqSchema } from "../lib/seo";
 import { canonicalLegacyVacationSearchPath, semanticVacationFeaturesFromSearchParams, vacationSearchHasTransactionalState } from "../lib/legacy-search-intent.ts";
 import { decodeLegacyFaq, legacyLandingEditorial, legacySocialMetadata } from "../lib/legacy-landing-editorial.ts";
 
+import { readOnceInServerRequest } from "../lib/server-request-reads.ts";
+
+function readAccommodationLanding(categoryId: AccommodationCategoryId, regionSlug?: string | null) {
+  return readOnceInServerRequest("accommodation-landing:" + categoryId + ":" + (regionSlug || ""), async () => {
+    const properties = publicVacationSearchProperties(await bundledPublicCatalogSummaries<Property>("vacations"));
+    return { properties, landing: accommodationLandingForPath(categoryId, regionSlug, properties) };
+  });
+}
+
+function readAccommodationEditorial(path: string, locale: string) {
+  return readOnceInServerRequest("accommodation-editorial:" + locale + ":" + path, () => legacyLandingEditorial(path, locale));
+}
+
 export type AccommodationSearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 function urlSearchParams(values: Record<string, string | string[] | undefined>) {
@@ -29,8 +42,7 @@ function urlSearchParams(values: Record<string, string | string[] | undefined>) 
 }
 
 export async function accommodationLandingMetadata(categoryId: AccommodationCategoryId, regionSlug?: string | null): Promise<Metadata> {
-  const publishedProperties = publicVacationSearchProperties(await bundledPublicCatalogSummaries<Property>("vacations"));
-  const landing = accommodationLandingForPath(categoryId, regionSlug, publishedProperties);
+  const { landing } = await readAccommodationLanding(categoryId, regionSlug);
   if (!landing) return { robots: { index: false, follow: true } };
   const keepEmptyLanding = !landing.region && (categoryId === "luxury-suites" || categoryId === "indian-tents");
   if (!landing.listings.length && !keepEmptyLanding) {
@@ -39,7 +51,7 @@ export async function accommodationLandingMetadata(categoryId: AccommodationCate
     redirect(landing.region ? `${prefix}/search?location=${encodeURIComponent(landing.region.label)}` : `${prefix}/search`);
   }
 
-  const editorial = await legacyLandingEditorial(landing.path, (await headers()).get("x-vii-locale") || "he");
+  const editorial = await readAccommodationEditorial(landing.path, (await headers()).get("x-vii-locale") || "he");
   if (editorial?.content) {
     const { metaTitle, metaDescription, title, indexable } = editorial.content;
     return { title: { absolute: metaTitle || title }, description: metaDescription,
@@ -67,8 +79,7 @@ export async function AccommodationLandingRoute({ categoryId, regionSlug, search
   // gives SSR the same canonical identities and filter fields on every edge;
   // PublishedCatalogSeed remains incomplete below, so the client still
   // refreshes from the current accepted /api/catalog generation after paint.
-  const publishedProperties = publicVacationSearchProperties(await bundledPublicCatalogSummaries<Property>("vacations"));
-  const landing = accommodationLandingForPath(categoryId, regionSlug, publishedProperties);
+  const { properties: publishedProperties, landing } = await readAccommodationLanding(categoryId, regionSlug);
   if (!landing) notFound();
   if (searchParams) {
     const params = urlSearchParams(await searchParams);
@@ -80,7 +91,7 @@ export async function AccommodationLandingRoute({ categoryId, regionSlug, search
       redirect(`${locale && locale !== "he" ? `/${locale}` : ""}${canonical}`);
     }
   }
-  const editorial = (await legacyLandingEditorial(landing.path, (await headers()).get("x-vii-locale") || "he"))?.content;
+  const editorial = (await readAccommodationEditorial(landing.path, (await headers()).get("x-vii-locale") || "he"))?.content;
   const pageTitle = editorial?.title || landing.title;
   const pageDescription = editorial?.summary || landing.description;
   const breadcrumbs = [
