@@ -69,13 +69,13 @@ export async function GET(request: Request) {
   try {
     const reporting = await reportingDatabase();
     const db = reporting.database;
-    await Promise.allSettled([ensureReviewSchema(), whatsappLeadDatabase()]);
     const since = new Date(Date.now() - 30 * 86400_000).toISOString();
     const today = new Date().toISOString().slice(0, 10);
     const fromDate = new Date(`${today}T00:00:00Z`); fromDate.setUTCDate(fromDate.getUTCDate() - 29);
     const bizRange = { from: fromDate.toISOString().slice(0, 10), till: today };
     const report = await cachedAdminReport({ db, family: "admin-overview", parameters: { periodDays: 30 }, freshForMs: 60_000,
       forceRefresh: new URL(request.url).searchParams.get("refresh") === "1", loader: async () => {
+    await Promise.allSettled([ensureReviewSchema(), whatsappLeadDatabase()]);
     const [bookings, reviews, whatsappLeads, catalog, activity, search, business, bizRows] = await Promise.all([
       count(db, "vii_booking_audit").catch(() => null),
       count(db, "guest_reviews").catch(() => null),

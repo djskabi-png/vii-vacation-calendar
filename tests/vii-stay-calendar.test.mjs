@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
-import {parseStayCalendar,stayCalendarDay,assessCalendarStay,supplierStayCalendar,enrichStayCalendarPrices,stayCalendarContractVariants,SupplierCalendarError} from '../app/lib/vii-stay-calendar.ts';
+import {parseStayCalendar,stayCalendarDay,assessCalendarStay,supplierStayCalendar,enrichStayCalendarPrices,stayCalendarContractVariants,SupplierCalendarError,STAY_CALENDAR_STREAM_TYPE,streamStayCalendar,readStayCalendarResponse} from '../app/lib/vii-stay-calendar.ts';
 
 const from='2026-10-23',till='2026-10-28',siteID=2566;
 const day=(date,minNights=1,availableUnits=[1],closedArrival=false)=>({date,minNights,availableUnits,availableUnitCount:availableUnits.length,closedArrival});
@@ -102,4 +102,68 @@ test('calendar price enrichment uses verified site search totals grouped by arri
  assert.deepEqual(enriched.prices,[{date:from,total:2400,nights:3},{date:'2026-10-24',total:7000,nights:7}]);
  const failed=await enrichStayCalendarPrices({calendar:c,guests:2,token:'test',fetchImpl:async()=>new Response('',{status:503})});
  assert.deepEqual(failed.prices,[]);
+});
+
+test('streamed availability is selectable before the price provider finishes', async () => {
+ const calendar=parsed();
+ const {promise:pendingPrices,resolve:finishPrices}=Promise.withResolvers();
+ const {promise:firstFrame,resolve:ready}=Promise.withResolvers();
+ const notifications=[];
+ const response=new Response(streamStayCalendar(calendar,()=>pendingPrices),{headers:{'Content-Type':STAY_CALENDAR_STREAM_TYPE}});
+ const read=readStayCalendarResponse(response,siteID,from,till,(next)=>{
+  notifications.push(next);
+  ready(next);
+ });
+ const first=await firstFrame;
+ assert.equal(notifications.length,1);
+ assert.equal(stayCalendarDay(first,from).arrivalAllowed,true);
+ assert.equal(stayCalendarDay(first,from).minimumNights,3);
+ assert.equal(stayCalendarDay(first,from).minimumStayTotal,undefined);
+ assert.equal(assessCalendarStay(first,from,'2026-10-26').allowed,true);
+ finishPrices([{date:from,total:2400,nights:3}]);
+ await read;
+ assert.equal(notifications.length,2);
+ assert.deepEqual(notifications[1].rooms,first.rooms);
+ assert.equal(stayCalendarDay(notifications[1],from).minimumStayTotal,2400);
+});
+
+test('optional price failure keeps availability, and the unstreamed response is still supported', async () => {
+ const calendar=parsed();
+ for(const response of [
+  new Response(streamStayCalendar(calendar,async()=>{throw Error('supplier deadline');}),{headers:{'Content-Type':STAY_CALENDAR_STREAM_TYPE}}),
+  Response.json(calendar),
+ ]){
+  const notifications=[];
+  await readStayCalendarResponse(response,siteID,from,till,next=>notifications.push(next));
+  assert.deepEqual(notifications,[calendar]);
+ }
+});
+
+test('the streamed reader tolerates partial transport chunks and rejects invalid first data', async () => {
+ const encoded=new TextEncoder().encode(JSON.stringify(parsed())+'\n');
+ const response=new Response(new ReadableStream({start(controller){
+  controller.enqueue(encoded.slice(0,19));
+  controller.enqueue(encoded.slice(19));
+  controller.close();
+ }}),{headers:{'Content-Type':STAY_CALENDAR_STREAM_TYPE}});
+ const notifications=[];
+ await readStayCalendarResponse(response,siteID,from,till,next=>notifications.push(next));
+ assert.equal(notifications.length,1);
+ await assert.rejects(readStayCalendarResponse(
+  new Response('{"siteID":1}\n',{headers:{'Content-Type':STAY_CALENDAR_STREAM_TYPE}}),
+  siteID,from,till,()=>assert.fail('invalid calendar must not be published'),
+ ),/invalid_supplier_calendar/);
+});
+
+test('ending the client stream cancels its optional price lookup', async () => {
+ const {promise:started,resolve:capture}=Promise.withResolvers();
+ const reader=streamStayCalendar(parsed(),signal=>{
+  capture(signal);
+  return new Promise(resolve=>signal.addEventListener('abort',()=>resolve([]),{once:true}));
+ }).getReader();
+ const first=await reader.read();
+ assert.equal(first.done,false);
+ const signal=await started;
+ await reader.cancel();
+ assert.equal(signal.aborted,true);
 });

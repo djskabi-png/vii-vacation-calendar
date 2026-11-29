@@ -127,8 +127,9 @@ export async function enrichStayCalendarPrices(options: {
   guests: number;
   token: string;
   fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
 }) {
-  const { calendar, guests, token } = options;
+  const { calendar, guests, token, signal } = options;
   if (!Number.isSafeInteger(guests) || guests < 1 || guests > 50 || !token) return calendar;
   const fetchImpl = options.fetchImpl ?? fetch;
   const windowTill = addUtcDays(calendar.from, Math.min(62, daysBetween(calendar.from, calendar.till)));
@@ -141,8 +142,9 @@ export async function enrichStayCalendarPrices(options: {
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" };
   const results = await Promise.all(nightGroups.map(async (nights) => {
     try {
+      const deadline = AbortSignal.timeout(20_000);
       const response = await fetchImpl("https://bizonline.co.il/api/ai/vii/vacations/search", {
-        method: "POST", headers, cache: "no-store", signal: AbortSignal.timeout(20_000),
+        method: "POST", headers, cache: "no-store", signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
         body: JSON.stringify({ window: { from: calendar.from, till: windowTill }, nights, rooms: [{ adults: guests }], siteID: calendar.siteID }),
       });
       if (!response.ok) return [] as StayCalendarPrice[];
@@ -218,4 +220,67 @@ export async function supplierStayCalendar(options: { siteID: number; from: stri
   try { value = JSON.parse(body); }
   catch { throw new SupplierCalendarError("supplier_invalid_json"); }
   return parseStayCalendar(value, siteID, from, till);
+}
+
+export const STAY_CALENDAR_STREAM_TYPE = "application/x-ndjson";
+
+export function streamStayCalendar(calendar: StayCalendar, loadPrices: (signal: AbortSignal) => Promise<StayCalendarPrice[]>) {
+  const encoder = new TextEncoder();
+  const transport = new AbortController();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (data: unknown) => controller.enqueue(encoder.encode(JSON.stringify(data) + "\n"));
+      send(calendar);
+      void Promise.resolve().then(() => loadPrices(transport.signal)).then((prices) => {
+        if (!transport.signal.aborted && prices.length) send({ prices });
+      }).catch(() => {
+        // The first frame remains usable when the optional price lookup fails.
+      }).finally(() => {
+        if (!transport.signal.aborted) controller.close();
+      });
+    },
+    cancel(reason) { transport.abort(reason); },
+  });
+}
+
+export async function readStayCalendarResponse(
+  response: Response,
+  siteID: number,
+  from: string,
+  till: string,
+  onCalendar: (calendar: StayCalendar) => void,
+) {
+  if (!response.ok) throw Error("calendar_unavailable");
+  if (!response.headers.get("content-type")?.includes(STAY_CALENDAR_STREAM_TYPE)) {
+    onCalendar(parseStayCalendar(await response.json(), siteID, from, till));
+    return;
+  }
+  if (!response.body) throw Error("calendar_unavailable");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let calendar: StayCalendar | undefined;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      if (buffer.length > 5_000_000) throw Error("calendar_payload_too_large");
+      let newline = buffer.indexOf("\n");
+      while (newline >= 0) {
+        const frame: unknown = JSON.parse(buffer.slice(0, newline));
+        buffer = buffer.slice(newline + 1);
+        const next = !calendar
+          ? parseStayCalendar(frame, siteID, from, till)
+          : parseStayCalendar({ ...calendar, prices: record(frame).prices }, siteID, from, till);
+        calendar = next;
+        onCalendar(calendar);
+        newline = buffer.indexOf("\n");
+      }
+    }
+    if (!calendar) throw Error("calendar_unavailable");
+  } finally {
+    // Cancel promptly when a frame is invalid and release the fetch stream.
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
 }

@@ -190,6 +190,7 @@ export const supplierCatalogEntries = sqliteTable("supplier_catalog_entries", {
   detailJson: text("detail_json"),
 }, (table) => [
   index("idx_supplier_catalog_entries_run_world").on(table.runId, table.world),
+  index("idx_supplier_catalog_entries_run_world_supplier").on(table.runId, table.world, table.supplierId),
   index("idx_supplier_catalog_entries_world_supplier").on(table.world, table.supplierId),
 ]);
 

@@ -1,18 +1,24 @@
 import { publishedSupplierIds } from "../../../lib/published-supplier-ids.ts";
-import { enrichStayCalendarPrices, stayCalendarContractVariants, SupplierCalendarError, supplierStayCalendar } from "../../../lib/vii-stay-calendar.ts";
+import { enrichStayCalendarPrices, stayCalendarContractVariants, SupplierCalendarError, supplierStayCalendar, STAY_CALENDAR_STREAM_TYPE, streamStayCalendar } from "../../../lib/vii-stay-calendar.ts";
 import { supplierToken } from "../../../lib/vii-supplier-token";
 
 const headers = { "Cache-Control": "no-store" };
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  if ([...params.keys()].some((key) => !["siteID", "from", "till", "guests"].includes(key) || params.getAll(key).length !== 1)) return Response.json({ error: "invalid_calendar" }, { status: 400, headers });
+  const mode = params.get("mode");
+  if ((mode !== null && mode !== "progressive") || [...params.keys()].some((key) => !["siteID", "from", "till", "guests", "mode"].includes(key) || params.getAll(key).length !== 1)) return Response.json({ error: "invalid_calendar" }, { status: 400, headers });
   try {
     const guests = Number(params.get("guests") || 2);
     if (!Number.isSafeInteger(guests) || guests < 1 || guests > 50) return Response.json({ error: "invalid_calendar" }, { status: 400, headers });
-    const token = await supplierToken();
-    const calendar = await supplierStayCalendar({ siteID: Number(params.get("siteID")), from: params.get("from") || "", till: params.get("till") || "", token, publishedIds: await publishedSupplierIds("vacations") });
+    const [token, publishedIds] = await Promise.all([supplierToken(), publishedSupplierIds("vacations")]);
+    const calendar = await supplierStayCalendar({ siteID: Number(params.get("siteID")), from: params.get("from") || "", till: params.get("till") || "", token, publishedIds });
     const variants = stayCalendarContractVariants(calendar);
-    return Response.json(await enrichStayCalendarPrices({ calendar, guests, token }), { headers: { ...headers, ...(variants.length ? { "X-VII-Calendar-Contract-Variants": variants.join(",") } : {}) } });
+    const responseHeaders = { ...headers, ...(variants.length ? { "X-VII-Calendar-Contract-Variants": variants.join(",") } : {}) };
+    if (mode === "progressive") {
+      const stream = streamStayCalendar(calendar, async (signal) => (await enrichStayCalendarPrices({ calendar, guests, token, signal })).prices);
+      return new Response(stream, { headers: { ...responseHeaders, "Content-Type": `${STAY_CALENDAR_STREAM_TYPE}; charset=utf-8` } });
+    }
+    return Response.json(await enrichStayCalendarPrices({ calendar, guests, token }), { headers: responseHeaders });
   } catch (error) {
     const invalid = error instanceof Error && error.message === "invalid_calendar";
     const diagnostic = error instanceof SupplierCalendarError ? error.diagnostic : invalid ? "invalid_calendar" : "unexpected_calendar_error";

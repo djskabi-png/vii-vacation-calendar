@@ -99,6 +99,13 @@
       "when": 1794617045824,
       "tag": "0013_adorable_moira_mactaggert",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795967165829,
+      "tag": "0014_supplier_catalog_generation_index",
+      "breakpoints": true
     }
   ]
 }
