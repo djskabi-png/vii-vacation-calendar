@@ -84,7 +84,7 @@ test("migrated pages satisfy publication content and URL requirements", () => {
 
 test("only publication-quality migrated pages are included in the managed search sitemap family", async () => {
   const [entries, vacationEntries] = await Promise.all([sitemapSection("search-pages"), sitemapSection("vacations")]);
-  const eligible = [...legacyVacationSearchPages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...legacyEventSearchPages, ...curatedEventSearchPages]
+  const eligible = [...legacyVacationSearchPages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...legacyEventSearchPages.map(page => ({ ...page, fallbackMode: "nearby" })), ...curatedEventSearchPages]
     .filter((page) => publicSearchOpportunityAllowed({ ...page, body: page.body || page.metaDescription }));
   const urls = new Set(entries.map((entry) => new URL(entry.url).pathname));
   const vacationUrls = new Set(vacationEntries.map((entry) => new URL(entry.url).pathname));
@@ -100,6 +100,18 @@ test("only publication-quality migrated pages are included in the managed search
   }
   assert.equal(entries.length, urls.size, "each managed URL occurs once");
   assert.deepEqual(urls, expected);
+});
+
+test("migrated event redirects retain their editorial landing when the old catalog recorded zero matches", async () => {
+  const emptyMigratedEvents = legacyEventSearchPages.filter(page => page.latestResultCount === 0);
+  assert.ok(emptyMigratedEvents.length > 0);
+  for (const source of emptyMigratedEvents) {
+    const page = await publishedOpportunityByPath("events", source.slug, "he");
+    assert.ok(page, source.canonicalPath);
+    assert.equal(page.h1, source.h1);
+    assert.equal(page.latestResultCount, 0);
+    assert.deepEqual(page.filters, source.filters || {});
+  }
 });
 
 test("legacy vacation destinations blocked by boilerplate resolve with shared public and editorial content", async () => {

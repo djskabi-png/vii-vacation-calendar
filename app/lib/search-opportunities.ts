@@ -98,7 +98,12 @@ export function publicSearchOpportunityAllowed(page: Pick<SearchOpportunity, "ti
   return true;
 }
 
-const staticSearchPages = ([...legacyVacationSearchPages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...(legacyEventSearchPages as LegacySearchPageRecord[]).map(page => ({ ...page, world: "events" as const })), ...curatedEventSearchPages.map(page => ({ ...page, world: "events" as const }))] as LegacySearchPageRecord[])
+// Imported counts describe the old site. The live event results already
+// handle nearby matches and empty states while retaining the requested filters.
+const migratedEventSearchPages: LegacySearchPageRecord[] = (legacyEventSearchPages as LegacySearchPageRecord[])
+  .map(page => ({ ...page, world: "events", fallbackMode: "nearby" }));
+
+const staticSearchPages = ([...legacyVacationSearchPages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...migratedEventSearchPages, ...curatedEventSearchPages.map(page => ({ ...page, world: "events" as const }))] as LegacySearchPageRecord[])
   .map(hydrateLegacyPage)
   .filter(publicSearchOpportunityAllowed);
 let approvalIndex:Map<string,Set<string>>|null=null;
