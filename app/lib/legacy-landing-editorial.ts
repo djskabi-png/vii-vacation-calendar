@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import data from "../data/legacy-landing-editorial.generated.json" with { type: "json" };
-import vacation from "../data/legacy-search-page-publications.json" with { type: "json" };
+import { legacyVacationDescription, legacyVacationHeadings, legacyVacationSearchPages } from "./legacy-vacation-publication-copy.ts";
 import events from "../data/legacy-event-search-pages.json" with { type: "json" };
 import { readPublishedContent, sourceEditorial, type ContentSource } from "./content-studio.ts";
 import { runtimeDatabase } from "./runtime-database.ts";
@@ -12,7 +12,14 @@ type Promoted = { previous: string; title: string; metaTitle: string; descriptio
 const promoted = data.promoted as Record<string, Promoted>;
 const managed = data.managed as Record<string, number[]>;
 function managedTags(path: string): Tags {
-  return Object.fromEntries((managed[path] || []).flatMap((index, field) => index < 0 ? [] : [[data.fields[field], data.values[index]]]));
+  const tags = Object.fromEntries((managed[path] || []).flatMap((index, field) => index < 0 ? [] : [[data.fields[field], data.values[index]]]));
+  const heading = legacyVacationHeadings.get(path);
+  if (heading) {
+    for (const field of ["og:description", "twitter:description"]) {
+      if (tags[field]) tags[field] = legacyVacationDescription(tags[field], heading);
+    }
+  }
+  return tags;
 }
 const keyFor = (path: string) => path.slice(1).replaceAll("/", ".");
 const promotedPaths = new Map(Object.entries(promoted).map(([path, page]) => [page.previous, path]));
@@ -62,7 +69,7 @@ function promotedSource(path: string, page: Promoted) {
 }
 
 export function legacyLandingSources() {
-  const originalSearchPages = [...vacation.pages, ...events].filter(page => Object.hasOwn(managed, page.canonicalPath) && !promotedPaths.has(page.canonicalPath));
+  const originalSearchPages = [...legacyVacationSearchPages, ...events].filter(page => Object.hasOwn(managed, page.canonicalPath) && !promotedPaths.has(page.canonicalPath));
   return [
     ...Object.entries(promoted).map(([path, page]) => promotedSource(path, page)),
     ...originalSearchPages.map(page => source(page.canonicalPath, page.h1, page.metaTitle, page.metaDescription, page.body, page.faq, managedTags(page.canonicalPath))),

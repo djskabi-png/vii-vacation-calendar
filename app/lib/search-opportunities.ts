@@ -12,6 +12,7 @@ import { completeLegacySearchFilters, completeLegacySearchSourcePath } from "./l
 import { legacyMissingSearchPages } from "../data/legacy-missing-search-pages.ts";
 import legacyEventSearchPages from "../data/legacy-event-search-pages.json" with { type: "json" };
 import { curatedEventSearchPages } from "../data/curated-event-search-pages.ts";
+import { legacyVacationSearchPages } from "./legacy-vacation-publication-copy.ts";
 
 export const opportunityStatuses = ["pending", "draft", "review", "scheduled", "published", "archived"] as const;
 export type OpportunityStatus = (typeof opportunityStatuses)[number];
@@ -97,7 +98,7 @@ export function publicSearchOpportunityAllowed(page: Pick<SearchOpportunity, "ti
   return true;
 }
 
-const staticSearchPages = ([...legacySearchPublications.pages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...(legacyEventSearchPages as LegacySearchPageRecord[]).map(page => ({ ...page, world: "events" as const })), ...curatedEventSearchPages.map(page => ({ ...page, world: "events" as const }))] as LegacySearchPageRecord[])
+const staticSearchPages = ([...legacyVacationSearchPages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...(legacyEventSearchPages as LegacySearchPageRecord[]).map(page => ({ ...page, world: "events" as const })), ...curatedEventSearchPages.map(page => ({ ...page, world: "events" as const }))] as LegacySearchPageRecord[])
   .map(hydrateLegacyPage)
   .filter(publicSearchOpportunityAllowed);
 let approvalIndex:Map<string,Set<string>>|null=null;

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { sitemapSection } from "../app/lib/sitemap-inventory.ts";
-import { publicSearchOpportunityAllowed } from "../app/lib/search-opportunities.ts";
-import { promotedLegacyTarget } from "../app/lib/legacy-landing-editorial.ts";
+import { publicSearchOpportunityAllowed, publishedOpportunityByPath } from "../app/lib/search-opportunities.ts";
+import { legacyLandingSources, promotedLegacyTarget } from "../app/lib/legacy-landing-editorial.ts";
+import { legacyVacationSearchPages } from "../app/lib/legacy-vacation-publication-copy.ts";
 import { curatedVacationSearchPages } from "../app/data/curated-vacation-search-pages.ts";
 import { curatedEventSearchPages } from "../app/data/curated-event-search-pages.ts";
 import { legacyMissingSearchPages } from "../app/data/legacy-missing-search-pages.ts";
@@ -83,7 +84,7 @@ test("migrated pages satisfy publication content and URL requirements", () => {
 
 test("only publication-quality migrated pages are included in the managed search sitemap family", async () => {
   const [entries, vacationEntries] = await Promise.all([sitemapSection("search-pages"), sitemapSection("vacations")]);
-  const eligible = [...publications.pages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...legacyEventSearchPages, ...curatedEventSearchPages]
+  const eligible = [...legacyVacationSearchPages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...legacyEventSearchPages, ...curatedEventSearchPages]
     .filter((page) => publicSearchOpportunityAllowed({ ...page, body: page.body || page.metaDescription }));
   const urls = new Set(entries.map((entry) => new URL(entry.url).pathname));
   const vacationUrls = new Set(vacationEntries.map((entry) => new URL(entry.url).pathname));
@@ -99,4 +100,21 @@ test("only publication-quality migrated pages are included in the managed search
   }
   assert.equal(entries.length, urls.size, "each managed URL occurs once");
   assert.deepEqual(urls, expected);
+});
+
+test("legacy vacation destinations blocked by boilerplate resolve with shared public and editorial content", async () => {
+  const rejected = legacyVacationSearchPages.filter(page => !publicSearchOpportunityAllowed(page));
+  assert.deepEqual(rejected.map(page => page.canonicalPath), []);
+  const editor = new Map(legacyLandingSources().map(page => [page.key, page]));
+  for (const slug of ["11306-bb0d3546", "liman-14310-7165d986", "zuriel-47247-0f907967"]) {
+    const original = publications.pages.find(page => page.slug === slug);
+    const page = await publishedOpportunityByPath("vacation", slug, "he");
+    const editable = editor.get(`search.vacations.${slug}`);
+    assert.ok(page && editable, slug);
+    assert.equal(page.body, original.body);
+    assert.deepEqual(page.faq, original.faq);
+    assert.equal(page.metaDescription, editable.metaDescription);
+    assert.equal(page.metaDescription, JSON.parse(editable.attributes.legacyMetadata)["og:description"]);
+    assert.doesNotMatch(page.metaDescription, /מיזם V|הזמנה מיידית/);
+  }
 });
