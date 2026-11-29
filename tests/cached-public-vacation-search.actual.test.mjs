@@ -9,11 +9,12 @@ const url='https://vii.spaplus.co/api/catalog?world=vacations&view=search';
 const snapshot=(name='Accepted',entries)=>({world:'vacations',source:'runtime',fetchedAt:'2026-11-08T00:00:00Z',entries:entries??[{supplierId:7,summary:{slug:'vacation-7',name,location:'כנרת',area:'כנרת',type:'צימר',units:2,guests:6,bedrooms:2,features:['בריכה'],searchFilterIds:['pool','accessible'],images:['/a.jpg','/b.jpg'],lat:32.8,lng:35.5,price:600,contact:{phone:'055-0000000'},roomOptions:[{id:3,guests:6}]}}]});
 function context(){const work=[];return{waitUntil(p){work.push(p);},async settle(){while(work.length)await Promise.allSettled(work.splice(0));}};}
 async function fixture(value,remaining=300000){
- const build='shared-search-'+ ++sequence,request=new Request(url,{headers:{Accept:'application/json'}}),policy=await publicCachePolicy(request,new URL(url),build),objects=new Map();let reads=0,writes=0;
+ const catalogRevision="accepted-generation:manual-place-refresh";
+ const build='shared-search-'+ ++sequence,request=new Request(url,{headers:{Accept:'application/json'}}),policy=await publicCachePolicy(request,new URL(url),build,new Date(),catalogRevision),objects=new Map();let reads=0,writes=0;
  const until=Date.now()+remaining;
  if(value!==undefined)objects.set(policy.key,{body:new TextEncoder().encode(JSON.stringify(value)).buffer,customMetadata:{expiresAt:String(until),headers:JSON.stringify([['Content-Type','application/json'],['Cache-Control','public, max-age=60, s-maxage=300']])}});
  const UPLOADS={async get(key){reads++;const row=objects.get(key);return row?{body:new Response(row.body).body,customMetadata:row.customMetadata}:null;},async put(key,body,options){writes++;objects.set(key,{body:body.slice(0),...options});}};
- return{build,env:{UPLOADS},policy,objects,until,reads:()=>reads,writes:()=>writes};
+ return{build,catalogRevision,env:{UPLOADS},policy,objects,until,reads:()=>reads,writes:()=>writes};
 }
 
 test('a cold isolate reuses the existing R2 public API snapshot with zero canonical reads and identical supplier facts',async()=>{
@@ -21,6 +22,14 @@ test('a cold isolate reuses the existing R2 public API snapshot with zero canoni
  const result=await reusePublicVacationSearch({...f,readFresh:async()=>{canonical++;assert.fail('shared model should bypass canonical read');}});
  assert.deepEqual(result,body.entries.map(e=>e.summary));assert.equal(canonical,0);assert.equal(f.reads(),1);assert.equal(f.writes(),0);
  assert.equal(f.objects.get(f.policy.key).customMetadata.expiresAt,String(f.until),'reuse never restarts source lifetime');
+});
+
+test('API cache isolation follows the build and accepted catalog revision', async () => {
+ const f=await fixture(snapshot('Previous'));
+ const result=await reusePublicVacationSearch({...f,catalogRevision:'new-generation:',readFresh:async()=>snapshot('New')});
+ assert.equal(result[0].name,'New');
+ const stillPinned=await reusePublicVacationSearch({...f,readFresh:async()=>assert.fail('known revision should hit API cache')});
+ assert.equal(stillPinned[0].name,'Previous');
 });
 
 test('a cold miss reads the canonical model once and fills the same API cache through the request context',async()=>{

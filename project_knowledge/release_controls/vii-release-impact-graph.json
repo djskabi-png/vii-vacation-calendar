@@ -1467,6 +1467,7 @@
       "ownerBox": "request-lifecycle",
       "match": [
         "app/lib/server-request-reads.ts",
+        "app/lib/public-catalog-request-revision.ts",
         "app/lib/vacation-business-route.ts",
         "proxy.ts"
       ]

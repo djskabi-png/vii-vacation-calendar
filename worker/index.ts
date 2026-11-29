@@ -1,4 +1,5 @@
 import { withServerRequestReads } from "../app/lib/server-request-reads.ts";
+import { publicCatalogRequestRevision } from "../app/lib/public-catalog-request-revision.ts";
 import { PUBLIC_CATALOG_NAVIGATION_HEADER, isCatalogNavigationHintCandidate } from '../shared/public-catalog-navigation.ts';
 import { catalogPlaceWorld } from '../shared/catalog-place-fresh-read.ts';
 import type { PublicLocale } from "./localized-html.ts";
@@ -271,8 +272,7 @@ const worker = {
       const db = cloudflareDatabaseForEnv(env);
       if (db) {
         try {
-          const { readCatalogPlaceRevision } = await import('../app/lib/supplier-catalog-store.ts');
-          catalogRevision = (await readCatalogPlaceRevision(db, requestedWorld)) || 'bundled';
+          catalogRevision = (await publicCatalogRequestRevision(db, requestedWorld)) || 'bundled';
         } catch { revisionLookupFailed = true; }
       }
     }
