@@ -262,6 +262,13 @@ const worker = {
       return servePublicGalleryMedia(request, env.UPLOADS, env.ASSETS, env.DB);
     }
 
+    if (request.method === "GET" && url.pathname === "/api/vii/stay-calendar") {
+      const { GET } = await import("../app/api/vii/stay-calendar/route.ts");
+      const response = await GET(request);
+      response.headers.set("X-VII-App-Build", publicCacheBuild);
+      return appendServerTiming(response, [`vii-worker-entry;dur=${Math.round(performance.now() - workerStarted)}`]);
+    }
+
     const policyStarted = performance.now();
     const placeWorld = catalogPlaceWorld(url);
     const revisionProbe = url.pathname === '/api/catalog/revision';

@@ -1230,6 +1230,7 @@
         "app/components/use-vii-stay-calendar.ts",
         "app/api/vii/stay-calendar/route.ts",
         "app/lib/vii-stay-calendar.ts",
+        "app/calendar-demo.tsx",
         "app/components/booking-date-fields.tsx",
         "app/booking/client-page.tsx",
         "app/booking/page.tsx",

@@ -144,10 +144,9 @@ function sourceMinimum(date: Date, calendar?: StayCalendar | null, illustrative 
   return calendar ? stayCalendarDay(calendar, keyOf(date)).minimumNights ?? 1 : illustrative ? minimumNights(date) : 1;
 }
 
-function sourceAvailability(date: Date, mode: CalendarMode, businessKind: BusinessKind, calendar?: StayCalendar | null, illustrative = false): Availability {
+function sourceAvailability(date: Date, mode: CalendarMode, businessKind: BusinessKind, day?: ReturnType<typeof stayCalendarDay> | null, illustrative = false): Availability {
   if (date < DEMO_TODAY) return { kind: "past", units: 0, label: "תאריך שעבר" };
-  if (calendar) {
-    const day = stayCalendarDay(calendar, keyOf(date));
+  if (day) {
     if (!day.known) return { kind: "open", units: 0, label: "הזמינות טרם נבדקה", unknown: true };
     return { kind: day.units ? "open" : "busy", units: day.units, label: day.units ? day.arrivalAllowed ? "פנוי" : "אין כניסה בתאריך זה" : "תפוס" };
   }
@@ -201,7 +200,8 @@ function CalendarMonth({
   onChoose,
   businessKind,
   secondary,
-  locale,
+  title,
+  weekdays,
   availabilityResolver,
   priceResolver,
   desktopVisible,
@@ -216,7 +216,8 @@ function CalendarMonth({
   onChoose: (date: Date) => void;
   businessKind: BusinessKind;
   secondary?: boolean;
-  locale: string;
+  title: string;
+  weekdays: string[];
   availabilityResolver?: (date: Date) => Availability;
   priceResolver?: (date: Date) => number | undefined;
   desktopVisible?: boolean;
@@ -224,8 +225,6 @@ function CalendarMonth({
   illustrative?: boolean;
   calendarBlocked?: boolean;
 }) {
-  const weekdays = useMemo(() => Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(new Date(2026, 7, 2 + index))), [locale]);
-
   const cells = useMemo(() => {
     const result: Array<Date | null> = [];
     const offset = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
@@ -237,8 +236,8 @@ function CalendarMonth({
   }, [month]);
 
   return (
-    <section className={`demo-month${secondary ? " secondary-month" : ""}${desktopVisible ? " desktop-visible" : ""}`} aria-label={monthLabel(month, locale)}>
-      <h3>{monthLabel(month, locale)}</h3>
+    <section className={`demo-month${secondary ? " secondary-month" : ""}${desktopVisible ? " desktop-visible" : ""}`} aria-label={title}>
+      <h3>{title}</h3>
       <div className="demo-weekdays" aria-hidden="true">
         {weekdays.map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
       </div>
@@ -246,12 +245,13 @@ function CalendarMonth({
         {cells.map((date, index) => {
           if (!date) return <span className="demo-day-empty" key={`empty-${index}`} />;
           const key = keyOf(date);
-          const state = availabilityResolver ? availabilityResolver(date) : sourceAvailability(date, mode, businessKind, liveCalendar, illustrative);
-          const min = mode === "business" ? sourceMinimum(date, liveCalendar, illustrative) : 1;
+          const liveDay = liveCalendar ? stayCalendarDay(liveCalendar, key) : null;
+          const state = availabilityResolver ? availabilityResolver(date) : sourceAvailability(date, mode, businessKind, liveDay, illustrative);
+          const min = mode === "business" ? liveDay?.minimumNights ?? (!liveDay && illustrative ? minimumNights(date) : 1) : 1;
           const choosingCheckout = Boolean(checkIn && !checkOut && key > checkIn);
           const sourceAllowsDate = !liveCalendar || (choosingCheckout
             ? assessCalendarStay(liveCalendar, checkIn!, key).allowed
-            : stayCalendarDay(liveCalendar, key).arrivalAllowed);
+            : liveDay?.arrivalAllowed);
           const canBeCheckout = Boolean(
             checkIn &&
             !checkOut &&
@@ -264,8 +264,7 @@ function CalendarMonth({
           const isEnd = key === checkOut;
           const inRange = Boolean(checkIn && checkOut && key > checkIn && key < checkOut);
 
-          const price = priceResolver?.(date);
-          const liveDay = liveCalendar ? stayCalendarDay(liveCalendar, key) : null;
+          const price = priceResolver ? priceResolver(date) : liveDay?.minimumStayTotal;
           return (
             <button
               type="button"
@@ -279,7 +278,7 @@ function CalendarMonth({
               ].filter(Boolean).join(" ")}
               disabled={disabled}
               aria-pressed={isStart || isEnd}
-              aria-label={`${date.getDate()} ${monthLabel(month, locale)}, ${canBeCheckout ? "אפשרי כתאריך עזיבה" : state.label}${mode === "business" && min > 1 ? `, מינימום ${min} לילות` : ""}${price ? `, החל מ-${price.toLocaleString("he-IL")} שקלים ל-${liveDay?.priceNights || min} לילות` : ""}`}
+              aria-label={`${date.getDate()} ${title}, ${canBeCheckout ? "אפשרי כתאריך עזיבה" : state.label}${mode === "business" && min > 1 ? `, מינימום ${min} לילות` : ""}${price ? `, החל מ-${price.toLocaleString("he-IL")} שקלים ל-${liveDay?.priceNights || min} לילות` : ""}`}
               onClick={() => onChoose(date)}
             >
               <span className="demo-day-number">{date.getDate()}</span>
@@ -352,7 +351,12 @@ export function CalendarDemo({
   const [notice, setNotice] = useState("בחרו תאריך הגעה");
   const calendarBodyRef = useRef<HTMLDivElement>(null);
 
-  const visibleMonths = Array.from({ length: 12 }, (_, index) => addMonths(START_MONTH, index));
+  const visibleMonths = useMemo(() => Array.from({ length: 12 }, (_, index) => addMonths(START_MONTH, index)), []);
+  const monthTitles = useMemo(() => visibleMonths.map((month) => monthLabel(month, dateLocale)), [visibleMonths, dateLocale]);
+  const weekdays = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(dateLocale, { weekday: "narrow" });
+    return Array.from({ length: 7 }, (_, index) => formatter.format(new Date(2026, 7, 2 + index)));
+  }, [dateLocale]);
   const nights = checkIn && checkOut ? dateDiff(checkIn, checkOut) : 0;
   const selectedMin = mode === "business" && checkIn ? sourceMinimum(dateFromKey(checkIn), liveCalendar, illustrative) : 1;
   const selectedStayRules = checkIn && checkOut && liveCalendar ? assessCalendarStay(liveCalendar, checkIn, checkOut) : null;
@@ -364,7 +368,7 @@ export function CalendarDemo({
   // authoritative stay quote validates them immediately after confirmation.
   const calendarBlocked = calendarRequired && calendarStatus === "loading";
   const ready = !calendarBlocked && (flexible || Boolean(checkIn && checkOut && nights >= selectedMin && (!liveCalendar || assessCalendarStay(liveCalendar, checkIn, checkOut).allowed)));
-  const effectiveResolver = availabilityResolver ?? ((date: Date) => sourceAvailability(date, mode, businessKind, liveCalendar, illustrative));
+  const effectiveResolver = availabilityResolver ?? ((date: Date) => sourceAvailability(date, mode, businessKind, liveCalendar ? stayCalendarDay(liveCalendar, keyOf(date)) : null, illustrative));
 
   useEffect(() => {
     if (!open) return;
@@ -564,14 +568,14 @@ export function CalendarDemo({
               </div>
               <div className="month-nav calendar-month-nav" aria-label={translate("ניווט בין חודשים")}>
                 <button type="button" onClick={() => setVisibleMonthIndex((index) => Math.max(0, index - 1))} disabled={visibleMonthIndex === 0} aria-label={translate("הצגת החודשים הקודמים")}>‹</button>
-                <span>{monthLabel(visibleMonths[visibleMonthIndex], dateLocale)} · {monthLabel(visibleMonths[Math.min(visibleMonthIndex + 1, visibleMonths.length - 1)], dateLocale)}</span>
+                <span>{monthTitles[visibleMonthIndex]} · {monthTitles[Math.min(visibleMonthIndex + 1, monthTitles.length - 1)]}</span>
                 <button type="button" onClick={() => setVisibleMonthIndex((index) => Math.min(visibleMonths.length - 2, index + 1))} disabled={visibleMonthIndex >= visibleMonths.length - 2} aria-label={translate("הצגת החודשים הבאים")}>›</button>
               </div>
             </div>
 
             <div className="dialog-months" aria-label="אופן בחירת תאריכים">
               {visibleMonths.map((month, index) => (
-                <CalendarMonth key={keyOf(month)} month={month} mode={mode} businessKind={businessKind} checkIn={checkIn} checkOut={checkOut} onChoose={chooseDate} locale={dateLocale} availabilityResolver={availabilityResolver} priceResolver={priceResolver} liveCalendar={liveCalendar} illustrative={illustrative} calendarBlocked={calendarBlocked} desktopVisible={index === visibleMonthIndex || index === visibleMonthIndex + 1} />
+                <CalendarMonth key={keyOf(month)} month={month} mode={mode} businessKind={businessKind} checkIn={checkIn} checkOut={checkOut} onChoose={chooseDate} title={monthTitles[index]} weekdays={weekdays} availabilityResolver={availabilityResolver} priceResolver={priceResolver} liveCalendar={liveCalendar} illustrative={illustrative} calendarBlocked={calendarBlocked} desktopVisible={index === visibleMonthIndex || index === visibleMonthIndex + 1} />
               ))}
             </div>
 
