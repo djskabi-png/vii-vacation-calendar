@@ -79,7 +79,8 @@ test('known sparse semantic routes reach nearby recovery instead of returning a 
 test('event and vacation result clients fall back from incomplete city coordinates to regional nearest results',()=>{
  const eventSearch=read('app/events/search/page.tsx');
  const vacationSearch=read('app/search/page.tsx');
- assert.match(eventSearch,/nearbySearchRecommendations\(eligible, area, managedGeography/);
+ assert.match(eventSearch,/nearbyEventResults\(eligible, area, filtered\.length, managedGeography\)/);
+ assert.match(read('app/lib/nearby-recommendations.ts'),/return nearbySearchRecommendations\(eligible, area, geography/);
  assert.doesNotMatch(eventSearch,/nearbyPlacesForSelection\(eligible/);
  assert.match(vacationSearch,/nearbySearchRecommendations\(eligible, area, managedGeography/);
  assert.match(vacationSearch,/nearbySearchRecommendations\(draftCandidates, shownFilters\.area, managedGeography/);
