@@ -98,7 +98,7 @@ test("telephone-only properties replace date selection with direct call and What
   assert.match(css, /\.vacation-booking-hub__inquiry-actions/);
   assert.match(page, /hasSelectedDates \|\| vacationAvailabilityMode === "inquiry"/);
   assert.match(page, /הזמינות ביחידה זו נבדקת בטלפון/);
-  assert.match(page, /vacationAvailabilityMode === "inquiry" \? <div className="room-card__contact-actions">[\s\S]*className="button primary"[\s\S]*WhatsAppLeadButton/);
+  assert.match(page, /!canCheckVacationDates \? <div className="room-card__contact-actions">[^\n]*className="button primary"[^\n]*WhatsAppLeadButton/);
 });
 
 test("each multi-unit card exposes its own status price and direct booking action", async () => {

@@ -48,9 +48,10 @@ test('actual event WhatsApp and general booking requests carry stable identity a
 
   const source = fs.readFileSync(new URL('../app/api/leads/route.ts', import.meta.url), 'utf8').replace(/^import .*;\r?\n/gm, '');
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
-  const forwarded = [], audits = [];
+  const forwarded = [], audits = [], notices = [];
   const context = { exports: {}, Response, Request, AbortSignal, console, process: { env: { VII_LEADS_SECRET: 'test-only-placeholder-not-a-real-key-12345' } },
     saveWhatsAppLead: async () => {}, recordBookingAudit: async entry => audits.push(entry),
+    notifyOperations: async (kind, reference) => notices.push([kind, reference]),
     fetch: async (url, init) => { forwarded.push(JSON.parse(init.body)); return Response.json({ success: true, reference: `QA-${forwarded.length}` }); },
   };
   vm.runInNewContext(js, context);
@@ -61,4 +62,5 @@ test('actual event WhatsApp and general booking requests carry stable identity a
   assert.deepEqual(forwarded.map(row => row.placeId), ['event-1400', 'museum-fixture']);
   assert.deepEqual(audits.map(row => row.placeId), ['museum-fixture', 'museum-fixture'],'opening an event WhatsApp enquiry is not a booking acceptance');
   assert.deepEqual(audits.map(row => row.status), ['submission_started', 'lead_service_accepted'], 'the booking request is audited before and after lead-service acceptance');
+  assert.deepEqual(notices, [['booking', 'QA-2']], 'only the accepted booking request emails the operations recipients');
 });

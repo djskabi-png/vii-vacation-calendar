@@ -26,6 +26,8 @@ async function collectSourcePhrases(directory, phrases) {
     // translations. Image metadata uses its own four-language typed inventory.
     // Their visibility/indexability is tested in editorial-worlds.test.mjs.
     if (!/\.(?:ts|tsx)$/.test(entry.name) || entry.name.startsWith("admin-") || ["legacy-vacation-profiles.ts", "editorial-world-articles.ts", "editorial-world-links.ts", "editorial-image-copy.ts", "editorial-cover.tsx", "world-editorial-links.tsx", "quality-platform.ts", "homepage-content-inventory.ts", "search-filter-labels.ts"].includes(entry.name)) continue;
+    // Operational notification copy is private and uses the Hebrew console language.
+    if (entry.name === "operations-notifications.ts") continue;
     const source = await readFile(path, "utf8");
     const sourceFile = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, entry.name.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const visit = (node) => {

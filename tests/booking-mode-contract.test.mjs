@@ -28,7 +28,7 @@ test("vacation online booking requires dates and a positive connected price", ()
 });
 
 test("a verified dated supplier quote can upgrade stale catalog capability to live booking", () => {
-  assert.match(business, /supplierQuote\.status === "ready" && supplierQuote\.quote !== null/);
+  assert.match(business, /supplierQuote\.status === "ready" && supplierQuote\.quote\?\.availability === "available" && \(supplierQuote\.quote\.nightlyPrice \?\? 0\) > 0/);
   assert.match(business, /vacationOnlineReady[\s\S]*supplierQuote\.onlineBooking/);
 });
 
@@ -97,7 +97,7 @@ test("last-minute entry highlights its source room but rechecks the whole proper
   assert.doesNotMatch(business, /useViiStayQuote\([^\n]*highlightedSupplierRoomID/);
   assert.match(stayQuoteHook, /\.\.\.\(roomID \? \{ roomID \} : \{\}\)/);
   assert.match(booking, /useViiStayQuote\([\s\S]*props\.supplierRoomID\)/);
-  assert.match(business, /onlineHref=\{activeWorld === "vacation" \? "#booking-summary"/);
+  assert.match(business, /onlineHref=\{activeWorld === "vacation" \? \(canCheckVacationDates \? "#booking-summary" : undefined\)/);
 });
 
 test("the business page has one authoritative dated availability surface", () => {
