@@ -905,6 +905,7 @@
       ,"app/lib/sergey-hourly-rates.ts"
       ,"app/lib/supplier-catalog-sync.ts"
       ,"app/lib/inactive-business-archive.ts"
+      ,"app/data/inactive-business-archive.generated.json"
       ,"app/components/inactive-business-page.tsx"
       ,"app/components/inactive-business-page.module.css"
       ,"drizzle/0013_adorable_moira_mactaggert.sql"

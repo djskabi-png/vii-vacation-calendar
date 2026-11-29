@@ -4,10 +4,11 @@
   "source": "https://www.vii.co.il legacy business pages plus current accepted bundled catalogs",
   "stats": {
     "requested": 405,
-    "inactive": 369,
-    "inactiveLegacyPaths": 386,
+    "inactive": 426,
+    "inactiveLegacyPaths": 443,
     "activeRedirects": 13,
-    "failures": 6
+    "failures": 6,
+    "recoveredRedirectDestinations": 57
   },
   "records": [
     {
@@ -29,6 +30,69 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/events/gold_komplex"
+      ]
+    },
+    {
+      "id": "events:210",
+      "world": "events",
+      "supplierId": 210,
+      "status": "inactive",
+      "legacyPath": "/events/monkata",
+      "canonicalPath": "/events/place/event-210",
+      "sourceUrl": "https://www.vii.co.il/events/monkata",
+      "name": "מונקאטה",
+      "description": "תיאור שיווקי לעמוד בגוגל:מתחם מונקאטה - חופשה בסגנון אינדיאני אותנטי עם טיפי מרווחים, ג",
+      "location": "שדה דוד",
+      "area": "מקומות בדרום",
+      "image": "/api/vii/media/286ae30a10c88e4.jpeg",
+      "images": [
+        "/api/vii/media/286ae30a10c88e4.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/events/monkata"
+      ]
+    },
+    {
+      "id": "events:225",
+      "world": "events",
+      "supplierId": 225,
+      "status": "inactive",
+      "legacyPath": "/events/havilla_bemishmar_hashiva",
+      "canonicalPath": "/events/place/event-225",
+      "sourceUrl": "https://www.vii.co.il/events/havilla_bemishmar_hashiva",
+      "name": "הוילה במשמר השבעה",
+      "description": "מחפשים אירוע בלתי נשכח במקום מרהיב שכולם ידברו עליו? אתם חייבים להכיר את הוילה במשמר השבעה. מתחם ענק היכול להכיל עד 350 אורחים אז למה אתם מחכים? כהסו עכשיו ותזמינו",
+      "location": "משמר השבעה",
+      "area": "מקומות במרכז",
+      "image": "/api/vii/media/246ae9d064ba552.jpeg",
+      "images": [
+        "/api/vii/media/246ae9d064ba552.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/events/havilla_bemishmar_hashiva"
+      ]
+    },
+    {
+      "id": "events:342",
+      "world": "events",
+      "supplierId": 342,
+      "status": "inactive",
+      "legacyPath": "/events/puzzle_club_loft",
+      "canonicalPath": "/events/place/event-342",
+      "sourceUrl": "https://www.vii.co.il/events/puzzle_club_loft",
+      "name": "לופט מועדון הפאזל",
+      "description": "לופט מועדון הפאזל: חלל מעוצב לאירועים אינטימיים עד 100 איש! מערכות קריוקי, תאורה והגברה מתקדמות, ללא הגבלת רעש ועם משחקי שולחן.",
+      "location": "ראשון לציון",
+      "area": "מקומות במרכז",
+      "image": "/api/vii/media/986ae8848c1bfae.jpeg",
+      "images": [
+        "/api/vii/media/986ae8848c1bfae.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/events/puzzle_club_loft"
       ]
     },
     {
@@ -176,6 +240,27 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/events/private_bar"
+      ]
+    },
+    {
+      "id": "events:1330",
+      "world": "events",
+      "supplierId": 1330,
+      "status": "inactive",
+      "legacyPath": "/events/barbor_varod",
+      "canonicalPath": "/events/place/event-1330",
+      "sourceUrl": "https://www.vii.co.il/events/barbor_varod",
+      "name": "הברבור הורוד",
+      "description": "הברבור הוורוד מציע לכם מתחם יוקרה עם פינוקים שיבטיחו אירוע מושלם! בין הפינוקים תמצאו: בריכת שחייה מרהיבה, ג",
+      "location": "שדה צבי",
+      "area": "מקומות בדרום",
+      "image": "/api/vii/media/826af45e6e84713.jpeg",
+      "images": [
+        "/api/vii/media/826af45e6e84713.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/events/barbor_varod"
       ]
     },
     {
@@ -368,6 +453,48 @@
       ]
     },
     {
+      "id": "events:2123",
+      "world": "events",
+      "supplierId": 2123,
+      "status": "inactive",
+      "legacyPath": "/events/spa_sun_marie",
+      "canonicalPath": "/events/place/event-2123",
+      "sourceUrl": "https://www.vii.co.il/events/spa_sun_marie",
+      "name": "ספא סאן מארי בוטיק",
+      "description": "סאן מארי בוטיק מציע ספא מפנק עם בריכה ומטבח חוץ, באווירה שלווה ליד הים",
+      "location": "נתניה",
+      "area": "מקומות במרכז",
+      "image": "/api/vii/media/916ad090da24be8.jpeg",
+      "images": [
+        "/api/vii/media/916ad090da24be8.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/events/spa_sun_marie"
+      ]
+    },
+    {
+      "id": "events:2168",
+      "world": "events",
+      "supplierId": 2168,
+      "status": "inactive",
+      "legacyPath": "/events/horshat_haeucalyptus_resort",
+      "canonicalPath": "/events/place/event-2168",
+      "sourceUrl": "https://www.vii.co.il/events/horshat_haeucalyptus_resort",
+      "name": "חורשת האקליפטוס ריזורט",
+      "description": "לוקיישן מושלם לאירוע הבא שלכם – מתחם סגור עם בריכה, ערסלים, BBQ, מוזיקה וצימרים. רק תביאו את החברים! לכל הפרטים היכנסו",
+      "location": "חדרה",
+      "area": "מקומות במרכז",
+      "image": "/api/vii/media/796ae1e6db290c0.png",
+      "images": [
+        "/api/vii/media/796ae1e6db290c0.png"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/events/horshat_haeucalyptus_resort"
+      ]
+    },
+    {
       "id": "events:2219",
       "world": "events",
       "supplierId": 2219,
@@ -557,6 +684,27 @@
       ]
     },
     {
+      "id": "events:2553",
+      "world": "events",
+      "supplierId": 2553,
+      "status": "inactive",
+      "legacyPath": "/events/la_vida_event",
+      "canonicalPath": "/events/place/event-2553",
+      "sourceUrl": "https://www.vii.co.il/events/la_vida_event",
+      "name": "לה וידה איוונטס - La Vida Events",
+      "description": "לה וידה איוונטס - מתחם אירועים פרטי עם בריכה, DJ, סאונה בחורף ופינות ישיבה, מתאים לימי הולדת, רווקים ורווקות ואירועים עד 30 אורחים בפרטיות מלאה, כנסו עכשיו והזמינו",
+      "location": "עומר",
+      "area": "מקומות בדרום",
+      "image": "/api/vii/media/466af45e17bed9e.jpeg",
+      "images": [
+        "/api/vii/media/466af45e17bed9e.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/events/la_vida_event"
+      ]
+    },
+    {
       "id": "events:2568",
       "world": "events",
       "supplierId": 2568,
@@ -573,6 +721,27 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/events/vibe_events"
+      ]
+    },
+    {
+      "id": "events:2570",
+      "world": "events",
+      "supplierId": 2570,
+      "status": "inactive",
+      "legacyPath": "/events/blue_boutique_events",
+      "canonicalPath": "/events/place/event-2570",
+      "sourceUrl": "https://www.vii.co.il/events/blue_boutique_events",
+      "name": "בלו אירועי בוטיק",
+      "description": "חוגגים אירוע בנתניה? מתחם מעוצב עד 150 אורחים עם כניסה לבריכה, שירות מקצועי ואווירה מושלמת, עם מגוון חבילות אירוח לבחירה, כנסו והזמינו את החבילה המושלמת בשבילכם",
+      "location": "נתניה",
+      "area": "מקומות במרכז",
+      "image": "/api/vii/media/426aeb0448bde46.jpeg",
+      "images": [
+        "/api/vii/media/426aeb0448bde46.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/events/blue_boutique_events"
       ]
     },
     {
@@ -941,6 +1110,50 @@
       ]
     },
     {
+      "id": "vacations:166",
+      "world": "vacations",
+      "supplierId": 166,
+      "status": "inactive",
+      "legacyPath": "/neve_harim",
+      "canonicalPath": "/business?id=vacation-166",
+      "sourceUrl": "https://www.vii.co.il/neve_harim",
+      "name": "נווה הרים",
+      "description": "נווה הרים שבגליל המערבי מציע 10 סוויטות מאובזרות עם ג",
+      "location": "נטועה",
+      "area": "צפון",
+      "image": "/api/vii/media/876ae736efbc190.jpeg",
+      "images": [
+        "/api/vii/media/876ae736efbc190.jpeg",
+        "/api/vii/media/7868109b7fe88ba.JPG",
+        "/api/vii/media/2768109b8014773.JPG",
+        "/api/vii/media/4668109b8019443.JPG",
+        "/api/vii/media/2268109b6bc9ea7.JPG",
+        "/api/vii/media/6168109b6bd0ccd.JPG",
+        "/api/vii/media/3868109b6bc2cb4.JPG",
+        "/api/vii/media/6268109b6b16371.JPG",
+        "/api/vii/media/5268109b8009529.JPG",
+        "/api/vii/media/3668109b6ba38c0.JPG",
+        "/api/vii/media/9768109b7ff3494.JPG",
+        "/api/vii/media/5468109b6bbb3fe.JPG",
+        "/api/vii/media/1768109b6bbed8d.JPG",
+        "/api/vii/media/9768109b6bb75ba.JPG",
+        "/api/vii/media/5368109b8029516.JPG",
+        "/api/vii/media/1468109b7fee5c4.JPG",
+        "/api/vii/media/6268109b8023377.JPG",
+        "/api/vii/media/1468109b6b99d8f.JPG",
+        "/api/vii/media/1468109b6b9f080.JPG",
+        "/api/vii/media/3268109b6ba8778.JPG",
+        "/api/vii/media/6068109b6bef966.JPG",
+        "/api/vii/media/4468109b6c02225.JPG",
+        "/api/vii/media/7568109b6bd7753.JPG",
+        "/api/vii/media/368109b6be9edf.JPG"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/neve_harim"
+      ]
+    },
+    {
       "id": "vacations:172",
       "world": "vacations",
       "supplierId": 172,
@@ -1135,6 +1348,93 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/villa_gali"
+      ]
+    },
+    {
+      "id": "vacations:210",
+      "world": "vacations",
+      "supplierId": 210,
+      "status": "inactive",
+      "legacyPath": "/villa_monkata",
+      "canonicalPath": "/business?id=vacation-210",
+      "sourceUrl": "https://www.vii.co.il/villa_monkata",
+      "name": "וילה מונקאטה",
+      "description": "מתחם מונקאטה הינו מתחם נופש הממוקם בשדה דוד וכולל 4 אוהלי טיפי מרהיבים, בריכת שחייה גדולה, גקוזי ספא, מדשאות, פינות ישיבה ועוד.",
+      "location": "שדה דוד",
+      "area": "דרום",
+      "image": "/api/vii/media/286ae30a10c88e4.jpeg",
+      "images": [
+        "/api/vii/media/286ae30a10c88e4.jpeg",
+        "/api/vii/media/155f8ea6f7d3759.jpeg",
+        "/api/vii/media/66408cced0e128.jpeg",
+        "/api/vii/media/16408cced7f5d4.jpeg",
+        "/api/vii/media/916408cced1753c.jpeg",
+        "/api/vii/media/746408cced0b321.jpeg",
+        "/api/vii/media/446408cced07d77.jpeg",
+        "/api/vii/media/576408cced047fb.jpeg",
+        "/api/vii/media/346408cced0146e.jpeg",
+        "/api/vii/media/696408ccecf1c0b.jpeg",
+        "/api/vii/media/556408ccecee55b.jpeg",
+        "/api/vii/media/236408cced7ae3f.jpeg",
+        "/api/vii/media/746408ccece64e9.jpeg",
+        "/api/vii/media/176408cced2f09e.jpeg",
+        "/api/vii/media/116408cced38a81.jpeg",
+        "/api/vii/media/636408cced63c8f.jpeg",
+        "/api/vii/media/366408cced1ab76.jpeg",
+        "/api/vii/media/336408cced1f3f4.jpeg",
+        "/api/vii/media/606408cced23d2d.jpeg",
+        "/api/vii/media/936408cced2ab49.jpeg",
+        "/api/vii/media/706408cced33977.jpeg",
+        "/api/vii/media/766408cced3ccec.jpeg",
+        "/api/vii/media/66408cced40c54.jpeg",
+        "/api/vii/media/196408cced44aab.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_monkata"
+      ]
+    },
+    {
+      "id": "vacations:213",
+      "world": "vacations",
+      "supplierId": 213,
+      "status": "inactive",
+      "legacyPath": "/villa_v_lavan",
+      "canonicalPath": "/business?id=vacation-213",
+      "sourceUrl": "https://www.vii.co.il/villa_v_lavan",
+      "name": "וילה וילבן בגליל",
+      "description": "מתכננים חופשה בצפון? הכירו את וילה וילבן שבאלקוש - נוף גלילי פתוח, פרטיות מלאה, בריכה מפנקת, סוויטה פרטית ו-5 חדרי שינה מרווחים. הוילה כוללת ג",
+      "location": "אלקוש",
+      "area": "צפון",
+      "image": "/api/vii/media/6261c19e905bd7b.jpeg",
+      "images": [
+        "/api/vii/media/6261c19e905bd7b.jpeg",
+        "/api/vii/media/466ae88bac9238e.jpeg",
+        "/api/vii/media/1568d5376483a70.jpg",
+        "/api/vii/media/2261c19e699725e.jpeg",
+        "/api/vii/media/8961c19e69c2f2d.jpeg",
+        "/api/vii/media/061c19e69b8560.jpeg",
+        "/api/vii/media/1961c19e69b339c.jpeg",
+        "/api/vii/media/9261c19e699ca83.jpeg",
+        "/api/vii/media/761c19e6985ee0.jpeg",
+        "/api/vii/media/7161c19e6982b85.jpeg",
+        "/api/vii/media/3661c19e697f036.jpeg",
+        "/api/vii/media/761c19e697b1a6.jpeg",
+        "/api/vii/media/461c19e69bd545.jpeg",
+        "/api/vii/media/4461c19e69aace7.jpeg",
+        "/api/vii/media/9961c19e6989c99.jpeg",
+        "/api/vii/media/3861c19e69931cc.jpeg",
+        "/api/vii/media/2161c19e6972ee6.jpeg",
+        "/api/vii/media/7361c19e69a0e24.jpeg",
+        "/api/vii/media/5961c19e698deb6.jpeg",
+        "/api/vii/media/1661c19e69636be.jpeg",
+        "/api/vii/media/8061c19e6977cf4.jpeg",
+        "/api/vii/media/8461c19e69a56bd.jpeg",
+        "/api/vii/media/8561c19e69c9239.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_v_lavan"
       ]
     },
     {
@@ -1427,6 +1727,40 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/nof_moledet"
+      ]
+    },
+    {
+      "id": "vacations:348",
+      "world": "vacations",
+      "supplierId": 348,
+      "status": "inactive",
+      "legacyPath": "/the_villa",
+      "canonicalPath": "/business?id=vacation-348",
+      "sourceUrl": "https://www.vii.co.il/the_villa",
+      "name": "גולדן וילה",
+      "description": "גולדן וילה הוא מתחם אירועים ונופש יוקרתי הכולל שתי קומות מעוצבות, מתחם ספא מפנק, חדרי לינה, קריוקי, מערכות סאונד ותאורה מתקדמות ואווירה מושלמת",
+      "location": "אשקלון",
+      "area": "דרום",
+      "image": "/api/vii/media/586acde8cf5c866.jpeg",
+      "images": [
+        "/api/vii/media/586acde8cf5c866.jpeg",
+        "/api/vii/media/946a142ea9dadce.jpeg",
+        "/api/vii/media/406a142ea9c7edb.jpeg",
+        "/api/vii/media/826a142ea9a5511.jpeg",
+        "/api/vii/media/626a142ea9d5c41.jpeg",
+        "/api/vii/media/226a142ea9ab8ec.jpeg",
+        "/api/vii/media/866a142ea97ec09.jpeg",
+        "/api/vii/media/526a142ea9ce199.jpeg",
+        "/api/vii/media/196a142ea9b5f26.jpeg",
+        "/api/vii/media/316a142ea9b0670.jpeg",
+        "/api/vii/media/556a142ea9bc3b3.jpeg",
+        "/api/vii/media/826a142ea9c1d65.jpeg",
+        "/api/vii/media/536a142ea9e65e7.jpeg",
+        "/api/vii/media/916a142ea9e0adc.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/the_villa"
       ]
     },
     {
@@ -2005,6 +2339,50 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/villa_rose_garden_boutique"
+      ]
+    },
+    {
+      "id": "vacations:501",
+      "world": "vacations",
+      "supplierId": 501,
+      "status": "inactive",
+      "legacyPath": "/villa_clil_hateva",
+      "canonicalPath": "/business?id=vacation-501",
+      "sourceUrl": "https://www.vii.co.il/villa_clil_hateva",
+      "name": "וילה כליל הטבע",
+      "description": "חופשה בגליל המערבי בוילת כליל הטבע - 8 חדרי שינה, בריכה פרטית, קמין עצים ובוסתן פירות מול נוף גלילי מרהיב, להגיע, לנשום, להתפנק ולשכוח מהשגרה, לחצו להזמנה",
+      "location": "כליל",
+      "area": "צפון",
+      "image": "/api/vii/media/66ae6e1484850f.jpeg",
+      "images": [
+        "/api/vii/media/66ae6e1484850f.jpeg",
+        "/api/vii/media/556a44b6bf8de86.jpg",
+        "/api/vii/media/4769ef150d87f64.jpg",
+        "/api/vii/media/3569a000f1b40ea.jpeg",
+        "/api/vii/media/4669ef0aebbb384.jpg",
+        "/api/vii/media/3769a001048507d.jpeg",
+        "/api/vii/media/369ef0aeb9b2cc.jpg",
+        "/api/vii/media/1969ef150d73f86.jpg",
+        "/api/vii/media/669ef150d8dd75.jpg",
+        "/api/vii/media/9969a001048a45c.jpeg",
+        "/api/vii/media/1769a0010495dbb.jpeg",
+        "/api/vii/media/8769a000f180a3a.jpeg",
+        "/api/vii/media/6769a0010480238.jpeg",
+        "/api/vii/media/6969a0010491c3e.jpeg",
+        "/api/vii/media/5869a0010499113.jpeg",
+        "/api/vii/media/169a001049c153.jpeg",
+        "/api/vii/media/6969a00104a2092.jpeg",
+        "/api/vii/media/2569a00104a370c.jpeg",
+        "/api/vii/media/9769a00104a503d.jpeg",
+        "/api/vii/media/4169a000f15b108.jpeg",
+        "/api/vii/media/6969a000f187009.jpeg",
+        "/api/vii/media/5069a000f18bd53.jpeg",
+        "/api/vii/media/5469a000f18de0e.jpeg",
+        "/api/vii/media/6269a000f191065.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_clil_hateva"
       ]
     },
     {
@@ -3745,6 +4123,50 @@
       ]
     },
     {
+      "id": "vacations:714",
+      "world": "vacations",
+      "supplierId": 714,
+      "status": "inactive",
+      "legacyPath": "/refael_royal",
+      "canonicalPath": "/business?id=vacation-714",
+      "sourceUrl": "https://www.vii.co.il/refael_royal",
+      "name": "רפאל רויאל",
+      "description": "סוויטת רפאל רויאל בגליל המערבי – סוויטה זוגית עם מיטה ענקית, מטבח מאובזר, בריכה פרטית, ג",
+      "location": "שתולה",
+      "area": "צפון",
+      "image": "/api/vii/media/676ad736688c5eb.jpeg",
+      "images": [
+        "/api/vii/media/676ad736688c5eb.jpeg",
+        "/api/vii/media/06964cecbdf161.jpeg",
+        "/api/vii/media/146964cecbc2082.jpeg",
+        "/api/vii/media/786964cec26f5c6.jpeg",
+        "/api/vii/media/116964cec268461.jpeg",
+        "/api/vii/media/966964cec25f038.jpeg",
+        "/api/vii/media/356964cecbcc589.jpeg",
+        "/api/vii/media/306964cecbe412c.jpeg",
+        "/api/vii/media/786964cec292337.jpeg",
+        "/api/vii/media/566964cec2466f2.jpeg",
+        "/api/vii/media/366964cec26be7d.jpeg",
+        "/api/vii/media/26964cec278181.jpeg",
+        "/api/vii/media/366964cec27d118.jpeg",
+        "/api/vii/media/276964cec259082.jpeg",
+        "/api/vii/media/636964cec29a772.jpeg",
+        "/api/vii/media/236964cecbc7639.jpeg",
+        "/api/vii/media/696964cec2a64b6.jpeg",
+        "/api/vii/media/976964cecbf267c.jpeg",
+        "/api/vii/media/696964cecbd1298.jpeg",
+        "/api/vii/media/566964cecbed5a3.jpeg",
+        "/api/vii/media/446964cecbe89d3.jpeg",
+        "/api/vii/media/416964cec26432b.jpeg",
+        "/api/vii/media/366964cec273f8d.jpeg",
+        "/api/vii/media/136964cec280baa.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/refael_royal"
+      ]
+    },
+    {
       "id": "vacations:724",
       "world": "vacations",
       "supplierId": 724,
@@ -4531,6 +4953,50 @@
       ]
     },
     {
+      "id": "vacations:816",
+      "world": "vacations",
+      "supplierId": 816,
+      "status": "inactive",
+      "legacyPath": "/ahuzat_omri",
+      "canonicalPath": "/business?id=vacation-816",
+      "sourceUrl": "https://www.vii.co.il/ahuzat_omri",
+      "name": "אחוזת עומרי",
+      "description": "אחוזת עומרי, וילה בצוריאל. . במקום יש מדשאות,מטבח מאובזר,בריכת שחייה מחוממת ומקורה,ג",
+      "location": "צוריאל",
+      "area": "צפון",
+      "image": "/api/vii/media/166af042c3a79a4.png",
+      "images": [
+        "/api/vii/media/166af042c3a79a4.png",
+        "/api/vii/media/6469f70036ca4e4.JPG",
+        "/api/vii/media/5869f70036ce94b.JPG",
+        "/api/vii/media/3569f70342449ef.jpeg",
+        "/api/vii/media/069f7001a8cd77.JPG",
+        "/api/vii/media/4169f7001a88082.JPG",
+        "/api/vii/media/3069f7001abe03a.JPG",
+        "/api/vii/media/1069f700263de1b.JPG",
+        "/api/vii/media/8569f700262fa9f.JPG",
+        "/api/vii/media/3069f7001ae84b7.JPG",
+        "/api/vii/media/969f700268fe01.JPG",
+        "/api/vii/media/5369f7002676a64.JPG",
+        "/api/vii/media/4569f700368fe64.JPG",
+        "/api/vii/media/369f70036d8cf9.JPG",
+        "/api/vii/media/1269f70026973bd.JPG",
+        "/api/vii/media/5369f70036ebb27.JPG",
+        "/api/vii/media/6069f70036e3cf6.JPG",
+        "/api/vii/media/5169f70043216d8.JPG",
+        "/api/vii/media/7569f70036f1991.JPG",
+        "/api/vii/media/2169f7001ad925b.JPG",
+        "/api/vii/media/7569f7001a96b59.JPG",
+        "/api/vii/media/9869f700432cef8.JPG",
+        "/api/vii/media/4669f700433b5d2.JPG",
+        "/api/vii/media/3069f7001ae0ce5.JPG"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/ahuzat_omri"
+      ]
+    },
+    {
       "id": "vacations:823",
       "world": "vacations",
       "supplierId": 823,
@@ -4563,6 +5029,45 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/villa_engel"
+      ]
+    },
+    {
+      "id": "vacations:846",
+      "world": "vacations",
+      "supplierId": 846,
+      "status": "inactive",
+      "legacyPath": "/pnina_bamate",
+      "canonicalPath": "/business?id=vacation-846",
+      "sourceUrl": "https://www.vii.co.il/pnina_bamate",
+      "name": "אחוזת פנינה במטע",
+      "description": "אחוזת פנינה במטע מזמינה אתכם לחופשה מהנה ובלתי נשכחת במקום קסום הכולל בריכה מחוממת ומקורה, גקוזי ספא, שולחן פינ גפונג, שולחן סנוקר, מתנפחים לילדים ועוד.. הלינה במתחם תואמת עד 18 איש",
+      "location": "צוריאל",
+      "area": "צפון",
+      "image": "/api/vii/media/186ad09c32e0807.jpeg",
+      "images": [
+        "/api/vii/media/186ad09c32e0807.jpeg",
+        "/api/vii/media/52633597b1c2062.jpeg",
+        "/api/vii/media/51633597b198e94.jpeg",
+        "/api/vii/media/95633597b1e42a1.jpeg",
+        "/api/vii/media/40633597b1a7f86.jpeg",
+        "/api/vii/media/5633597b17bb14.jpeg",
+        "/api/vii/media/2633597b17175a.jpeg",
+        "/api/vii/media/73633597b142297.jpeg",
+        "/api/vii/media/86633597b1523da.jpeg",
+        "/api/vii/media/77633597b1261ab.jpeg",
+        "/api/vii/media/89633597b168ee4.jpeg",
+        "/api/vii/media/70633597b206759.jpeg",
+        "/api/vii/media/65633597b189abc.jpeg",
+        "/api/vii/media/13633597b1b4ec3.jpeg",
+        "/api/vii/media/60633597b1d9286.jpeg",
+        "/api/vii/media/33633597b200943.jpeg",
+        "/api/vii/media/31633597b1d0180.jpeg",
+        "/api/vii/media/72633597b15e4bf.jpeg",
+        "/api/vii/media/69633597b1ee807.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/pnina_bamate"
       ]
     },
     {
@@ -5748,6 +6253,85 @@
       ]
     },
     {
+      "id": "vacations:1029",
+      "world": "vacations",
+      "supplierId": 1029,
+      "status": "inactive",
+      "legacyPath": "/suite_avir_arim",
+      "canonicalPath": "/business?id=vacation-1029",
+      "sourceUrl": "https://www.vii.co.il/suite_avir_arim",
+      "name": "סוויטות אוויר הרים",
+      "description": "סוויטות אוויר הרים, בקתת עץ בשומרה. . במקום יש מדשאות,בריכת שחייה מחוממת,פינת מנגל,פינת ישיבה,פינות שיזוף,פלטה,מיחם,ריהוט גן חיצוני,זוגות,נגישות לנכים,מגבות רחצה,נוף גלילי משגע,מקלחון,סבונים,חלב,גקוזי זוגי,מטבחון מאובזר,סוויטה לזוגות בלבד,א. בוקר מפנקת,טיפולי ספא,חניה פרטית,מיטה זוגית,פינת אוכל,מזגן,לא מקבלים מסיבות רועשות,חלוקים,פירות העונה,כבלים - HOT,מסך טלויזיה LCD,שף פרטי,אינטרנט אלחוטי (WI-FI),חדר רחצה,ארוחות כשרות,שידות לאחסון,בריכה.",
+      "location": "שומרה",
+      "area": "צפון",
+      "image": "/api/vii/media/696ae88cffa0cef.jpeg",
+      "images": [
+        "/api/vii/media/696ae88cffa0cef.jpeg",
+        "/api/vii/media/8261c868427fec6.jpg",
+        "/api/vii/media/7461c868426cca7.jpg",
+        "/api/vii/media/7361c86842854cf.jpg",
+        "/api/vii/media/3761c8684298401.jpg",
+        "/api/vii/media/8961c86842937d9.jpg",
+        "/api/vii/media/561c868428c6e4.jpg",
+        "/api/vii/media/1661c868428efce.jpg",
+        "/api/vii/media/9361c8684291593.jpg",
+        "/api/vii/media/3961c8684d18651.jpg",
+        "/api/vii/media/8561c8684d0d545.jpg",
+        "/api/vii/media/1161c868427570a.jpg",
+        "/api/vii/media/6061c868427d3cd.jpg",
+        "/api/vii/media/4761c86858e9ea8.jpg",
+        "/api/vii/media/3461c86858ec5d7.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/suite_avir_arim"
+      ]
+    },
+    {
+      "id": "vacations:1031",
+      "world": "vacations",
+      "supplierId": 1031,
+      "status": "inactive",
+      "legacyPath": "/villa_air_mountains",
+      "canonicalPath": "/business?id=vacation-1031",
+      "sourceUrl": "https://www.vii.co.il/villa_air_mountains",
+      "name": "וילה אוויר הרים",
+      "description": "וילה אוויר הרים בשומרה – מושלמת למשפחות וקבוצות עם 5 חדרי שינה, סלון ומטבח, בריכה , משחקי שולחן, ברביקיו ועוד",
+      "location": "שומרה",
+      "area": "צפון",
+      "image": "/api/vii/media/596ae88cb13c149.jpeg",
+      "images": [
+        "/api/vii/media/596ae88cb13c149.jpeg",
+        "/api/vii/media/11648867b49e809.jpeg",
+        "/api/vii/media/566a6b47fe5594e.jpeg",
+        "/api/vii/media/77648867b4c10a0.jpeg",
+        "/api/vii/media/14648867b4c7ff5.jpeg",
+        "/api/vii/media/91648867b4e6e9f.jpeg",
+        "/api/vii/media/56648867b4b5354.jpeg",
+        "/api/vii/media/39648867b511ab3.jpeg",
+        "/api/vii/media/23648867b4a6dbd.jpeg",
+        "/api/vii/media/44648867b51397b.jpeg",
+        "/api/vii/media/55648867b4f2707.jpeg",
+        "/api/vii/media/68648867b4ab822.jpeg",
+        "/api/vii/media/66648867b4b034d.jpeg",
+        "/api/vii/media/45648867b4bb1fb.jpeg",
+        "/api/vii/media/97648867b4da737.jpeg",
+        "/api/vii/media/52648867b501974.jpeg",
+        "/api/vii/media/97648867b4d4370.jpeg",
+        "/api/vii/media/70648867b4ce0fe.jpeg",
+        "/api/vii/media/40648867b4eb6f5.jpeg",
+        "/api/vii/media/34648867b4e0b78.jpeg",
+        "/api/vii/media/86648867b50b3e9.jpeg",
+        "/api/vii/media/16648867b50f617.jpeg",
+        "/api/vii/media/78648867b4ef9a7.jpeg",
+        "/api/vii/media/98648867b504e0b.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_air_mountains"
+      ]
+    },
+    {
       "id": "vacations:1049",
       "world": "vacations",
       "supplierId": 1049,
@@ -6088,6 +6672,50 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/villa_relax"
+      ]
+    },
+    {
+      "id": "vacations:1094",
+      "world": "vacations",
+      "supplierId": 1094,
+      "status": "inactive",
+      "legacyPath": "/villa_elay_resort",
+      "canonicalPath": "/business?id=vacation-1094",
+      "sourceUrl": "https://www.vii.co.il/villa_elay_resort",
+      "name": "וילה איליי ריזורט",
+      "description": "וילה איליי ריזורט בחצור הגלילית מציעה בריכה פרטית מחוממת ומגודרת, שולחן ביליארד, 4 חדרי שינה וחופשה מושלמת למשפחות וקבוצות עד 15 אורחים, עכשיו במחירים מיוחדים",
+      "location": "חצור הגלילית",
+      "area": "צפון",
+      "image": "/api/vii/media/736ae1e0ca695bd.png",
+      "images": [
+        "/api/vii/media/736ae1e0ca695bd.png",
+        "/api/vii/media/356228a63b8e760.jpg",
+        "/api/vii/media/786228a63b418c1.jpg",
+        "/api/vii/media/706228a63b993b8.jpg",
+        "/api/vii/media/216228a63b1d8b8.jpg",
+        "/api/vii/media/516228a63b3999f.jpg",
+        "/api/vii/media/806228a63b93c3a.jpg",
+        "/api/vii/media/36228a63b45e32.jpg",
+        "/api/vii/media/496228a63b35d13.jpg",
+        "/api/vii/media/306228a63b4d9a0.jpg",
+        "/api/vii/media/236228a63b49e52.jpg",
+        "/api/vii/media/996228a63b515cb.jpg",
+        "/api/vii/media/866228a63b54f0d.jpg",
+        "/api/vii/media/296228a63b297c5.jpg",
+        "/api/vii/media/726228a63b31e58.jpg",
+        "/api/vii/media/186228a63b863b3.jpg",
+        "/api/vii/media/436228a63b2e18d.jpg",
+        "/api/vii/media/46228a63b58f49.jpg",
+        "/api/vii/media/176228a63b8a85b.jpg",
+        "/api/vii/media/326228a63b78edf.jpg",
+        "/api/vii/media/646228a63b7549e.jpg",
+        "/api/vii/media/246228a63b7253f.jpg",
+        "/api/vii/media/356228a63b6f27c.jpg",
+        "/api/vii/media/166228a63b6b8f0.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_elay_resort"
       ]
     },
     {
@@ -6696,6 +7324,50 @@
       ]
     },
     {
+      "id": "vacations:1156",
+      "world": "vacations",
+      "supplierId": 1156,
+      "status": "inactive",
+      "legacyPath": "/glili_yarka",
+      "canonicalPath": "/business?id=vacation-1156",
+      "sourceUrl": "https://www.vii.co.il/glili_yarka",
+      "name": "אירוח גלילי ירכא",
+      "description": "אירוח גלילי ירכא - מתחם נופש קסום בצפון, וילה עם 4 חדרי שינה ועוד 3 סוויטות, בריכת שחייה מחוממת מקורה, גן שעשועים לילדים ועוד. כנסו עכשיו לכל הפרטים",
+      "location": "ירכא",
+      "area": "צפון",
+      "image": "/api/vii/media/716ae8874baf401.jpeg",
+      "images": [
+        "/api/vii/media/716ae8874baf401.jpeg",
+        "/api/vii/media/2567bdc0414fb99.JPG",
+        "/api/vii/media/7067bdc0155a6e5.JPG",
+        "/api/vii/media/8567bdbfb0851a5.JPG",
+        "/api/vii/media/2167bdc041573f9.JPG",
+        "/api/vii/media/1667bdbfb0931f5.JPG",
+        "/api/vii/media/2967bdbfb0a896b.JPG",
+        "/api/vii/media/8367bdbfb08f008.JPG",
+        "/api/vii/media/3567bdc05577261.JPG",
+        "/api/vii/media/2267bdc0154f710.JPG",
+        "/api/vii/media/6667bdc007af737.JPG",
+        "/api/vii/media/1667bdc007b8231.JPG",
+        "/api/vii/media/3667bdc007bf6af.JPG",
+        "/api/vii/media/1367bdc02edaa1c.JPG",
+        "/api/vii/media/6567bdc02ede605.JPG",
+        "/api/vii/media/6367bdbfb0a464e.JPG",
+        "/api/vii/media/5467bdbfb0ad268.JPG",
+        "/api/vii/media/8767bdc0413be2e.JPG",
+        "/api/vii/media/7467bdc0416752a.JPG",
+        "/api/vii/media/9267bdc041acf93.JPG",
+        "/api/vii/media/7567bdc0558abd3.JPG",
+        "/api/vii/media/6067bdc04174910.JPG",
+        "/api/vii/media/1267bdc0419322b.JPG",
+        "/api/vii/media/5167bdbfb0b1792.JPG"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/glili_yarka"
+      ]
+    },
+    {
       "id": "vacations:1159",
       "world": "vacations",
       "supplierId": 1159,
@@ -6823,6 +7495,84 @@
       ]
     },
     {
+      "id": "vacations:1172",
+      "world": "vacations",
+      "supplierId": 1172,
+      "status": "inactive",
+      "legacyPath": "/villa_peer_eilat",
+      "canonicalPath": "/business?id=vacation-1172",
+      "sourceUrl": "https://www.vii.co.il/villa_peer_eilat",
+      "name": "וילה פאר אילת",
+      "description": "וילה פאר אילת, וילת אירוח למשפחות בלבד, בעלת 5 חדרי שינה וחדר רחצה פרטי לכל אחד, בריכת שחייה, ג",
+      "location": "אילת",
+      "area": "דרום",
+      "image": "/api/vii/media/806ae1e9876e77a.png",
+      "images": [
+        "/api/vii/media/806ae1e9876e77a.png",
+        "/api/vii/media/796284bae00e175.jpg",
+        "/api/vii/media/546284bae015fa3.jpg",
+        "/api/vii/media/886284badfba03e.jpg",
+        "/api/vii/media/396284bae01e47b.jpg",
+        "/api/vii/media/976284bae006ee5.jpg",
+        "/api/vii/media/126284badfe737b.jpg",
+        "/api/vii/media/816284bae03657a.jpg",
+        "/api/vii/media/256284bae02ff2d.jpg",
+        "/api/vii/media/406284bae03af15.jpg",
+        "/api/vii/media/106284bae04eebe.jpg",
+        "/api/vii/media/746284badfd3e58.jpg",
+        "/api/vii/media/686284badff0c49.jpg",
+        "/api/vii/media/06284bae0265c2.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_peer_eilat"
+      ]
+    },
+    {
+      "id": "vacations:1175",
+      "world": "vacations",
+      "supplierId": 1175,
+      "status": "inactive",
+      "legacyPath": "/lior_in_the_kineret",
+      "canonicalPath": "/business?id=vacation-1175",
+      "sourceUrl": "https://www.vii.co.il/lior_in_the_kineret",
+      "name": "ליאור בכנרת",
+      "description": "ליאור בכנרת - וילה יוקרתית במגדל, 5 דקות מהכנרת עם 3 סוויטות, בריכת שחייה, גקוזי ספא, שולחן סנוקר, נוף עוצר נשימה ועוד..",
+      "location": "מגדל",
+      "area": "צפון",
+      "image": "/api/vii/media/28698afab3d61df.png",
+      "images": [
+        "/api/vii/media/28698afab3d61df.png",
+        "/api/vii/media/316a5cc974f1313.jpeg",
+        "/api/vii/media/976a5cc97440c94.jpeg",
+        "/api/vii/media/76628c97ca7649d.JPG",
+        "/api/vii/media/62628c97ca6eb72.JPG",
+        "/api/vii/media/12628c97ca66f0f.JPG",
+        "/api/vii/media/106a61cf1438dff.JPG",
+        "/api/vii/media/626a61cf14af4ba.JPG",
+        "/api/vii/media/536a61cf149520e.JPG",
+        "/api/vii/media/466a61cf149e920.JPG",
+        "/api/vii/media/846a61cf14a233c.JPG",
+        "/api/vii/media/36a61cf14a60c6.JPG",
+        "/api/vii/media/326a61cf1c62b44.JPG",
+        "/api/vii/media/306a61cf1c5e69e.JPG",
+        "/api/vii/media/596a61cf1c5932c.JPG",
+        "/api/vii/media/66628c97ca29f69.JPG",
+        "/api/vii/media/63628c97ca16c1c.JPG",
+        "/api/vii/media/396a5cc974cc43c.jpeg",
+        "/api/vii/media/416a5cc974a4ed1.jpeg",
+        "/api/vii/media/986a5cc9748134a.jpeg",
+        "/api/vii/media/72628c97ca5e430.JPG",
+        "/api/vii/media/33628c97ca219f6.JPG",
+        "/api/vii/media/27628c97ca0923d.JPG",
+        "/api/vii/media/196a61cf148dc4b.JPG"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/lior_in_the_kineret"
+      ]
+    },
+    {
       "id": "vacations:1183",
       "world": "vacations",
       "supplierId": 1183,
@@ -6940,6 +7690,93 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/villa_la_familiya"
+      ]
+    },
+    {
+      "id": "vacations:1199",
+      "world": "vacations",
+      "supplierId": 1199,
+      "status": "inactive",
+      "legacyPath": "/darna_-_luxury_villa",
+      "canonicalPath": "/business?id=vacation-1199",
+      "sourceUrl": "https://www.vii.co.il/darna_-_luxury_villa",
+      "name": "דרנה- יוקרה בגליל",
+      "description": "דרנה - מתחם נופש ייחודי באבן מנחם עם בריכת שחייה, גקוזי ספא, מטבח חיצוני מאובזר, 7 חדרי שינה כאשר הם מחולקים ל3 סוויטות מרווחות ומאובזרות ומגוון משחקי שולחן",
+      "location": "אבן מנחם",
+      "area": "צפון",
+      "image": "/api/vii/media/196ae7454ae46a7.jpeg",
+      "images": [
+        "/api/vii/media/196ae7454ae46a7.jpeg",
+        "/api/vii/media/1163510a7f240c2.jpeg",
+        "/api/vii/media/5263510a7f5e9ad.jpeg",
+        "/api/vii/media/7763510a7ed1c39.jpeg",
+        "/api/vii/media/5263510a7f95608.jpeg",
+        "/api/vii/media/7763510a7e76af7.jpeg",
+        "/api/vii/media/363510a7f3d917.jpeg",
+        "/api/vii/media/8263510a7f2fd3e.jpeg",
+        "/api/vii/media/1163510a7de7d80.jpeg",
+        "/api/vii/media/7463510a7dafdee.jpeg",
+        "/api/vii/media/4063510a7e0252b.jpeg",
+        "/api/vii/media/7363510a7d4dd6f.jpeg",
+        "/api/vii/media/763510a7d60ed8.jpeg",
+        "/api/vii/media/4463510a7e0f4a1.jpeg",
+        "/api/vii/media/9863510a7dbcf5c.jpeg",
+        "/api/vii/media/4563510a7e46837.jpeg",
+        "/api/vii/media/5763510a7dd9659.jpeg",
+        "/api/vii/media/3763510a7d3fce8.jpeg",
+        "/api/vii/media/3963510a7d24a9a.jpeg",
+        "/api/vii/media/3363510a7d0ee6f.jpeg",
+        "/api/vii/media/4363510a7ec3cec.jpeg",
+        "/api/vii/media/7263510a7f16210.jpeg",
+        "/api/vii/media/7963510a7eebbe8.jpeg",
+        "/api/vii/media/7463510a7f9ede0.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/darna_-_luxury_villa"
+      ]
+    },
+    {
+      "id": "vacations:1201",
+      "world": "vacations",
+      "supplierId": 1201,
+      "status": "inactive",
+      "legacyPath": "/sagit_estate",
+      "canonicalPath": "/business?id=vacation-1201",
+      "sourceUrl": "https://www.vii.co.il/sagit_estate",
+      "name": "אחוזת שגית",
+      "description": "אחוזת שגית היא וילה מרווחת באבן מנחם עם בריכה מחוממת ומקורה, ג",
+      "location": "אבן מנחם",
+      "area": "צפון",
+      "image": "/api/vii/media/476ae745ef3bd59.jpeg",
+      "images": [
+        "/api/vii/media/476ae745ef3bd59.jpeg",
+        "/api/vii/media/1362a04b2ace471.jpeg",
+        "/api/vii/media/3962a04b2ada5ec.jpeg",
+        "/api/vii/media/6462a04b2b26309.jpeg",
+        "/api/vii/media/6462a04b2aee389.jpeg",
+        "/api/vii/media/2762a04b2b049aa.jpeg",
+        "/api/vii/media/2662a04b2b23058.jpeg",
+        "/api/vii/media/3062a04b2b019e7.jpeg",
+        "/api/vii/media/9162a04b2adda45.jpeg",
+        "/api/vii/media/5662a04b2ae38e4.jpeg",
+        "/api/vii/media/6062a04b2b1fdbb.jpeg",
+        "/api/vii/media/562a04b2b080bb.jpeg",
+        "/api/vii/media/862a04b2b29665.jpeg",
+        "/api/vii/media/7062a04b2b0b272.jpeg",
+        "/api/vii/media/8562a04b2b156e7.jpeg",
+        "/api/vii/media/4262a04b2b1c67b.jpeg",
+        "/api/vii/media/462a04b2b124a2.jpeg",
+        "/api/vii/media/5862a04b2ad39c8.jpeg",
+        "/api/vii/media/1262a04b2ad775a.jpeg",
+        "/api/vii/media/362a04b2ae7358.jpeg",
+        "/api/vii/media/1262a04b2aeab3b.jpeg",
+        "/api/vii/media/4562a04b2b18dac.jpeg",
+        "/api/vii/media/2162a04b2b2c9eb.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/sagit_estate"
       ]
     },
     {
@@ -7320,6 +8157,45 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/nofesh_sea_netanya"
+      ]
+    },
+    {
+      "id": "vacations:1260",
+      "world": "vacations",
+      "supplierId": 1260,
+      "status": "inactive",
+      "legacyPath": "/pavella_eilat",
+      "canonicalPath": "/business?id=vacation-1260",
+      "sourceUrl": "https://www.vii.co.il/pavella_eilat",
+      "name": "פבלה אילת - Pavella Guests house",
+      "description": "מחפשים חופשה משפחתית מושלמת באילת? במתחם \"פבלה אילת\" תמצאו את המקום המושלם לחופשה משפחתית בלתי נשכחת. המקום כולל שתי יחידות דופלקס יוקרתיות ומרווחות, כל אחת עם 5 חדרי שינה, סלון מעוצב, פינת אוכל גדולה, מטבח מאובזר ברמה גבוהה ובריכת שחייה משותפת מול נוף מדהים של אילת.",
+      "location": "אילת",
+      "area": "דרום",
+      "image": "/api/vii/media/376ae6f6e2c0cac.jpeg",
+      "images": [
+        "/api/vii/media/376ae6f6e2c0cac.jpeg",
+        "/api/vii/media/6167d1619fbea5b.jpeg",
+        "/api/vii/media/567d161a022f85.jpeg",
+        "/api/vii/media/9267d161a015d35.jpeg",
+        "/api/vii/media/9367d1619fe5543.jpeg",
+        "/api/vii/media/4667d1619ff0f49.jpeg",
+        "/api/vii/media/1067d161a00899a.jpeg",
+        "/api/vii/media/1567d1619fed296.jpeg",
+        "/api/vii/media/9667d1619fd1532.jpeg",
+        "/api/vii/media/6167d1619fe0af2.jpeg",
+        "/api/vii/media/667d1619fd81ac.jpeg",
+        "/api/vii/media/4567d161a004665.jpeg",
+        "/api/vii/media/7767d1619fdcb3c.jpeg",
+        "/api/vii/media/5367d1619fe936b.jpeg",
+        "/api/vii/media/5667d161a0112b0.jpeg",
+        "/api/vii/media/8367d161a01eb4d.jpeg",
+        "/api/vii/media/4167d161a0009b0.jpeg",
+        "/api/vii/media/6167d161a01a2c9.jpeg",
+        "/api/vii/media/7067d161a00cb14.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/pavella_eilat"
       ]
     },
     {
@@ -8317,6 +9193,46 @@
       ]
     },
     {
+      "id": "vacations:1395",
+      "world": "vacations",
+      "supplierId": 1395,
+      "status": "inactive",
+      "legacyPath": "/ahuza_belavan",
+      "canonicalPath": "/business?id=vacation-1395",
+      "sourceUrl": "https://www.vii.co.il/ahuza_belavan",
+      "name": "אריאה גליל",
+      "description": "אריאה גליל 2 סוויטות מפנקות במושב דלתון עם חצר פרטית ובריכה צלולה, בואו לחוות חופשה מהנה ואיכותית בגליל לכל הפרטים היכנסו",
+      "location": "דלתון",
+      "area": "צפון",
+      "image": "/api/vii/media/946abcab9316a87.jpeg",
+      "images": [
+        "/api/vii/media/946abcab9316a87.jpeg",
+        "/api/vii/media/24686390f516586.jpg",
+        "/api/vii/media/2367a9e6536f1d7.jpg",
+        "/api/vii/media/1667a9e85b625a0.jpg",
+        "/api/vii/media/1467a9e85b8682e.jpg",
+        "/api/vii/media/6967a9e85b6a990.jpg",
+        "/api/vii/media/1467a9e85b5a2dc.jpg",
+        "/api/vii/media/23686390f538a84.jpg",
+        "/api/vii/media/2867a9e6535abc4.jpg",
+        "/api/vii/media/2467a9e6534f8f9.jpg",
+        "/api/vii/media/23686390f54077c.jpg",
+        "/api/vii/media/5667a9e653699e0.jpg",
+        "/api/vii/media/2867a9e6538a1d2.jpg",
+        "/api/vii/media/2467a9e85b67348.jpg",
+        "/api/vii/media/867a9e85b6f59b.jpg",
+        "/api/vii/media/8167a9e65393f09.jpg",
+        "/api/vii/media/4867a9e6539856f.jpg",
+        "/api/vii/media/4467a9e653a5b62.jpg",
+        "/api/vii/media/9267a9e85b5e01f.jpg",
+        "/api/vii/media/7267a9e85b7897e.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/ahuza_belavan"
+      ]
+    },
+    {
       "id": "vacations:1420",
       "world": "vacations",
       "supplierId": 1420,
@@ -8929,6 +9845,50 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/roga_al_ayam"
+      ]
+    },
+    {
+      "id": "vacations:1470",
+      "world": "vacations",
+      "supplierId": 1470,
+      "status": "inactive",
+      "legacyPath": "/ahuzat_orpaz",
+      "canonicalPath": "/business?id=vacation-1470",
+      "sourceUrl": "https://www.vii.co.il/ahuzat_orpaz",
+      "name": "אחוזת אורפז",
+      "description": "אחוזת אורפז הינה וילה יוקרתית השוכנת במושב זרעית וכוללת 7 חדרי שינה, בריכת שחייה, גקוזי ספא, משחקים לילדים, משחקי שולחן, נוף מדהים ועוד",
+      "location": "זרעית",
+      "area": "צפון",
+      "image": "/api/vii/media/926aeb41ce63021.jpeg",
+      "images": [
+        "/api/vii/media/926aeb41ce63021.jpeg",
+        "/api/vii/media/946875f63ed9c50.jpeg",
+        "/api/vii/media/956a6992c76bc34.jpg",
+        "/api/vii/media/676875f63e6cf2f.jpeg",
+        "/api/vii/media/496875f6143fb69.jpeg",
+        "/api/vii/media/986875f6143a94b.jpeg",
+        "/api/vii/media/236875f61435782.jpeg",
+        "/api/vii/media/196875f62c2905a.jpeg",
+        "/api/vii/media/196875f6140363f.jpeg",
+        "/api/vii/media/636875f613f1792.jpeg",
+        "/api/vii/media/526875f613da6fd.jpeg",
+        "/api/vii/media/96875f62c04fe6.jpeg",
+        "/api/vii/media/926875f613df775.jpeg",
+        "/api/vii/media/436875f63e7f8b8.jpeg",
+        "/api/vii/media/216875f62c3ad59.jpeg",
+        "/api/vii/media/626875f6144e156.jpeg",
+        "/api/vii/media/756875f62c2e44a.jpeg",
+        "/api/vii/media/786875f649c61ff.jpeg",
+        "/api/vii/media/76875f649bb661.jpeg",
+        "/api/vii/media/276875f6140d39c.jpeg",
+        "/api/vii/media/96875f614083cf.jpeg",
+        "/api/vii/media/886875f62c09f53.jpeg",
+        "/api/vii/media/606875f63e9ee06.jpeg",
+        "/api/vii/media/286875f614239e6.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/ahuzat_orpaz"
       ]
     },
     {
@@ -9652,6 +10612,47 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/nahalat_naftali"
+      ]
+    },
+    {
+      "id": "vacations:1529",
+      "world": "vacations",
+      "supplierId": 1529,
+      "status": "inactive",
+      "legacyPath": "/biktot_gabi_bekze_hayar",
+      "canonicalPath": "/business?id=vacation-1529",
+      "sourceUrl": "https://www.vii.co.il/biktot_gabi_bekze_hayar",
+      "name": "בקתות גבי בקצה היער",
+      "description": "במושב שפר הגלילי שוכנות בקתות גבי בקצה היער, 4 בקתות עץ יפייפיות למשפחות וזוגות, עם גקוזי ומטבחון בכל בקתה, קומת גלריה בבקתות המשפחתיות, חצר גדולה משותפת הכוללת בריכה וריהוט גן, משחקי שולחן ועוד",
+      "location": "שפר",
+      "area": "צפון",
+      "image": "/api/vii/media/276ae1e6179c79b.jpeg",
+      "images": [
+        "/api/vii/media/276ae1e6179c79b.jpeg",
+        "/api/vii/media/1264881a8472f6b.jpg",
+        "/api/vii/media/064881a84782e5.jpg",
+        "/api/vii/media/2164881a847d968.jpg",
+        "/api/vii/media/6164881a843502c.jpg",
+        "/api/vii/media/2364881a84310a9.jpg",
+        "/api/vii/media/4864881a842c5d4.jpg",
+        "/api/vii/media/2364881a8438938.jpg",
+        "/api/vii/media/3364881a843c16a.jpg",
+        "/api/vii/media/4664881a8424758.jpg",
+        "/api/vii/media/8664881a843fee4.jpg",
+        "/api/vii/media/4764881a8444170.jpg",
+        "/api/vii/media/3164881a8447f73.jpg",
+        "/api/vii/media/2064881a844bdab.jpg",
+        "/api/vii/media/8064881a844feb0.jpg",
+        "/api/vii/media/9964881a8453c71.jpg",
+        "/api/vii/media/8664881a8457b8c.jpg",
+        "/api/vii/media/6964881a8465674.jpg",
+        "/api/vii/media/2964881a846a2b5.jpg",
+        "/api/vii/media/7964881a8482df2.jpg",
+        "/api/vii/media/5064a51379452ba.JPG"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/biktot_gabi_bekze_hayar"
       ]
     },
     {
@@ -11576,6 +12577,50 @@
       ]
     },
     {
+      "id": "vacations:1887",
+      "world": "vacations",
+      "supplierId": 1887,
+      "status": "inactive",
+      "legacyPath": "/vila_m_premium",
+      "canonicalPath": "/business?id=vacation-1887",
+      "sourceUrl": "https://www.vii.co.il/vila_m_premium",
+      "name": "וילה M פרימיום",
+      "description": "וילה M פרימיום, וילה בהרצליה פיתוח. יוקרתית ואיכותית לנופש מדהים, אם אתם משפחות או זוגות המחפשים וילה בסטנדרט גבוה, כדאי שתכירו את הוילה המהמת שלנו",
+      "location": "הרצליה",
+      "area": "מרכז",
+      "image": "/api/vii/media/726ad08e2a5a295.jpeg",
+      "images": [
+        "/api/vii/media/726ad08e2a5a295.jpeg",
+        "/api/vii/media/936ab3d611e19e5.jpg",
+        "/api/vii/media/786a31071ce21ea.jpg",
+        "/api/vii/media/136722286ee8456.jpeg",
+        "/api/vii/media/686722286ed759d.jpeg",
+        "/api/vii/media/786a31075811d24.jpg",
+        "/api/vii/media/766722286f36033.jpeg",
+        "/api/vii/media/766722286f489d9.jpeg",
+        "/api/vii/media/256722286f2a55b.jpeg",
+        "/api/vii/media/856722286f2498d.jpeg",
+        "/api/vii/media/186722286f2d4ff.jpeg",
+        "/api/vii/media/556722286f1f4cd.jpeg",
+        "/api/vii/media/676722287b7e242.jpeg",
+        "/api/vii/media/216722287b850f4.jpeg",
+        "/api/vii/media/436722286ef2e78.jpeg",
+        "/api/vii/media/466722286ed0fa6.jpeg",
+        "/api/vii/media/296722286eca2f1.jpeg",
+        "/api/vii/media/536722286ecd813.jpeg",
+        "/api/vii/media/386722286ee1825.jpeg",
+        "/api/vii/media/916722286ec65da.jpeg",
+        "/api/vii/media/166722286edaea0.jpeg",
+        "/api/vii/media/326722286f3fa5a.jpeg",
+        "/api/vii/media/486722286f42d5b.jpeg",
+        "/api/vii/media/256722286f2201e.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/vila_m_premium"
+      ]
+    },
+    {
       "id": "vacations:1891",
       "world": "vacations",
       "supplierId": 1891,
@@ -11891,6 +12936,50 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/achuzat_gefanim"
+      ]
+    },
+    {
+      "id": "vacations:2055",
+      "world": "vacations",
+      "supplierId": 2055,
+      "status": "inactive",
+      "legacyPath": "/pninat_hapisga",
+      "canonicalPath": "/business?id=vacation-2055",
+      "sourceUrl": "https://www.vii.co.il/pninat_hapisga",
+      "name": "נוף ליער - צימר עם בריכה פרטית בביריה",
+      "description": "נוף ליער - צימר עם בריכה פרטית בביריה סוויטה פרטית עם בריכה מחוממת, ג",
+      "location": "ביריה",
+      "area": "צפון",
+      "image": "/api/vii/media/546ae884d18e409.jpeg",
+      "images": [
+        "/api/vii/media/546ae884d18e409.jpeg",
+        "/api/vii/media/346a2fedc45c926.jpg",
+        "/api/vii/media/26a0adf95e62bf.jpeg",
+        "/api/vii/media/1691f142517f05.JPG",
+        "/api/vii/media/676a2fedc44657c.jpg",
+        "/api/vii/media/45691f14506f59d.JPG",
+        "/api/vii/media/98691f142513084.JPG",
+        "/api/vii/media/93691f1425359bc.JPG",
+        "/api/vii/media/70691f145050d08.JPG",
+        "/api/vii/media/886a9d0b73600e6.jpg",
+        "/api/vii/media/46a0ac2ba2cea1.jpg",
+        "/api/vii/media/426a0ac2ba13dab.jpg",
+        "/api/vii/media/886a0ac2ba26c9c.jpg",
+        "/api/vii/media/826a33ae2a92e3a.jpeg",
+        "/api/vii/media/636a0ac2ba20292.jpg",
+        "/api/vii/media/796a0adf960960f.jpeg",
+        "/api/vii/media/94691f14253b48b.JPG",
+        "/api/vii/media/56691f1450671d7.JPG",
+        "/api/vii/media/66691f142530661.JPG",
+        "/api/vii/media/62691f14252ab17.JPG",
+        "/api/vii/media/616a0ac2b9ebe8f.jpg",
+        "/api/vii/media/25691f14250a8b2.JPG",
+        "/api/vii/media/90691f14251cdd6.JPG",
+        "/api/vii/media/83691f142521c9f.JPG"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/pninat_hapisga"
       ]
     },
     {
@@ -12559,6 +13648,90 @@
       ]
     },
     {
+      "id": "vacations:2151",
+      "world": "vacations",
+      "supplierId": 2151,
+      "status": "inactive",
+      "legacyPath": "/suits_keshet_and_eitan",
+      "canonicalPath": "/business?id=vacation-2151",
+      "sourceUrl": "https://www.vii.co.il/suits_keshet_and_eitan",
+      "name": "סוויטות קשת ואיתן",
+      "description": "סוויטות קשת ואיתן - חופשה קסומה בגליל המערבי מול נוף עוצר נשימה, 3 סוויטות לזוגות ומשפחות, כנסו עכשיו לפרטים והזמינו עוד היום.",
+      "location": "יערה",
+      "area": "צפון",
+      "image": "/api/vii/media/336ad87e704e7a9.jpeg",
+      "images": [
+        "/api/vii/media/336ad87e704e7a9.jpeg",
+        "/api/vii/media/146a9968e89c5e4.jpeg",
+        "/api/vii/media/946a9968e86cb60.jpeg",
+        "/api/vii/media/986a9968e788e19.jpeg",
+        "/api/vii/media/606a9968e838f01.jpeg",
+        "/api/vii/media/726a9968e6e0c1d.jpeg",
+        "/api/vii/media/136a9968e715235.jpeg",
+        "/api/vii/media/936a99692bda10d.jpeg",
+        "/api/vii/media/06a99692c21b8b.jpeg",
+        "/api/vii/media/906a99692ba22aa.jpeg",
+        "/api/vii/media/296a99692bbd5ea.jpeg",
+        "/api/vii/media/376a99692c017b1.jpeg",
+        "/api/vii/media/776a99690144e42.jpeg",
+        "/api/vii/media/186a99691010a19.jpeg",
+        "/api/vii/media/526a9969103fdf7.jpeg",
+        "/api/vii/media/246a996910c7c34.jpeg",
+        "/api/vii/media/346a9969118a869.jpeg",
+        "/api/vii/media/836a99692c5ba1d.jpeg",
+        "/api/vii/media/16a9968e68c526.jpeg",
+        "/api/vii/media/86a9968e6b8096.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/suits_keshet_and_eitan"
+      ]
+    },
+    {
+      "id": "vacations:2156",
+      "world": "vacations",
+      "supplierId": 2156,
+      "status": "inactive",
+      "legacyPath": "/bustan_glili",
+      "canonicalPath": "/business?id=vacation-2156",
+      "sourceUrl": "https://www.vii.co.il/bustan_glili",
+      "name": "סוויטות הבוסתן הגלילי",
+      "description": "אירוח בגליל העליון בסוויטות עם ג",
+      "location": "חצור הגלילית",
+      "area": "צפון",
+      "image": "/api/vii/media/956ae1e163c014d.jpeg",
+      "images": [
+        "/api/vii/media/956ae1e163c014d.jpeg",
+        "/api/vii/media/836862368419945.jpg",
+        "/api/vii/media/20686236840f8f1.jpg",
+        "/api/vii/media/866858eefbec2aa.jpg",
+        "/api/vii/media/116858eefbe86c7.jpg",
+        "/api/vii/media/8068623665297bf.jpg",
+        "/api/vii/media/386862368458fb8.JPG",
+        "/api/vii/media/96a37c928d67ba.jpg",
+        "/api/vii/media/716a37c928dd2aa.jpg",
+        "/api/vii/media/67686236845ccea.JPG",
+        "/api/vii/media/4968623684506b0.JPG",
+        "/api/vii/media/476862368460a6f.JPG",
+        "/api/vii/media/8686236844cc8e.JPG",
+        "/api/vii/media/29686236651421c.jpg",
+        "/api/vii/media/39686236842e795.jpg",
+        "/api/vii/media/486862368413fcc.jpg",
+        "/api/vii/media/366862368443f24.jpg",
+        "/api/vii/media/346862368439c6a.jpg",
+        "/api/vii/media/326858eefbdf607.jpg",
+        "/api/vii/media/916858eefc0884c.jpg",
+        "/api/vii/media/656858eefc0301d.jpg",
+        "/api/vii/media/3686236650539a.jpg",
+        "/api/vii/media/1268623664ec87f.jpg",
+        "/api/vii/media/06862366518971.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/bustan_glili"
+      ]
+    },
+    {
       "id": "vacations:2159",
       "world": "vacations",
       "supplierId": 2159,
@@ -12687,6 +13860,46 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/harbel_74"
+      ]
+    },
+    {
+      "id": "vacations:2168",
+      "world": "vacations",
+      "supplierId": 2168,
+      "status": "inactive",
+      "legacyPath": "/horshat_haeucalyptus_resort",
+      "canonicalPath": "/business?id=vacation-2168",
+      "sourceUrl": "https://www.vii.co.il/horshat_haeucalyptus_resort",
+      "name": "חורשת האקליפטוס ריזורט",
+      "description": "חורשת האקליפטוס ריזורט – מתחם איכותי בחדרה עם 2 צימרים, בריכה, גינה מטופחת, מטבח חוץ ועמדת מנגל. מושלם לזוגות, משפחות ואירועים.",
+      "location": "חדרה",
+      "area": "מרכז",
+      "image": "/api/vii/media/796ae1e6db290c0.png",
+      "images": [
+        "/api/vii/media/796ae1e6db290c0.png",
+        "/api/vii/media/2168807f1ee28f6.jpeg",
+        "/api/vii/media/6068807f1f20fe2.jpeg",
+        "/api/vii/media/368807f1eeb78a.jpeg",
+        "/api/vii/media/9668807f1ef1f79.jpeg",
+        "/api/vii/media/7268807f1f1741d.jpeg",
+        "/api/vii/media/7268807f1f0be7a.jpeg",
+        "/api/vii/media/3968807f1f113f5.jpeg",
+        "/api/vii/media/1868807f1f4ae92.jpeg",
+        "/api/vii/media/168807f1f1ca90.jpeg",
+        "/api/vii/media/968807f1f25f0f.jpeg",
+        "/api/vii/media/7568807f1f2b2d0.jpeg",
+        "/api/vii/media/3568807f1f31205.jpeg",
+        "/api/vii/media/2368807f1f3eb59.jpeg",
+        "/api/vii/media/3068807f1d073a5.jpeg",
+        "/api/vii/media/9068807f1f35a82.jpeg",
+        "/api/vii/media/9068807f1f3a00c.jpeg",
+        "/api/vii/media/9368807f1f4fb09.jpeg",
+        "/api/vii/media/9268807f1f45f23.jpeg",
+        "/api/vii/media/9968807f1f04a51.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/horshat_haeucalyptus_resort"
       ]
     },
     {
@@ -13250,6 +14463,50 @@
       ]
     },
     {
+      "id": "vacations:2226",
+      "world": "vacations",
+      "supplierId": 2226,
+      "status": "inactive",
+      "legacyPath": "/aloha_house",
+      "canonicalPath": "/business?id=vacation-2226",
+      "sourceUrl": "https://www.vii.co.il/aloha_house",
+      "name": "אלוהה האוס - Aloha House",
+      "description": "אלוהה האוס בפרדס חנה – חופשה כפרית עם בריכה פרטית, וילה ו-2 צימרים, אווירה חמימה ונוף מהמם.",
+      "location": "פרדס חנה כרכור",
+      "area": "מרכז",
+      "image": "/api/vii/media/346ae87f5c97f3b.jpeg",
+      "images": [
+        "/api/vii/media/346ae87f5c97f3b.jpeg",
+        "/api/vii/media/74699d71f3d589b.jpeg",
+        "/api/vii/media/71699d71f3e6201.jpeg",
+        "/api/vii/media/726894570f47116.jpeg",
+        "/api/vii/media/93689456fee247f.jpeg",
+        "/api/vii/media/84689456fe637ba.jpeg",
+        "/api/vii/media/51689456feece30.jpeg",
+        "/api/vii/media/46689456ff039b7.jpeg",
+        "/api/vii/media/6689456ff088f6.jpeg",
+        "/api/vii/media/21689456ff0c80f.jpeg",
+        "/api/vii/media/67689456ff106f0.jpeg",
+        "/api/vii/media/37689456ff14c9a.jpeg",
+        "/api/vii/media/64689456ff18279.jpeg",
+        "/api/vii/media/36689456ff1b147.jpeg",
+        "/api/vii/media/60689456ff1e6b5.jpeg",
+        "/api/vii/media/25689456ff22149.jpeg",
+        "/api/vii/media/99689456ff25e38.jpeg",
+        "/api/vii/media/41689456ff299d0.jpeg",
+        "/api/vii/media/43689456ff2ce1c.jpeg",
+        "/api/vii/media/636894570f422e5.jpeg",
+        "/api/vii/media/416894570f54a80.jpeg",
+        "/api/vii/media/326894570f57e7a.jpeg",
+        "/api/vii/media/0689456fee8042.jpeg",
+        "/api/vii/media/17699d71f2e7486.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/aloha_house"
+      ]
+    },
+    {
       "id": "vacations:2231",
       "world": "vacations",
       "supplierId": 2231,
@@ -13291,6 +14548,47 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/liron_bagalil"
+      ]
+    },
+    {
+      "id": "vacations:2237",
+      "world": "vacations",
+      "supplierId": 2237,
+      "status": "inactive",
+      "legacyPath": "/house_of_love",
+      "canonicalPath": "/business?id=vacation-2237",
+      "sourceUrl": "https://www.vii.co.il/house_of_love",
+      "name": "בית של אהבה בלב אילת",
+      "description": "בית של אהבה – וילה חדשה באילת, 4 חדרי שינה, בריכה, ג",
+      "location": "אילת",
+      "area": "דרום",
+      "image": "/api/vii/media/546af2cbca2d27a.png",
+      "images": [
+        "/api/vii/media/546af2cbca2d27a.png",
+        "/api/vii/media/9368b94dad0bf89.jpeg",
+        "/api/vii/media/7468b94dad19202.jpeg",
+        "/api/vii/media/1568b94dad4bf8f.jpeg",
+        "/api/vii/media/2868b94dad1e3c7.jpeg",
+        "/api/vii/media/368b94dad05e24.jpeg",
+        "/api/vii/media/3868b94dad3bd46.jpeg",
+        "/api/vii/media/4668b94dacde8ef.jpeg",
+        "/api/vii/media/9668b94dad508e2.jpeg",
+        "/api/vii/media/9868b94dad14f87.jpeg",
+        "/api/vii/media/4268b94dad237a6.jpeg",
+        "/api/vii/media/368b94dad3fe21.jpeg",
+        "/api/vii/media/4668b94dad47f64.jpeg",
+        "/api/vii/media/968b94dad292a5.jpeg",
+        "/api/vii/media/2868b94dad3405d.jpeg",
+        "/api/vii/media/1668b94dad2ce71.jpeg",
+        "/api/vii/media/7668b94dad304d2.jpeg",
+        "/api/vii/media/6768b94dad438fe.jpeg",
+        "/api/vii/media/8968b94dad104b9.jpeg",
+        "/api/vii/media/5668b94dad26e4a.jpeg",
+        "/api/vii/media/2968b94dad37295.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/house_of_love"
       ]
     },
     {
@@ -13421,6 +14719,121 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/tzimar_el_mul_hizriha"
+      ]
+    },
+    {
+      "id": "vacations:2261",
+      "world": "vacations",
+      "supplierId": 2261,
+      "status": "inactive",
+      "legacyPath": "/helkat_elokim",
+      "canonicalPath": "/business?id=vacation-2261",
+      "sourceUrl": "https://www.vii.co.il/helkat_elokim",
+      "name": "חלקת אלוקים",
+      "description": "מתחם הנופש חלקת אלוקים בחזון - 5 בקתות זוגיות ומשפחתיות, בריכה 12×5 מטר, ג",
+      "location": "חזון",
+      "area": "צפון",
+      "image": "/api/vii/media/396ad49e78ca68d.jpeg",
+      "images": [
+        "/api/vii/media/396ad49e78ca68d.jpeg",
+        "/api/vii/media/136a8d3631790fb.jpg",
+        "/api/vii/media/226a8d363194179.jpg",
+        "/api/vii/media/606a8d3631ad623.jpg",
+        "/api/vii/media/26a8d363fd0ae7.jpg",
+        "/api/vii/media/386a8d3631a76b1.jpg",
+        "/api/vii/media/506a8d363fdca74.jpg",
+        "/api/vii/media/726a8d36498eb7e.jpg",
+        "/api/vii/media/146a8d363f87af3.jpg",
+        "/api/vii/media/956a8d363157436.jpg",
+        "/api/vii/media/216a8d363165689.jpg",
+        "/api/vii/media/196a8d363fba272.jpg",
+        "/api/vii/media/426a8d363171439.jpg",
+        "/api/vii/media/776a8d3631866e6.jpg",
+        "/api/vii/media/896a8d36317fd0e.jpg",
+        "/api/vii/media/206a8d364996461.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/helkat_elokim"
+      ]
+    },
+    {
+      "id": "vacations:2264",
+      "world": "vacations",
+      "supplierId": 2264,
+      "status": "inactive",
+      "legacyPath": "/baio_view",
+      "canonicalPath": "/business?id=vacation-2264",
+      "sourceUrl": "https://www.vii.co.il/baio_view",
+      "name": "באיו וויו – Baio View",
+      "description": "Baio View – חופשה קסומה בגליל המערבי עם 3 יחידות אירוח, בריכה צלולה ומאכלים אותנטיים. בואו לגלות את Baio View – באיו וויו והזמינו חופשה עוד היום!",
+      "location": "כפר ורדים",
+      "area": "צפון",
+      "image": "/api/vii/media/856ae73a03a7ee0.jpeg",
+      "images": [
+        "/api/vii/media/856ae73a03a7ee0.jpeg",
+        "/api/vii/media/196942b90636aff.jpeg",
+        "/api/vii/media/656942b90174ae0.jpeg",
+        "/api/vii/media/746942b9016dc5b.jpeg",
+        "/api/vii/media/916942b9013f3f7.jpeg",
+        "/api/vii/media/346942b9017c262.jpeg",
+        "/api/vii/media/326942b901505c0.jpeg",
+        "/api/vii/media/966942b90137a2c.jpeg",
+        "/api/vii/media/926942b9063bd7f.jpeg",
+        "/api/vii/media/286942b901783e5.jpeg",
+        "/api/vii/media/646942b9016937f.jpeg",
+        "/api/vii/media/406942b901714cc.jpeg",
+        "/api/vii/media/616942b9014bc57.jpeg",
+        "/api/vii/media/796942b9015b14e.jpeg",
+        "/api/vii/media/386942b9015f578.jpeg",
+        "/api/vii/media/766942b9017fa13.jpeg",
+        "/api/vii/media/946942b90131b39.jpeg",
+        "/api/vii/media/296942b9013ba2c.jpeg",
+        "/api/vii/media/196942b90143198.jpeg",
+        "/api/vii/media/46942b901552bf.jpeg",
+        "/api/vii/media/106942b9011d788.jpeg",
+        "/api/vii/media/306942b90163a52.jpeg",
+        "/api/vii/media/126942b9014727f.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/baio_view"
+      ]
+    },
+    {
+      "id": "vacations:2280",
+      "world": "vacations",
+      "supplierId": 2280,
+      "status": "inactive",
+      "legacyPath": "/haruach_hagalilit",
+      "canonicalPath": "/business?id=vacation-2280",
+      "sourceUrl": "https://www.vii.co.il/haruach_hagalilit",
+      "name": "כפר נופש הרוח הגלילית",
+      "description": "חופשה בגליל המערבי מול מצודת המונפורט! בריכות, מגלשות, נוף קסום וטבע עוצר נשימה בכפר הנופש הרוח הגלילית. הזמינו עוד היום חופשה מהנה",
+      "location": "גורן",
+      "area": "צפון",
+      "image": "/api/vii/media/696af05ff210f44.jpeg",
+      "images": [
+        "/api/vii/media/696af05ff210f44.jpeg",
+        "/api/vii/media/406ada087c3886c.jpg",
+        "/api/vii/media/2468e631cfb8ef5.jpeg",
+        "/api/vii/media/6868e631cfb24f2.jpeg",
+        "/api/vii/media/1568e631cfbda1f.jpeg",
+        "/api/vii/media/4968e631cfc3d1b.jpeg",
+        "/api/vii/media/4968e631cfc881c.jpeg",
+        "/api/vii/media/7668e631cfcf097.jpeg",
+        "/api/vii/media/2568e631cfd4e04.jpeg",
+        "/api/vii/media/068e631cfd9bef.jpeg",
+        "/api/vii/media/568e631cfe0c93.jpeg",
+        "/api/vii/media/3568e631cfe6108.jpeg",
+        "/api/vii/media/068e631cfea7d4.jpeg",
+        "/api/vii/media/6968e631cfef4c6.jpeg",
+        "/api/vii/media/9568e631d000dbc.jpeg",
+        "/api/vii/media/2868e631d004b94.JPG"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/haruach_hagalilit"
       ]
     },
     {
@@ -13653,6 +15066,176 @@
       ]
     },
     {
+      "id": "vacations:2352",
+      "world": "vacations",
+      "supplierId": 2352,
+      "status": "inactive",
+      "legacyPath": "/man_ba_har",
+      "canonicalPath": "/business?id=vacation-2352",
+      "sourceUrl": "https://www.vii.co.il/man_ba_har",
+      "name": "אחוזת מן בהר",
+      "description": "אחוזת מן בהר, וילת נופש ענקית לחופשה משפחתית או קבוצתית עד 45 אורחים, עם 15 חדרי שינה, בריכת שחייה, מגוון משחקים ואטרקציות לכל המשפחה, כנסו עכשיו לפרטים והזמינו.",
+      "location": "צפת",
+      "area": "צפון",
+      "image": "/api/vii/media/996af1cc9c795cc.jpeg",
+      "images": [
+        "/api/vii/media/996af1cc9c795cc.jpeg",
+        "/api/vii/media/776a254b609f1f5.JPG",
+        "/api/vii/media/626a254b72a70ce.JPG",
+        "/api/vii/media/906a254b498ed8a.JPG",
+        "/api/vii/media/846a254b6075d0b.JPG",
+        "/api/vii/media/516a254b6092a98.JPG",
+        "/api/vii/media/716a254b58b7d0a.JPG",
+        "/api/vii/media/726a254b58a863a.JPG",
+        "/api/vii/media/976a254b589aacb.JPG",
+        "/api/vii/media/36a254b49ec076.JPG",
+        "/api/vii/media/686a254b6087eb9.JPG",
+        "/api/vii/media/456a254b606e422.JPG",
+        "/api/vii/media/146a254b72961de.JPG",
+        "/api/vii/media/16a254b60c37ec.JPG",
+        "/api/vii/media/846a254b5120dfc.JPG",
+        "/api/vii/media/446a254b5118357.JPG",
+        "/api/vii/media/06a254b589695e.JPG",
+        "/api/vii/media/836a254b5148d09.JPG",
+        "/api/vii/media/706a254b4a25d17.JPG",
+        "/api/vii/media/436a254b4a137e8.JPG",
+        "/api/vii/media/36a254b4a1b552.JPG",
+        "/api/vii/media/726a254b4a1f13d.JPG",
+        "/api/vii/media/06a254b5114122.JPG",
+        "/api/vii/media/586a254b4a315a9.JPG"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/man_ba_har"
+      ]
+    },
+    {
+      "id": "vacations:2367",
+      "world": "vacations",
+      "supplierId": 2367,
+      "status": "inactive",
+      "legacyPath": "/vila_maagel_hashmash",
+      "canonicalPath": "/business?id=vacation-2367",
+      "sourceUrl": "https://www.vii.co.il/vila_maagel_hashmash",
+      "name": "סוויטות מעגל השמש",
+      "description": "סוויטות מעגל השמש בפוריה מזמינה אתכם לחופשה יוקרתית מול הכנרת, עם בריכה מחוממת, סוויטות מפנקות, מתקנים לילדים ואווירה מושלמת לכל המשפחה יחד, לכל הפרטים לחצו",
+      "location": "פוריה",
+      "area": "צפון",
+      "image": "/api/vii/media/506af2df1420eaa.jpeg",
+      "images": [
+        "/api/vii/media/506af2df1420eaa.jpeg",
+        "/api/vii/media/40698c5cb050d7a.jpeg",
+        "/api/vii/media/8698c5cb0226d9.jpeg",
+        "/api/vii/media/27698c5cd626185.jpeg",
+        "/api/vii/media/2698c5cd5f2801.jpeg",
+        "/api/vii/media/22698c5cd5e913f.jpeg",
+        "/api/vii/media/55698c5ccc7e723.jpeg",
+        "/api/vii/media/84698c5ccc5e37b.jpg",
+        "/api/vii/media/31698c5ccc1a372.jpg",
+        "/api/vii/media/29698c5cb05c2db.jpeg",
+        "/api/vii/media/52698c5cb03b411.jpeg",
+        "/api/vii/media/8698c5cb045327.jpeg",
+        "/api/vii/media/16698c5cb02edf3.jpeg",
+        "/api/vii/media/98698c5cb01329e.jpg",
+        "/api/vii/media/84698c5ccc74527.jpeg",
+        "/api/vii/media/95698c5ccc4a6e4.jpg",
+        "/api/vii/media/11698c5cd5e063e.jpeg",
+        "/api/vii/media/8698c5ccc5a3c0.jpg",
+        "/api/vii/media/30698c5ccc4e85f.jpg",
+        "/api/vii/media/69698c5ccc45bbb.jpg",
+        "/api/vii/media/84698c5cd5cad91.jpeg",
+        "/api/vii/media/26698c5cd5d6baa.jpeg",
+        "/api/vii/media/73698c5cd61e0ae.jpeg",
+        "/api/vii/media/5698c5ccc5657e.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/vila_maagel_hashmash"
+      ]
+    },
+    {
+      "id": "vacations:2369",
+      "world": "vacations",
+      "supplierId": 2369,
+      "status": "inactive",
+      "legacyPath": "/toro_home",
+      "canonicalPath": "/business?id=vacation-2369",
+      "sourceUrl": "https://www.vii.co.il/toro_home",
+      "name": "טורו הום",
+      "description": "טורו הום מציעים דירות נופש יוקרתיות באשדוד עם אבזור מלא, מרפסות נוף, פרטיות מלאה ומיקומים מבוקשים באשדוד לחופשה מושלמת באמת, החל מ700 שח ללילה בלבד",
+      "location": "אשדוד",
+      "area": "מרכז",
+      "image": "/api/vii/media/506989e3dac2c50.jpeg",
+      "images": [
+        "/api/vii/media/506989e3dac2c50.jpeg",
+        "/api/vii/media/126af05f6e5e629.jpeg",
+        "/api/vii/media/516a8c0361e5141.png",
+        "/api/vii/media/496a560e51ee3b9.jpg",
+        "/api/vii/media/616a560e61a5f2e.jpeg",
+        "/api/vii/media/516a560e52223d8.jpg",
+        "/api/vii/media/76a560e51dd7b8.jpg",
+        "/api/vii/media/966a560e61aaf88.jpeg",
+        "/api/vii/media/266a560e61b14c9.jpeg",
+        "/api/vii/media/886a560e520a0c5.jpg",
+        "/api/vii/media/316a560e52122ad.jpg",
+        "/api/vii/media/436a560e520dde8.jpg",
+        "/api/vii/media/256a560e5216a39.jpg",
+        "/api/vii/media/966a560e521b046.jpg",
+        "/api/vii/media/316a560e521ee1c.jpg",
+        "/api/vii/media/336a560e5226e9c.jpg",
+        "/api/vii/media/116a560e5206a10.jpg",
+        "/api/vii/media/646a560e520244d.jpg",
+        "/api/vii/media/566a560e51e8eae.jpg",
+        "/api/vii/media/336a560e522aacf.jpg",
+        "/api/vii/media/966a560e51f25cd.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/toro_home"
+      ]
+    },
+    {
+      "id": "vacations:2401",
+      "world": "vacations",
+      "supplierId": 2401,
+      "status": "inactive",
+      "legacyPath": "/vila_galyo",
+      "canonicalPath": "/business?id=vacation-2401",
+      "sourceUrl": "https://www.vii.co.il/vila_galyo",
+      "name": "וילה גליו בגליל",
+      "description": "וילה גליו בגליל, וילה יוקרתית עם 4 חדרי שינה, בריכה מחוממת בחורף, ג",
+      "location": "ספסופה",
+      "area": "צפון",
+      "image": "/api/vii/media/8569a3e5e47f8a0.jpeg",
+      "images": [
+        "/api/vii/media/8569a3e5e47f8a0.jpeg",
+        "/api/vii/media/4969a3e5da7f73b.jpeg",
+        "/api/vii/media/3069a3e5e47c29b.jpeg",
+        "/api/vii/media/1969a3e5da95552.jpeg",
+        "/api/vii/media/7069a3e5da8647b.jpeg",
+        "/api/vii/media/2569a3e5da8949a.jpeg",
+        "/api/vii/media/5669a3e5daa378a.jpeg",
+        "/api/vii/media/869a3e5da8345c.jpeg",
+        "/api/vii/media/6669a3e5da92ba9.jpeg",
+        "/api/vii/media/669a3e5da901f7.jpeg",
+        "/api/vii/media/7769a3e5da97f57.jpeg",
+        "/api/vii/media/3469a3e5e476305.jpeg",
+        "/api/vii/media/1969a3e5e472c3f.jpeg",
+        "/api/vii/media/4669a3e5e46ab3b.jpeg",
+        "/api/vii/media/1369a3e5da66ec5.jpeg",
+        "/api/vii/media/269a3e5da9f7e5.jpeg",
+        "/api/vii/media/7369a3e5da7b308.jpeg",
+        "/api/vii/media/3669a3e5da8c33d.jpeg",
+        "/api/vii/media/8669a3e5da9b9af.jpeg",
+        "/api/vii/media/9969a3e5e46f57f.jpeg",
+        "/api/vii/media/3369a3e5e47945d.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/vila_galyo"
+      ]
+    },
+    {
       "id": "vacations:2403",
       "world": "vacations",
       "supplierId": 2403,
@@ -13692,6 +15275,174 @@
       ]
     },
     {
+      "id": "vacations:2427",
+      "world": "vacations",
+      "supplierId": 2427,
+      "status": "inactive",
+      "legacyPath": "/tamar_vila_rosh_pina",
+      "canonicalPath": "/business?id=vacation-2427",
+      "sourceUrl": "https://www.vii.co.il/tamar_vila_rosh_pina",
+      "name": "וילה אריאה ראש פינה",
+      "description": "וילה אריאה ראש פינה מזמינה אתכם לחופשה יוקרתית בצפון עם בריכה מחוממת ונוף עוצר נשימה לכנרת ולהרי הגולן, מתאימה לנופש משפחות, קבוצות וזוגות עד 18 איש",
+      "location": "ראש פינה",
+      "area": "צפון",
+      "image": "/api/vii/media/246aec92b808f03.jpeg",
+      "images": [
+        "/api/vii/media/246aec92b808f03.jpeg",
+        "/api/vii/media/9569e47db6d0e19.jpg",
+        "/api/vii/media/9269e47db387850.jpg",
+        "/api/vii/media/4469e47db442c73.jpg",
+        "/api/vii/media/669e47db4a07db.jpg",
+        "/api/vii/media/169e47db1e87c2.jpg",
+        "/api/vii/media/6069e47db324c04.jpg",
+        "/api/vii/media/8069e47d81991be.jpg",
+        "/api/vii/media/5069e47d80b1e3e.jpg",
+        "/api/vii/media/7969e47d82ee312.jpg",
+        "/api/vii/media/3169e47d7fe1651.jpg",
+        "/api/vii/media/5869e47d83645f2.jpg",
+        "/api/vii/media/9369e47d87b5c38.jpg",
+        "/api/vii/media/6869e47d993b52c.jpg",
+        "/api/vii/media/4769e47d854833d.jpg",
+        "/api/vii/media/7069e47d85a7b73.jpg",
+        "/api/vii/media/8369e47d861099e.jpg",
+        "/api/vii/media/5769e47d83dbe7e.jpg",
+        "/api/vii/media/369e47d86e2808.jpg",
+        "/api/vii/media/7869e47d8216f19.jpg",
+        "/api/vii/media/2269e47d812218e.jpg",
+        "/api/vii/media/569e47d8281450.jpg",
+        "/api/vii/media/9869e47d804963f.jpg",
+        "/api/vii/media/8569e47db891963.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/tamar_vila_rosh_pina"
+      ]
+    },
+    {
+      "id": "vacations:2432",
+      "world": "vacations",
+      "supplierId": 2432,
+      "status": "inactive",
+      "legacyPath": "/galio_bagalil_suits",
+      "canonicalPath": "/business?id=vacation-2432",
+      "sourceUrl": "https://www.vii.co.il/galio_bagalil_suits",
+      "name": "צימרים גליו בגליל",
+      "description": "גליו בגליל - שתי יחידות אירוח יוקרתיות ומרווחות מציעות שילוב מושלם בין עיצוב מודרני לאווירה כפרית חמימה. ה המקום שבו חופשה הופכת לזיכרון שלא תרצו לשכוח.",
+      "location": "ספסופה",
+      "area": "צפון",
+      "image": "/api/vii/media/226addd56532b67.jpeg",
+      "images": [
+        "/api/vii/media/226addd56532b67.jpeg",
+        "/api/vii/media/7969e617d489769.jpg",
+        "/api/vii/media/5069e617d484e0a.jpg",
+        "/api/vii/media/8569e617d3e9314.jpg",
+        "/api/vii/media/6769e618277f796.jpg",
+        "/api/vii/media/7069e6182730bf5.jpg",
+        "/api/vii/media/9569e6182768008.jpg",
+        "/api/vii/media/3169e618273d30d.jpg",
+        "/api/vii/media/2569e618275f704.jpg",
+        "/api/vii/media/6369e618276c72a.jpg",
+        "/api/vii/media/9669e617d47acd7.jpg",
+        "/api/vii/media/5369e617d46392d.jpg",
+        "/api/vii/media/7469e617d4806bc.jpg",
+        "/api/vii/media/8469e617d4691d4.jpg",
+        "/api/vii/media/2369e6182775568.jpg",
+        "/api/vii/media/3769e618278940e.jpg",
+        "/api/vii/media/7269e61827417f8.jpg",
+        "/api/vii/media/6369e618273898a.jpg",
+        "/api/vii/media/6969e6182745692.jpg",
+        "/api/vii/media/6069e61827498e9.jpg",
+        "/api/vii/media/9869e6182751d63.jpg",
+        "/api/vii/media/2269e618277ab4d.jpg",
+        "/api/vii/media/6769e6182763d39.jpg",
+        "/api/vii/media/969e6183b384ee.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/galio_bagalil_suits"
+      ]
+    },
+    {
+      "id": "vacations:2433",
+      "world": "vacations",
+      "supplierId": 2433,
+      "status": "inactive",
+      "legacyPath": "/valdora_boutique",
+      "canonicalPath": "/business?id=vacation-2433",
+      "sourceUrl": "https://www.vii.co.il/valdora_boutique",
+      "name": "ולדורה בוטיק - Valdora Boutique",
+      "description": "ולדורה בוטיק מציע חוויית אירוח מדויקת, עם סוויטות מעוצבות וחצר שמרגישה כמו ריזורט פרטי. מושלם לחופשה משפחתית, סופ\"ש זוגי או אירוע קטן באווירה אחרת.",
+      "location": "ירכא",
+      "area": "צפון",
+      "image": "/api/vii/media/256ae8821e84102.jpeg",
+      "images": [
+        "/api/vii/media/256ae8821e84102.jpeg",
+        "/api/vii/media/769e73cb410b60.jpg",
+        "/api/vii/media/7969e73cb3aeb2a.jpg",
+        "/api/vii/media/3169e73cb41d798.jpg",
+        "/api/vii/media/6469e73cb4009f1.jpg",
+        "/api/vii/media/669e73cb4340b4.jpg",
+        "/api/vii/media/3369e73cb46162b.jpg",
+        "/api/vii/media/5969e73cb425696.jpg",
+        "/api/vii/media/6669e73cb44b066.jpg",
+        "/api/vii/media/7469e73cb41634d.jpg",
+        "/api/vii/media/2169e73cb43e1f8.jpg",
+        "/api/vii/media/9669e73cb46744f.jpg",
+        "/api/vii/media/1269e73cb3d06d0.jpg",
+        "/api/vii/media/7069e73cb404eb0.jpg",
+        "/api/vii/media/7669e73cb3e9272.jpg",
+        "/api/vii/media/4969e73cb3dd95a.jpg",
+        "/api/vii/media/1169e73cb409503.jpg",
+        "/api/vii/media/8469e73cb3c79ea.jpg",
+        "/api/vii/media/2369e73cb3d7c75.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/valdora_boutique"
+      ]
+    },
+    {
+      "id": "vacations:2441",
+      "world": "vacations",
+      "supplierId": 2441,
+      "status": "inactive",
+      "legacyPath": "/villa_cielo_boutique",
+      "canonicalPath": "/business?id=vacation-2441",
+      "sourceUrl": "https://www.vii.co.il/villa_cielo_boutique",
+      "name": "וילה סיאלו",
+      "description": "וילה סיאלו בוטיק בנוף כנרת מציעה 7 חדרי שינה, סוויטה מפנקת, בריכה 8X3 המחוממת ומקורה בחורף, ג",
+      "location": "נוף כנרת",
+      "area": "צפון",
+      "image": "/api/vii/media/886ae883d71bf83.jpeg",
+      "images": [
+        "/api/vii/media/886ae883d71bf83.jpeg",
+        "/api/vii/media/656a97dba68e663.jpeg",
+        "/api/vii/media/756a9d3936cb267.jpg",
+        "/api/vii/media/306a97dba655dfb.jpeg",
+        "/api/vii/media/626a97dba66fa1f.jpeg",
+        "/api/vii/media/566a97dba667ace.jpeg",
+        "/api/vii/media/366a97dba62a2cb.jpeg",
+        "/api/vii/media/316a97dba35738e.jpeg",
+        "/api/vii/media/346a97dba682fb8.jpeg",
+        "/api/vii/media/236a97dba67dc72.jpeg",
+        "/api/vii/media/56a97dba64fd6f.jpeg",
+        "/api/vii/media/456a97dba6469b9.jpeg",
+        "/api/vii/media/546a97dba64abaf.jpeg",
+        "/api/vii/media/346a97dba65ba99.jpeg",
+        "/api/vii/media/326a97dba662a8c.jpeg",
+        "/api/vii/media/506a97dba631d0e.jpeg",
+        "/api/vii/media/546a97dba6378cb.jpeg",
+        "/api/vii/media/676a97dba63b30f.jpeg",
+        "/api/vii/media/476a97dba641680.jpeg",
+        "/api/vii/media/716a97dba6895a1.jpeg",
+        "/api/vii/media/26a97dba6762ed.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_cielo_boutique"
+      ]
+    },
+    {
       "id": "vacations:2451",
       "world": "vacations",
       "supplierId": 2451,
@@ -13727,6 +15478,50 @@
       ]
     },
     {
+      "id": "vacations:2469",
+      "world": "vacations",
+      "supplierId": 2469,
+      "status": "inactive",
+      "legacyPath": "/giselle_mansion",
+      "canonicalPath": "/business?id=vacation-2469",
+      "sourceUrl": "https://www.vii.co.il/giselle_mansion",
+      "name": "אחוזת גיזל",
+      "description": "אחוזת ג",
+      "location": "ירכא",
+      "area": "צפון",
+      "image": "/api/vii/media/326ae885dcd6409.jpeg",
+      "images": [
+        "/api/vii/media/326ae885dcd6409.jpeg",
+        "/api/vii/media/756a1d378f16711.jpeg",
+        "/api/vii/media/966acb5ad854b1a.jpg",
+        "/api/vii/media/756a1d37904c911.jpeg",
+        "/api/vii/media/376a1d3799c4660.jpeg",
+        "/api/vii/media/566a1d379039bd8.jpeg",
+        "/api/vii/media/156acb5ad86f24d.jpg",
+        "/api/vii/media/676a1d3790180db.jpeg",
+        "/api/vii/media/516a1d3799bc8ad.jpeg",
+        "/api/vii/media/436a1d37904f7d9.jpeg",
+        "/api/vii/media/346a1d37905639e.jpeg",
+        "/api/vii/media/566a1d37905a350.jpeg",
+        "/api/vii/media/46a1d37902fda8.jpeg",
+        "/api/vii/media/246a1d379028358.jpeg",
+        "/api/vii/media/696a1d37900fb81.jpeg",
+        "/api/vii/media/756a1d37902060e.jpeg",
+        "/api/vii/media/626a1d37904997a.jpeg",
+        "/api/vii/media/796a1d379052cb0.jpeg",
+        "/api/vii/media/06a1d3799afcb7.jpeg",
+        "/api/vii/media/156a1d37905e1b5.jpeg",
+        "/api/vii/media/16a1d3799b7bf5.jpeg",
+        "/api/vii/media/156a1d3799d7d16.jpeg",
+        "/api/vii/media/476a1d3799dbba5.jpeg",
+        "/api/vii/media/256a1d37901bc47.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/giselle_mansion"
+      ]
+    },
+    {
       "id": "vacations:2492",
       "world": "vacations",
       "supplierId": 2492,
@@ -13756,6 +15551,50 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/pura_vida"
+      ]
+    },
+    {
+      "id": "vacations:2493",
+      "world": "vacations",
+      "supplierId": 2493,
+      "status": "inactive",
+      "legacyPath": "/villa_moriah_kinneret",
+      "canonicalPath": "/business?id=vacation-2493",
+      "sourceUrl": "https://www.vii.co.il/villa_moriah_kinneret",
+      "name": "וילה מוריה כנרת",
+      "description": "וילה מוריה בכנרת מציעה חופשה מושלמת מול נוף מרהיב לכנרת עם 9 חדרי שינה, בריכה פרטית מחוממת, סנוקר, פינג פונג וחצר מפנקת למשפחות ולקבוצות.",
+      "location": "טבריה",
+      "area": "צפון",
+      "image": "/api/vii/media/156ad47d2700e9b.jpeg",
+      "images": [
+        "/api/vii/media/156ad47d2700e9b.jpeg",
+        "/api/vii/media/416a2a5c30bd24c.jpg",
+        "/api/vii/media/636a2a5c3142d77.jpg",
+        "/api/vii/media/106a2a5c481fcf1.jpg",
+        "/api/vii/media/866a2a5c3149f3e.jpg",
+        "/api/vii/media/616a2a5c3177508.jpg",
+        "/api/vii/media/356a2a5c4808986.jpg",
+        "/api/vii/media/926a2a5c313f3b1.jpg",
+        "/api/vii/media/256a2a5c5ba30ce.jpg",
+        "/api/vii/media/766a2a5c4827b82.jpg",
+        "/api/vii/media/606a2a5c5b9fd9b.jpg",
+        "/api/vii/media/116a2a5c3150fb3.jpg",
+        "/api/vii/media/686a2a5c5b9ba44.jpg",
+        "/api/vii/media/166a2a5c311e35d.jpg",
+        "/api/vii/media/286a2a5c5ba73ec.jpg",
+        "/api/vii/media/936a2a5c5baa96e.jpg",
+        "/api/vii/media/136a2a5c48421e7.jpg",
+        "/api/vii/media/586a2a5c482f0a9.jpg",
+        "/api/vii/media/496a2a5c4838da8.jpg",
+        "/api/vii/media/66a2a5c314e5fb.jpg",
+        "/api/vii/media/406a2a5c4833b7b.jpg",
+        "/api/vii/media/566a2a5c4810f39.jpg",
+        "/api/vii/media/756a2a5c484ae46.jpg",
+        "/api/vii/media/86a2a5c483de05.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_moriah_kinneret"
       ]
     },
     {
@@ -13841,6 +15680,50 @@
       ]
     },
     {
+      "id": "vacations:2503",
+      "world": "vacations",
+      "supplierId": 2503,
+      "status": "inactive",
+      "legacyPath": "/villa_inbalim_in_the_sea_of_%e2%80%8b%e2%80%8bgalilee",
+      "canonicalPath": "/business?id=vacation-2503",
+      "sourceUrl": "https://www.vii.co.il/villa_inbalim_in_the_sea_of_%e2%80%8b%e2%80%8bgalilee",
+      "name": "וילת ענבלים בכנרת",
+      "description": "ענבלים בכנרת במושבה מגדל מציעה וילה מפנקת עם בריכה מחוממת, ג",
+      "location": "מגדל",
+      "area": "צפון",
+      "image": "/api/vii/media/716ae6f82b4e74b.jpeg",
+      "images": [
+        "/api/vii/media/716ae6f82b4e74b.jpeg",
+        "/api/vii/media/976a2ff84dd299e.jpeg",
+        "/api/vii/media/486a2ff84dc9f93.jpeg",
+        "/api/vii/media/436a2ff84dea77e.jpeg",
+        "/api/vii/media/486a2ff84dc4e2f.jpeg",
+        "/api/vii/media/666a2ff84ddd28e.jpeg",
+        "/api/vii/media/376a2ff842a2db6.jpeg",
+        "/api/vii/media/46a2ff84de0a9c.jpeg",
+        "/api/vii/media/746a2ff84db801c.jpeg",
+        "/api/vii/media/456a2ff842d49cc.jpeg",
+        "/api/vii/media/186a2ff842e5bfb.jpeg",
+        "/api/vii/media/466a2ff842dd6d7.jpeg",
+        "/api/vii/media/836a2ff84da9c8e.jpeg",
+        "/api/vii/media/296a2ff842d8f39.jpeg",
+        "/api/vii/media/816a2ff842e9c03.jpeg",
+        "/api/vii/media/746a2ff842e1a91.jpeg",
+        "/api/vii/media/816a2ff842ab273.jpeg",
+        "/api/vii/media/946a2ff842aeec2.jpeg",
+        "/api/vii/media/336a2ff842ee65d.jpeg",
+        "/api/vii/media/836a2ff842b3594.jpeg",
+        "/api/vii/media/926a2ff842b7f2c.jpeg",
+        "/api/vii/media/446a2ff842a7407.jpeg",
+        "/api/vii/media/356a2ff84dd63ff.jpeg",
+        "/api/vii/media/516a2ff84214ba2.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_inbalim_in_the_sea_of_%e2%80%8b%e2%80%8bgalilee"
+      ]
+    },
+    {
       "id": "vacations:2505",
       "world": "vacations",
       "supplierId": 2505,
@@ -13865,6 +15748,45 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/mykonos_villa"
+      ]
+    },
+    {
+      "id": "vacations:2517",
+      "world": "vacations",
+      "supplierId": 2517,
+      "status": "inactive",
+      "legacyPath": "/hashvil_la_yam",
+      "canonicalPath": "/business?id=vacation-2517",
+      "sourceUrl": "https://www.vii.co.il/hashvil_la_yam",
+      "name": "וילה השביל לים",
+      "description": "וילה השביל לים בעין הים מציעה בריכה פרטית, ג",
+      "location": "חדרה",
+      "area": "מרכז",
+      "image": "/api/vii/media/446ae6f88746947.jpeg",
+      "images": [
+        "/api/vii/media/446ae6f88746947.jpeg",
+        "/api/vii/media/536a36d7112bbe1.jpeg",
+        "/api/vii/media/336a36d7113f59d.jpeg",
+        "/api/vii/media/396a36d71148c9f.jpeg",
+        "/api/vii/media/756a36d71121a4f.jpeg",
+        "/api/vii/media/356a36d7114bf7a.jpeg",
+        "/api/vii/media/846a36d71143602.jpeg",
+        "/api/vii/media/816a36d7111e36c.jpeg",
+        "/api/vii/media/846a36d71118026.jpeg",
+        "/api/vii/media/136a36d71125a0e.jpeg",
+        "/api/vii/media/96a36d70f01b7c.jpeg",
+        "/api/vii/media/16a36d7110f82b.jpeg",
+        "/api/vii/media/636a36d71128bbd.jpeg",
+        "/api/vii/media/626a36d7111b3ec.jpeg",
+        "/api/vii/media/456a36d71136c33.jpeg",
+        "/api/vii/media/696a36d71115089.jpeg",
+        "/api/vii/media/446a36d711302c9.jpeg",
+        "/api/vii/media/946a36d711334d5.jpeg",
+        "/api/vii/media/336a36d7113a7b1.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/hashvil_la_yam"
       ]
     },
     {
@@ -14031,6 +15953,50 @@
       ]
     },
     {
+      "id": "vacations:2569",
+      "world": "vacations",
+      "supplierId": 2569,
+      "status": "inactive",
+      "legacyPath": "/blue_bay_estate_netanya",
+      "canonicalPath": "/business?id=vacation-2569",
+      "sourceUrl": "https://www.vii.co.il/blue_bay_estate_netanya",
+      "name": "אחוזת בלו ביי נתניה - Blue Bay Mansion",
+      "description": "אחוזת בלו ביי נתניה מציעה חופשת יוקרה במרחק 6 דקות מהים עם בריכה פרטית, ג",
+      "location": "נתניה",
+      "area": "מרכז",
+      "image": "/api/vii/media/906aeb04ce2d432.jpeg",
+      "images": [
+        "/api/vii/media/906aeb04ce2d432.jpeg",
+        "/api/vii/media/506a58b3487541d.jpeg",
+        "/api/vii/media/596a58b34856a59.jpeg",
+        "/api/vii/media/06a58b34888aaf.jpeg",
+        "/api/vii/media/156a58b3488e10b.jpeg",
+        "/api/vii/media/686a58b348a0195.jpeg",
+        "/api/vii/media/546a58b3486f5db.jpeg",
+        "/api/vii/media/856a58b3487a2ef.jpeg",
+        "/api/vii/media/526a58b3487ed03.jpeg",
+        "/api/vii/media/326a58b34883e17.jpeg",
+        "/api/vii/media/466a58b3489316d.jpeg",
+        "/api/vii/media/536a58b34897fd6.jpeg",
+        "/api/vii/media/136a58b3489c668.jpeg",
+        "/api/vii/media/466a58b348a3803.jpeg",
+        "/api/vii/media/386a58b348a844c.jpeg",
+        "/api/vii/media/116a58b348abe6e.jpeg",
+        "/api/vii/media/136a58b348aeeb2.jpeg",
+        "/api/vii/media/226a58b35a75a0e.jpeg",
+        "/api/vii/media/346a58b35a7b821.jpeg",
+        "/api/vii/media/786a58b35a7f91e.jpeg",
+        "/api/vii/media/196a58b35a83132.jpeg",
+        "/api/vii/media/986a58b35a8840f.jpeg",
+        "/api/vii/media/866a58b35a8ba57.jpeg",
+        "/api/vii/media/366a58b35a8f813.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/blue_bay_estate_netanya"
+      ]
+    },
+    {
       "id": "vacations:2572",
       "world": "vacations",
       "supplierId": 2572,
@@ -14075,6 +16041,49 @@
       ]
     },
     {
+      "id": "vacations:2576",
+      "world": "vacations",
+      "supplierId": 2576,
+      "status": "inactive",
+      "legacyPath": "/villa_ben_gaon",
+      "canonicalPath": "/business?id=vacation-2576",
+      "sourceUrl": "https://www.vii.co.il/villa_ben_gaon",
+      "name": "וילה בן גאון",
+      "description": "וילה בן גאון בנהריה מציעה חופשה פרטית על שטח של דונם עם 3 חדרי שינה, בריכת שחייה גדולה, ג",
+      "location": "נהריה",
+      "area": "צפון",
+      "image": "/api/vii/media/446ad61670d6971.jpeg",
+      "images": [
+        "/api/vii/media/446ad61670d6971.jpeg",
+        "/api/vii/media/956ab4f0159732a.jpg",
+        "/api/vii/media/376ab4f01591f97.jpg",
+        "/api/vii/media/66ab4f0159c9dc.jpg",
+        "/api/vii/media/816ab4f015a28b2.jpg",
+        "/api/vii/media/346ab4f009b121f.jpg",
+        "/api/vii/media/686ab4f009d8d2e.jpg",
+        "/api/vii/media/336ab4f009d3f73.jpg",
+        "/api/vii/media/796ab4f009e4550.jpg",
+        "/api/vii/media/446ab4f0158b31c.jpg",
+        "/api/vii/media/836ab4f015a72a8.jpg",
+        "/api/vii/media/996ab4f00981baf.jpg",
+        "/api/vii/media/396ab4f009cafd1.jpg",
+        "/api/vii/media/166ab4f009c67d9.jpg",
+        "/api/vii/media/346ab4f009bb641.jpg",
+        "/api/vii/media/336ab4f009ac6d5.jpg",
+        "/api/vii/media/596ab4f009b7258.jpg",
+        "/api/vii/media/586ab4f009c0a58.jpg",
+        "/api/vii/media/216ab4f009a5f1f.jpg",
+        "/api/vii/media/446ab4f009cec84.jpg",
+        "/api/vii/media/726ab4f015ade2a.jpg",
+        "/api/vii/media/226ab4f009deee9.jpg",
+        "/api/vii/media/816ab4f009eb416.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_ben_gaon"
+      ]
+    },
+    {
       "id": "vacations:2583",
       "world": "vacations",
       "supplierId": 2583,
@@ -14102,6 +16111,156 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/vila_yam"
+      ]
+    },
+    {
+      "id": "vacations:2591",
+      "world": "vacations",
+      "supplierId": 2591,
+      "status": "inactive",
+      "legacyPath": "/bella_vista_resort",
+      "canonicalPath": "/business?id=vacation-2591",
+      "sourceUrl": "https://www.vii.co.il/bella_vista_resort",
+      "name": "בלה ויסטה ריזורט",
+      "description": "בלה ויסטה ריזורט הוא מתחם סוויטות יוקרתי במושבה כנרת עם 3 סוויטות, 5 חדרי שינה, בריכה פרטית מגודרת ומקורה, מטבח חוץ מאובזר ונוף מרהיב לכנרת. מתאים לעד 18 אורחים",
+      "location": "מושבה כנרת",
+      "area": "צפון",
+      "image": "/api/vii/media/556ae880cb1e05e.jpeg",
+      "images": [
+        "/api/vii/media/556ae880cb1e05e.jpeg",
+        "/api/vii/media/586a6863cf94f3e.jpeg",
+        "/api/vii/media/306a6863cf010e6.jpeg",
+        "/api/vii/media/926a6863cfe3c79.jpeg",
+        "/api/vii/media/166a6863ce3e614.jpg",
+        "/api/vii/media/396a6863ce42ff0.jpg",
+        "/api/vii/media/96a6863cdd03dd.jpeg",
+        "/api/vii/media/146a6863b063bc9.jpeg",
+        "/api/vii/media/776a6863b2bad02.jpeg",
+        "/api/vii/media/226a6863d0cfe17.jpeg",
+        "/api/vii/media/616a6863b320683.jpeg",
+        "/api/vii/media/666a6863b3d318c.jpeg",
+        "/api/vii/media/316a6863ce46b83.jpeg",
+        "/api/vii/media/626a6863cea1f9a.jpeg",
+        "/api/vii/media/616a6863cf4db46.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/bella_vista_resort"
+      ]
+    },
+    {
+      "id": "vacations:2593",
+      "world": "vacations",
+      "supplierId": 2593,
+      "status": "inactive",
+      "legacyPath": "/villa_tzlilei_hanahal",
+      "canonicalPath": "/business?id=vacation-2593",
+      "sourceUrl": "https://www.vii.co.il/villa_tzlilei_hanahal",
+      "name": "וילה צלילי הנחל",
+      "description": "וילה צלילי הנחל בכרמיאל מציעה 4 חדרי שינה, בריכה פרטית ומחוממת, חדר משחקים עם סנוקר, מטבח חוץ, נוף גלילי מרהיב והתאמה מלאה למשפחות ולציבור הדתי עד 12 אורחים",
+      "location": "כרמיאל",
+      "area": "צפון",
+      "image": "/api/vii/media/916ae35e8446bd4.jpeg",
+      "images": [
+        "/api/vii/media/916ae35e8446bd4.jpeg",
+        "/api/vii/media/706a6b36cc380d2.jpg",
+        "/api/vii/media/66a6b368ab9f0d.jpeg",
+        "/api/vii/media/566a6b368ad9ade.jpeg",
+        "/api/vii/media/26a6b36bef0d28.jpeg",
+        "/api/vii/media/756a6b368b006de.jpeg",
+        "/api/vii/media/666a6b368aa86f1.jpeg",
+        "/api/vii/media/356a6b368aef286.jpeg",
+        "/api/vii/media/726a6b368aade86.jpeg",
+        "/api/vii/media/346a6b368ac9839.jpeg",
+        "/api/vii/media/606a6b368acdb87.jpeg",
+        "/api/vii/media/296a6b36bf122a5.jpeg",
+        "/api/vii/media/856a6b368ac535a.jpeg",
+        "/api/vii/media/626a6b368abdcaa.jpeg",
+        "/api/vii/media/936a6b368ac1fd9.jpeg",
+        "/api/vii/media/646a6b368aa16ba.jpeg",
+        "/api/vii/media/586a6b368ad513e.jpeg",
+        "/api/vii/media/506a6b368ade0a1.jpeg",
+        "/api/vii/media/466a6b368ab1bef.jpeg",
+        "/api/vii/media/246a6b368ae7083.jpeg",
+        "/api/vii/media/986a6b36bf0ecb4.jpeg",
+        "/api/vii/media/396a6b36bf00489.jpeg",
+        "/api/vii/media/806a6b368aeaffa.jpeg",
+        "/api/vii/media/596a6b368ad19d4.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/villa_tzlilei_hanahal"
+      ]
+    },
+    {
+      "id": "vacations:2595",
+      "world": "vacations",
+      "supplierId": 2595,
+      "status": "inactive",
+      "legacyPath": "/boutique_mabuim_suites",
+      "canonicalPath": "/business?id=vacation-2595",
+      "sourceUrl": "https://www.vii.co.il/boutique_mabuim_suites",
+      "name": "סוויטות בוטיק מבועים",
+      "description": "סוויטות בוטיק מבועים מציעות מתחם פרטי עם 2 סוויטות מאובזרות, בריכת שחייה, ג",
+      "location": "מבועים",
+      "area": "דרום",
+      "image": "/api/vii/media/736ae8802ff1a06.jpeg",
+      "images": [
+        "/api/vii/media/736ae8802ff1a06.jpeg",
+        "/api/vii/media/256a86ca23d9310.jpg",
+        "/api/vii/media/86a69bf90d6a0d.jpg",
+        "/api/vii/media/136a69bf82b3284.jpg",
+        "/api/vii/media/636a69bf82acc3a.jpg",
+        "/api/vii/media/696a69bf90ba1d9.jpg",
+        "/api/vii/media/86a69bf827b011.jpg",
+        "/api/vii/media/46a69bf90d205c.jpg",
+        "/api/vii/media/846a69bf8290f6a.jpg",
+        "/api/vii/media/466a69bf829594a.jpg",
+        "/api/vii/media/926a69bf829a722.jpg",
+        "/api/vii/media/146a69bf90cdc42.jpg",
+        "/api/vii/media/586a69bf82a84ae.jpg",
+        "/api/vii/media/656a69bf90c52a2.jpg",
+        "/api/vii/media/756a69bf82b0018.jpg",
+        "/api/vii/media/116a69bf82b6f45.jpg",
+        "/api/vii/media/916a69bf82bb1b3.jpg",
+        "/api/vii/media/756a69bf90b398e.jpg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/boutique_mabuim_suites"
+      ]
+    },
+    {
+      "id": "vacations:2596",
+      "world": "vacations",
+      "supplierId": 2596,
+      "status": "inactive",
+      "legacyPath": "/habktaot_haksumot",
+      "canonicalPath": "/business?id=vacation-2596",
+      "sourceUrl": "https://www.vii.co.il/habktaot_haksumot",
+      "name": "הבקתות הקסומות יערה",
+      "description": "הבקתות הקסומות ביערה מציעות חופשה כפרית בגליל המערבי עם 2 בקתות וסוויטה משפחתית, בריכה מחוממת, ג",
+      "location": "יערה",
+      "area": "צפון",
+      "image": "/api/vii/media/346ae30e29bee4e.png",
+      "images": [
+        "/api/vii/media/346ae30e29bee4e.png",
+        "/api/vii/media/166a6b13672e53f.jpeg",
+        "/api/vii/media/96a6b13670d71d.jpeg",
+        "/api/vii/media/76a6b136728359.jpeg",
+        "/api/vii/media/786a6b136704dfd.jpeg",
+        "/api/vii/media/436a6b136709104.jpeg",
+        "/api/vii/media/526a6b13666a052.jpeg",
+        "/api/vii/media/996a6b1367225ce.jpeg",
+        "/api/vii/media/316a6b13671c32a.jpeg",
+        "/api/vii/media/96a6b136716b9f.jpeg",
+        "/api/vii/media/56a6b1366f03d3.jpeg",
+        "/api/vii/media/206a6b136700c91.jpeg",
+        "/api/vii/media/676a6b136711da4.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/habktaot_haksumot"
       ]
     },
     {
@@ -14187,6 +16346,44 @@
       "recoveredFrom": "legacy_public_page",
       "legacyPaths": [
         "/kinneret_sheli"
+      ]
+    },
+    {
+      "id": "vacations:2659",
+      "world": "vacations",
+      "supplierId": 2659,
+      "status": "inactive",
+      "legacyPath": "/adel_boutique_villa",
+      "canonicalPath": "/business?id=vacation-2659",
+      "sourceUrl": "https://www.vii.co.il/adel_boutique_villa",
+      "name": "וילה וי גולד - V gold",
+      "description": "וילה וי גולד - V gold ביבנאל מתאימה לעד 20 אורחים וכוללת 5 חדרי שינה, 3 חדרי רחצה, בריכה פרטית 8X4, מטבח מאובזר, חצר עם מתקני משחק ומתחם שומר שבת, הזמינו את החופשה שלכם",
+      "location": "יבנאל",
+      "area": "צפון",
+      "image": "/api/vii/media/716af2c6d7b6256.png",
+      "images": [
+        "/api/vii/media/716af2c6d7b6256.png",
+        "/api/vii/media/446a8ad77cde8a0.jpeg",
+        "/api/vii/media/536a7c5550a53e4.jpg",
+        "/api/vii/media/116a8ad77d2ae1a.jpeg",
+        "/api/vii/media/206a8ad77d02530.jpeg",
+        "/api/vii/media/896a8ad77d265a0.jpeg",
+        "/api/vii/media/836a93f1f65d48e.jpg",
+        "/api/vii/media/236a8ad76fca37b.jpeg",
+        "/api/vii/media/366a8ad76f9cff9.jpeg",
+        "/api/vii/media/536a8ad76fd3bd9.jpeg",
+        "/api/vii/media/976a8ad76f8d33c.jpeg",
+        "/api/vii/media/376a8ad76fb5e8b.jpeg",
+        "/api/vii/media/326a8ad76fdce7a.jpeg",
+        "/api/vii/media/986a8ad76fbc5a3.jpeg",
+        "/api/vii/media/136a8ad76fe70e1.jpeg",
+        "/api/vii/media/446a8ad77cd962a.jpeg",
+        "/api/vii/media/876a8ad77d0e97f.jpeg",
+        "/api/vii/media/886a8ad77d1a9ed.jpeg"
+      ],
+      "recoveredFrom": "legacy_public_page",
+      "legacyPaths": [
+        "/adel_boutique_villa"
       ]
     },
     {
@@ -14434,5 +16631,5 @@
       "reason": "missing_supplier_identity"
     }
   ],
-  "sha256": "75b205afae55846553592921ec91768a0d898a9ca634015557d38e036de904b3"
+  "sha256": "6837da8980aa112d76c9b361a747529831548844b0d641ac5d36be16f7de5a6d"
 }

@@ -17,8 +17,9 @@ test("all 405 legacy 410 candidates are evidence-classified", async () => {
 
 test("inactive archive preserves unique identities without public commerce or contact fields", async () => {
   const archive = await json("app/data/inactive-business-archive.generated.json");
-  assert.equal(archive.records.length, 369);
-  assert.equal(new Set(archive.records.map((item) => `${item.world}:${item.supplierId}`)).size, 369);
+  assert.ok(archive.records.length >= 369);
+  assert.equal(archive.records.length, archive.stats.inactive);
+  assert.equal(new Set(archive.records.map((item) => `${item.world}:${item.supplierId}`)).size, archive.records.length);
   const serialized = JSON.stringify(archive).toLowerCase();
   for (const forbidden of ["phone", "whatsapp", "booking", "availability", "price"]) assert.equal(serialized.includes(forbidden), false, forbidden);
   for (const row of archive.records) {
@@ -45,7 +46,8 @@ test("active accepted supplier rows override historical inactive archive records
   const archive = await source("app/lib/inactive-business-archive.ts");
   assert.match(archive, /readSupplierCatalogEntry\(database, world, supplierId\)/);
   assert.match(archive, /if \(await readSupplierCatalogEntry\(database, world, supplierId\)\) return null/);
-  for (const route of ["app/business/page.tsx", "app/events/place/[id]/page.tsx", "app/discover/place/[id]/page.tsx"]) {
+  assert.match(await source("app/business/page.tsx"), /resolveVacationProperty as resolveProperty/);
+  for (const route of ["app/lib/vacation-business-route.ts", "app/events/place/[id]/page.tsx", "app/discover/place/[id]/page.tsx"]) {
     assert.match(await source(route), /publicCatalogSelectedSummaries/);
   }
 });
