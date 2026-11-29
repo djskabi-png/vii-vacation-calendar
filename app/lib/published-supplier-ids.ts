@@ -3,16 +3,9 @@ import type { SupplierCatalogWorld } from "./supplier-catalog-store.ts";
 import { runtimeDatabase } from "./runtime-database.ts";
 
 type PublishedWorld = Extract<SupplierCatalogWorld, "vacations" | "events">;
-const bundledIds = new Map<PublishedWorld, ReadonlySet<number>>();
-
 async function bundledSupplierIds(world: PublishedWorld) {
-  const cached = bundledIds.get(world);
-  if (cached) return cached;
-
-  const { default: catalog } = await import("../data/sergey-public-catalog.json", { with: { type: "json" } });
-  const ids = new Set(catalog.places.filter((place) => place.world === world).map((place) => place.supplierId));
-  bundledIds.set(world, ids);
-  return ids;
+  const { bundledPublishedSupplierIds } = await import("./bundled-published-supplier-ids.ts");
+  return bundledPublishedSupplierIds(world);
 }
 
 export async function runtimeCatalogDatabase(): Promise<D1Database | null> {
