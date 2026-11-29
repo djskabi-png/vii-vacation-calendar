@@ -19,6 +19,24 @@ export function resolvedBusinessFeatureGroups(
   return usableLiveGroups.length ? usableLiveGroups : acceptedGroups?.filter((group) => group.items.length) || [];
 }
 
+export function propertyAmenityGroupsForDisplay(
+  groups: LiveBusinessAmenityGroup[],
+  flatFeatures: string[],
+  separatelyDisplayed: string[],
+): LiveBusinessAmenityGroup[] {
+  const key = (label: string) => label.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
+  const withTopics = groups.filter((group) => key(group.title) && group.items.some((item) => key(item)));
+  if (withTopics.length) return withTopics;
+  const seen = new Set(separatelyDisplayed.map(key));
+  const items = flatFeatures.filter((feature) => {
+    const identity = key(feature);
+    if (!identity || seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  });
+  return items.length ? [{ title: "מתקנים", items }] : [];
+}
+
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }

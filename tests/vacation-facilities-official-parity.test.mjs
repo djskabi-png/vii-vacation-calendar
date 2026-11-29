@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { buildSergeyAmenityIndex, sergeyAmenityGroups } from "../app/lib/sergey-amenities.ts";
-import { fetchLiveBusinessAmenities, resolvedBusinessFeatureGroups } from "../app/lib/live-business-amenities.ts";
+import { fetchLiveBusinessAmenities, propertyAmenityGroupsForDisplay, resolvedBusinessFeatureGroups } from "../app/lib/live-business-amenities.ts";
 import { businessAmenitiesResponse } from "../app/api/vii/business-amenities/route.ts";
 
 test("official category and item order wins over shuffled shared amenity input", () => {
@@ -141,4 +141,13 @@ test("QQQAAA permanently checks official vacation amenity groups", async () => {
   assert.match(quality, /checkId: "api\.vacation\.amenity-groups"/);
   assert.match(quality, /\/api\/vii\/business-amenities\?id=2483/);
   assert.match(quality, /"מתחם חיצוני", "מתחם פנימי"/);
+});
+
+test("property presentation preserves shared topics and excludes room facts and managed highlights from the flat fallback", () => {
+  const shared = [{ title: "מתחם חיצוני", items: ["בריכה"] }];
+  const flat = ["בריכה", "מטבח ביחידה", "נוף פתוח", " בריכה "];
+  const separate = ["מטבח ביחידה", "נוף  פתוח"];
+  assert.deepEqual(propertyAmenityGroupsForDisplay(shared, flat, separate), shared);
+  assert.deepEqual(propertyAmenityGroupsForDisplay([], flat, separate), [{ title: "מתקנים", items: ["בריכה"] }]);
+  assert.deepEqual(propertyAmenityGroupsForDisplay([], ["נוף פתוח"], separate), []);
 });

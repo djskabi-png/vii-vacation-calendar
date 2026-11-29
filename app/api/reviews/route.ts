@@ -1,6 +1,8 @@
 import { readSession } from "../../lib/google-auth";
 import { ensureReviewSchema, latestPendingReview, reviewRuntimeEnv, uploadsBucket } from "../../lib/review-storage";
 
+import { notifyOperations } from "../../lib/operations-notifications.ts";
+
 const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
 const RECEIPT_TYPES = new Set([...PHOTO_TYPES, "application/pdf"]);
 const MAX_PHOTOS = 8;
@@ -75,6 +77,7 @@ export async function POST(request: Request) {
       VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`)
       .bind(row.id, reviewId, row.kind, row.key, row.file.name.slice(0, 240), row.file.type, row.file.size, now));
     await env.DB.batch(statements);
+    await notifyOperations("review", reviewId);
     return Response.json({ review: { id: reviewId, author, body, rating, createdAt: now, photoCount: photos.length } }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     await Promise.all(storedKeys.map((key) => bucket.delete(key).catch(() => undefined)));

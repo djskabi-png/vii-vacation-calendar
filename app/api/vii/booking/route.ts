@@ -5,6 +5,8 @@ import { recordBookingAudit } from "../../../lib/operations-audit";
 import type { VacationSearchRoom } from "../../../lib/vacation-party";
 import { limitBookingRequests } from "../../../lib/booking-rate-limit.ts";
 
+import { notifyOperations } from "../../../lib/operations-notifications.ts";
+
 const headers = { "Cache-Control": "no-store" };
 
 export async function POST(request: Request) {
@@ -38,6 +40,7 @@ export async function POST(request: Request) {
         supplierId: String(receipt.bookingID ?? receipt.systemOrderID ?? ""), arrivalDate: String(body.from || ""),
         departureDate: String(body.till || ""), amount: Number(body.expectedTotal) || null, currency: "ILS" });
     } catch (error) { console.error("VII booking audit unavailable after supplier acceptance", error); }
+    await notifyOperations("booking", receipt.reference);
     return Response.json(receipt, { headers });
   } catch (error) {
     const known = error instanceof BookingError ? error : new BookingError("supplier_unavailable", 503);

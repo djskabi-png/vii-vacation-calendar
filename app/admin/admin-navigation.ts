@@ -1,4 +1,4 @@
-import { Pencil, BarChart3, BrainCircuit, Building2, CalendarSync, ExternalLink, FileSearch, Gauge, LibraryBig, ListChecks, MapPinned, MessageCircle, Route, Search, ShieldCheck, Sparkles, Star, TrendingUp } from "lucide-react";
+import { Pencil, BarChart3, BrainCircuit, Building2, CalendarSync, ExternalLink, FileSearch, Gauge, LibraryBig, ListChecks, MapPinned, Mail, MessageCircle, Route, Search, ShieldCheck, Sparkles, Star, TrendingUp } from "lucide-react";
 
 export const adminNavigationGroups = [
   { label: "מרכז שליטה", links: [
@@ -23,6 +23,7 @@ export const adminNavigationGroups = [
     { href: "/admin/catalog-sync", label: "קטלוגים וספקים", hint: "משיכות, אבחון ושמירת דור תקין", icon: CalendarSync },
     { href: "/admin/geography", label: "ערים ואזורים", hint: "נתוני API, שמות, כתובות, מפה ונראות באתר", icon: MapPinned },
     { href: "/admin/operations", label: "הזמנות וחוות דעת", hint: "פעולות, סטטוסים ואסמכתאות", icon: Star },
+    { href: "/admin/notification-recipients", label: "נמעני מייל", hint: "העתקים על הזמנות וחוות דעת", icon: Mail },
     { href: "/admin/whatsapp-leads", label: "פניות וואטסאפ", hint: "פניות שנשמרו במערכת", icon: MessageCircle },
     { href: "/admin/users", label: "משתמשים והרשאות", hint: "גישה, תחומי עבודה וביטול הרשאות", icon: Building2 },
   ] },

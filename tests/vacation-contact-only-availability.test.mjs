@@ -1,13 +1,34 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { createSourceLoader } from "./helpers/source-module-loader.mjs";
 
 const business = readFileSync(new URL("../app/business/client-page.tsx", import.meta.url), "utf8");
 const hub = readFileSync(new URL("../app/components/vacation-booking-hub.tsx", import.meta.url), "utf8");
 
+test("actual place resolver carries published capability onto bundled product copy", async () => {
+  const bundled = { slug: "vacation-2449", description: "Bundled detail", onlineAvailability: true, onlinePrices: true };
+  let published = [{ onlineAvailability: false, onlinePrices: false }];
+  const load = createSourceLoader({
+    "../data/supplier-legacy-links": { supplierLegacySlug: () => undefined, unavailableLegacySearchHref: () => undefined },
+    "./server-request-reads.ts": { readOnceInServerRequest: (_key, load) => load() },
+    "../data/supplier-display-text": { supplierDisplayDescription: property => property.description },
+    "./public-catalog-read.ts": {
+      bundledPublicCatalogSelectedSummaries: async () => [bundled],
+      publicCatalogSelectedSummaries: async (_world, ids) => { assert.deepEqual(ids, [2449]); return published; },
+    },
+  });
+  const { resolveVacationProperty } = load("app/lib/vacation-business-route.ts");
+  assert.deepEqual(await resolveVacationProperty("vacation-2449"), { ...bundled, onlineAvailability: false, onlinePrices: false });
+  published = [];
+  assert.deepEqual(await resolveVacationProperty("vacation-2449"), bundled);
+});
+
 test("an explicitly offline supplier keeps contact-only mode while unknown capability remains checkable", () => {
   assert.match(business, /property\.onlineAvailability !== false \|\| hasVerifiedSupplierQuote/);
-  assert.match(business, /supplierQuote\.status === "ready" && supplierQuote\.quote !== null/);
+  assert.match(business, /supplierQuote\.status === "ready" && supplierQuote\.quote\?\.availability === "available" && \(supplierQuote\.quote\.nightlyPrice \?\? 0\) > 0/);
+  assert.match(business, /onOnlineAction=\{canCheckVacationDates \? \(\) => setCalendarOpen\(true\) : undefined\}/);
+  assert.match(business, /!canCheckVacationDates \? <div className="room-card__contact-actions">/);
   assert.match(business, /phone=\{property\.contact\?\.phone\}/);
 });
 

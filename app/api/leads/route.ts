@@ -2,6 +2,8 @@ import { saveWhatsAppLead } from "../../lib/whatsapp-lead-storage";
 import { recordBookingAudit } from "../../lib/operations-audit";
 import { deliverJoinReceipt } from "../../lib/join-receipt-email";
 
+import { notifyOperations } from "../../lib/operations-notifications.ts";
+
 const upstream = "https://app.spaplus.co/api/integrations/vii-leads";
 
 function json(body: unknown, status = 200) {
@@ -121,6 +123,7 @@ export async function POST(request: Request) {
           amount: Number.isFinite(Number(payload.expectedTotal)) ? Number(payload.expectedTotal) : null, currency: "ILS" });
       } catch (error) { console.error("VII lead booking audit unavailable after acceptance", error); }
     }
+    if (payload.purpose === "booking") await notifyOperations("booking", reference);
     const upstreamEmailDelivered = result.emailDelivered === true;
     const localReceipt = isJoinRequest && !upstreamEmailDelivered
       ? await deliverJoinReceipt({

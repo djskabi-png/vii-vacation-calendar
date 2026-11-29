@@ -28,7 +28,7 @@ test("property page preserves description, highlights and full feature groups as
   assert.match(page, /<UnifiedAmenityList groups=\{propertyAmenityGroups\} \/>/);
   assert.doesNotMatch(page, /property-feature-groups|modal-feature-groups/);
   assert.match(page, /resolvedBusinessFeatureGroups\(liveFeatureGroups, property\.featureGroups\)/);
-  assert.match(page, /featureGroups\.length/);
+  assert.match(page, /propertyAmenityGroups\.length/);
   assert.match(css, /\.property-about__description \{[^}]*-webkit-line-clamp: 3/);
   assert.match(css, /\.property-about\.is-expanded \.property-about__description \{[^}]*overflow: visible/);
   assert.match(css, /\.property-about__toggle \{[^}]*display: inline-flex/);

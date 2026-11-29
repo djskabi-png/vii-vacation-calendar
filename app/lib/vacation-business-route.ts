@@ -9,13 +9,16 @@ export function resolveVacationProperty(id?: string) {
     if (supplierId) {
       const [{ bundledPublicCatalogSelectedSummaries, publicCatalogSelectedSummaries }, { supplierDisplayDescription }] =
         await Promise.all([import("./public-catalog-read.ts"), import("../data/supplier-display-text")]);
-      const [property] = await bundledPublicCatalogSelectedSummaries<Property>("vacations", [Number(supplierId)]);
-      if (property) return { ...property, description: supplierDisplayDescription(property) };
-      // A missing bundled identity may have been reactivated since this release
-      // was built. Read only that one accepted runtime row before considering
-      // the historical inactive archive; normal place loads stay bundle-first.
-      const [reactivated] = await publicCatalogSelectedSummaries<Property>("vacations", [Number(supplierId)]);
-      if (reactivated) return { ...reactivated, description: supplierDisplayDescription(reactivated) };
+      const ids = [Number(supplierId)];
+      const [[bundled], [published]] = await Promise.all([
+        bundledPublicCatalogSelectedSummaries<Property>("vacations", ids),
+        publicCatalogSelectedSummaries<Property>("vacations", ids).catch(() => []),
+      ]);
+      const property = bundled ?? published;
+      if (property) return { ...property, description: supplierDisplayDescription(property),
+        onlineAvailability: published?.onlineAvailability ?? property.onlineAvailability,
+        onlinePrices: published?.onlinePrices ?? property.onlinePrices,
+      };
       return undefined;
     }
     const { properties: bundledProperties } = await import("../data/site-data");

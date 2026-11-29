@@ -51,11 +51,10 @@ test("catalog lookup and place pages share the same canonical runtime detail mer
   assert.match(catalogRoute, /projectSergeyPublicCatalogValue\(canonicalEntry\)/);
 });
 
-test("accepted features remain visible when supplier taxonomy groups are incomplete", () => {
-  assert.match(businessClient, /function completeFeatureGroups/);
-  assert.match(businessClient, /title: "מתקנים נוספים", items: ungrouped/);
-  assert.match(businessClient, /const featureGroups = completeFeatureGroups\(/);
-  assert.match(businessClient, /property\.features/);
+test("vacation groups use shared topics and event features retain their existing taxonomy fallback", () => {
+  assert.match(businessClient, /const displayFeatureGroups = propertyAmenityGroupsForDisplay\(/);
+  assert.match(businessClient, /const propertyAmenityGroups = displayFeatureGroups\.map/);
+  assert.doesNotMatch(businessClient, /title: "מתקנים נוספים"/);
   assert.match(client, /function completeFeatureGroups/);
   assert.match(client, /title: "מתקנים נוספים", items: ungrouped/);
   assert.match(client, /completeFeatureGroups\(place\.featureGroups, place\.features\)/);

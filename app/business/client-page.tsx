@@ -8,7 +8,7 @@ import { Info, Play } from "lucide-react";
 import { GalleryActionContent } from "../components/gallery-action-content";
 import Link from "next/link";
 import { UnifiedAmenityList } from "../components/unified-amenity-list";
-import { resolvedBusinessFeatureGroups } from "../lib/live-business-amenities";
+import { resolvedBusinessFeatureGroups, propertyAmenityGroupsForDisplay } from "../lib/live-business-amenities";
 import { BreadcrumbTrail } from "../components/breadcrumb-trail";
 import { vacationBreadcrumbForLocation, vacationBreadcrumbTrailForProperty } from "../data/vacation-landings";
 import { eventBreadcrumbsForLocation, hourlyBreadcrumbsForLocation } from "../data/world-search-landings";
@@ -72,17 +72,6 @@ import "./property-performance.css";
 
 function bedroomLabel(count: number) {
   return count === 1 ? "חדר שינה אחד" : `${count} חדרי שינה`;
-}
-
-function completeFeatureGroups(groups: ListingFeatureGroup[], features: string[]): ListingFeatureGroup[] {
-  const normalized = new Set(groups.flatMap((group) => group.items).map((item) => item.trim().toLocaleLowerCase("he-IL")));
-  const ungrouped = features.filter((feature) => {
-    const key = feature.trim().toLocaleLowerCase("he-IL");
-    if (!key || normalized.has(key)) return false;
-    normalized.add(key);
-    return true;
-  });
-  return ungrouped.length ? [...groups, { title: "מתקנים נוספים", items: ungrouped }] : groups;
 }
 
 const worldLabels: Record<BusinessWorld, string> = {
@@ -290,7 +279,6 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   }, [supplierSiteID]);
   const siteToday = currentSiteDay();
   const calendarFrom = `${siteToday.getFullYear()}-${String(siteToday.getMonth() + 1).padStart(2, "0")}-${String(siteToday.getDate()).padStart(2, "0")}`;
-  const supplierCalendar = useViiStayCalendar(supplierSiteID ? Number(supplierSiteID) : null, (calendarOpen || hasSelectedDates) && activeWorld === "vacation", calendarFrom, guests);
   const supplierRooms = useMemo(() => {
     const party = vacationPartyForGuestCount(guests, Number(initialChildren) || 0, Number(initialInfants) || 0, Number(initialRooms) || 1);
     return isWholePropertySupplierUnit(property) ? collapseVacationPartyRooms(party) : party;
@@ -302,10 +290,15 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   // search chooses the current bookable room; the calendar evaluates every
   // other unit for the same dates without assigning that room's price to it.
   const supplierQuote = useViiStayQuote(supplierSiteID ? Number(supplierSiteID) : null, dateRange.from, dateRange.till, guests, supplierRooms);
+  const hasVerifiedSupplierQuote = Boolean(supplierSiteID && supplierQuote.status === "ready" && supplierQuote.quote?.availability === "available" && (supplierQuote.quote.nightlyPrice ?? 0) > 0);
+  // An explicit contact-only listing stays in that mode while a retained date
+  // is checked. Only an actual priced and available quote can override it.
+  const canQuerySupplierDates = property.onlineAvailability !== false || hasVerifiedSupplierQuote;
+  const supplierCalendar = useViiStayCalendar(supplierSiteID && canQuerySupplierDates ? Number(supplierSiteID) : null, (calendarOpen || hasSelectedDates) && activeWorld === "vacation", calendarFrom, guests);
   const supplierUnitRoomIDs = useMemo(() => [...new Set((property.roomOptions || [])
     .filter((room) => room.supplierRoomID && guests <= room.guests)
     .map((room) => room.supplierRoomID!))], [guests, property.roomOptions]);
-  const supplierUnitQuotes = useViiUnitQuotes(supplierSiteID ? Number(supplierSiteID) : null, dateRange.from, dateRange.till, guests, supplierRooms, supplierUnitRoomIDs);
+  const supplierUnitQuotes = useViiUnitQuotes(supplierSiteID && canQuerySupplierDates ? Number(supplierSiteID) : null, dateRange.from, dateRange.till, guests, supplierRooms, supplierUnitRoomIDs);
   const supplierCalendarStay = useMemo(() => supplierCalendar.calendar && hasSelectedDates
     ? assessCalendarStay(supplierCalendar.calendar, dateRange.from, dateRange.till)
     : null, [dateRange.from, dateRange.till, hasSelectedDates, supplierCalendar.calendar]);
@@ -318,11 +311,8 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
     ? resolveSupplierAvailability(supplierQuote.quote, supplierCalendarStay, dateRange.from, dateRange.till)
     : verifiedLastMinuteDeal || liveLegacyAvailability.quote || resolveAvailabilityForStay(property, selectedStay, "/business", null);
   const usesLiveLegacyAvailability = Boolean(legacyAvailabilitySourceFor(property.slug));
-  const hasVerifiedSupplierQuote = Boolean(supplierSiteID && supplierQuote.status === "ready" && supplierQuote.quote !== null);
-  const supplierQuoteUnsettled = Boolean(supplierSiteID && hasSelectedDates && (supplierQuote.status === "loading" || supplierQuote.status === "error"));
-  // Missing catalog capability is unknown, not proof of telephone-only service.
-  // The live workflow still requires the dated supplier quote before booking.
-  const vacationAvailabilityMode: "live" | "demo" | "inquiry" = ((supplierSiteID && (property.onlineAvailability !== false || hasVerifiedSupplierQuote || supplierQuoteUnsettled)) || usesLiveLegacyAvailability) ? "live" : property.demoOperations?.fictional ? "demo" : "inquiry";
+  const vacationAvailabilityMode: "live" | "demo" | "inquiry" = ((supplierSiteID && canQuerySupplierDates) || usesLiveLegacyAvailability) ? "live" : property.demoOperations?.fictional ? "demo" : "inquiry";
+  const canCheckVacationDates = activeWorld === "vacation" && vacationAvailabilityMode !== "inquiry" && property.guests > 0;
   const effectiveVacationAvailability = vacationAvailabilityMode !== "inquiry" ? resolvedAvailability : null;
   // A quote supplied in a link is useful only for properties without a live source.
   // For migrated listings the source response always wins, so an old shared link
@@ -369,14 +359,13 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const highlights = [...areaHighlights, ...(property.highlights?.length ? property.highlights : property.features.map((label) => ({ label })))]
     .filter((highlight, index, items) => items.findIndex((item) => item.label === highlight.label) === index)
     .slice(0, 5);
-  // Supplier groups define the presentation order, but the accepted catalog
-  // feature list is the completeness contract. Never hide an accepted feature
-  // merely because its taxonomy group is absent or temporarily unavailable.
-  const featureGroups = completeFeatureGroups(
-    resolvedBusinessFeatureGroups(liveFeatureGroups, property.featureGroups),
+  const featureGroups = resolvedBusinessFeatureGroups(liveFeatureGroups, property.featureGroups);
+  const displayFeatureGroups = propertyAmenityGroupsForDisplay(
+    featureGroups,
     property.features,
+    [...(property.highlights || []).map((highlight) => highlight.label), ...(property.roomOptions || []).flatMap((room) => room.features || [])],
   );
-  const propertyAmenityGroups = featureGroups.map((group) => ({
+  const propertyAmenityGroups = displayFeatureGroups.map((group) => ({
     title: localizedBusinessList([group.title], language, translate)[0] || translate("מאפיינים נוספים"),
     items: localizedBusinessList(group.items, language, translate),
   }));
@@ -463,10 +452,10 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
         <DetailStickyDock
           name={localizedPropertyName}
           sections={sectionLinks}
-          onlineHref={activeWorld === "vacation" ? "#booking-summary" : onlineBooking || vacationPhoneFallback ? bookingActionHref : undefined}
-          onOnlineAction={activeWorld === "vacation" ? () => setCalendarOpen(true) : undefined}
+          onlineHref={activeWorld === "vacation" ? (canCheckVacationDates ? "#booking-summary" : undefined) : onlineBooking || vacationPhoneFallback ? bookingActionHref : undefined}
+          onOnlineAction={canCheckVacationDates ? () => setCalendarOpen(true) : undefined}
           onlineLabel={activeWorld === "events" ? "בדיקת תאריך לאירוע" : activeWorld === "vacation" ? "בדיקת תאריך והזמנה" : "הזמנה אונליין"}
-          phone={phoneBooking ? property.contact?.phone : undefined}
+          phone={phoneBooking || (activeWorld === "vacation" && !canCheckVacationDates) ? property.contact?.phone : undefined}
           rating={visibleReviewSummary.score}
           reviewCount={visibleReviewSummary.count}
           outOfTenLabel={translate("מתוך 10")}
@@ -581,10 +570,10 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
                     {room.builtArea || room.area || room.totalArea ? <div className="room-card__area" aria-label={translate(property.scenario === "single" ? "גודל המתחם" : "גודל היחידה")}><strong>{translate(property.scenario === "single" ? "גודל המתחם" : "גודל היחידה")}</strong><div>{room.builtArea || room.area ? <span>{translate("שטח בנוי")} <b>{room.builtArea || room.area} {translate("מ״ר")}</b></span> : null}{room.totalArea ? <span>{translate("שטח כללי")} <b>{room.totalArea} {translate("מ״ר")}</b></span> : null}</div></div> : null}
                     {activeWorld === "vacation" && (hasSelectedDates || vacationAvailabilityMode === "inquiry") ? <div className="room-card__availability" role="status"><strong>{vacationAvailabilityMode === "inquiry" ? "הזמינות ביחידה זו נבדקת בטלפון" : roomStatus}</strong>{room.quantity > 1 && availableIdenticalUnits !== undefined ? <small>{availableIdenticalUnits} מתוך {room.quantity} יחידות זהות פנויות בתאריכים שנבחרו</small> : room.quantity > 1 ? <small>{room.quantity} יחידות זהות מסוג זה</small> : null}{vacationAvailabilityMode === "live" && roomNightlyPrice ? <span><bdi dir="ltr">₪&nbsp;{roomNightlyPrice.toLocaleString(numberLocale)}</bdi> {unitCopy.perNight}{room.basisGuests ? ` ${translate("עד")} ${room.basisGuests} ${translate("אורחים")}` : ""}{roomTotalPrice ? <> · <bdi dir="ltr">₪&nbsp;{roomTotalPrice.toLocaleString(numberLocale)}</bdi> {unitCopy.total}</> : null}</span> : null}</div> : null}
                     <div className="room-card__actions">{activeWorld === "vacation"
-                      ? supplierSiteID && !overallStayUnavailable && (supplierQuote.status === "loading" || supplierUnitQuotes.status === "loading") ? <div className="room-card__contact-actions"><strong className="room-card__contact-title">מעדכנים זמינות ומחיר</strong></div>
+                      ? canCheckVacationDates && supplierSiteID && !overallStayUnavailable && (supplierQuote.status === "loading" || supplierUnitQuotes.status === "loading") ? <div className="room-card__contact-actions"><strong className="room-card__contact-title">מעדכנים זמינות ומחיר</strong></div>
                         : canBookRoom ? <Link className="button primary" href={supplierSiteID ? `/booking?${unitBookingQuery.toString()}` : roomBookingHref(bookingQuery, roomIndex, roomNightlyPrice)}>{unitCopy.quick} {safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}</Link>
-                        : supplierSiteID && roomAvailable && roomFitsParty ? <div className="room-card__contact-actions"><strong className="room-card__contact-title">{translate("הזמנות בטלפון")}</strong>{phoneHref ? <a className="button primary" href={phoneHref} aria-label={`${translate("חיוג להזמנה במספר")} ${property.contact?.phone}`}>{property.contact?.phone}</a> : null}{ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={`פנייה עבור ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}`} initialDate={dateRange.from} initialTill={dateRange.till} initialGuests={guests} buttonLabel={translate("שלחו הודעה בוואטסאפ")} buttonClassName="stay-card__contact stay-card__contact--whatsapp" /> : null}</div>
-                        : vacationAvailabilityMode === "inquiry" ? <div className="room-card__contact-actions"><strong className="room-card__contact-title">{translate("הזמינות נבדקת ישירות מול המקום")}</strong>{phoneHref ? <a className="button primary" href={phoneHref}>{translate("התקשרו למקום")}</a> : null}{ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={`${unitCopy.check} ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}`} initialDate={dateRange.from} initialTill={dateRange.till} initialGuests={guests} buttonLabel={translate("שלחו הודעה בוואטסאפ")} buttonClassName="stay-card__contact stay-card__contact--whatsapp" /> : null}</div>
+                        : canCheckVacationDates && supplierSiteID && roomAvailable && roomFitsParty ? <div className="room-card__contact-actions"><strong className="room-card__contact-title">{translate("הזמנות בטלפון")}</strong>{phoneHref ? <a className="button primary" href={phoneHref} aria-label={`${translate("חיוג להזמנה במספר")} ${property.contact?.phone}`}>{property.contact?.phone}</a> : null}{ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={`פנייה עבור ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}`} initialDate={dateRange.from} initialTill={dateRange.till} initialGuests={guests} buttonLabel={translate("שלחו הודעה בוואטסאפ")} buttonClassName="stay-card__contact stay-card__contact--whatsapp" /> : null}</div>
+                        : !canCheckVacationDates ? <div className="room-card__contact-actions"><strong className="room-card__contact-title">{translate("הזמינות נבדקת ישירות מול המקום")}</strong>{phoneHref ? <a className="button primary" href={phoneHref}>{translate("התקשרו למקום")}</a> : null}{ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={`${unitCopy.check} ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}`} initialDate={dateRange.from} initialTill={dateRange.till} initialGuests={guests} buttonLabel={translate("שלחו הודעה בוואטסאפ")} buttonClassName="stay-card__contact stay-card__contact--whatsapp" /> : null}</div>
                             : (supplierSiteID ? supplierUnitQuote?.status === "error" : liveLegacyAvailability.status === "error") ? <button className="button secondary" type="button" onClick={supplierSiteID ? supplierUnitQuotes.retry : liveLegacyAvailability.retry}>{unitCopy.retry}</button>
                               : roomUnavailable ? <button className="button secondary" type="button" onClick={() => setCalendarOpen(true)}>{unitCopy.otherDate}</button>
                                 : roomAvailable && !roomFitsParty && ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={`בדיקת שילוב יחידות עם ${safeBusinessText(room.name, `${businessCopy.unit} ${roomIndex + 1}`)}`} initialDate={dateRange.from} initialTill={dateRange.till} initialGuests={guests} buttonLabel="בדיקת שילוב יחידות" buttonClassName="button secondary" />
@@ -599,7 +588,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
             <section id="features" className="feature-section">
               <span className="eyebrow">עיקרי המקום</span>
               <h2>מתקנים ושירותים</h2>
-              {featureGroups.length ? <UnifiedAmenityList groups={propertyAmenityGroups} /> : <p className="feature-section__loading" aria-live="polite">{translate(featureGroupsSettled ? "פרטי המתקנים המלאים יתעדכנו ברענון הבא." : "טוענים את מתקני המקום…")}</p>}
+              {propertyAmenityGroups.length ? <UnifiedAmenityList groups={propertyAmenityGroups} /> : <p className="feature-section__loading" aria-live="polite">{translate(featureGroupsSettled ? "פרטי המתקנים המלאים יתעדכנו ברענון הבא." : "טוענים את מתקני המקום…")}</p>}
             </section>
 
             {verifiedSleepingRooms.length ? <VerifiedSleepingDetails placeName={localizedPropertyName} rooms={verifiedSleepingRooms} /> : property.sleepingArrangements?.length ? <SleepingArrangements placeName={property.name} arrangements={property.sleepingArrangements} /> : property.bedrooms ? <section id="sleeping" className="sleeping-summary" aria-labelledby="sleeping-summary-title"><span className="eyebrow">חדרי שינה אינם יחידות אירוח</span><h2 id="sleeping-summary-title">איפה ישנים?</h2><p>{property.scenario === "multi" ? `במתחם יש ${property.units || roomQuantity} יחידות אירוח ובהן ${property.bedrooms} חדרי שינה בסך הכול. פירוט השינה מופיע בתוך כל כרטיס יחידה.` : `במקום יש ${property.bedrooms} חדרי שינה. לפרטים על סוגי המיטות, בדקו מול המקום.`}</p></section> : null}
@@ -637,7 +626,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
         <SearchAfterResults world={activeWorld} discoveryOnly location={property.location} inventory={[property, ...(relatedProperties || [])].map(entry => ({ location: entry.location, area: entry.area, type: entry.type }))} />
       </main>
 
-      <CalendarDemo mode="business" businessKind={property.scenario} businessName={property.name} open={calendarOpen && activeWorld === "vacation"} onClose={() => setCalendarOpen(false)} guests={guests} maxGuests={activeOffering.maxGuests || property.guests} onGuestsChange={setGuests} totalUnits={roomQuantity}
+      <CalendarDemo mode="business" businessKind={property.scenario} businessName={property.name} open={calendarOpen && canCheckVacationDates} onClose={() => setCalendarOpen(false)} guests={guests} maxGuests={activeOffering.maxGuests || property.guests} onGuestsChange={setGuests} totalUnits={roomQuantity}
         liveCalendar={supplierCalendar.calendar} calendarRequired={Boolean(supplierSiteID)} calendarStatus={supplierCalendar.status} onRetryCalendar={supplierCalendar.retry} illustrative={Boolean(property.demoOperations?.fictional)}
         availabilityResolver={property.demoOperations?.fictional ? demoAvailabilityForDate : undefined} priceResolver={property.demoOperations?.fictional ? (date) => demoNightlyPrice(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`, property.demoOperations!.weekdayNightlyPrice, property.demoOperations!.weekendNightlyPrice) : supplierCalendar.calendar ? (date) => stayCalendarDay(supplierCalendar.calendar!, `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`).minimumStayTotal : undefined} onConfirm={(result) => { const from = result.checkIn || ""; setDates(result.summary); setDateRange({ from, till: result.checkOut || "" }); setSelectedPrice(property.demoOperations?.fictional && from ? String(demoNightlyPrice(from, property.demoOperations.weekdayNightlyPrice, property.demoOperations.weekendNightlyPrice)) : ""); }} />
 

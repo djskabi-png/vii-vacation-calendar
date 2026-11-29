@@ -32,11 +32,17 @@ test('last-minute dates change at14 Israel time and response acceptance enforces
  assert.match(source,/if \(controller\.signal\.aborted\) return;/);
 });
 test('unknown supplier capability permits checking dates but does not authorize an online booking',()=>{
- const mode=new Function('supplierSiteID','property','hasVerifiedSupplierQuote','supplierQuoteUnsettled','usesLiveLegacyAvailability',`return ${initializer(business,'vacationAvailabilityMode')}`);
- assert.equal(mode('618',{},false,false,false),'live');
- assert.equal(mode('618',{onlineAvailability:false},false,false,false),'inquiry');
- assert.equal(mode(undefined,{},false,false,false),'inquiry');
- assert.equal(mode('618',{onlineAvailability:false},true,false,false),'live');
+ const canQuery = new Function('property','hasVerifiedSupplierQuote',`return ${initializer(business,'canQuerySupplierDates')}`);
+ const mode=new Function('supplierSiteID','property','canQuerySupplierDates','usesLiveLegacyAvailability',`return ${initializer(business,'vacationAvailabilityMode')}`);
+ const check=(site,property,hasQuote)=>mode(site,property,canQuery(property,hasQuote),false);
+ assert.equal(check('618',{},false),'live');
+ assert.equal(check('618',{onlineAvailability:false},false),'inquiry');
+ assert.equal(check(undefined,{},false),'inquiry');
+ assert.equal(check('618',{onlineAvailability:false},true),'live');
+ const verified = new Function('supplierSiteID','supplierQuote',`return ${initializer(business,'hasVerifiedSupplierQuote')}`);
+ for(const status of ['loading','error','ready']) assert.equal(verified('618',{status,quote:{availability:'unavailable'}}),false);
+ assert.equal(verified('618',{status:'ready',quote:{availability:'available',nightlyPrice:0}}),false);
+ assert.equal(verified('618',{status:'ready',quote:{availability:'available',nightlyPrice:800}}),true);
  const booking=new Function('activeWorld','vacationAvailabilityMode','hasSelectedDates','effectiveVacationAvailability','hasSelectedPrice','supplierSiteID','supplierQuote','verifiedSupplierRoomID',`return ${initializer(business,'vacationOnlineReady')}`);
  const call=(status,onlineBooking,ids,room,dates=true)=>booking('vacation','live',dates,{availability:status},true,'618',{onlineBooking,roomIDs:ids},room);
  assert.equal(call('available',true,[1339],1339),true);

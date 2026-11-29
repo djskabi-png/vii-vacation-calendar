@@ -11,8 +11,7 @@ test("an unavailable property quote prevents every unit from claiming availabili
   assert.match(business, /roomStatus = vacationAvailabilityMode === "inquiry"[\s\S]*?: overallStayUnavailable\s+\? unitCopy\.unavailable/);
 });
 
-test("supplier quote transitions use a neutral checking state instead of a false inquiry state", () => {
-  assert.match(business, /supplierQuoteUnsettled = Boolean\(supplierSiteID && hasSelectedDates && \(supplierQuote\.status === "loading" \|\| supplierQuote\.status === "error"\)\)/);
-  assert.match(business, /property\.onlineAvailability !== false \|\| hasVerifiedSupplierQuote \|\| supplierQuoteUnsettled/);
-  assert.match(business, /supplierQuote\.status === "loading" \|\| supplierUnitQuotes\.status === "loading"/);
+test("only date-enabled listings show a loading state on unit cards", () => {
+  assert.match(business, /const canQuerySupplierDates = property\.onlineAvailability !== false \|\| hasVerifiedSupplierQuote/);
+  assert.match(business, /canCheckVacationDates && supplierSiteID && !overallStayUnavailable && \(supplierQuote\.status === "loading" \|\| supplierUnitQuotes\.status === "loading"\)/);
 });
