@@ -1014,6 +1014,7 @@
         "app/lib/legacy-search-intent-source.ts",
         "app/lib/legacy-landing-editorial.ts",
         "app/lib/legacy-vacation-publication-copy.ts",
+        "app/data/legacy-redirect-inventory.json",
         "app/lib/world-location-path.ts",
         "app/lib/location-slug.ts",
         "app/lib/accommodation-city-slug.ts",

@@ -36,6 +36,7 @@ addDestination("https://www.vii.co.il/rooms/ascape_room", "/discover/place/hourl
 addDestination("https://www.vii.co.il/events/Oshiya_Resort", "/events/place/event-2112");
 
 for (const [source, target] of [
+  ["/s", "/search"],
   ["/term_and_conditions", "/legal/terms"],
   ["/privacy_policy", "/legal/privacy"],
   ["/%D7%91%D7%99%D7%98%D7%95%D7%9C_%D7%94%D7%96%D7%9E%D7%A0%D7%94", "/legal/cancellation"],

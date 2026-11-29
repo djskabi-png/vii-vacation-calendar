@@ -864,7 +864,7 @@
     "/royal_twins_boutique_villa": "/business?id=vacation-2174",
     "/royal_twins_boutique_villa?from=2025-08-19&till=2025-08-20": "/business?id=vacation-2174&from=2025-08-19&till=2025-08-20",
     "/roza_dream": "/business?id=vacation-1514",
-    "/s": "/vacations",
+    "/s": "/search",
     "/s?area=1&roomTypes=1": "/search/vacations/legacy-search-c051f7f5",
     "/s?area=1&roomTypes=4": "/search/vacations/legacy-search-138f3836",
     "/s?area=10&roomTypes=2": "/search/vacations/legacy-search-0299ed71",

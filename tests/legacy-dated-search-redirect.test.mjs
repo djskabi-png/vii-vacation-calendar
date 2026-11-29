@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { legacyDisposition } from "../app/lib/legacy-route-map.ts";
+
+test("the legacy vacation search root goes directly to the current results route", () => {
+  assert.deepEqual(legacyDisposition("/s/"), { status: 301, target: "/search" });
+  assert.equal(new URL(legacyDisposition("/s/?guests=2").target, "https://vii.spaplus.co").pathname, "/search");
+  assert.equal(new URL(legacyDisposition("/s/?guests=2").target, "https://vii.spaplus.co").searchParams.get("guests"), "2");
+});
 import inventory from "../app/data/legacy-redirect-inventory.json" with {type:"json"};
 
 test('verified current legacy Freedom alias retains exact supplier and booking intent in one hop',()=>{
