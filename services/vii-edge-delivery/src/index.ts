@@ -15,12 +15,13 @@ import type { D1Database } from "../../../types/cloudflare-runtime";
 type OriginFetch = (request: Request) => Promise<Response>;
 type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {
   ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket;CATALOG_REVISIONS?:string;
-  VII_ORIGIN_MODE?:string;OWNED_APP?:{fetch:OriginFetch};
+  VII_ORIGIN_MODE?:string;VII_PRIMARY_HOST_ENABLED?:string;OWNED_APP?:{fetch:OriginFetch};
   CATALOG_DB?: Pick<D1Database, "prepare">;
 };
 type EdgeExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 const ORIGIN = "https://vii-vacation-calendar.adir-naor-7510.chatgpt.site";
 const OWNED_ORIGIN = "https://vii.spaplus.co";
+const PRIMARY_ORIGINS = new Set(["https://www.vii.co.il", "https://vii.co.il"]);
 const EXPECTED_BUILD = "9d4fd2ff-5196-580f-e500-73dd839d4ba3";
 const EDGE_CACHE_VERSION = "v23";
 const refreshAfterHeader = "X-VII-Edge-Refresh-After";
@@ -380,7 +381,9 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const url = new URL(request.url);
   const owned = env.VII_ORIGIN_MODE === "owned";
   const ownedApp = env.OWNED_APP;
-  if (owned && url.origin !== OWNED_ORIGIN) {
+  const acceptedOwnedOrigin = url.origin === OWNED_ORIGIN
+    || (env.VII_PRIMARY_HOST_ENABLED === "1" && PRIMARY_ORIGINS.has(url.origin));
+  if (owned && !acceptedOwnedOrigin) {
     return new Response(null, { status: 421, headers: { "Cache-Control": "no-store" } });
   }
   if (owned && (!ownedApp || !env.EXPECTED_BUILD || env.EXPECTED_BUILD.startsWith("pending-"))) {
@@ -389,7 +392,9 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const fetchOrigin: OriginFetch = owned && ownedApp
     ? upstream => ownedApp.fetch(upstream)
     : upstream => fetch(upstream);
-  const privateOrigin = owned ? OWNED_ORIGIN : bypassOrigin(url, env.ORIGIN);
+  // A service binding selects the application. Keeping the requested origin
+  // preserves host-bound cookies, callbacks, canonicals and redirect targets.
+  const privateOrigin = owned ? url.origin : bypassOrigin(url, env.ORIGIN);
   if (env.QUALITY_CONTROL_ENABLED === "true") {
     const experience = await experienceGateway(request, env);
     if (experience) return experience;
@@ -473,7 +478,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const ordinaryDocument = !url.pathname.endsWith(".rsc") && !request.headers.has("RSC") && !request.headers.has("Next-Router-State-Tree")
     && (request.headers.get("Accept") || "").includes("text/html");
   const canonicalSpaPackageDocument = ordinaryDocument && datedSpaPackageEntry(url);
-  const documentOrigin = owned ? OWNED_ORIGIN : anonymousDocumentOrigin(url, env.ORIGIN);
+  const documentOrigin = owned ? privateOrigin : anonymousDocumentOrigin(url, env.ORIGIN);
   const origin = new URL(url.pathname + (canonicalSpaPackageDocument ? "" : url.search), documentOrigin);
   const lookupMs = Math.round(performance.now() - lookupStarted);
   const originStarted = performance.now();

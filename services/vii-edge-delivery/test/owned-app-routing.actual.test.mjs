@@ -112,3 +112,43 @@ test("owned-mode configuration and booking errors never fall through to Sites", 
     assert.equal(publicOriginCalls, 0);
   } finally { globalThis.fetch = original; }
 });
+
+test("enabled primary host preserves the exact origin across public reads, Google and booking", async () => {
+  const primary = "https://www.vii.co.il";
+  const apex = "https://vii.co.il";
+  const context = { waitUntil() {} };
+  const forwarded = [];
+  const env = { VII_ORIGIN_MODE: "owned", VII_PRIMARY_HOST_ENABLED: "1", EXPECTED_BUILD: "fixture-build",
+    OWNED_APP: { async fetch(request) {
+      const url = new URL(request.url);
+      forwarded.push(url.href);
+      if (url.pathname === "/api/auth/google") {
+        return Response.redirect("https://accounts.google.com/?redirect_uri=" +
+          encodeURIComponent(url.origin + "/api/auth/google/callback"), 302);
+      }
+      if (url.pathname === "/api/vii/booking") return Response.json({
+        origin: request.headers.get("Origin"), cookie: request.headers.get("Cookie"), body: await request.json(),
+      }, { headers: { "Cache-Control": "no-store" } });
+      return Response.json({ origin: url.origin, path: url.pathname, search: url.search });
+    } } };
+  const request = (origin, path, options) => worker.fetch(new Request(origin + path, options), env, context);
+  for (const origin of [primary, apex, host]) {
+    for (const path of ["/search?guests=4", "/robots.txt", "/s/israel/16101"]) {
+      const response = await request(origin, path, { headers: { Accept: "text/html" } });
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).origin, origin);
+      assert.equal(forwarded.at(-1), origin + path);
+    }
+  }
+  const auth = await request(primary, "/api/auth/google");
+  assert.equal(new URL(auth.headers.get("Location")).searchParams.get("redirect_uri"), primary + "/api/auth/google/callback");
+  const booking = await request(primary, "/api/vii/booking", { method: "POST", headers: {
+    Origin: primary, Cookie: "vii_customer_session=fixture", "Content-Type": "application/json",
+  }, body: '{"siteID":95001}' });
+  assert.equal(booking.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(await booking.json(), { origin: primary, cookie: "vii_customer_session=fixture", body: { siteID: 95001 } });
+  const before = forwarded.length;
+  assert.equal((await request("https://unrelated.example", "/search")).status, 421);
+  assert.equal((await request("http://www.vii.co.il", "/search")).status, 421);
+  assert.equal(forwarded.length, before);
+});
