@@ -399,7 +399,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
         <BreadcrumbTrail items={managedPath?.endsWith("/near-me") ? [{ name:"ראשי",path:"/" },{ name:"אירועים",path:"/events" },{ name:landingTitle || "מקומות לאירועים קרובים אליי" }] : [{ name: "ראשי", path: "/" }, { name: "אירועים", path: "/events" }, { name: "מקומות לאירועים", path: eventBreadcrumbFilters.length ? "/events/search" : undefined }, ...(eventBreadcrumbFilters.length ? [{ name: eventBreadcrumbFilters.join(" · ") }] : [])]} />
         {beforeResults}
       <div className="shell event-results-layout">
-          <aside id="event-result-filters" className={`filter-panel ${filtersOpen ? "open" : ""}`} aria-label="סינון תוצאות אירועים">
+          <aside id="event-result-filters" className={`filter-panel ${filtersOpen ? "open" : ""}`} aria-label="סינון תוצאות אירועים" role={filtersOpen ? "dialog" : undefined} aria-modal={filtersOpen || undefined}>
             <div className="filter-panel__scroll"><div className="filter-head"><h2>סינון</h2><button type="button" onClick={() => setFiltersOpen(false)} aria-label="סגירת סינון"><CloseIcon /></button></div>
               <SelectedResultFilters filters={selectedFilters} onClear={reset} />
               <ModernSelect retainSelectedOption label="אזור" value={area} onChange={(value) => changeFilter("location", value)} options={areas.map((item) => ({ value: item, label: item }))} />

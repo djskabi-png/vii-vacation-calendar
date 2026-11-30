@@ -1051,6 +1051,8 @@
         "app/lib/legacy-event-type-memberships.ts",
         "app/lib/legacy-event-intent-index.ts",
         "app/results-view.css",
+        "app/components/results-view-toggle.tsx",
+        "app/components/selected-result-filters.tsx",
         "app/lib/place-recommendation-payload.ts",
         "app/discover/place/",
         "app/components/deferred-search-content.tsx",
@@ -1263,6 +1265,8 @@
         "app/lib/operations-audit.ts",
         "app/lib/operations-notifications.ts",
         "app/api/reviews/route.ts",
+        "app/lib/review-storage.ts",
+        "app/lib/guest-review-policy.ts",
         "app/lib/join-receipt-email.ts"
       ]
     },
