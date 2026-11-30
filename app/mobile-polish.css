@@ -381,7 +381,8 @@
 
 /* Group the view, map and sort controls at the reading edge. */
 @media (min-width: 821px) {
-  .results-toolbar { justify-content: flex-start; column-gap: 12px; }
+  .results-toolbar:has(> .results-toolbar__sort.compact-result-select) { justify-content: flex-start; }
+  .results-toolbar > .results-toolbar__sort.compact-result-select { margin-inline-start: 0; }
 }
 
 /* Keep the tools visually quiet, with a full touch target around the label. */
