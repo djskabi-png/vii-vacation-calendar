@@ -3513,6 +3513,11 @@ h3 { font-size: 1.18rem; }
   margin-block-end: 0;
   border-block-end: 0;
 }
+#vacation-search-filters legend {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+}
 .filter-panel legend {
   margin-block-end: 12px;
   padding: 0;

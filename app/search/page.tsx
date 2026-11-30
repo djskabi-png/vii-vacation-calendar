@@ -420,6 +420,8 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const initialArea = initialParams.get("location");
   const [sort, setSort] = useState(vacationSortOptions.some((option) => option.value === (initialParams.get("sort") || nearby.defaultSort)) ? (initialParams.get("sort") || nearby.defaultSort) : "recommended");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterDialog = useRef<HTMLElement>(null);
+  const filterTrigger = useRef<HTMLElement | null>(null);
   const [priceFieldEditing, setPriceFieldEditing] = useState(false);
 
   const { mapOpen, mapInteractive, openMap, closeMap } = useMapViewState();
@@ -583,7 +585,8 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       && Date.now() - intent.at < 15_000) intent.button.click();
   }, [pathname]);
 
-  function openFiltersPanel(section?: "types" | "more") {
+  function openFiltersPanel(trigger: HTMLElement, section?: "types" | "more") {
+    filterTrigger.current = trigger;
     delete (window as SearchFilterWindow).__viiEarlySearchFilter;
     if (section) requestAnimationFrame(() => document.querySelector(section === "types" ? ".vacation-type-options" : ".vacation-more-filters")?.scrollIntoView({ block: "nearest" }));
     setDraftFilters(currentFilterState());
@@ -754,11 +757,33 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
 
   useEffect(() => {
     if (!filtersOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeFiltersPanel();
+    const dialog = filterDialog.current;
+    if (!dialog) return;
+    const entryFocus = window.requestAnimationFrame(() => {
+      if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
+    });
+    const handleDialogKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        closeFiltersPanel();
+      }
+      if (event.key !== "Tab" || event.defaultPrevented) return;
+      const controls = [...dialog.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+      )].filter(control => control.tabIndex >= 0 && control.getClientRects().length > 0);
+      const first = controls[0], last = controls.at(-1);
+      if (!first || !last) return;
+      if (document.activeElement === dialog || !dialog.contains(document.activeElement) || (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
     };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
+    window.addEventListener("keydown", handleDialogKey);
+    return () => {
+      window.removeEventListener("keydown", handleDialogKey);
+      window.cancelAnimationFrame(entryFocus);
+      filterTrigger.current?.focus({ preventScroll: true });
+    };
   }, [filtersOpen]);
 
   const shownFilters = filtersOpen && draftFilters ? draftFilters : currentFilterState();
@@ -1237,7 +1262,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
         {!hasTransactionalSearch ? <div className="shell world-popular-searches"><HomeQuickSearches /></div> : null}
         {beforeResults}
         <div className={`shell results-layout airbnb-results-layout ${mapOpen ? "with-map" : ""}`}>
-          <aside id="vacation-search-filters" className={`filter-panel ${filtersOpen ? "open" : ""} ${mapOpen ? "map-mode" : ""}`} aria-label="סינון תוצאות" role={filtersOpen ? "dialog" : undefined} aria-modal={filtersOpen || undefined}>
+          <aside ref={filterDialog} tabIndex={filtersOpen ? -1 : undefined} id="vacation-search-filters" className={`filter-panel ${filtersOpen ? "open" : ""} ${mapOpen ? "map-mode" : ""}`} aria-label="סינון תוצאות" role={filtersOpen ? "dialog" : undefined} aria-modal={filtersOpen || undefined}>
             <div className="filter-panel__scroll">
               <div className="filter-head"><h2>סינון תוצאות</h2><button type="button" onClick={closeFiltersPanel} aria-label="סגירה"><CloseIcon /></button></div>
               <SelectedResultFilters filters={selectedFilterChips(shownFilters)} onClear={resetFilters} />
@@ -1288,10 +1313,10 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
               </div>
             </section>
             <nav className="search-quick-filters" aria-label="סינון מהיר" aria-busy={pendingQuickFilter ? "true" : undefined}>
-              <button type="button" className={activeFilters.length ? "primary-filter active" : "primary-filter"} data-vii-search-filters aria-controls="vacation-search-filters" aria-expanded={filtersOpen} onClick={() => openFiltersPanel()}><FilterControlIcon /><span>מסננים</span>{activeFilters.length ? <b>{activeFilters.length}</b> : null}</button>
+              <button type="button" className={activeFilters.length ? "primary-filter active" : "primary-filter"} data-vii-search-filters aria-controls="vacation-search-filters" aria-expanded={filtersOpen} onClick={(event) => openFiltersPanel(event.currentTarget)}><FilterControlIcon /><span>מסננים</span>{activeFilters.length ? <b>{activeFilters.length}</b> : null}</button>
               <button data-quick-filter="online" type="button" className={`${onlineOnly ? "online-booking-quick-filter active" : "online-booking-quick-filter"}${pendingQuickFilter === "online" ? " is-pending" : ""}`} aria-pressed={onlineOnly} aria-busy={pendingQuickFilter === "online" || undefined} disabled={Boolean(pendingQuickFilter)} onClick={(event) => changeOnlineFilter(!onlineOnly, event.currentTarget)}><span>ניתן להזמין אונליין</span><i className="quick-filter-spinner" aria-hidden="true" /></button>
-              <button type="button" className={selectedTypes.length ? "active" : ""} data-vii-search-filters aria-controls="vacation-search-filters" aria-expanded={filtersOpen} onClick={() => openFiltersPanel("types")}>סוג מקום</button>
-              <button type="button" className={minPrice > VACATION_PRICE_MIN || maxPrice < VACATION_PRICE_MAX ? "active" : ""} data-vii-search-filters aria-controls="vacation-search-filters" aria-expanded={filtersOpen} onClick={() => openFiltersPanel("more")}>טווח מחיר</button>
+              <button type="button" className={selectedTypes.length ? "active" : ""} data-vii-search-filters aria-controls="vacation-search-filters" aria-expanded={filtersOpen} onClick={(event) => openFiltersPanel(event.currentTarget, "types")}>סוג מקום</button>
+              <button type="button" className={minPrice > VACATION_PRICE_MIN || maxPrice < VACATION_PRICE_MAX ? "active" : ""} data-vii-search-filters aria-controls="vacation-search-filters" aria-expanded={filtersOpen} onClick={(event) => openFiltersPanel(event.currentTarget, "more")}>טווח מחיר</button>
               <button data-quick-filter="pool" type="button" className={`${pool ? "active" : ""}${pendingQuickFilter === "pool" ? " is-pending" : ""}`} aria-pressed={pool} aria-busy={pendingQuickFilter === "pool" || undefined} disabled={Boolean(pendingQuickFilter)} onClick={(event) => changeBinaryFilter("pool", !pool, event.currentTarget)}><span>בריכה</span><i className="quick-filter-spinner" aria-hidden="true" /></button>
               <button data-quick-filter="spa" type="button" className={`${spa ? "active" : ""}${pendingQuickFilter === "spa" ? " is-pending" : ""}`} aria-pressed={spa} aria-busy={pendingQuickFilter === "spa" || undefined} disabled={Boolean(pendingQuickFilter)} onClick={(event) => changeBinaryFilter("spa", !spa, event.currentTarget)}><span>ספא וג׳קוזי</span><i className="quick-filter-spinner" aria-hidden="true" /></button>
               {properties.some((property) => property.capacityScope !== "unit" && property.scenario === "single") ? <button data-quick-filter="whole" type="button" className={`${whole ? "active" : ""}${pendingQuickFilter === "whole" ? " is-pending" : ""}`} aria-pressed={whole} aria-busy={pendingQuickFilter === "whole" || undefined} disabled={Boolean(pendingQuickFilter)} onClick={(event) => changeBinaryFilter("whole", !whole, event.currentTarget)}><span>מקום שלם</span><i className="quick-filter-spinner" aria-hidden="true" /></button> : null}

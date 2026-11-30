@@ -196,7 +196,8 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
   const scope = mode === "near" ? regionalAvailabilityRegion(region) : null;
   const regionLabel = scope?.label;
   const sectionId = scope ? `regional-vacation-${scope.key}` : mode === "holidays" ? "home-holiday-deals" : "home-live-deals";
-  const activated = useSectionActivation(`${sectionId}-title`, deferUntilNearViewport, "200px 0px");
+  const deferRail = deferUntilNearViewport || (layout === "rail" && scope !== null);
+  const activated = useSectionActivation(`${sectionId}-title`, deferRail, "200px 0px");
   const active = !pendingSeed && activated;
   const { language, translate } = useSiteLanguage();
   const [chosenPeriod, setPeriod] = useState<HomeDealPeriod>(fixedPeriod ?? initialData?.display?.defaultPeriod ?? "tomorrow");
