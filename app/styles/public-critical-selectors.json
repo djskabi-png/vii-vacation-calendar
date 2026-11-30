@@ -483,6 +483,7 @@
     ".results-list .active-filter-row",
     ".results-page .breadcrumbs",
     ".results-page .results-heading",
+    ".events-results-page .results-heading",
     ".results-page .results-heading > div",
     ".results-page .results-heading h1",
     ".results-page .results-heading, .results-page .results-heading > div",
