@@ -27,6 +27,6 @@ test("the date and party controls follow the scrollable destination choices and 
   assert.match(mobileCss, /> \.location-list--progressive \{[^}]*flex: 1 1 0;[^}]*min-height: 0;/);
   assert.match(mobileCss, /\.location-list--progressive > \.location-list__body \{[^}]*min-height: 0;[^}]*flex: 1;/);
   assert.match(css, /\.location-list__content \{[^}]*overflow-y: auto;/);
-  assert.match(mobileCss, /\.mobile-step-overview > \.search-step--dates \{[^}]*margin-block-start: auto;/);
+  assert.match(mobileCss, /\.mobile-step-overview > \.search-actions \{[^}]*margin-block-start: auto;/);
   assert.match(mobileCss, /:is\(\.mobile-step-overview, :has\(> \.location-list--progressive\)\) > \.search-actions \{[^}]*position: static;/);
 });

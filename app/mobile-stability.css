@@ -301,7 +301,7 @@
     padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
   }
 
-  .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly).mobile-step-overview > .search-step--dates {
+  .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly).mobile-step-overview > .search-actions {
     margin-block-start: auto;
   }
 
@@ -441,6 +441,9 @@
     display: none;
   }
   .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly):has(> .location-list--progressive) > .search-step--location { grid-area: 3 / 1; }
+  .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly).mobile-step-overview {
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  }
   .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly).mobile-step-overview > .search-mobile-worlds { grid-row: 2; margin-bottom: 0; }
   .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly).mobile-step-overview > .search-step--location { grid-row: 3; align-self: start; }
   .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly):is(.mobile-step-overview, :has(> .location-list--progressive)) > .search-step--dates { grid-area: 4 / 1; margin-block-start: 0; }
@@ -454,4 +457,5 @@
     grid-area: 2 / 2 / 4;
   }
   .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly):is(.mobile-step-overview, :has(> .location-list--progressive)) > .search-actions { grid-row: 5; }
+  .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly).mobile-step-overview > .search-actions { grid-row: 6; margin-block-start: 0; }
 }
