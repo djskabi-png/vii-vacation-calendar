@@ -136,7 +136,8 @@ test("both card families retain displayed index until success with latest-reques
   assert.match(hook, /index: readyIndex \?\? imageIndex/);
   assert.match(hook, /token !== request\.current/);
   assert.match(hook, /!alive\.current/);
-  assert.match(hook, /connection\?\.saveData/);
+  assert.match(hook, /if \(!canWarmGalleryImages\(\)\) return/);
+  assert.match(source, /connection\?\.saveData/);
   assert.match(hook, /state\.key === imageKey \? state\.index : 0/);
   for (const name of ["property-card", "preview-card-gallery"]) {
     const card = fs.readFileSync(new URL(`../app/components/${name}.tsx`, import.meta.url), "utf8");

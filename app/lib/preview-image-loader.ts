@@ -1,9 +1,16 @@
 /** Bounded warming. Constructing the loader never starts a request. */
 type ResponsivePreview = { srcSet?: string; sizes?: string };
+
+export function canWarmGalleryImages() {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !connection?.saveData && !/(^|-)2g$/.test(connection?.effectiveType || "");
+}
+
 export function createPreviewImageLoader(createImage: () => HTMLImageElement = () => new Image()) {
   const ready = new Map<string, true>();
-  const pending = new Map<string, { src: string; responsive?: ResponsivePreview; promise: Promise<boolean>; resolve: (ready: boolean) => void }>();
-  const queue: Array<{ src: string; responsive?: ResponsivePreview; promise: Promise<boolean>; resolve: (ready: boolean) => void }> = [];
+  type Job = { key: string; src: string; urgent: boolean; responsive?: ResponsivePreview; promise: Promise<boolean>; resolve: (ready: boolean) => void };
+  const pending = new Map<string, Job>();
+  const queue: Job[] = [];
   let active = 0;
 
   function pump() {
@@ -19,9 +26,9 @@ export function createPreviewImageLoader(createImage: () => HTMLImageElement = (
         image.onload = image.onerror = null;
         if (!ok) image.removeAttribute("src");
         active--;
-        pending.delete(job.src);
+        pending.delete(job.key);
         if (ok) {
-          ready.set(job.src, true);
+          ready.set(job.key, true);
           if (ready.size > 48) ready.delete(ready.keys().next().value!);
         }
         job.resolve(ok);
@@ -35,6 +42,7 @@ export function createPreviewImageLoader(createImage: () => HTMLImageElement = (
       };
       image.onerror = () => finish(false);
       image.decoding = "async";
+      image.fetchPriority = job.urgent ? "auto" : "low";
       if (job.responsive?.sizes) image.sizes = job.responsive.sizes;
       if (job.responsive?.srcSet) image.srcset = job.responsive.srcSet;
       image.src = job.src;
@@ -43,26 +51,30 @@ export function createPreviewImageLoader(createImage: () => HTMLImageElement = (
 
   function load(src: string, urgent = true, responsive?: ResponsivePreview): Promise<boolean> {
     if (!src) return Promise.resolve(false);
-    if (ready.has(src)) {
-      ready.delete(src);
-      ready.set(src, true);
+    const key = JSON.stringify([src, responsive?.srcSet, responsive?.sizes]);
+    if (ready.has(key)) {
+      ready.delete(key);
+      ready.set(key, true);
       return Promise.resolve(true);
     }
-    const existing = pending.get(src);
+    const existing = pending.get(key);
     if (existing) {
       const position = queue.indexOf(existing);
-      if (urgent && position > 0) queue.unshift(...queue.splice(position, 1));
+      if (urgent && position >= 0) {
+        existing.urgent = true;
+        if (position > 0) queue.unshift(...queue.splice(position, 1));
+      }
       return existing.promise;
     }
     let resolve!: (ok: boolean) => void;
     const promise = new Promise<boolean>((done) => { resolve = done; });
-    const job = { src, responsive, promise, resolve };
-    pending.set(src, job);
+    const job = { key, src, urgent, responsive, promise, resolve };
+    pending.set(key, job);
     if (urgent) queue.unshift(job); else queue.push(job);
     // Keep the most recent intent. Resolve discarded work so callers never hang.
     while (queue.length > 8) {
       const discarded = queue.pop()!;
-      pending.delete(discarded.src);
+      pending.delete(discarded.key);
       discarded.resolve(false);
     }
     pump();

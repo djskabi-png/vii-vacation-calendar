@@ -9,6 +9,8 @@ import { gallerySelectionScope, galleryTopicTabs, resolveGalleryTopic, uniqueGal
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { signalExperienceStage } from '../lib/experience-signals';
 import { isSafeYoutubeEmbed } from '../lib/verified-supplier-videos';
+import { canWarmGalleryImages, previewImageLoader } from "../lib/preview-image-loader";
+import { PreviewGalleryStatus } from "./use-preview-gallery";
 
 type GallerySubject = Pick<Property, "name" | "images"> & Partial<Pick<Property, "galleryGroups" | "roomOptions" | "sleepingArrangements" | "videos" | "guestPhotos">>;
 
@@ -131,6 +133,31 @@ export function GalleryExperience({ property, open, initialIndex = 0, initialTab
     setSelected((value) => visibleItems.length ? Math.min(value, visibleItems.length - 1) : 0);
   }, [visibleItems.length]);
   const current = visibleItems[Math.min(selected, Math.max(visibleItems.length - 1, 0))];
+  const [frame, setFrame] = useState<{ source: string; ready: boolean }>();
+  const frameSource = current?.src;
+  const previousSource = visibleItems[selected - 1]?.src;
+  const nextSource = visibleItems[selected + 1]?.src;
+  const prepareAdjacent = useCallback(() => {
+    if (!canWarmGalleryImages()) return;
+    if (nextSource) void previewImageLoader.load(nextSource, false);
+    if (previousSource) void previewImageLoader.load(previousSource, false);
+  }, [nextSource, previousSource]);
+  useEffect(() => {
+    if (!open || !frameSource || tab === "videos") return;
+    const image = [...(dialog.current?.querySelectorAll<HTMLImageElement>(".story-gallery__mobile-image,.story-gallery__image") || [])]
+      .find(candidate => candidate.getClientRects().length > 0 && candidate.complete && candidate.naturalWidth > 0);
+    if (image) {
+      setFrame({ source: frameSource, ready: true });
+      prepareAdjacent();
+    }
+  }, [frameSource, mobileViewer, open, prepareAdjacent, tab]);
+  const reportFrame = (image: HTMLImageElement, ready: boolean) => {
+    if (current) setFrame({ source: current.src, ready });
+    reportImage(image, ready ? "ready" : "error");
+    if (ready && image.getClientRects().length > 0) prepareAdjacent();
+  };
+  const framePending = Boolean(frameSource && frame?.source !== frameSource);
+  const frameError = Boolean(frame && frame.source === frameSource && !frame.ready);
   const mobileGroups = useMemo(() => {
     const groups = new Map<string, Array<{ item: GalleryItem; index: number }>>();
     visibleItems.forEach((item) => {
@@ -161,8 +188,8 @@ export function GalleryExperience({ property, open, initialIndex = 0, initialTab
     const distanceX = event.clientX - start.x;
     const distanceY = event.clientY - start.y;
     if (Math.abs(distanceX) < 48 || Math.abs(distanceX) <= Math.abs(distanceY) * 1.2) return;
-    move(distanceX > 0 ? -1 : 1);
-  }, [move]);
+    move(language === "he" ? (distanceX > 0 ? -1 : 1) : (distanceX > 0 ? 1 : -1));
+  }, [language, move]);
 
   useEffect(() => {
     if (open && (!topic || visibleItems.length)) onSelectionChange?.(tab, selected, topic);
@@ -180,12 +207,12 @@ export function GalleryExperience({ property, open, initialIndex = 0, initialTab
       }
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        move(-1);
+        move(language === "he" ? -1 : 1);
         return;
       }
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        move(1);
+        move(language === "he" ? 1 : -1);
         return;
       }
       if (event.key !== "Tab") return;
@@ -206,7 +233,7 @@ export function GalleryExperience({ property, open, initialIndex = 0, initialTab
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", keydown);
     };
-  }, [move, onClose, open]);
+  }, [language, move, onClose, open]);
 
   if (!open) return null;
 
@@ -270,14 +297,16 @@ export function GalleryExperience({ property, open, initialIndex = 0, initialTab
       </div>
       <div className={`story-gallery__mobile-stage${mobileViewer ? " is-viewer" : ""}`} onPointerDown={startGesture} onPointerUp={finishGesture} onPointerCancel={() => { gestureStart.current = null; }}>
         <div className="story-gallery__mobile-media">
-          {current ? <img className="story-gallery__mobile-image" src={current.src} alt={current.label} title={current.label} onLoad={event => reportImage(event.currentTarget, 'ready')} onError={event => reportImage(event.currentTarget, 'error')} /> : null}
+          {current ? <img className="story-gallery__mobile-image" src={current.src} alt={current.label} title={current.label} onLoad={event => reportFrame(event.currentTarget, true)} onError={event => reportFrame(event.currentTarget, false)} /> : null}
+          <PreviewGalleryStatus pending={framePending} error={frameError} />
           {visibleItems.length > 1 ? <><button className="story-gallery__tap story-gallery__tap--previous" type="button" disabled={selected === 0} data-slider-boundary onClick={() => move(-1)} aria-label="התמונה הקודמת"><span className="story-gallery__tap-icon" aria-hidden="true">{language === "he" ? "›" : "‹"}</span></button>
           <button className="story-gallery__tap story-gallery__tap--next" type="button" disabled={selected >= visibleItems.length - 1} data-slider-boundary onClick={() => move(1)} aria-label="התמונה הבאה"><span className="story-gallery__tap-icon" aria-hidden="true">{language === "he" ? "‹" : "›"}</span></button></> : null}
           <span className="sr-only" aria-live="polite">{selected + 1}/{visibleItems.length}</span>
         </div>
       </div>
       <div className="story-gallery__story" onPointerDown={startGesture} onPointerUp={finishGesture} onPointerCancel={() => { gestureStart.current = null; }}>
-        {current ? <img className="story-gallery__image" src={current.src} alt={current.label} title={current.label} onLoad={event => reportImage(event.currentTarget, 'ready')} onError={event => reportImage(event.currentTarget, 'error')} /> : null}
+        {current ? <img className="story-gallery__image" src={current.src} alt={current.label} title={current.label} onLoad={event => reportFrame(event.currentTarget, true)} onError={event => reportFrame(event.currentTarget, false)} /> : null}
+        <PreviewGalleryStatus pending={framePending} error={frameError} />
         {visibleItems.length > 1 ? <><button className="story-gallery__tap story-gallery__tap--previous" type="button" disabled={selected === 0} data-slider-boundary onClick={() => move(-1)} aria-label="התמונה הקודמת"><span className="story-gallery__tap-icon" aria-hidden="true">{language === "he" ? "›" : "‹"}</span></button>
         <button className="story-gallery__tap story-gallery__tap--next" type="button" disabled={selected >= visibleItems.length - 1} data-slider-boundary onClick={() => move(1)} aria-label="התמונה הבאה"><span className="story-gallery__tap-icon" aria-hidden="true">{language === "he" ? "‹" : "›"}</span></button></> : null}
       </div>

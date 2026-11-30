@@ -21,8 +21,8 @@ test("place pages share mobile gallery arrows, position dots and touch navigatio
   assert.match(galleryExperience, /Math\.abs\(distanceX\) <= Math\.abs\(distanceY\) \* 1\.2/);
   assert.match(gallery, /property-gallery__mobile-arrow--previous/);
   assert.match(gallery, /property-gallery__mobile-arrow--next/);
-  assert.match(gallery, /property-gallery__mobile-arrow--previous[^>]*disabled=\{selected === 0\}[^\n]*><ChevronRight aria-hidden="true" \/>/);
-  assert.match(gallery, /property-gallery__mobile-arrow--next[^>]*disabled=\{selected >= galleryImages\.length - 1\}[^\n]*><ChevronLeft aria-hidden="true" \/>/);
+  assert.match(gallery, /property-gallery__mobile-arrow--previous[^>]*disabled=\{!interactive \|\| selected === 0\}[^\n]*><ChevronRight aria-hidden="true" \/>/);
+  assert.match(gallery, /property-gallery__mobile-arrow--next[^>]*disabled=\{!interactive \|\| selected >= galleryImages\.length - 1\}[^\n]*><ChevronLeft aria-hidden="true" \/>/);
   assert.match(gallery, /property-gallery__mobile-dots/);
   assert.match(gallery, /aria-live="polite"/);
   assert.match(css, /\.property-gallery button\.property-gallery__mobile-arrow/);
@@ -65,8 +65,18 @@ test("opening a mobile gallery image uses its displayed index through the last v
   for (const count of [62, 22]) {
     for (const selected of [0, 4, 5, count - 1]) {
       const module = { exports: {} };
-      const hooks = { useState: () => [selected, () => {}], useRef: () => ({ current: null }) };
-      new Function("require", "module", "exports", compiled)((name) => name === "react" ? hooks : name === "./responsive-card-image" ? { ResponsiveCardImage: () => null } : name === "./gallery-action-content" ? { GalleryActionContent: () => null } : name === "./slider-rail-controls" ? { boundedSliderIndex: (current, direction, length) => Math.max(0, Math.min(Math.max(0, length - 1), current + direction)) } : name === "../lib/responsive-media" ? { cardImageWidths: [384, 640, 750, 828], heroImageWidths: [640, 1080, 1200, 1920] } : name === "../i18n/locale-provider" ? { useSiteLanguage: () => ({ language: "he" }) } : require(name), module, module.exports);
+      const hooks = { useState: () => [selected, () => {}], useRef: (value) => ({ current: value }), useEffect: () => {} };
+      const fixture = {
+        react: hooks,
+        "./responsive-card-image": { ResponsiveCardImage: () => null },
+        "./gallery-action-content": { GalleryActionContent: () => null },
+        "./use-preview-gallery": { PreviewGalleryStatus: () => null },
+        "./slider-rail-controls": { boundedSliderIndex: (current, direction, length) => Math.max(0, Math.min(Math.max(0, length - 1), current + direction)) },
+        "../lib/responsive-media": { cardImageWidths: [384, 640, 750, 828], heroImageWidths: [640, 1080, 1200, 1920] },
+        "../lib/preview-image-loader": {},
+        "../i18n/locale-provider": { useSiteLanguage: () => ({ language: "he" }) },
+      };
+      new Function("require", "module", "exports", compiled)((name) => fixture[name] || require(name), module, module.exports);
       const images = Array.from({ length: count }, (_, i) => `https://example.com/photo-${i}.jpg`);
       let opened;
       const tree = module.exports.PropertyGallery({ images, name: "מקום", onOpen: (index) => { opened = index; } });
@@ -77,7 +87,7 @@ test("opening a mobile gallery image uses its displayed index through the last v
       assert.equal(image.props.src, images[selected]);
       assert.equal(image.props.alt, `מקום, תמונת המקום ${selected + 1}`);
       assert.equal(button.props["aria-label"], `פתיחת גלריית מקום, תמונה ${selected + 1}`);
-      button.props.onClick();
+      button.props.onClick({ detail: 1 });
       assert.equal(opened, selected);
     }
   }

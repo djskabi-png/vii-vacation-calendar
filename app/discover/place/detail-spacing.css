@@ -56,7 +56,7 @@
 
 .property-gallery--carousel button.property-gallery__mobile-arrow {
   top: 50%;
-  transform: translateY(-50%);
+  translate: 0 -50%;
 }
 
 .property-gallery--carousel .property-gallery__mobile-arrow--previous { inset-inline-start: 12px; }

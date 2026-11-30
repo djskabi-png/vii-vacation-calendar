@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type SetStateAction } from "react";
-import { findReadyPreviewImage, previewImageLoader } from "../lib/preview-image-loader";
+import { canWarmGalleryImages, findReadyPreviewImage, previewImageLoader } from "../lib/preview-image-loader";
 import { defaultCardImageSizes, isOptimizableCardMedia, responsiveCardMedia } from "../lib/responsive-media";
 import { useSiteLanguage } from "../i18n/locale-provider";
 
@@ -59,8 +59,7 @@ export function usePreviewGallery(images: string[]) {
   }
 
   function warmImages() {
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || "")) return;
+    if (!canWarmGalleryImages()) return;
     for (const index of [wanted.current + 1, wanted.current + 2, wanted.current - 1]) {
       const src = imagesRef.current[index];
       if (src) void loadPreviewImage(src, false);
