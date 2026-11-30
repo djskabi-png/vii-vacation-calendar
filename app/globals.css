@@ -11213,7 +11213,7 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.header-results-search__title { font-size: .95rem; font-weight: 750; }
+.header-results-search__title { font-size: .95rem; font-weight: 600; }
 .header-results-search__summary { color: var(--ink-soft); font-size: .75rem; }
 .header-results-search__summary > span + span,
 .header-results-search__dates + span { margin-inline-start: 4px; }

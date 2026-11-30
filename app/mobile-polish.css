@@ -575,6 +575,12 @@
 
 .vacation-results-page > .breadcrumbs { padding-block: 2px; }
 .vacation-results-page .results-list > .results-heading { padding-block: 2px 6px; }
+.vacation-results-page .results-heading h1 { font-weight: 700; }
+.vacation-results-page :is(.results-heading__inventory, .breadcrumbs__item a) { font-weight: 500; }
+.vacation-results-page :is(.breadcrumbs__item [aria-current="page"], .vacation-geography-nav summary) { font-weight: 600; }
+.vacation-results-page .search-quick-filters button { font-weight: 550; }
+.vacation-results-page .search-quick-filters button.active { font-weight: 650; }
+.vacation-results-page .results-toolbar :is(.results-map-control, .modern-select__trigger strong) { font-weight: 550; }
 .vacation-results-page .results-list > .results-toolbar {
   justify-content: space-between;
   margin-block: 2px 6px;
