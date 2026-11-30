@@ -518,14 +518,16 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     surface?.querySelector<HTMLButtonElement>(".search-mobile-sheet-head button")?.focus({ preventScroll: true });
     const closeOnEscape = (event: KeyboardEvent) => {
       // The separate date dialog owns its keys while it is above this sheet.
-      if (surface && event.target instanceof Node && !surface.contains(event.target)) return;
+      const otherDialog = event.target instanceof Element ? event.target.closest('[role="dialog"]') : null;
+      if (otherDialog && otherDialog !== surface && !surface?.contains(otherDialog)) return;
       if (event.key === "Escape") cancelMobileSearch();
       if (event.key !== "Tab" || !surface) return;
       const controls = [...surface.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex="0"]')]
         .filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden");
       const first = controls[0];
       const last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      if (!surface.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first)?.focus(); }
+      else if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     };
     window.addEventListener("keydown", closeOnEscape);
