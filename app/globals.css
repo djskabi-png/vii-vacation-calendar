@@ -11231,7 +11231,8 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
 }
 
 @media (max-width: 820px) {
-  .site-header .site-header__inner { gap: 3px; }
+  .site-header .site-header__inner { gap: 5px; }
+  .site-header .brand, .site-header .brand img { width: clamp(44px, 14vw, 68px); }
   .header-results-search { width: 100%; justify-content: center; gap: 7px; padding-inline: 10px; font-size: .8rem; }
   .header-results-search__destination { padding-inline-start: 6px; }
   .spa-discovery-hero__layout:has([data-vii-header-search-anchor]) {
