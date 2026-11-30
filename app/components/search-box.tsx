@@ -250,7 +250,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   useEffect(() => {
     if (!locationOpen) return;
     try { setRecentSearches(readRecentSearches(localStorage)); } catch { /* Private browsing may block access to storage. */ }
-  }, [locationOpen]);
+    if (mode === "vacation") void fetchPublishedSearchCatalog("vacations").catch(() => undefined);
+  }, [locationOpen, mode]);
   function recordRecentSearch(entry: RecentSearch) {
     try { setRecentSearches(rememberRecentSearch(localStorage, entry)); } catch { /* Keep navigation available. */ }
   }
@@ -705,7 +706,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   }
 
   function chooseLocation(place: string, nearest = false) {
-    if (mode === "vacation" && !nearest) void fetchPublishedSearchCatalog("vacations").catch(() => undefined);
     nearbySelectionRef.current = nearest;
     setNearbySelection(nearest);
     const selectedLocation = canonicalSearchLocation(place);
