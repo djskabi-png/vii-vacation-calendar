@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-export async function auditWorkerStartup(entry, maxBytes=1024*1024) {
+export async function auditWorkerStartup(entry, maxBytes=256*1024) {
   const visited=new Set(), modules=[];
   async function visit(filename) {
     filename=resolve(filename);

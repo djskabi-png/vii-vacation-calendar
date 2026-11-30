@@ -11,6 +11,7 @@ import { withServerRequestReads } from '../app/lib/server-request-reads.ts';
 import { GET as publicQualityKeys } from '../app/.well-known/vii-quality-jwks.json/route.ts';
 import { rewriteCanonicalStream } from '../worker/stream-canonical.ts';
 import { rewriteOriginStream } from '../worker/stream-origin.ts';
+import { mayHaveLegacyRedirect } from '../app/lib/redirect-path-policy.ts';
 
 const source=await readFile(new URL('../worker/index.ts',import.meta.url),'utf8');
 const transform=context=>root=>{
@@ -19,14 +20,15 @@ const transform=context=>root=>{
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='vinext/server/app-router-entry') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadApp'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='./public-gallery-media.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadGallery'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/.well-known/vii-quality-jwks.json/route.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadQualityKeys'),undefined,[]);
+    if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/lib/legacy-route-map.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadLegacy'),undefined,[]);
     return ts.visitEachChild(node,visit,context);
   };
   return ts.visitNode(root,visit);
 };
 const executable=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},transformers:{before:[transform]}}).outputText.replace(/^export \{\};?\s*$/gm,'');
-function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter}){
+function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter,loadLegacy=async()=>({legacyDisposition:()=>null,looksLikeUninventoriedLegacyPath:()=>false})}){
   const dependencies={PUBLIC_CATALOG_NAVIGATION_HEADER,isCatalogNavigationHintCandidate,catalogPlaceWorld,loadApp,loadGallery:async()=>({servePublicGalleryMedia}),loadQualityKeys:async()=>({GET:publicQualityKeys}),cloudflareDatabaseForEnv:()=>undefined,deploymentMediaAliases:{},shouldCheckRedirect:()=>false,
-    legacyDisposition:()=>null,looksLikeUninventoriedLegacyPath:()=>false,publicCachePolicy,
+    mayHaveLegacyRedirect,loadLegacy,publicCachePolicy,
     readPublicCache:async(...args)=>{onCacheRead();return read(...args);},refreshPublicCacheAhead:()=> 'fresh',
     storePublicCache:response=>response,editorialWorldLinks:[],withServerRequestReads,rewriteCanonicalStream,rewriteOriginStream,HTMLRewriter:htmlRewriter};
   return new Function(...Object.keys(dependencies),executable+'\nreturn worker;')(...Object.values(dependencies));
@@ -56,7 +58,7 @@ test('actual Worker serves public quality verification keys even when generic ap
 
 test('actual worker cache HIT never initializes application or scheduler modules',async()=>{
   let imports=0;
-  const worker=instance({loadApp:()=>{imports++;assert.fail('HIT initialized app');},read:async()=>new Response('accepted cached document',{headers:{'Content-Type':'text/html'}})});
+  const worker=instance({loadApp:()=>{imports++;assert.fail('HIT initialized app');},loadLegacy:()=>assert.fail('canonical HIT initialized redirect inventory'),read:async()=>new Response('accepted cached document',{headers:{'Content-Type':'text/html'}})});
   const response=await worker.fetch(request('/search'),{},ctx);
   assert.equal(await response.text(),'accepted cached document');
   assert.equal(imports,0);

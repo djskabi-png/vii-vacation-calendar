@@ -6,9 +6,7 @@ import { catalogPlaceWorld } from '../shared/catalog-place-fresh-read.ts';
 import type { PublicLocale } from "./localized-html.ts";
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
-import { legacyDisposition, looksLikeUninventoriedLegacyPath } from "../app/lib/legacy-route-map.ts";
-import {canonicalLocationDestination} from '../app/lib/canonical-location-redirect.ts';
-import { redirectRecordForUrl, shouldCheckRedirect } from "../app/lib/admin-redirects.ts";
+import { mayHaveLegacyRedirect, shouldCheckRedirect } from "../app/lib/redirect-path-policy.ts";
 import { publicCachePolicy, readPublicCache, refreshPublicCacheAhead, storePublicCache } from "./public-response-cache.ts";
 import { rewriteCanonicalStream } from "./stream-canonical.ts";
 import { rewriteOriginStream } from "./stream-origin.ts";
@@ -225,19 +223,28 @@ const worker = {
     const primary = url.hostname === "www.vii.co.il" || url.hostname === "vii.co.il";
     if (request.method === "GET" || request.method === "HEAD") {
       let managedOverride = false;
-      if (database && shouldCheckRedirect(url.pathname)) {
+      const checkManaged = shouldCheckRedirect(url.pathname);
+      if (database && checkManaged) {
         try {
+          const { redirectRecordForUrl } = await import("../app/lib/admin-redirects.ts");
           const managed = await redirectRecordForUrl(database, url);
           managedOverride = Boolean(managed);
-          if (managed && !managed.deleted && managed.active && managed.status === 301 && managed.target_path) {const destination=new URL(managed.target_path, primary ? primaryOrigin : temporaryOrigin);return Response.redirect(canonicalLocationDestination(destination)||destination,301);}
+          if (managed && !managed.deleted && managed.active && managed.status === 301 && managed.target_path) {
+            const { canonicalLocationDestination } = await import("../app/lib/canonical-location-redirect.ts");
+            const destination = new URL(managed.target_path, primary ? primaryOrigin : temporaryOrigin);
+            return Response.redirect(canonicalLocationDestination(destination) || destination, 301);
+          }
           if (managed && !managed.deleted && managed.active && managed.status === 410) return goneResponse(request);
         } catch (error) {
           console.error("VII managed redirect lookup failed", error);
         }
       }
-      const legacy = managedOverride ? null : legacyDisposition(url);
-      if (legacy?.status === 301) return Response.redirect(new URL(legacy.target, primary ? primaryOrigin : temporaryOrigin), 301);
-      if (legacy?.status === 410 || (primary && shouldCheckRedirect(url.pathname) && looksLikeUninventoriedLegacyPath(url.pathname))) return goneResponse(request);
+      if (mayHaveLegacyRedirect(url.pathname)) {
+        const { legacyDisposition, looksLikeUninventoriedLegacyPath } = await import("../app/lib/legacy-route-map.ts");
+        const legacy = managedOverride ? null : legacyDisposition(url);
+        if (legacy?.status === 301) return Response.redirect(new URL(legacy.target, primary ? primaryOrigin : temporaryOrigin), 301);
+        if (legacy?.status === 410 || (primary && checkManaged && looksLikeUninventoriedLegacyPath(url.pathname))) return goneResponse(request);
+      }
     }
     if (url.hostname === "vii.co.il") {
       return Response.redirect(`${primaryOrigin}${url.pathname}${url.search}`, 301);

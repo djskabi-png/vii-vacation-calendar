@@ -7,6 +7,20 @@ import { DELETE, GET, POST } from "../app/api/admin/redirects/route.ts";
 import { mergedRedirectInventory } from "../app/lib/redirect-admin-inventory.ts";
 import bundledRedirects from "../app/data/legacy-redirect-inventory.json" with { type: "json" };
 import { legacyDisposition, legacyRedirectSources } from "../app/lib/legacy-route-map.ts";
+import { mayHaveLegacyRedirect } from "../app/lib/redirect-path-policy.ts";
+
+test("legacy inventory and retired sources all reach the redirect loader", () => {
+  for (const source of legacyRedirectSources) {
+    const pathname = new URL(source, "https://www.vii.co.il").pathname;
+    assert.equal(mayHaveLegacyRedirect(pathname), true, source);
+  }
+  for (const pathname of ["/", "/.rsc", "/vacations/center", "/vacations/center.rsc", "/business", "/events/place/event-373", "/api/vii/media/photo"]) {
+    assert.equal(mayHaveLegacyRedirect(pathname), false, pathname);
+  }
+  for (const pathname of ["/art/960", "/s/israel/16101", "/events/s/new", "/events/old-venue", "/villa.html"]) {
+    assert.equal(mayHaveLegacyRedirect(pathname), true, pathname);
+  }
+});
 import reconciliation from "../app/data/legacy-launch-reconciliation.json" with { type: "json" };
 
 test("redirect editor rejects active routes, system paths and external targets", () => {

@@ -3,22 +3,8 @@ import { requiredRuntimeDatabase } from "./runtime-database.ts";
 
 export type RedirectRecord = { source_path: string; target_path: string | null; status: 301 | 410; active: number; deleted: number; updated_at: string; updated_by: string };
 
-const protectedPrefixes = ["/api", "/admin", "/_next", "/_vinext", "/assets", "/favicon", "/robots", "/sitemap"];
-const currentRoutes = ["/", "/search", "/events", "/spas", "/hourly", "/business", "/booking", "/discover", "/providers", "/platform", "/guides", "/legal", "/accessibility", "/join", "/contact", "/favorites", "/account", "/activities", "/attractions", "/corporate", "/destinations", "/gift-card", "/questions", "/trails", "/handoff", "/villas", "/suite-complexes", "/luxury-suites", "/vacation-apartments", "/vacations"];
-
-function prefixMatch(path: string, prefix: string) {
-  return path === prefix || path.startsWith(`${prefix}/`);
-}
-
-export function isProtectedRedirectPath(path: string) {
-  return protectedPrefixes.some((prefix) => prefixMatch(path, prefix));
-}
-
-export function shouldCheckRedirect(path: string) {
-  if (!path.startsWith("/") || (/\.[^/]+$/.test(path) && !/\.(html?|php)$/i.test(path))) return false;
-  if (/^\/events\/s(?:\/|$)/i.test(path)) return true;
-  return !currentRoutes.some((prefix) => prefixMatch(path, prefix)) && !isProtectedRedirectPath(path);
-}
+import { isProtectedRedirectPath, shouldCheckRedirect } from "./redirect-path-policy.ts";
+export { isProtectedRedirectPath, shouldCheckRedirect } from "./redirect-path-policy.ts";
 
 export function normalizeRedirectSource(source: string) {
   const url = new URL(source, "https://www.vii.co.il");
