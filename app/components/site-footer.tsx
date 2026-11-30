@@ -53,7 +53,7 @@ export function SiteFooter({ variant = "vacation", topic }: { variant?: WorldId;
       }).catch(() => undefined);
     return () => controller.abort();
   }, [chromeKey, language]);
-  const links = (items: ManagedLink[]) => items.map((item) => <Link key={item.id} href={item.href} target={item.newWindow ? "_blank" : undefined} rel={item.newWindow ? "noopener noreferrer" : undefined}>{translate(item.label)}</Link>);
+  const links = (items: ManagedLink[]) => items.map((item) => <Link prefetch={false} key={item.id} href={item.href} target={item.newWindow ? "_blank" : undefined} rel={item.newWindow ? "noopener noreferrer" : undefined}>{translate(item.label)}</Link>);
   const toggleFooterGroup = (id: string) => setOpenFooterGroups((current) => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -71,15 +71,15 @@ export function SiteFooter({ variant = "vacation", topic }: { variant?: WorldId;
     <footer className="site-footer">
       <div className="shell footer-grid">
         <section className="footer-about">
-          <Link href="/" aria-label="וי פור ויקיישן, דף הבית">
+          <Link prefetch={false} href="/" aria-label="וי פור ויקיישן, דף הבית">
             <img src="/vii-logo.png" alt="וי פור ויקיישן" title="וי פור ויקיישן" />
           </Link>
           <p>נופש, אירועים, ספא, ספקים וחוויות, עם חיפוש אחד שמחבר את כל מה שצריך.</p>
-          <Link className="footer-join-link" href={`/join/${variant}#${joinTarget}`}>פרסום והצטרפות בתחום זה</Link>
+          <Link prefetch={false} className="footer-join-link" href={`/join/${variant}#${joinTarget}`}>פרסום והצטרפות בתחום זה</Link>
         </section>
         {footerGroup("contextual", contextual.label, links(contextualLinks))}
         {footerGroup("worlds", "העולמות שלנו", links(worldLinks))}
-        {footerGroup("service", "מידע ושירות", <>{usingDefaultServiceLinks ? <><Link href="/account">{translate("החשבון האישי שלי")}</Link><Link href="/favorites">{translate("המקומות שאהבתי")}</Link>{enabled("gift-card") ? <Link href={localizedPath("/gift-card", language)}>{translate("גיפט קארד")}</Link> : null}<Link href="/corporate">{translate("אירועי חברה ורווחה")}</Link><Link href="/booking?action=manage">{translate("ניהול הזמנה")}</Link><Link href="/questions">{translate("שאלות ותשובות")}</Link><Link href="/guides">{translate("מגזין ומדריכים")}</Link><Link href="/accessibility">{translate("הצהרת נגישות")}</Link><Link href="/legal/terms">{translate("תקנון האתר")}</Link><Link href="/legal/privacy">{translate("מדיניות פרטיות")}</Link><Link href="/legal/cancellation">{translate("ביטול ושינוי הזמנה")}</Link></> : links(serviceLinks)}<a href="https://www.spaplus.co.il/club/?src=vii" target="_blank" rel="noopener noreferrer">{translate("הצטרפות למועדון לקוחות")}</a></>)}
+        {footerGroup("service", "מידע ושירות", <>{usingDefaultServiceLinks ? <><Link prefetch={false} href="/account">{translate("החשבון האישי שלי")}</Link><Link prefetch={false} href="/favorites">{translate("המקומות שאהבתי")}</Link>{enabled("gift-card") ? <Link prefetch={false} href={localizedPath("/gift-card", language)}>{translate("גיפט קארד")}</Link> : null}<Link prefetch={false} href="/corporate">{translate("אירועי חברה ורווחה")}</Link><Link prefetch={false} href="/booking?action=manage">{translate("ניהול הזמנה")}</Link><Link prefetch={false} href="/questions">{translate("שאלות ותשובות")}</Link><Link prefetch={false} href="/guides">{translate("מגזין ומדריכים")}</Link><Link prefetch={false} href="/accessibility">{translate("הצהרת נגישות")}</Link><Link prefetch={false} href="/legal/terms">{translate("תקנון האתר")}</Link><Link prefetch={false} href="/legal/privacy">{translate("מדיניות פרטיות")}</Link><Link prefetch={false} href="/legal/cancellation">{translate("ביטול ושינוי הזמנה")}</Link></> : links(serviceLinks)}<a href="https://www.spaplus.co.il/club/?src=vii" target="_blank" rel="noopener noreferrer">{translate("הצטרפות למועדון לקוחות")}</a></>)}
       </div>
       <div className="shell footer-bottom"><span>© וי פור ויקיישן</span><div><AccessibilityWidget placement="footer" /><CookiePreferencesButton /><PwaInstallControl /><span>כל החופשה, במקום אחד</span></div></div>
     </footer>

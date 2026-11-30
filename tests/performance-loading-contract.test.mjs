@@ -254,26 +254,21 @@ test("streamed sliders normalize their initial boundary before observers publish
   assert.match(controls, /rail\.scrollLeft = 0;\s*update\(\);\s*const resizeObserver/);
 });
 
-test("shared navigation deliberately warms the localized homepage on capable connections", async () => {
-  const [warmup, shell, header] = await Promise.all([
+test("shared navigation warms destinations only after pointer or keyboard intent", async () => {
+  const [warmup, shell, header, footer] = await Promise.all([
     readFile(new URL("app/components/smart-navigation-warmup.tsx", root), "utf8"),
     readFile(new URL("app/components/page-shell.tsx", root), "utf8"),
     readFile(new URL("app/site-header.tsx", root), "utf8"),
+    readFile(new URL("app/components/site-footer.tsx", root), "utf8"),
   ]);
-  assert.match(warmup, /router\.prefetch\(home\)/);
+  assert.doesNotMatch(warmup, /router\.prefetch\(home\)|for \(const route/);
+  assert.match(warmup, /warmup\.warm\(destination,/);
+  assert.doesNotMatch(footer, /<Link (?!prefetch=\{false\})/);
   assert.match(warmup, /saveData/);
   assert.match(warmup, /slow-2g/);
   assert.match(shell, /<SmartNavigationWarmup/);
-  assert.match(header, /href=\{homeHref\} prefetch/);
+  assert.match(header, /href=\{homeHref\} prefetch=\{false\}/);
   assert.match(header, /data-global-feedback="true"/);
-});
-
-test("homepage warmup starts immediately without waiting for an idle window", async () => {
-  const warmup = await readFile(new URL("app/components/smart-navigation-warmup.tsx", root), "utf8");
-  assert.match(warmup, /router\.prefetch\(home\)/);
-  assert.doesNotMatch(warmup, /requestIdleCallback|setTimeout\(warm/);
-  assert.match(warmup, /connection\?\.saveData/);
-  assert.match(warmup, /effectiveType === "2g"/);
 });
 
 test("release warming primes the real Hebrew browser cache variant", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { languageFromPathname, localizedPath, stripLanguagePrefix } from "../i18n/locale-routing";
 import { isBusinessDepthRoute } from "../lib/new-tab-policy";
 import { createNavigationIntentWarmup, warmNavigationDocument } from "../lib/navigation-intent-warmup";
@@ -9,33 +9,11 @@ import { createNavigationIntentWarmup, warmNavigationDocument } from "../lib/nav
 type NetworkInformation = { saveData?: boolean; effectiveType?: string };
 
 export function SmartNavigationWarmup() {
-  const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
-    const basePath = stripLanguagePrefix(pathname);
-    // Search visitors often choose a region immediately. Leave that request
-    // the connection and browser time; links below still warm on actual intent.
-    if (/^\/search(?:\/|$)/.test(basePath)) return;
-    if (basePath === "/" || /^\/(?:admin|account|favorites|booking)(?:\/|$)/.test(basePath)) return;
-    const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
-    if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;
-    const language = languageFromPathname(pathname);
-    const home = localizedPath("/", language);
-    // The homepage is the primary escape route from every world. Start its
-    // App Router request as soon as this page hydrates so an early logo click
-    // does not beat an idle callback. Next deduplicates repeat prefetches.
-    router.prefetch(home);
-    // The four primary worlds are the highest-frequency cross-site journeys.
-    // Warm their RSC payloads once after hydration so touch navigation does
-    // not pay a multi-second cold-route penalty after the user's tap.
-    for (const route of ["/events", "/spas", "/hourly"]) {
-      const destination = localizedPath(route, language);
-      if (stripLanguagePrefix(destination) !== basePath) router.prefetch(destination);
-    }
-  }, [pathname, router]);
-
-  useEffect(() => {
+    // Route rendering and the current search own the connection until a
+    // visitor signals intent to use a specific navigation link.
     const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
     if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;
     const warmup = createNavigationIntentWarmup({
