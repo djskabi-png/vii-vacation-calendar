@@ -7,6 +7,7 @@ import { useNearbySort, NearbySortStatus } from "../../components/use-nearby-sor
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { DeferredListingMap, preloadListingMap } from "../../components/deferred-listing-map";
+import { SelectedResultFilters } from "../../components/selected-result-filters";
 import { ModernSelect } from "../../components/modern-select";
 import { StructuredData } from "../../components/structured-data";
 import { breadcrumbSchema, collectionSchema } from "../../lib/seo";
@@ -347,6 +348,16 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
 
   function reset() { const datedGuests = eventFrom ? 20 : 0; setArea("הכל"); setType("הכל"); setEventType("הכל"); setFacility("הכל"); setGuests(datedGuests); setNoNoiseLimit(false); setAccessibleOnly(false); setSort("recommended"); setSlot(undefined); updateUrl({ location: null, type: null, eventType: null, features: null, guests: datedGuests ? String(datedGuests) : null, noise: null, accessible: null, sort: null, hours: null, slot: null }); }
 
+  const selectedFilters = [
+    area !== "הכל" ? { id: "area", label: area, remove: () => changeFilter("location", "הכל") } : null,
+    type !== "הכל" ? { id: "type", label: type, remove: () => changeFilter("type", "הכל") } : null,
+    eventType !== "הכל" ? { id: "event", label: eventType, remove: () => changeFilter("eventType", "הכל") } : null,
+    facility !== "הכל" ? { id: "feature", label: eventFeatureSelectionLabel(facility), remove: () => changeFilter("features", "הכל") } : null,
+    slot ? { id: "slot", label: slotCopy[slot], remove: () => changeFilter("slot", "") } : null,
+    guests > (eventFrom ? 20 : 0) ? { id: "guests", label: `${guests} משתתפים`, remove: () => changeFilter("guests", eventFrom ? 20 : 0) } : null,
+    noNoiseLimit ? { id: "noise", label: "ללא הגבלת רעש", remove: () => changeFilter("noise", false) } : null,
+    accessibleOnly ? { id: "access", label: "נגישות לנכים", remove: () => changeFilter("accessible", false) } : null,
+  ];
   const eventBreadcrumbFilters = [area !== "הכל" ? area : null, types.includes(type) && type !== "הכל" ? type : null, eventTypes.includes(eventType) && eventType !== "הכל" ? eventType : null, facility !== "הכל" ? eventFeatureSelectionLabel(facility) : null].filter((item): item is string => Boolean(item));
   const eventHeading = `${types.includes(type) && type !== "הכל" ? type : "מקומות לאירועים"}${eventTypes.includes(eventType) && eventType !== "הכל" ? ` ל${eventType}` : ""}${area !== "הכל" ? ` ב${area}` : " בישראל"}`;
   const contextualSearchSuggestions: ContextualSearchSuggestion[] = [
@@ -390,6 +401,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
       <div className="shell event-results-layout">
           <aside id="event-result-filters" className={`filter-panel ${filtersOpen ? "open" : ""}`} aria-label="סינון תוצאות אירועים">
             <div className="filter-panel__scroll"><div className="filter-head"><h2>סינון</h2><button type="button" onClick={() => setFiltersOpen(false)} aria-label="סגירת סינון"><CloseIcon /></button></div>
+              <SelectedResultFilters filters={selectedFilters} onClear={reset} />
               <ModernSelect retainSelectedOption label="אזור" value={area} onChange={(value) => changeFilter("location", value)} options={areas.map((item) => ({ value: item, label: item }))} />
               <ModernSelect retainSelectedOption label="סוג מקום" value={type} onChange={(value) => changeFilter("type", value)} options={types.map((item) => ({ value: item, label: item }))} />
               <ModernSelect retainSelectedOption label="סוג אירוע" value={eventType} onChange={(value) => changeFilter("eventType", value)} options={eventTypes.map((item) => ({ value: item, label: item }))} />
@@ -398,12 +410,9 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
               <EventCapacityFilter guests={guests} onCommit={value => changeFilter("guests", value || (eventFrom ? 20 : 0))} />
               <label><input type="checkbox" checked={noNoiseLimit} onChange={(event) => changeFilter("noise", event.target.checked)} /> ללא הגבלת רעש</label>
               <label><input type="checkbox" checked={accessibleOnly} onChange={(event) => changeFilter("accessible", event.target.checked)} /> נגישות לנכים</label>
-              <div className="filter-panel__mobile-sort">
-                <ModernSelect label={discoverySortLabel(language)} value={sort} onChange={(value) => changeFilter("sort", value)} options={sortOptions} />
-              </div>
             </div>
             <div className="filter-panel__actions"><button className="button primary filter-apply" type="button" onClick={() => setFiltersOpen(false)}>{`הצגת ${filtered.length} מקומות`}</button>
-              <button className="button subtle wide filter-reset" type="button" onClick={reset}>ניקוי סינונים</button></div>
+            </div>
           </aside>
           <section className={`event-list results-view results-view--${viewMode}${mapOpen ? " event-list--map-open" : ""}`}>
             <section className="results-heading"><div><h1>{landingTitle && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? landingTitle : eventHeading}</h1><div className="results-heading__meta">{!eventAvailabilityPending && !eventAvailabilityError ? <p className="discovery-results-count">{displayed.length} מקומות מתאימים לחיפוש</p> : null}{landingDescription && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? <p>{landingDescription}</p> : null}</div></div></section>
@@ -413,7 +422,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
               {eventAvailabilityError ? <button className="button secondary" type="button" onClick={() => setLiveRetry((value) => value + 1)}>לנסות שוב</button> : null}
             </div> : null}
             {resultSet.length > filtered.length ? <NearbySearchNotice dated={Boolean(eventFrom)} /> : null}
-            <div className="results-toolbar"><div className="results-toolbar__actions"><button type="button" className={`event-filter-toggle ${filtersOpen ? "active" : ""}`} aria-controls="event-result-filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg><span>סינון</span></button><ResultsViewToggle value={viewMode} onChange={setViewMode} />{resultSet.length > 0 && <button className={`button map-button mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתוצאות" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={toggleResultsMap}><MapIcon /><span className="map-button__desktop-label">{mapOpen ? "חזרה לתוצאות" : "תצוגה על מפה"}</span><span className="map-button__mobile-label" aria-hidden="true">מפה</span></button>}</div><ModernSelect className="results-toolbar__sort discovery-sort-control" compact label={discoverySortLabel(language)} value={sort} onChange={(value) => changeFilter("sort", value)} options={sortOptions} /></div>
+            <div className="results-toolbar"><div className="results-toolbar__actions"><button type="button" className={`event-filter-toggle ${filtersOpen ? "active" : ""}`} aria-controls="event-result-filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg><span>סינון</span></button><ResultsViewToggle value={viewMode} onChange={setViewMode} />{resultSet.length > 0 && <button className={`results-map-control ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתוצאות" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={toggleResultsMap}><MapIcon /><span className="results-map-control__desktop">{mapOpen ? "חזרה לתוצאות" : "תצוגה על המפה"}</span><span className="results-map-control__mobile" aria-hidden="true">מפה</span></button>}</div><ModernSelect className="results-toolbar__sort discovery-sort-control compact-result-select" compact label={discoverySortLabel(language)} value={sort} onChange={(value) => changeFilter("sort", value)} options={sortOptions} /></div>
             <RecommendedPlacesBanner world="events" items={filtered.map(place=>({id:place.slug,name:place.name,image:place.image,location:place.location,href:detailHref(place)}))} />
             {mapOpen ? <div className="airbnb-map-split event-map-split"><MapSplitResultList items={displayed} getId={(place) => place.slug} activeId={activeMapPlaceId} className={`airbnb-map-split__results event-map-results results-view results-view--${viewMode}`}>{(place) => <EventResultCard key={place.slug} place={place} href={detailHref(place)} supplierStatus={supplierStatus(place.slug)} startingPrice={undatedSearch ? supplierStartingPrice(startingPrices[place.slug] ?? place) : null} mapActive={activeMapPlaceId === place.slug} onActiveChange={(active) => setActiveMapPlaceId(active ? place.slug : null)} />}</MapSplitResultList><div className="airbnb-map-split__map event-map-pane"><DeferredListingMap focusKey={area} listings={resultSet} mode="events" autoLoad priceById={mapPriceById} onClose={closeResultsMap} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div> : displayed.map((place) => <EventResultCard key={place.slug} place={place} href={detailHref(place)} supplierStatus={supplierStatus(place.slug)} startingPrice={undatedSearch ? supplierStartingPrice(startingPrices[place.slug] ?? place) : null} />)}
             {!datedEventSearch && !catalogLoading && !catalogError && displayed.length === 0 && <div className="empty-state"><h2>לא נמצאה התאמה או מקום קרוב</h2><p>אפשר להפחית את כמות המשתתפים או להסיר סינון.</p><button className="button primary" type="button" onClick={reset}>ניקוי סינונים</button></div>}

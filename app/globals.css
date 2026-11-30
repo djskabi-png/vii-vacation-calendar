@@ -3878,8 +3878,9 @@ body:has(.filter-panel.open) .mobile-map-fab { display: none; }
 .provider-results-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; }
 .world-page--providers #world-results { padding-top:24px; }
 .provider-results-actions { display:flex; align-items:center; gap:8px; min-width:0; }
-.provider-results .provider-toolbar { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; box-shadow:none; background:var(--surface); border-radius:18px; padding:16px; }
-.provider-filter-toggle { display:none; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:14px; color:var(--teal-dark); background:white; font:inherit; font-weight:750; white-space:nowrap; cursor:pointer; }
+.provider-results .provider-toolbar { display:none; grid-template-columns:minmax(0,1fr) minmax(0,1fr); box-shadow:none; background:var(--surface); border-radius:18px; padding:16px; }
+.provider-results .provider-toolbar.is-open { display:grid; }
+.provider-filter-toggle { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:14px; color:var(--teal-dark); background:white; font:inherit; font-weight:750; white-space:nowrap; cursor:pointer; }
 .provider-filter-toggle[aria-expanded="true"] { color:white; background:var(--teal-dark); }
 .provider-filter-toggle span { min-width:20px; border-radius:50%; background:var(--surface); color:var(--ink); }
 .provider-results .provider-categories-shell { display:flex; align-items:center; gap:10px; width:100%; }
@@ -6214,6 +6215,8 @@ input[type="checkbox"],input[type="radio"] { min-width:24px; min-height:24px; }
 .review-experience__score span { margin-top: 12px; color: #e8a437; font-weight: 900; letter-spacing: 3px; }
 .review-experience__score small { max-width: 230px; margin-top: 9px; color: var(--ink-soft); line-height: 1.55; }
 .review-experience__list { min-width: 0; }
+.review-experience__approved { display: grid; gap: 12px; margin-block-end: 12px; }
+.review-experience__approved .review-card p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-experience__published {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));

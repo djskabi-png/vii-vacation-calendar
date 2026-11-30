@@ -8,6 +8,7 @@ import { DiscoveryCard } from "./discovery-card";
 import type { DiscoveryItem } from "../data/world-data";
 import { DeferredDiscoveryMap, preloadListingMap } from "./deferred-listing-map";
 import { MapIcon } from "../site-header";
+import { SelectedResultFilters } from "./selected-result-filters";
 import { ModernSelect } from "./modern-select";
 import { useMapViewState } from "./map-view-state";
 import { verifiedHourlyPrice } from "../data/hourly-details";
@@ -150,6 +151,11 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
     });
   }
 
+  const selectedFilters = [
+    location !== "כל הארץ" ? { id: "location", label: location, remove: () => changeLocation("כל הארץ") } : null,
+    maximumPrice > 0 ? { id: "price", label: `עד ₪ ${maximumPrice.toLocaleString("he-IL")} לשעתיים`, remove: () => changePrice("") } : null,
+    ...featureFilters.filter(filter => features.includes(filter.id)).map(filter => ({ id: filter.id, label: filter.label, remove: () => toggleFeature(filter.id) })),
+  ];
   function resetFilters() {
     setLocation("כל הארץ");
     setMaximumPrice(0);
@@ -191,18 +197,18 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
       <div className="hourly-results__heading">
         <div><h2 className="discovery-results-count" aria-live="polite">{resultLabel}</h2></div>
         <div className="hourly-results__actions">
-          <ModernSelect className="discovery-sort-control" compact label={discoverySortLabel(language)} value={sort} onChange={changeSort} options={sortOptions} />
+          <ModernSelect className="discovery-sort-control compact-result-select" compact label={discoverySortLabel(language)} value={sort} onChange={changeSort} options={sortOptions} />
           <ResultsViewToggle value={viewMode} onChange={setViewMode} />
           <button type="button" className={`hourly-filter-toggle ${moreFiltersOpen ? "active" : ""}`} aria-expanded={moreFiltersOpen} aria-controls="hourly-result-filters" onClick={() => setMoreFiltersOpen((value) => !value)}>{translate("סינון")}{features.length ? ` (${features.length})` : ""}</button>
-          {resultItems.length > 0 && <button className={`button map-button mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={translate(mapOpen ? "חזרה לתצוגת רשימה" : "הצגת תוצאות על המפה")} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={toggleResultsMap}><MapIcon /><span className="map-button__desktop-label">{translate(mapOpen ? "תצוגת רשימה" : "מפה")}</span><span className="map-button__mobile-label" aria-hidden="true">{translate("מפה")}</span></button>}
+          {resultItems.length > 0 && <button className={`results-map-control ${mapOpen ? "active" : ""}`} type="button" aria-label={translate(mapOpen ? "חזרה לתצוגת רשימה" : "הצגת תוצאות על המפה")} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={toggleResultsMap}><MapIcon /><span className="results-map-control__desktop">{translate(mapOpen ? "תצוגת רשימה" : "תצוגה על מפה")}</span><span className="results-map-control__mobile" aria-hidden="true">{translate("מפה")}</span></button>}
         </div>
       </div>
       <div id="hourly-result-filters" className={`hourly-results__filters ${moreFiltersOpen ? "open" : ""}`}>
         <header className="hourly-results__filters-head"><strong>{translate("סינון התוצאות")}</strong><span>{translate("בחרו רק את מה שחשוב לכם")}</span></header>
+        <SelectedResultFilters filters={selectedFilters} onClear={resetFilters} />
         <ModernSelect retainSelectedOption retainedSelectionLabel={translate(location)} label={translate("עיר או אזור")} value={location} onChange={changeLocation} options={locations.map((option) => ({ value: option, label: translate(option) }))} />
         <ModernSelect label={translate("מחיר לשעתיים עד")} value={String(maximumPrice)} onChange={changePrice} options={[{ value: "0", label: translate("ללא הגבלת מחיר") }, { value: "250", label: translate("עד ₪ 250 לשעתיים") }, { value: "400", label: translate("עד ₪ 400 לשעתיים") }, { value: "600", label: translate("עד ₪ 600 לשעתיים") }]} />
         <fieldset><legend>{translate("מאפייני המקום")}</legend><div>{featureFilters.map((filter) => <label key={filter.id} className={features.includes(filter.id) ? "selected" : ""}><input type="checkbox" checked={features.includes(filter.id)} onChange={() => toggleFeature(filter.id)} /><span>{translate(filter.label)}</span></label>)}</div></fieldset>
-        <button type="button" className="hourly-results__reset" onClick={resetFilters} disabled={location === "כל הארץ" && maximumPrice === 0 && features.length === 0}>{translate("ניקוי סינונים")}</button>
       </div>
     </div>
     <RecommendedPlacesBanner world="rooms" items={filtered.map(item=>({id:item.id,name:item.name,image:item.image,location:item.location,href:localizedPath(`/discover/place/${item.id}`,language)}))} />

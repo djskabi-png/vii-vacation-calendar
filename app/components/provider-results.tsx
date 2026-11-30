@@ -10,6 +10,8 @@ import { localizedPath } from "../i18n/locale-routing";
 import { providerCategorySearchHref, providerSearchHref } from "../lib/provider-search-state";
 import { nearbyDefaultSort } from "../lib/nearby-page-content";
 import { DiscoveryCard } from "./discovery-card";
+import { SelectedResultFilters } from "./selected-result-filters";
+import { ResultsViewToggle, useResultsViewMode } from "./results-view-toggle";
 import { ModernSelect } from "./modern-select";
 import { ProgressiveResults } from "./progressive-results";
 import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
@@ -104,7 +106,12 @@ export function ProviderResults({ items, category = "all" }: { items: DiscoveryI
     fr: { filters: 'Filtres', close: 'Fermer les filtres', clear: 'Effacer les filtres', loading: 'Chargement des prestataires sélectionnés', delayed: 'La navigation prend plus de temps. Vous pouvez sélectionner à nouveau la catégorie.', empty: 'Aucun prestataire ne correspond aux filtres', hint: 'Supprimez un filtre ou choisissez une autre catégorie.' },
     ru: { filters: 'Фильтры', close: 'Закрыть фильтры', clear: 'Сбросить фильтры', loading: 'Загружаем выбранную категорию', delayed: 'Переход занимает больше времени. Можно выбрать категорию ещё раз.', empty: 'Нет поставщиков по выбранным фильтрам', hint: 'Уберите фильтр или выберите другую категорию.' },
   } as const)[language];
-  const activeFilterCount = Number(Boolean(query.trim())) + Number(region !== 'כל הארץ') + Number(sort !== nearbyDefaultSort(pathname, null));
+  const { viewMode, setViewMode } = useResultsViewMode("providers");
+  const filters = [
+    query.trim() ? { id: "query", label: query.trim(), remove: () => { setQuery(""); updateUrl({ q: "" }); } } : null,
+    region !== "כל הארץ" ? { id: "region", label: region, remove: () => { setRegion("כל הארץ"); updateUrl({ region: "" }); } } : null,
+  ];
+  const activeFilterCount = filters.filter(Boolean).length;
   const categoryHref = (id: ProviderCategoryId) => localizedPath(providerCategorySearchHref(id, searchQuery, { query, region, sort }), language);
 
   useEffect(() => {
@@ -129,14 +136,15 @@ export function ProviderResults({ items, category = "all" }: { items: DiscoveryI
     <div className="provider-results-toolbar">
       <p className="provider-results-count discovery-results-count" aria-live="polite">{filtered.length === 1 ? resultCountCopy[language].one : resultCountCopy[language].many(filtered.length)}</p>
       <div className="provider-results-actions">
+      <ResultsViewToggle value={viewMode} onChange={setViewMode} />
       <ModernSelect className="discovery-sort-control" compact label={discoverySortLabel(language)} value={sort} onChange={(value) => { const next = sortOptions.some((option) => option.value === value) ? value as DiscoverySortKey : "recommended"; setSort(next); updateUrl({ sort: next === "recommended" && nearbyDefaultSort(pathname, null) === "recommended" ? "" : next }); }} options={sortOptions} />
       <button type="button" className="provider-filter-toggle" aria-label={filtersOpen ? labels.close : labels.filters} aria-expanded={filtersOpen} aria-controls={filterPanelId} onClick={() => setFiltersOpen(value => !value)}>{filtersOpen ? <span aria-hidden="true">×</span> : null}{labels.filters}{activeFilterCount ? <span>{activeFilterCount}</span> : null}</button>
       </div>
     </div>
     <div id={filterPanelId} className={`provider-toolbar${filtersOpen ? ' is-open' : ''}`}>
+      <SelectedResultFilters filters={filters} onClear={resetFilters} />
       <label className="provider-search"><span>{translate('חיפוש ספק')}</span><input value={query} onChange={(event) => { const value = event.target.value; setQuery(value); updateUrl({ q: value.trim() }, true); }} placeholder={translate('שם, שירות או תחום')} /></label>
       <ModernSelect retainSelectedOption label={translate('אזור שירות')} value={region} onChange={(value) => { setRegion(value); updateUrl({ region: value }); }} options={regions.map((option) => ({ value: option, label: translate(option) }))} />
-      {activeFilterCount ? <button type="button" className="provider-reset" onClick={resetFilters}>{labels.clear}</button> : null}
     </div>
       <div className="provider-filter-options">
         <div className="provider-categories-shell">
@@ -146,11 +154,7 @@ export function ProviderResults({ items, category = "all" }: { items: DiscoveryI
           <SliderRailControls railId={categoryRailId} railRef={categoryNavRef} label="עמודי ספקים לפי תחום" className="provider-categories-controls" />
         </div>
       </div>
-    {query || region !== 'כל הארץ' ? <div className="provider-active-filters" aria-label={labels.filters}>
-      {query ? <button type="button" onClick={() => { setQuery(''); updateUrl({ q: '' }); }}>{query} ×</button> : null}
-      {region !== 'כל הארץ' ? <button type="button" onClick={() => { setRegion('כל הארץ'); updateUrl({ region: '' }); }}>{region} ×</button> : null}
-    </div> : null}
     {pendingCategory || navigationDelayed ? <p className="provider-navigation-status" role="status">{pendingCategory ? labels.loading : labels.delayed}</p> : null}
-    {filtered.length ? <ProgressiveResults className="discovery-grid" kind="providers" featuredItem={<ProviderJoinCard />} resetKey={`${category}|${query}|${region}|${sort}`}>{filtered.map((item) => <DiscoveryCard key={item.id} item={item} />)}</ProgressiveResults> : <div className="provider-empty"><h3>{labels.empty}</h3><p>{labels.hint}</p>{activeFilterCount ? <button type="button" className="button primary" onClick={resetFilters}>{labels.clear}</button> : <Link href={categoryHref('all')}>{providerCategories[0].label}</Link>}</div>}
+    {filtered.length ? <ProgressiveResults className={`discovery-grid results-view results-view--${viewMode}`} kind="providers" featuredItem={<ProviderJoinCard />} resetKey={`${category}|${query}|${region}|${sort}`}>{filtered.map((item) => <DiscoveryCard key={item.id} item={item} />)}</ProgressiveResults> : <div className="provider-empty"><h3>{labels.empty}</h3><p>{labels.hint}</p>{activeFilterCount ? <button type="button" className="button primary" onClick={resetFilters}>{labels.clear}</button> : <Link href={categoryHref('all')}>{providerCategories[0].label}</Link>}</div>}
   </div>;
 }

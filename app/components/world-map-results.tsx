@@ -23,6 +23,7 @@ import { useManagedGeography } from "./use-managed-geography";
 import { NearbySearchNotice } from "./nearby-search-notice";
 import { publicAvailabilityNotice } from "../lib/public-availability-notice";
 import { matchesSearchLocation } from "../data/search-taxonomy";
+import { SelectedResultFilters } from "./selected-result-filters";
 import { ModernSelect } from "./modern-select";
 import {usePublicPromotionWeights} from "./use-public-promotion-weights";
 import {usePublicPromotionFlags} from "./use-public-promotion-weights";
@@ -95,7 +96,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [pendingFilterId, setPendingFilterId] = useState<string | null>(null);
   const { mapOpen, mapInteractive, openMap, closeMap } = useMapViewState();
-  const { viewMode } = useResultsViewMode("spa");
+  const { viewMode, setViewMode } = useResultsViewMode("spa");
   useEffect(() => {
     if (!filtersOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setFiltersOpen(false); };
@@ -310,14 +311,23 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     <div className="spa-results__heading">
       <h2 className="discovery-results-count" aria-live="polite">{resultLabel}</h2>
       <div className="spa-results__view-actions">
-        <ModernSelect className="discovery-sort-control" compact label={discoverySortLabel(language)} value={sort} onChange={changeSort} options={sortOptions} />
+        <ResultsViewToggle value={viewMode} onChange={setViewMode} />
+        <ModernSelect className="discovery-sort-control compact-result-select" compact label={discoverySortLabel(language)} value={sort} onChange={changeSort} options={sortOptions} />
         <button className="spa-results__filter-toggle" type="button" aria-controls="spa-result-filters" aria-expanded={filtersOpen} aria-pressed={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg><span>סינון{hasFilters ? ` · ${selectedFilters.length + (spaAudience ? 1 : 0) + (location !== "כל הארץ" ? 1 : 0) + (requestedMinPrice > 0 || Number.isFinite(requestedMaxPrice) ? 1 : 0)}` : ""}</span></button>
-        {resultItems.length > 0 && <button className={`button map-button mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתצוגת רשימה" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()} onClick={(event) => { event.preventDefault(); event.stopPropagation(); toggleResultsMap(); }}><MapIcon /><span className="map-button__desktop-label">{mapOpen ? "תצוגת רשימה" : "תצוגה על מפה"}</span><span className="map-button__mobile-label" aria-hidden="true">מפה</span></button>}
+        {resultItems.length > 0 && <button className={`results-map-control ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתצוגת רשימה" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()} onClick={(event) => { event.preventDefault(); event.stopPropagation(); toggleResultsMap(); }}><MapIcon /><span className="results-map-control__desktop">{mapOpen ? "תצוגת רשימה" : "תצוגה על המפה"}</span><span className="results-map-control__mobile" aria-hidden="true">מפה</span></button>}
       </div>
     </div>
     <section id="spa-result-filters" className="spa-results__filter-strip" data-open={filtersOpen} aria-label="סינון מתקדם לספא" aria-labelledby="spa-advanced-filters-title">
       <div className="spa-results__filters"><h3 id="spa-advanced-filters-title">סינון מתקדם לספא</h3><button type="button" className="button secondary" onClick={() => setFiltersOpen(false)}>סגירה</button>
-        <button type="button" className="spa-results__reset" onClick={resetFilters} disabled={!hasFilters}>ניקוי סינונים</button>
+        <SelectedResultFilters onClear={resetFilters} filters={[
+          location !== "כל הארץ" ? { id: "location", label: location, remove: () => changeLocation("כל הארץ") } : null,
+          spaAudience ? { id: "audience", label: spaAudiences[spaAudience].label, remove: () => changeAudience("") } : null,
+          requestedMinPrice > 0 || Number.isFinite(requestedMaxPrice) ? { id: "price", label: "טווח מחירים", remove: () => {
+            setMinimumPrice(""); setMaximumPrice(""); setPriceError(false);
+            updateUrl(location, spaAudience, selectedFilters, sort, true);
+          } } : null,
+          ...spaFilters.filter(filter => selectedFilters.includes(filter.id)).map(filter => ({ id: filter.id, label: filter.label, remove: () => toggleFilter(filter.id) })),
+        ]} />
         <fieldset className="spa-results__advanced-features"><legend>כל המאפיינים</legend><div>{spaFilters.map((filter) => <label key={filter.id}><input type="checkbox" checked={selectedFilters.includes(filter.id)} onChange={() => toggleFilter(filter.id)} />{filter.label}</label>)}</div></fieldset>
       </div>
       <form className="spa-results__price-filter" onSubmit={applyPrice}>
@@ -326,7 +336,6 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
         <button type="submit" className="button secondary">עדכון טווח המחירים</button>
         {priceError?<p role="alert">המחיר המינימלי צריך להיות נמוך מהמחיר המקסימלי או שווה לו.</p>:null}
       </form>
-      {hasFilters && <div className="spa-results__active" aria-label="סינונים פעילים"><span>סינונים פעילים:</span>{location !== "כל הארץ" && <button type="button" onClick={() => changeLocation("כל הארץ")}>{location} ×</button>}{spaAudience && <button type="button" onClick={() => changeAudience("")}>{spaAudiences[spaAudience].label} ×</button>}{selectedFilters.map((id) => { const filter = spaFilters.find((entry) => entry.id === id); return filter ? <button type="button" key={id} onClick={() => toggleFilter(id)}>{filter.label} ×</button> : null; })}</div>}
     </section>
     {!checkingDate && !availabilityFailed ? <RecommendedPlacesBanner world="spa" items={filtered.map(item=>({id:item.id,name:item.name,image:item.image,location:item.location,href:localizedPath(`/discover/place/${item.id}${requestedDate ? `?date=${encodeURIComponent(requestedDate)}` : ""}`,language)}))} /> : null}
     {checkingDate ? <div className="spa-results__empty" role="status">בודקים מקומות פנויים לתאריך שבחרתם...</div> : availabilityFailed ? <div className="spa-results__empty" role="alert"><strong>לא הצלחנו לבדוק זמינות כרגע</strong><p>לא נציג תוצאות רגילות כאילו הן פנויות. אפשר לנסות שוב או להמשיך בלי תאריך.</p><button type="button" className="button secondary" onClick={() => setAvailabilityRetry((value) => value + 1)}>לנסות שוב</button><button type="button" className="button subtle" onClick={clearDateAndFilters}>המשך בלי תאריך</button></div> : resultItems.length > 0 ? mapOpen ? <div className="airbnb-map-split world-map-split"><MapSplitResultList items={displayed} getId={(item) => item.id} activeId={activeMapPlaceId} className={`airbnb-map-split__results discovery-grid results-view results-view--${viewMode}`}>{(item) => <DiscoveryCard key={item.id} item={item} mapActive={activeMapPlaceId === item.id} onActiveChange={(active) => setActiveMapPlaceId(active ? item.id : null)} />}</MapSplitResultList><div className="airbnb-map-split__map"><DeferredDiscoveryMap focusKey={location} items={resultItems} initialItems={resultItems} tone="spa" autoLoad onClose={closeResultsMap} onVisibleCountChange={setVisibleMapCount} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div> : <ProgressiveResults className={`discovery-grid results-view results-view--${viewMode}`} resetKey={`${location}|${spaAudience}|${requestedDate}|${availability.status}|${selectedFilters.join(",")}|${sort}|${viewMode}`}>{displayed.map((item) => <DiscoveryCard key={item.id} item={item} />)}</ProgressiveResults> : <div className="spa-results__empty"><strong>לא נמצאו מתחמים שמתאימים לתאריך ולסינונים</strong><p>אפשר לבחור תאריך או אזור אחר.</p><button type="button" className="button secondary" onClick={clearDateAndFilters}>הצגת כל מתחמי הספא בלי תאריך</button></div>}
@@ -343,7 +352,7 @@ export function WorldMapResults({ items, world, activeSpaFilter, initialLocation
   return <div className={`world-map-results world-map-results--${world}`}>
     <div className="world-map-results__toolbar">
       <div><strong>{mapOpen ? "המקומות מסומנים על מפה אינטראקטיבית" : `${items.length} מקומות ברשימה`}</strong></div>
-      <ResultsViewToggle value={viewMode} onChange={setViewMode} />{items.length > 0 && <button className={`button map-button mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתצוגת רשימה" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (mapOpen) closeMap(); else openMap(); setActiveMapPlaceId(null); }}><MapIcon /><span className="map-button__desktop-label">{mapOpen ? "תצוגת רשימה" : "תצוגה על מפה"}</span><span className="map-button__mobile-label" aria-hidden="true">מפה</span></button>}
+      <ResultsViewToggle value={viewMode} onChange={setViewMode} />{items.length > 0 && <button className={`results-map-control ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתצוגת רשימה" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (mapOpen) closeMap(); else openMap(); setActiveMapPlaceId(null); }}><MapIcon /><span className="results-map-control__desktop">{mapOpen ? "תצוגת רשימה" : "תצוגה על המפה"}</span><span className="results-map-control__mobile" aria-hidden="true">מפה</span></button>}
     </div>
     {mapOpen ? <div className="airbnb-map-split world-map-split"><MapSplitResultList items={items} getId={(item) => item.id} activeId={activeMapPlaceId} className={`airbnb-map-split__results discovery-grid results-view results-view--${viewMode}`}>{(item) => <DiscoveryCard key={item.id} item={item} mapActive={activeMapPlaceId === item.id} onActiveChange={(active) => setActiveMapPlaceId(active ? item.id : null)} />}</MapSplitResultList><div className="airbnb-map-split__map"><DeferredDiscoveryMap items={items} tone={world} autoLoad onClose={() => { setActiveMapPlaceId(null); closeMap(); }} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div> : <ProgressiveResults className={`discovery-grid results-view results-view--${viewMode}`}>{items.map((item) => <DiscoveryCard key={item.id} item={item} />)}</ProgressiveResults>}
   </div>;

@@ -31,6 +31,8 @@ import { WhatsAppLeadButton } from "../../components/whatsapp-lead-button";
 import { ShareButton } from "../../components/share-dialog";
 import { ViewedItemTracker } from "../../components/viewed-item-tracker";
 import { PropertyGallery } from "../../components/property-gallery";
+import { UnitPreviewGallery } from "../../components/unit-preview-gallery";
+import { unitGalleryTopicKey } from "../../components/gallery-selection";
 import { FloatingContactActions } from "../../components/floating-contact-actions";
 import { SearchAfterResults } from "../../components/search-after-results";
 import type { SupplierPlaceDetail } from "../../data/supplier-place-detail";
@@ -90,7 +92,7 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
       : supplierResult?.reason === "no_prices" ? eventQuoteCopy.noPrice
       : supplierResult?.reason === "no_availability" || supplierResult?.available === false ? eventQuoteCopy.unavailable
       : eventQuoteCopy.inquiry;
-  const { galleryOpen, galleryStart, galleryTab, openGallery, closeGallery, updateGallerySelection } = useGalleryDeepLink();
+  const { galleryOpen, galleryStart, galleryTab, galleryTopic, openGallery, closeGallery, updateGallerySelection } = useGalleryDeepLink();
   const [submitState, setSubmitState] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const submitLock = useRef(false);
   const [submissionId, setSubmissionId] = useState("");
@@ -102,9 +104,8 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
   })), [featureGroups, language, translate]);
   const rooms = supplierDetail?.rooms || [];
   const singleSpace = rooms.length === 1 && rooms[0].quantity === 1;
-  const featureKey = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
-  const groupedFeatureKey = (title: string, item: string) => `${featureKey(title)}\0${featureKey(item)}`;
-  const sharedGroupItems = new Set(featureGroups.flatMap(group => group.items.map(item => groupedFeatureKey(group.title, item))));
+  const featureKey = (value: string) => value.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
+  const sharedItems = new Set(featureGroups.flatMap(group => group.items.map(featureKey)));
   const spaceCopy = {
     he: { shared: "מאפייני המתחם", spaces: "מפרט היחידות", single: "מפרט היחידה", unit: "חלל אירוח", count: (n: number) => `${n} חללים זהים`, capacity: (n: number) => `עד ${n} משתתפים בחלל`, built: (n: number) => `שטח בנוי ${n} מ״ר`, total: (n: number) => `שטח כללי ${n} מ״ר` },
     en: { shared: "Venue amenities", spaces: "Event space specifications", single: "Event space specification", unit: "Event space", count: (n: number) => `${n} identical spaces`, capacity: (n: number) => `Up to ${n} guests per space`, built: (n: number) => `Indoor area: ${n} m²`, total: (n: number) => `Total area: ${n} m²` },
@@ -204,10 +205,12 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
                   <div className="event-space-list">
                     {rooms.map((room, index) => {
                       const roomGroups = completeFeatureGroups(room.featureGroups, room.features).flatMap(group => {
-                        const items = localizedBusinessList(group.items.filter(item => !singleSpace || !sharedGroupItems.has(groupedFeatureKey(group.title, item))), language, translate);
+                        const items = localizedBusinessList(group.items.filter(item => !singleSpace || !sharedItems.has(featureKey(item))), language, translate);
                         return items.length ? [{ title: localizedBusinessList([group.title], language, translate)[0] || translate("מאפיינים נוספים"), items }] : [];
                       });
                       const sameAsVenue = singleSpace && featureKey(room.name) === featureKey(place.name);
+                      const roomName = safeEventText(room.name, spaceCopy.unit);
+                      const unitTopic = unitGalleryTopicKey(place.roomOptions || [], index);
                       const builtArea = room.builtArea || room.area;
                       const facts = [
                         room.quantity > 1 && spaceCopy.count(room.quantity),
@@ -216,9 +219,12 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
                         room.totalArea && spaceCopy.total(room.totalArea),
                       ].filter(Boolean);
                       return <article key={room.id || `${room.name}-${index}`}>
-                        {!sameAsVenue ? <h3>{safeEventText(room.name, spaceCopy.unit)}</h3> : null}
+                        {!sameAsVenue ? <h3>{roomName}</h3> : null}
                         {facts.length ? <p className="event-space-list__facts">{facts.join(" · ")}</p> : null}
-                        {roomGroups.length ? <UnifiedAmenityList groups={roomGroups} className="supplier-room-amenities" groupHeading={sameAsVenue ? "h3" : "h4"} preserveGroupMembership showAll /> : null}
+                        {room.images?.length ? <div className="event-space-list__gallery">
+                          <UnitPreviewGallery images={room.images} roomName={roomName} propertyName={localizedPlaceName} onOpen={(photoIndex) => openGallery("units", photoIndex, unitTopic)} />
+                        </div> : null}
+                        {roomGroups.length ? <UnifiedAmenityList groups={roomGroups} className="supplier-room-amenities" groupHeading={sameAsVenue ? "h3" : "h4"} preserveGroupMembership /> : null}
                       </article>;
                     })}
                   </div>
@@ -246,7 +252,7 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
         {!relatedContent ? <SearchAfterResults world="events" discoveryOnly location={place.location} inventory={[place, ...(relatedPlaces || [])].map(entry => ({ location: entry.location, area: entry.area, type: entry.type, eventTypes: entry.eventTypes }))} /> : null}
       </main>
 
-      <GalleryExperience key={`${place.slug}-${galleryOpen ? `${galleryTab}-${galleryStart}` : "closed"}`} property={place} open={galleryOpen} initialIndex={galleryStart} initialTab={galleryTab} onSelectionChange={updateGallerySelection} onClose={closeGallery} />
+      <GalleryExperience key={`${place.slug}-${galleryOpen ? `${galleryTab}-${galleryStart}-${galleryTopic || "all"}` : "closed"}`} property={place} open={galleryOpen} initialIndex={galleryStart} initialTab={galleryTab} initialTopic={galleryTopic} onSelectionChange={updateGallerySelection} onClose={closeGallery} />
     </PageShell>
   );
 }

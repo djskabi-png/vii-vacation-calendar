@@ -163,7 +163,7 @@
 /* VII_FRAGMENT_END HOURLY_041 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_042 */
-.hourly-results__actions .results-view-toggle { display: none; }
+.hourly-results__actions .results-view-toggle { display: block; }
 /* VII_FRAGMENT_END HOURLY_042 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_043 */

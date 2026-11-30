@@ -16,21 +16,20 @@ test("commercial result worlds are grid-first and spa keeps one clear map action
   assert.match(events, /useResultsViewMode\("events"\)/);
   assert.match(spa, /useResultsViewMode\("spa"\)/);
   assert.match(hourly, /useResultsViewMode\("hourly"\)/);
-  for (const source of [vacation, events, hourly]) {
+  for (const source of [vacation, events, spa, hourly]) {
     assert.match(source, /<ResultsViewToggle value=\{viewMode\} onChange=\{setViewMode\}/);
     assert.match(source, /results-view--\$\{viewMode\}/);
   }
   const spaResultsBlock = spa.match(/function SpaResults[\s\S]*?export function WorldMapResults/)?.[0] ?? "";
-  assert.match(spa, /const \{ viewMode \} = useResultsViewMode\("spa"\)/);
-  assert.doesNotMatch(spaResultsBlock, /<ResultsViewToggle/);
+  assert.match(spa, /const \{ viewMode, setViewMode \} = useResultsViewMode\("spa"\)/);
+  assert.match(spaResultsBlock, /<ResultsViewToggle/);
   assert.match(spaResultsBlock, /results-view--\$\{viewMode\}/);
 });
 
 test("view choice is accessible, localized and grid-first on every fresh search", () => {
-  assert.match(toggle, /aria-pressed=\{value === "grid"\}/);
-  assert.match(toggle, /aria-pressed=\{value === "list"\}/);
-  assert.match(toggle, /window\.matchMedia\("\(max-width: 820px\)"\)/);
-  assert.match(toggle, /if \(mobileQuery\.matches\)[\s\S]*?setViewModeState\("grid"\)/);
+  assert.equal((toggle.match(/<ModernSelect /g) || []).length, 1);
+  assert.match(toggle, /setViewModeState\(requested === "list" \? "list" : "grid"\)/);
+  assert.match(toggle, /options=\{\[\{ value: "grid", label: labels.grid \}, \{ value: "list", label: labels.list \}/);
   assert.match(toggle, /url\.searchParams\.delete\("view"\)/);
   assert.doesNotMatch(toggle, /localStorage\.(?:getItem|setItem)/);
   assert.match(toggle, /url\.searchParams\.set\("view", "list"\)/);
@@ -40,16 +39,14 @@ test("view choice is accessible, localized and grid-first on every fresh search"
   assert.match(toggle, /fr: \{ label: "Choisir l’affichage des résultats", grid: "Grille", list: "Liste" \}/);
 });
 
-test("desktop supports both layouts while mobile is always a clean card grid", () => {
+test("desktop and mobile both support grid and list", () => {
   assert.match(styles, /\.result-cards\.results-view--grid \{ grid-template-columns: repeat\(3/);
   assert.match(styles, /\.event-list\.results-view--grid \{ grid-template-columns: repeat\(3/);
   assert.match(styles, /\.discovery-grid\.results-view--list \.discovery-card \{ display: grid; grid-template-columns: 290px/);
   assert.match(styles, /@media \(max-width: 620px\)/);
-  assert.match(styles, /@media \(max-width: 820px\)[\s\S]*?\.results-view-toggle \{ display: none !important; \}/);
-  assert.match(styles, /Defensive fallback for an old bookmarked URL/);
+  assert.doesNotMatch(styles, /\.results-view-toggle \{ display: none/);
   assert.match(styles, /\.result-cards\.results-view--list \.stay-card,[\s\S]*?display: block/);
   assert.match(styles, /\.results-toolbar \{ position: relative; z-index: 20; \}/);
-  assert.match(styles, /font-family: Rubik, Heebo, Assistant, Arial, sans-serif/);
   assert.match(styles, /\.spa-results__heading,[\s\S]*?grid-template-columns: minmax\(0, 1fr\) auto/);
   assert.doesNotMatch(styles, /max-width: 620px[\s\S]*?\.results-view-toggle button \{ width: 42px/);
 });

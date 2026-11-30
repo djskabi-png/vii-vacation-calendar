@@ -20,3 +20,8 @@
 .bookingDetail { margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; }
 .bookingDetail dt { font-size: .82rem; color: #456862; }
 .bookingDetail dd { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+
+.reviewContent { margin-block: 12px; }
+.reviewBody { padding: 12px; background: #f3faf8; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reviewActions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px 4px; }
+.reviewActions button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cbdeda; border-radius: 8px; min-height: 40px; background: white; color: inherit; padding-inline: 12px; font: inherit; }

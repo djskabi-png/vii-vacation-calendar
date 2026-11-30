@@ -12,7 +12,7 @@ test("hourly results use one compact toolbar with inline map and collapsible fil
   assert.match(results, /className="hourly-results__actions"/);
   assert.match(results, /aria-controls="hourly-result-filters"/);
   assert.match(results, /translate\("סינון"\)/);
-  assert.match(results, /className={`button map-button mobile-map-fab \$\{mapOpen/);
+  assert.match(results, /className={`results-map-control \$\{mapOpen/);
   assert.match(styles, /\.hourly-results__filters \{ display: none;/);
   assert.match(styles, /\.hourly-results__filters\.open \{ display: grid;/);
   assert.match(results, /`\$\{translate\("נמצאו"\)\} \$\{resultItems\.length\} \$\{translate\("מקומות"\)\}`/);
@@ -29,10 +29,10 @@ test("hourly result bands are full width and the live count is the results headi
   assert.match(hourlyPage, /חדרים וסוויטות לפי שעה ב/);
 });
 
-test("mobile hourly results remove quick chips and keep cards unchanged", () => {
+test("mobile hourly results keep the compact view switch and existing cards", () => {
   assert.match(styles, /\.world-page--hourly \.world-quick-links \{ display: none; \}/);
-  assert.match(styles, /\.hourly-results__actions \.results-view-toggle \{ display: none; \}/);
+  assert.match(styles, /\.hourly-results__actions \.results-view-toggle \{ display: block; \}/);
   assert.match(results, /<DiscoveryCard key={item\.id} item={item} \/>/);
-  assert.match(results, /map-button mobile-map-fab/);
+  assert.match(results, /results-map-control/);
   assert.doesNotMatch(styles, /\.discovery-card[^\n]*hourly-first-viewport/);
 });

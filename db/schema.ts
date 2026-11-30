@@ -147,6 +147,7 @@ export const guestReviews = sqliteTable("guest_reviews", {
 }, (table) => [
   index("idx_guest_reviews_owner_subject").on(table.userId, table.subjectType, table.subjectId, table.createdAt),
   index("idx_guest_reviews_status_created").on(table.status, table.createdAt),
+  index("idx_guest_reviews_subject_status").on(table.subjectType, table.subjectId, table.status, table.createdAt),
 ]);
 
 export const guestReviewFiles = sqliteTable("guest_review_files", {

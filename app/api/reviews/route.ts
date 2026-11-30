@@ -1,5 +1,6 @@
 import { readSession } from "../../lib/google-auth";
-import { ensureReviewSchema, latestPendingReview, reviewRuntimeEnv, uploadsBucket } from "../../lib/review-storage";
+import { MIN_GUEST_REVIEW_LENGTH } from "../../lib/guest-review-policy";
+import { approvedGuestReviews, ensureReviewSchema, latestPendingReview, reviewRuntimeEnv, uploadsBucket } from "../../lib/review-storage";
 
 import { notifyOperations } from "../../lib/operations-notifications.ts";
 
@@ -15,11 +16,20 @@ function invalid(message: string, status = 400) { return Response.json({ error: 
 function safeSegment(value: string) { return value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "item"; }
 
 export async function GET(request: Request) {
-  const session = await readSession(request);
-  if (!session) return Response.json({ review: null, authenticated: false }, { headers: { "Cache-Control": "no-store" } });
   const url = new URL(request.url);
   const subjectType = url.searchParams.get("subjectType") === "trail" ? "trail" : "place";
   const subjectId = (url.searchParams.get("subjectId") || "").trim().slice(0, 160);
+  if (url.searchParams.get("view") === "published") {
+    if (!subjectId) return invalid("חסר מזהה מקום");
+    try {
+      const reviews = await approvedGuestReviews(subjectType, subjectId);
+      return Response.json({ reviews }, { headers: { "Cache-Control": "no-store" } });
+    } catch {
+      return invalid("חוות הדעת אינן זמינות כרגע", 503);
+    }
+  }
+  const session = await readSession(request);
+  if (!session) return Response.json({ review: null, authenticated: false }, { headers: { "Cache-Control": "no-store" } });
   if (!subjectId) return invalid("חסר מזהה מקום");
   return Response.json({ review: await latestPendingReview(session.sub, subjectType, subjectId), authenticated: true }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -38,7 +48,7 @@ export async function POST(request: Request) {
   const body = textValue(data, "review").slice(0, 4000);
   const rating = Number(textValue(data, "rating"));
   const consent = textValue(data, "consent") === "yes";
-  if (!subjectId || !placeName || author.length < 2 || body.length < 20 || !/^\d{4}-\d{2}-\d{2}$/.test(visitDate) || !Number.isInteger(rating) || rating < 1 || rating > 5 || !consent) return invalid("יש להשלים את כל שדות החובה ולאשר את תנאי השליחה");
+  if (!subjectId || !placeName || author.length < 2 || body.length < MIN_GUEST_REVIEW_LENGTH || !/^\d{4}-\d{2}-\d{2}$/.test(visitDate) || !Number.isInteger(rating) || rating < 1 || rating > 5 || !consent) return invalid("יש להשלים את כל שדות החובה ולאשר את תנאי השליחה");
   if (visitDate > new Date().toISOString().slice(0, 10)) return invalid("תאריך הביקור לא יכול להיות בעתיד");
 
   const photos = data.getAll("photos").filter((entry): entry is File => entry instanceof File && entry.size > 0);

@@ -16,17 +16,42 @@ type ManualCheck = { id: string; date: string; reporter: string; bookingDelivere
 type Report = { bookings: Booking[]; reviews: Review[]; manualChecks: ManualCheck[];
   bookingTotal: number; reviewTotal: number; offset: number; warnings?: string[]; integrationStatus?: { spa: { requestCapture: string; providerBookingConfirmation: string; conversionMeasurement: string; requiredFromGal: string[] } } };
 
-const cell = { padding: "10px 8px", borderBottom: "1px solid #e0e6e4", whiteSpace: "nowrap" as const };
 const statusText: Record<string, string> = {
   submission_started: "נרשמה לפני שליחה; ממתינה לתוצאת המקור",
   supplier_pending: "הספק קיבל וממתין לאישור", supplier_cancelled: "הספק דיווח על ביטול", supplier_rejected: "הספק דחה את ההזמנה",
   supplier_accepted: "הספק החזיר אישור", lead_service_accepted: "מערכת הלידים קיבלה; מסירה לספק לא אומתה",
   lead_service_rejected: "מערכת הלידים דחתה את הבקשה",
   status_unknown: "תוצאת שליחה לא ידועה; לבדוק לפי אסמכתה, בלי לשלוח שוב",
-  pending: "ממתינה לטיפול ב-V", approved: "אושרה ב-V", rejected: "נדחתה ב-V",
+  pending: "ממתינה לטיפול ב-V", approved: "אושרה לפרסום", rejected: "נדחתה ב-V",
 };
 const worlds: Record<string, string> = { vacation: "נופש", spa: "ספא", events: "אירועים", hourly: "חדרים לפי שעה", activities: "אטרקציות", corporate: "אירועי חברה" };
 function date(value: string) { return new Date(value).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" }); }
+
+function ReviewDetails({ id }: { id: string }) {
+  const [detail, setDetail] = useState<{ body: string; visitDate: string }>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = new URLSearchParams({ reviewId: id });
+    void fetch(`/api/admin/operations/?${query}`, { cache: "no-store", signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("review_unavailable");
+        const { review } = await response.json();
+        if (!controller.signal.aborted) setDetail(review);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [id, attempt]);
+
+  if (failed) return <div role="alert">לא הצלחנו לטעון את חוות הדעת. <button type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>ניסיון נוסף</button></div>;
+  if (!detail) return <p role="status">טוענים את חוות הדעת...</p>;
+  return <div className={styles.reviewContent}>
+    {detail.visitDate ? <p>תאריך ביקור <time dateTime={detail.visitDate} dir="ltr">{detail.visitDate.split("-").reverse().join(".")}</time></p> : null}
+    <p className={styles.reviewBody} dir="auto">{detail.body}</p>
+  </div>;
+}
 
 export default function OperationsPage() {
   const [report, setReport] = useState<Report | null>(null);
@@ -40,6 +65,8 @@ export default function OperationsPage() {
   const [from, setFrom] = useState("");
   const [till, setTill] = useState("");
   const [moderating, setModerating] = useState("");
+  const [openReview, setOpenReview] = useState("");
+  const [reviewError, setReviewError] = useState("");
   const refresh = useCallback(async (offset = 0, search = "") => {
     setLoading(true);
     setError("");
@@ -82,12 +109,16 @@ export default function OperationsPage() {
   }
   const moderateReview = useCallback(async (id: string, status: "approved" | "rejected") => {
     setModerating(id);
-    setError("");
+    setReviewError("");
     try {
       const response = await fetch("/api/admin/operations", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, status }) });
+      const result = await response.json();
+      if (response.ok || response.status === 409) {
+        setReport(current => current ? { ...current, reviews: current.reviews.map(review => review.id === id ? { ...review, status: result.status } : review) } : current);
+      }
+      if (response.status === 409) throw new Error("חוות הדעת כבר טופלה. המצב הנוכחי מעודכן כאן.");
       if (!response.ok) throw new Error(response.status === 403 ? "אין הרשאה לעדכון חוות הדעת." : "לא הצלחנו לעדכן את חוות הדעת.");
-      setReport((current) => current ? { ...current, reviews: current.reviews.map((review) => review.id === id ? { ...review, status } : review) } : current);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "לא הצלחנו לעדכן את חוות הדעת."); }
+    } catch (cause) { setReviewError(cause instanceof Error ? cause.message : "לא הצלחנו לעדכן את חוות הדעת."); }
     finally { setModerating(""); }
   }, []);
 
@@ -153,14 +184,32 @@ export default function OperationsPage() {
         {!report.bookings.length ? <p>לא נמצאו בקשות הזמנה.</p> : null}
       </section>
       <section className={styles.panel} aria-labelledby="reviews-title"><h2 id="reviews-title">חוות דעת שנשלחו ל-V</h2>
-        <p>מצב הביקורת כאן הוא מצב השמירה והטיפול ב-V. אין ביומן הזה אישור מסירה לספק.</p>
-        <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse", textAlign: "right" }}><thead><tr>
-          {['נוצרה', 'מזהה', 'מקום', 'כותב', 'דירוג', 'מצב ב-V', 'טיפול'].map((label) => <th key={label} scope="col" style={cell}>{label}</th>)}
-        </tr></thead><tbody>{report.reviews.map((item) => <tr key={item.id}>
-          <td style={cell}>{date(item.createdAt)}</td><td style={cell}><code dir="ltr">{item.id}</code></td>
-          <td style={cell}>{item.placeName}</td><td style={cell}>{item.author}</td><td style={cell}>{item.rating}/5</td>
-          <td style={cell}>{statusText[item.status] || item.status}</td><td style={cell}>{item.status === "pending" ? <span style={{ display: "inline-flex", gap: 8 }}><button type="button" disabled={moderating === item.id} onClick={() => void moderateReview(item.id, "approved")}><Check size={16} aria-hidden="true" /> אישור</button><button type="button" disabled={moderating === item.id} onClick={() => void moderateReview(item.id, "rejected")}><X size={16} aria-hidden="true" /> דחייה</button></span> : "טופל"}</td>
-        </tr>)}</tbody></table></div>
+        <p>פתחו חוות דעת כדי לקרוא אותה במלואה. טקסט שאושר מופיע בעמוד המקום בטעינה הבאה של מקטע חוות הדעת.</p>
+        {reviewError ? <p role="alert">{reviewError}</p> : null}
+        <div className={styles.bookings}>{report.reviews.map(item => <details
+          key={item.id}
+          className={styles.booking}
+          open={openReview === item.id}
+          onToggle={event => {
+            if (event.currentTarget.open) setOpenReview(item.id);
+            else setOpenReview(current => current === item.id ? "" : current);
+          }}
+        >
+          <summary><strong><bdi>{item.placeName}</bdi></strong><bdi>{item.author}</bdi><bdi>{item.rating}/5</bdi>
+            <span className={styles.operationStatus} data-status={item.status}>{statusText[item.status] || item.status}</span>
+          </summary>
+          {openReview === item.id ? <>
+            <dl className={styles.bookingDetail}>
+              <div><dt>מזהה</dt><dd><bdi>{item.id}</bdi></dd></div>
+              <div><dt>נשלחה</dt><dd>{date(item.createdAt)}</dd></div>
+            </dl>
+            <ReviewDetails id={item.id} />
+            {item.status === "pending" ? <div className={styles.reviewActions}>
+              <button type="button" disabled={Boolean(moderating)} onClick={() => void moderateReview(item.id, "approved")}><Check size={16} aria-hidden="true" /> אישור</button>
+              <button type="button" disabled={Boolean(moderating)} onClick={() => void moderateReview(item.id, "rejected")}><X size={16} aria-hidden="true" /> דחייה</button>
+            </div> : null}
+          </> : null}
+        </details>)}</div>
         {!report.reviews.length ? <p>לא נמצאו חוות דעת.</p> : null}
       </section>
       {(report.bookings.length < report.bookingTotal || report.reviews.length < report.reviewTotal) ?

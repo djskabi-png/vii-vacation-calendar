@@ -1,5 +1,8 @@
 "use client";
 import { publicReviewError } from "../lib/public-review-error";
+import { MIN_GUEST_REVIEW_LENGTH } from "../lib/guest-review-policy";
+import { observeSectionActivation } from "../lib/section-activation";
+import type { PublishedGuestReview } from "../lib/review-storage";
 import { ModernDateInput } from "../components/modern-date-input";
 
 /* eslint-disable @next/next/no-img-element */
@@ -93,6 +96,9 @@ export function GuestReviewStudio({
   const { language } = useSiteLanguage();
   const copy = reviewCopy[language];
   const [localOpen, setLocalOpen] = useState(false);
+  const [approvedFeed, setApprovedFeed] = useState<{ key: string; reviews: PublishedGuestReview[] }>();
+  const [visibleApproved, setVisibleApproved] = useState(5);
+  const reviewSection = useRef<HTMLElement>(null);
   const [visibleSupplierReviews, setVisibleSupplierReviews] = useState(10);
   const [expandedReviewIds, setExpandedReviewIds] = useState<Set<string>>(new Set());
   const reviewRailId = `review-rail-${useId().replace(/:/g, "")}`;
@@ -108,6 +114,26 @@ export function GuestReviewStudio({
   const isOpen = Boolean(open) || localOpen;
   const isTrail = subjectType === "trail";
   const hasPublishedReviewContent = supplierReviews.length > 0 || publishedReviews.length > 0;
+  const publicReviewScope = `${subjectType}:${resolvedSubjectId}`;
+  const approvedReviews = approvedFeed?.key === publicReviewScope ? approvedFeed.reviews : [];
+  const approvedRating = approvedReviews.length ? Math.round(approvedReviews.reduce((total, review) => total + review.rating, 0) * 20 / approvedReviews.length) / 10 : 0;
+  const displayRating = publishedRating || approvedRating;
+  const reviewDateLocale = { he: "he-IL", en: "en-GB", ru: "ru-RU", fr: "fr-FR" }[language];
+
+  useEffect(() => {
+    const element = reviewSection.current;
+    if (!element) return;
+    const controller = new AbortController();
+    const stop = observeSectionActivation(element, () => {
+      const query = new URLSearchParams({ view: "published", subjectType, subjectId: resolvedSubjectId });
+      void fetch(`/api/reviews?${query}`, { cache: "no-store", signal: controller.signal })
+        .then(response => response.ok ? response.json() : null)
+        .then((result: { reviews?: PublishedGuestReview[] } | null) => {
+          if (result?.reviews && !controller.signal.aborted) setApprovedFeed({ key: publicReviewScope, reviews: result.reviews });
+        }).catch(() => { /* Supplier and archive reviews remain available during a feed error. */ });
+    });
+    return () => { controller.abort(); stop(); };
+  }, [publicReviewScope, resolvedSubjectId, subjectType]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -215,7 +241,7 @@ export function GuestReviewStudio({
     dialogRef.current?.querySelector<HTMLButtonElement>(`.rating-picker button[data-score="${nextScore}"]`)?.focus({ preventScroll: true });
   }
 
-  return <section className="review-experience" id="reviews" aria-labelledby="reviews-title">
+  return <section ref={reviewSection} className="review-experience" id="reviews" aria-labelledby="reviews-title">
     <div className="review-experience__head">
       <div>
         {isTrail ? <span className="eyebrow">{copy.fieldNote}</span> : null}
@@ -230,9 +256,18 @@ export function GuestReviewStudio({
 
     <div className="review-experience__body">
       <aside className="review-experience__score">
-        {publishedRating ? <><strong>{publishedRating}</strong><span aria-label={copy.outOfTen(publishedRating)}>★★★★★</span><small>{illustrative ? copy.illustrativeScore : hasPublishedReviewContent && reviewCount ? copy.published(reviewCount) : copy.sourceScore}</small></> : <><strong>{copy.newLabel}</strong><span>{copy.voice}</span><small>{copy.noApproved}</small></>}
+        {displayRating ? <><strong>{displayRating}</strong><span aria-label={copy.outOfTen(displayRating)}>★★★★★</span><small>{publishedRating ? (illustrative ? copy.illustrativeScore : hasPublishedReviewContent && reviewCount ? copy.published(reviewCount) : copy.sourceScore) : copy.published(approvedReviews.length)}</small></> : <><strong>{copy.newLabel}</strong><span>{copy.voice}</span><small>{copy.noApproved}</small></>}
       </aside>
       <div className="review-experience__list">
+        {approvedReviews.length ? <div className="review-experience__approved">
+          {approvedReviews.slice(0, visibleApproved).map(review => <article className="review-card review-card--published" key={review.id}>
+            <header><div><strong dir="auto" data-no-translate>{review.author}</strong><span aria-label={copy.outOfTen(review.rating * 2)}>{review.rating * 2}/10</span></div>
+              {/^\d{4}-\d{2}-\d{2}$/.test(review.visitDate) && Number.isFinite(Date.parse(review.visitDate)) ? <time dateTime={review.visitDate}>{new Intl.DateTimeFormat(reviewDateLocale, { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(`${review.visitDate}T12:00:00`))}</time> : null}
+            </header>
+            <p dir="auto" data-no-translate>{review.body}</p>
+          </article>)}
+          {visibleApproved < approvedReviews.length ? <button className="button secondary review-experience__more" type="button" onClick={() => setVisibleApproved(count => count + 5)}>{copy.more(Math.min(5, approvedReviews.length - visibleApproved))}</button> : null}
+        </div> : null}
         {supplierReviews.length ? <div className="review-experience__published-wrap"><SliderRailControls railId={reviewRailId} label={title} itemSelector=":scope > .review-card" className="review-experience__controls" /><div id={reviewRailId} className="review-experience__published" data-horizontal-rail>
           {supplierReviews.slice(0, visibleSupplierReviews).map((review) => { const reviewKey = String(review.id); const reviewContentId = `review-content-${resolvedSubjectId}-${reviewKey}`.replace(/[^a-zA-Z0-9_-]/g, "-"); const expandable = Boolean((review.title?.length || 0) + (review.text?.length || 0) + (review.response?.length || 0) > 220 || review.response); const expanded = expandedReviewIds.has(reviewKey); return <article className={`review-card review-card--published${expandable ? " review-card--expandable" : ""}${expanded ? " is-expanded" : ""}`} key={review.id}>
             <header><div><strong lang="he" dir="rtl" data-no-translate>{review.author}</strong>{review.score ? <span aria-label={copy.outOfTen(review.score)}>{review.score}/10</span> : null}</div>{/^\d{4}-\d{2}-\d{2}$/.test(review.date) ? <time dateTime={review.date}>{new Intl.DateTimeFormat(language === "he" ? "he-IL" : language === "en" ? "en-GB" : language === "ru" ? "ru-RU" : "fr-FR").format(new Date(`${review.date}T12:00:00`))}</time> : null}</header>
@@ -250,7 +285,7 @@ export function GuestReviewStudio({
           <header><div><strong>{pendingReview.author}</strong><span>{"★".repeat(pendingReview.rating)}{"☆".repeat(5 - pendingReview.rating)}</span></div><small>{copy.pending}</small></header>
           <p>{pendingReview.body}</p>
           <footer>{pendingReview.photoCount ? copy.photosAttached(pendingReview.photoCount) : ""}{copy.pendingBody}</footer>
-        </article> : reviewCount ? <div className="review-experience__empty"><p>{copy.archiveUnavailable}</p></div> : <div className="review-experience__empty">
+        </article> : approvedReviews.length ? null : reviewCount ? <div className="review-experience__empty"><p>{copy.archiveUnavailable}</p></div> : <div className="review-experience__empty">
           <strong>{isTrail ? copy.firstTrail : copy.first}</strong>
           <p>{isTrail ? copy.firstTrailBody : copy.firstBody}</p>
           <button type="button" onClick={openDialog}>{buttonLabel}</button>
@@ -262,7 +297,7 @@ export function GuestReviewStudio({
       <form className="review-studio__panel" onSubmit={submitReview}>
         <header><div><span>{isTrail ? copy.dialogTrail : copy.dialog}</span><h2>{placeName}</h2></div><button type="button" onClick={closeDialog} aria-label={copy.closeLabel}>{copy.close}</button></header>
         {finished ? <div className="review-studio__success" role="status"><span>✓</span><h3>{copy.successTitle}</h3><p>{copy.successBody}</p><button className="button secondary" type="button" onClick={closeDialog}>{copy.done}</button></div> : <>
-          <section className="review-studio__main"><span className="review-studio__step">1</span><div><h3>{isTrail ? copy.shortTrail : copy.short}</h3><div className="review-studio__identity"><label>{copy.displayName}<input name="author" type="text" minLength={2} required /></label><ModernDateInput label={<>{isTrail ? copy.tripDate : copy.visitDate}</>} name="visitDate" pickerOnly max={new Date().toISOString().slice(0, 10)}  /></div><div className="review-rating-field"><span className="review-rating-field__label">{copy.yourRating}</span><div className="rating-picker" role="radiogroup" aria-label={isTrail ? copy.trailRating : copy.placeRating}>{[1,2,3,4,5].map((score) => <button key={score} data-score={score} className={score <= rating ? "is-filled" : ""} type="button" role="radio" aria-checked={rating === score} tabIndex={rating === score || (!rating && score === 1) ? 0 : -1} onClick={() => setRating(score)} onKeyDown={(event) => handleRatingKeyDown(event, score)} aria-label={copy.stars(score)}><span aria-hidden="true">★</span></button>)}</div><output className={rating ? "is-selected" : ""} aria-live="polite">{rating ? copy.outOfFive(rating, ratingFeedback) : ratingFeedback}</output></div><label>{isTrail ? copy.trailPrompt : copy.placePrompt}<textarea name="review" required rows={4} minLength={20} /></label></div></section>
+          <section className="review-studio__main"><span className="review-studio__step">1</span><div><h3>{isTrail ? copy.shortTrail : copy.short}</h3><div className="review-studio__identity"><label>{copy.displayName}<input name="author" type="text" minLength={2} required /></label><ModernDateInput label={<>{isTrail ? copy.tripDate : copy.visitDate}</>} name="visitDate" pickerOnly max={new Date().toISOString().slice(0, 10)}  /></div><div className="review-rating-field"><span className="review-rating-field__label">{copy.yourRating}</span><div className="rating-picker" role="radiogroup" aria-label={isTrail ? copy.trailRating : copy.placeRating}>{[1,2,3,4,5].map((score) => <button key={score} data-score={score} className={score <= rating ? "is-filled" : ""} type="button" role="radio" aria-checked={rating === score} tabIndex={rating === score || (!rating && score === 1) ? 0 : -1} onClick={() => setRating(score)} onKeyDown={(event) => handleRatingKeyDown(event, score)} aria-label={copy.stars(score)}><span aria-hidden="true">★</span></button>)}</div><output className={rating ? "is-selected" : ""} aria-live="polite">{rating ? copy.outOfFive(rating, ratingFeedback) : ratingFeedback}</output></div><label>{isTrail ? copy.trailPrompt : copy.placePrompt}<textarea name="review" required rows={4} minLength={MIN_GUEST_REVIEW_LENGTH} /></label></div></section>
           <details className="review-studio__optional"><summary>{copy.optional}</summary><div>{!isTrail ? <><label>{copy.booking}<input name="booking" /></label><label className="review-upload"><input name="receipt" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" /><span>{copy.receipt}</span><small>{copy.verificationOnly}</small></label></> : null}<label className="review-upload review-upload--photos"><input ref={photoInputRef} name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple onChange={selectPhotos} /><span>{copy.choosePhotos}</span><small>{copy.upToPhotos}</small></label>{previews.length ? <div className="review-preview">{previews.map((url, index) => <img key={url} src={url} alt={copy.selectedPhoto(index + 1)} title={copy.selectedPhoto(index + 1)} />)}</div> : null}</div></details>
           <label className="review-consent"><input name="consent" value="yes" required type="checkbox" /><span>{copy.consent}</span></label>
           {submitError ? <p className="review-studio__error" role="alert">{submitError}</p> : null}

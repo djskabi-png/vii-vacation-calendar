@@ -10,8 +10,9 @@ test("vacation search preserves every legacy accommodation type", async () => {
   for (const label of ["בקתות עץ", "וילות", "דירות נופש", "סוויטות", "מערות", "צימרים מאבן", "צימרים", "מתחמי אירוח", "אוהלים אינדיאנים"]) {
     assert.match(source, new RegExp(label));
   }
-  assert.match(source, />סוגי אירוח<\/button>/);
-  assert.match(source, />מחיר ומאפיינים<\/button>/);
+  assert.match(source, /<legend>סוגי אירוח/);
+  assert.match(source, /className="vacation-more-filters"/);
+  assert.doesNotMatch(source, /className="vacation-filter-sections"/);
   assert.match(source, /type="checkbox" checked=\{shownFilters\.selectedTypes\.includes\(item\.label\)\}/);
   assert.match(source, /selectedTypes\.some/);
   assert.match(source, /const normalizedPropertyTypes = propertyTypes\.map/);
@@ -48,7 +49,7 @@ test("vacation accessibility uses canonical filter identity in applied and draft
 test("mobile vacation filters use a draft and apply contract", async () => {
   const source = await readFile(new URL("app/search/page.tsx", root), "utf8");
   assert.match(source, /const \[draftFilters, setDraftFilters\]/);
-  assert.match(source, /function openFiltersPanel\(section: "types" \| "more" = filterSection\)/);
+  assert.match(source, /function openFiltersPanel\(section\?: "types" \| "more"\)/);
   assert.match(source, /function closeFiltersPanel\(\)/);
   assert.match(source, /function applyFilters\(\)/);
   assert.match(source, /onClick=\{applyFilters\}/);
@@ -60,7 +61,7 @@ test("mobile vacation filters use a draft and apply contract", async () => {
   assert.doesNotMatch(source, /type="radio" name="vacation-accommodation-type"/);
 });
 
-test("mobile vacation filter actions stay fixed across both filter sections", async () => {
+test("mobile vacation filter actions stay fixed below the single filter scroll area", async () => {
   const source = await readFile(new URL("app/search/page.tsx", root), "utf8");
   const css = await readEffectiveWorldCss();
   const mobileCss = await readFile(new URL("app/mobile-stability.css", root), "utf8");

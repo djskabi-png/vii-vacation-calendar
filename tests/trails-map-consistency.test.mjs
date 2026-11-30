@@ -8,7 +8,7 @@ const deferredMap = await readFile(new URL("../app/components/deferred-listing-m
 const listingMap = await readMapImplementation();
 
 test("trails share the responsive map control used by every non-provider world", () => {
-  assert.match(explorer, /map-button mobile-map-fab/);
+  assert.match(explorer, /results-map-control/);
   assert.match(explorer, /DeferredTrailMap trails={resultTrails}/);
   assert.match(deferredMap, /module\.TrailMap/);
   assert.match(listingMap, /export function TrailMap/);

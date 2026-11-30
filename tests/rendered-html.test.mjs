@@ -391,7 +391,7 @@ test("spa, hourly, event and attraction worlds expose interactive maps", async (
   assert.match(hourlyResults, /<DeferredDiscoveryMap(?: focusKey=\{(?:location|area)\})? items=\{resultItems\} tone="hourly" autoLoad onClose=/);
   assert.match(worldResults, /<DeferredDiscoveryMap(?: focusKey=\{(?:location|area)\})? items=\{items\} tone=\{world\} autoLoad onClose=/);
   assert.match(attractionResults, /<DeferredDiscoveryMap(?: focusKey=\{(?:location|area)\})? items=\{resultItems\} tone="activities" autoLoad onClose=/);
-  for (const source of [hourlyResults, worldResults, attractionResults, searchResults, eventResults]) assert.match(source, /mobile-map-fab/);
+  for (const source of [hourlyResults, worldResults, attractionResults, searchResults, eventResults]) assert.match(source, /results-map-control/);
   assert.match(styles, /\.mobile-map-fab \{/);
   assert.match(styles, /bottom: calc\(18px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(styles, /min-height: 44px !important/);

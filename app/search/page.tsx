@@ -14,6 +14,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { DeferredListingMap, preloadListingMap } from "../components/deferred-listing-map";
+import { SelectedResultFilters } from "../components/selected-result-filters";
 import { ModernSelect } from "../components/modern-select";
 import { StructuredData } from "../components/structured-data";
 import { breadcrumbSchema, collectionSchema } from "../lib/seo";
@@ -40,7 +41,6 @@ import { cleanAccommodationPath } from "../data/accommodation-landings";
 import { isWholeCountrySelection, matchesSearchLocation } from "../data/search-taxonomy";
 import { cleanVacationPath, vacationRegionByLabel, vacationBreadcrumbTrail } from "../data/vacation-landings";
 import { VacationGeographyNav } from "../components/vacation-geography-nav";
-import { currencyLabelParts } from "../lib/currency-label";
 import { managedPresentationHref, managedSearchParams } from "../lib/managed-search-params.ts";
 import { buildVacationSearchUrl } from "../lib/vacation-search-url";
 import { matchesVacationGuestCapacity, vacationInventorySummary } from "../lib/vacation-inventory";
@@ -421,7 +421,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const [sort, setSort] = useState(vacationSortOptions.some((option) => option.value === (initialParams.get("sort") || nearby.defaultSort)) ? (initialParams.get("sort") || nearby.defaultSort) : "recommended");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [priceFieldEditing, setPriceFieldEditing] = useState(false);
-  const [filterSection, setFilterSection] = useState<"types" | "more">(supplierTypeFilterAvailable ? "types" : "more");
+
   const { mapOpen, mapInteractive, openMap, closeMap } = useMapViewState();
   const { viewMode, setViewMode } = useResultsViewMode("vacation");
   const [area, setArea] = useState(initialArea && !isWholeCountrySelection(initialArea) ? initialArea : landing?.area && !isWholeCountrySelection(landing.area) ? landing.area : "הכל");
@@ -575,9 +575,9 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       && Date.now() - intent.at < 15_000) intent.button.click();
   }, [pathname]);
 
-  function openFiltersPanel(section: "types" | "more" = filterSection) {
+  function openFiltersPanel(section?: "types" | "more") {
     delete (window as SearchFilterWindow).__viiEarlySearchFilter;
-    setFilterSection(section);
+    if (section) requestAnimationFrame(() => document.querySelector(section === "types" ? ".vacation-type-options" : ".vacation-more-filters")?.scrollIntoView({ block: "nearest" }));
     setDraftFilters(currentFilterState());
     setFiltersOpen(true);
   }
@@ -1099,7 +1099,9 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     closeMap();
   }
 
-  const activeFilters = [
+  function selectedFilterChips(state: VacationFilterState) {
+    const { onlineOnly, area, selectedTypes, guests, bedrooms, minPrice, maxPrice, pool, spa, whole, accessibleOnly, selectedExtras } = state;
+    return [
     onlineOnly ? { id: "online", label: "ניתן להזמין אונליין", remove: () => changeOnlineFilter(false) } : null,
     area !== "הכל" ? { id: "area", label: area, remove: () => changeArea("הכל") } : null,
     ...selectedTypes.map((selectedType) => ({ id: `type-${selectedType}`, label: selectedType, remove: () => toggleType(selectedType) })),
@@ -1115,6 +1117,9 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       return option ? { id: `extra-${id}`, label: option.label, remove: () => toggleExtraFilter(id) } : null;
     }),
   ].filter((filter): filter is { id: string; label: string; remove: () => void } => Boolean(filter));
+
+  }
+  const activeFilters = selectedFilterChips(currentFilterState());
 
   const contextualSearchSuggestions: ContextualSearchSuggestion[] = [
     ...(supplierTypeFilterAvailable ? legacyAccommodationTypes : [])
@@ -1226,16 +1231,11 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
           <aside id="vacation-search-filters" className={`filter-panel ${filtersOpen ? "open" : ""} ${mapOpen ? "map-mode" : ""}`} aria-label="סינון תוצאות" role={filtersOpen ? "dialog" : undefined} aria-modal={filtersOpen || undefined}>
             <div className="filter-panel__scroll">
               <div className="filter-head"><h2>סינון תוצאות</h2><button type="button" onClick={closeFiltersPanel} aria-label="סגירה"><CloseIcon /></button></div>
-              <div className="vacation-filter-sections" aria-label="קטגוריות סינון">
-                <button type="button" className={filterSection === "types" ? "active" : ""} aria-pressed={filterSection === "types"} onClick={() => setFilterSection("types")}>סוגי אירוח</button>
-                <button type="button" className={filterSection === "more" ? "active" : ""} aria-pressed={filterSection === "more"} onClick={() => setFilterSection("more")}>מחיר ומאפיינים</button>
-              </div>
-              <div className="filter-panel__mobile-sort">
-                <ModernSelect label="מיון לפי" value={shownFilters.sort} onChange={changeSort} options={vacationSortOptions} />
-              </div>
+              <SelectedResultFilters filters={selectedFilterChips(shownFilters)} onClear={resetFilters} />
               {mapOpen && <div className="map-filter-status" aria-live="polite"><PinIcon /><span>האזור שמוצג במפה</span><strong>{area === "הכל" ? "כל הארץ" : area}</strong></div>}
               <fieldset className="vacation-online-filter"><legend>דרך הזמנה</legend><label><input type="checkbox" checked={shownFilters.onlineOnly} onChange={(event) => changeOnlineFilter(event.target.checked)} /><span>ניתן להזמין אונליין</span></label><p data-no-translate>{translate(undatedSearch ? "מקומות שאפשר להזמין באתר. בחרו תאריכים לבדיקת זמינות ומחיר לשהייה שלכם." : "רק מקומות עם מחיר וזמינות לתאריכים שבחרתם, שאפשר להזמין באתר.")}</p></fieldset>
-              {filterSection === "types" ? <fieldset className="vacation-type-options"><legend>סוגי אירוח, אפשר לבחור כמה אפשרויות</legend>{legacyAccommodationTypes.map((item) => <label key={item.label}><input type="checkbox" checked={shownFilters.selectedTypes.includes(item.label)} onChange={() => toggleType(item.label)} /> {item.label}</label>)}</fieldset> : <div className="vacation-more-filters">
+              {supplierTypeFilterAvailable ? <fieldset className="vacation-type-options"><legend>סוגי אירוח, אפשר לבחור כמה אפשרויות</legend>{legacyAccommodationTypes.map((item) => <label key={item.label}><input type="checkbox" checked={shownFilters.selectedTypes.includes(item.label)} onChange={() => toggleType(item.label)} /> {item.label}</label>)}</fieldset> : null}
+              <div className="vacation-more-filters">
                 <fieldset className="vacation-price-filter">
                   <legend>מחיר ללילה</legend>
                   <p>בחרו את המחיר הנמוך והגבוה שמתאים לכם.</p>
@@ -1264,11 +1264,10 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
                   ]} />
                 </fieldset>
                 <div className="vacation-extra-groups">{legacyExtraFilterGroups.map((group) => <fieldset key={group.title}><legend>{group.title}</legend>{group.options.map((item) => <label key={item.id}><input type="checkbox" checked={item.id === "accessible" ? shownFilters.accessibleOnly : shownFilters.selectedExtras.includes(item.id)} onChange={() => toggleExtraFilter(item.id)} /> {item.label}</label>)}</fieldset>)}</div>
-              </div>}
+              </div>
             </div>
             <div className="filter-panel__actions">
               <button type="button" className="button primary filter-apply" data-no-translate onClick={applyFilters}>{translate(draftResultLabel)}</button>
-              <button type="button" className="button subtle wide filter-reset" onClick={resetFilters}>ניקוי סינונים</button>
             </div>
           </aside>
 
@@ -1290,7 +1289,6 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
               <button data-quick-filter="accessible" type="button" className={`${accessibleOnly ? "active" : ""}${pendingQuickFilter === "accessible" ? " is-pending" : ""}`} aria-pressed={accessibleOnly} aria-busy={pendingQuickFilter === "accessible" || undefined} disabled={Boolean(pendingQuickFilter)} onClick={(event) => changeBinaryFilter("accessible", !accessibleOnly, event.currentTarget)}><span>נגישות</span><i className="quick-filter-spinner" aria-hidden="true" /></button>
             </nav>
             <span className="sr-only" role="status" aria-live="polite">{pendingQuickFilter ? "מעדכנים את תוצאות החיפוש" : ""}</span>
-            {activeFilters.length > 0 && <div className="active-filter-row"><span>סינונים פעילים:</span>{activeFilters.map((filter) => <button key={filter.id} className={filter.id === "online" ? "online-booking-active-filter" : undefined} type="button" onClick={filter.remove} aria-label={`הסרת הסינון ${filter.label}`}>{filter.id === "price" ? currencyLabelParts(filter.label).map((part, index) => part.amount ? <bdi dir="ltr" key={index}>{part.text}</bdi> : part.text) : filter.label} ×</button>)}<button type="button" className="clear-all" onClick={resetFilters}>ניקוי הכל</button></div>}
             {onlineOnly && (!undatedSearch || !resultSet.length || undatedCapabilityUnavailable) ? <div className="online-booking-filter-notice" role={(capabilityUnavailable || datedAvailabilityError) ? "alert" : "status"} aria-busy={onlineCheckPending}>
               <p data-no-translate>{translate(capabilityUnavailable
                 ? "לא הצלחנו לאמת כרגע אילו מקומות תומכים בהזמנה אונליין. מוצגים כל המקומות כדי שלא לאבד אפשרויות."
@@ -1310,7 +1308,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
             {periodSearch ? <div className="availability-demo-summary availability-demo-summary--live" role="status"><strong>{holidaySearchId ? "מקומות פנויים לחג" : flexibleAvailabilityCopy[language].title}</strong><span>{holidaySearchId ? "מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר, כולל מקומות עם מינימום של שני לילות ומעלה." : flexibleAvailabilityCopy[language].text}</span></div> : null}
             {holidayTransitionPending ? <div className="holiday-search-loading" role="status" aria-live="polite" aria-busy="true"><span aria-hidden="true"><i /><i /><i /></span><strong>בודקים את התאריכים והזמינות...</strong><small>מציגים רק תוצאות שאושרו למסלול השהייה המתאים.</small></div> : null}
             {!holidayTransitionPending && resultSet.length > filtered.length ? <NearbySearchNotice dated={Boolean(selectedStay || periodSearch)} /> : null}
-            {!holidayTransitionPending && <div className="results-toolbar"><div className="results-toolbar__actions"><ResultsViewToggle value={viewMode} onChange={setViewMode} />{resultSet.length > 0 && <button className={`button map-button mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתוצאות" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (mapOpen) closeResultsMap(); else openResultsMap(); }}><MapIcon /><span className="map-button__desktop-label">{mapOpen ? "חזרה לתוצאות" : "תצוגה על מפה"}</span><span className="map-button__mobile-label" aria-hidden="true">מפה</span></button>}</div><ModernSelect className="results-toolbar__sort discovery-sort-control" compact label="מיון לפי" value={sort} onChange={changeSort} options={vacationSortOptions} /></div>}
+            {!holidayTransitionPending && <div className="results-toolbar"><div className="results-toolbar__actions"><ResultsViewToggle value={viewMode} onChange={setViewMode} />{resultSet.length > 0 && <button className={`results-map-control ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתוצאות" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (mapOpen) closeResultsMap(); else openResultsMap(); }}><MapIcon /><span className="results-map-control__desktop">{mapOpen ? "חזרה לתוצאות" : "תצוגה על המפה"}</span><span className="results-map-control__mobile" aria-hidden="true">מפה</span></button>}</div><ModernSelect className="results-toolbar__sort discovery-sort-control compact-result-select" compact label="מיון לפי" value={sort} onChange={changeSort} options={vacationSortOptions} /></div>}
             {!holidayTransitionPending && guests > 2 && properties.some((property) => property.capacityScope === "unit") ? <SupplierCapacityNotice /> : null}
             {!holidayTransitionPending ? <RecommendedPlacesBanner world="vacations" items={filtered.map(property=>({id:property.slug,name:property.name,image:property.image||property.images[0],location:property.location,href:detailHref(property.slug)}))} /> : null}
             {!holidayTransitionPending && resultSet.length > 0 && <h2 className="sr-only">{translate("מקומות שמתאימים לחיפוש")}</h2>}

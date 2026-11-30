@@ -13,7 +13,7 @@ const visit=node=>{
  if(ts.isJsxElement(node)&&node.openingElement.tagName.getText(ast)==='aside'&&node.openingElement.attributes.getText(ast).includes('review-experience__score'))aside=node;
  ts.forEachChild(node,visit);
 };visit(ast);assert.ok(aside&&contentCheck);
-const js=ts.transpileModule(`const hasPublishedReviewContent=${contentCheck.getText(ast)}; const result=${aside.getText(ast)};`,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+const js=ts.transpileModule(`const hasPublishedReviewContent=${contentCheck.getText(ast)}; const displayRating=publishedRating; const approvedReviews=[]; const result=${aside.getText(ast)};`,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const copy={outOfTen:n=>String(n),published:n=>`${n} published`,illustrativeScore:'illustrative',sourceScore:'source',newLabel:'new',voice:'voice',noApproved:'none'};
 const text=x=>typeof x==='string'||typeof x==='number'?String(x):Array.isArray(x)?x.map(text).join(''):x?.props?text(x.props.children):'';
 const render=(supplierReviews,publishedReviews,reviewCount=14,publishedRating=10,illustrative=false)=>text(Function('require','exports','supplierReviews','publishedReviews','reviewCount','publishedRating','illustrative','copy',js+';return result;')(()=>jsx,{},supplierReviews,publishedReviews,reviewCount,publishedRating,illustrative,copy));

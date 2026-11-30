@@ -16,7 +16,7 @@ test("spa result actions lead the collapsed advanced bank and results", () => {
   assert.ok(resultsHeading > -1 && resultsHeading < filterStrip, "result actions lead the advanced filter strip");
   assert.ok(resultCards > resultsHeading, "result actions remain directly above the result cards");
   assert.doesNotMatch(component, /spa-results__toolbar/);
-  assert.match(component, /spa-results__view-actions[\s\S]*ResultsViewToggle[\s\S]*mobile-map-fab/);
+  assert.match(component, /spa-results__view-actions[\s\S]*ResultsViewToggle[\s\S]*results-map-control/);
 });
 
 test("spa filters use a compact unboxed strip on desktop and mobile", () => {

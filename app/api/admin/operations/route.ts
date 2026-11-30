@@ -1,9 +1,10 @@
 import { authorizedAdminSession } from "../../../lib/admin-session.ts";
 import { operationsDatabase } from "../../../lib/operations-audit.ts";
-import { ensureReviewSchema } from "../../../lib/review-storage.ts";
+import { ensureReviewSchema, reviewRuntimeEnv } from "../../../lib/review-storage.ts";
 import { bookingBusinessNameSql } from "../../../lib/booking-business-name.ts";
 
 const headers = { "Cache-Control": "no-store" };
+const validReviewId = /^[a-zA-Z0-9-]{8,80}$/;
 
 export async function GET(request: Request) {
   const session = await authorizedAdminSession(request).catch(() => null);
@@ -11,9 +12,16 @@ export async function GET(request: Request) {
     return Response.json({ error: "forbidden" }, { status: 403, headers });
   }
   try {
+    const params = new URL(request.url).searchParams;
+    const reviewId = params.get("reviewId");
+    if (reviewId !== null) {
+      if (!validReviewId.test(reviewId)) return Response.json({ error: "invalid_request" }, { status: 400, headers });
+      const { DB } = await reviewRuntimeEnv();
+      const review = await DB.prepare(`SELECT body, visit_date AS visitDate FROM guest_reviews WHERE id = ?`).bind(reviewId).first();
+      return review ? Response.json({ review }, { headers }) : Response.json({ error: "not_found" }, { status: 404, headers });
+    }
     const db = await operationsDatabase();
     await ensureReviewSchema();
-    const params = new URL(request.url).searchParams;
     const offset = Math.min(100_000, Math.max(0, Number.parseInt(params.get("offset") || "0", 10) || 0));
     const query = (params.get("q") || "").trim().slice(0, 100);
     const pattern = `%${query}%`;
@@ -81,16 +89,20 @@ export async function PATCH(request: Request) {
   try { payload = await request.json(); } catch { return Response.json({ error: "invalid_request" }, { status: 400, headers }); }
   const id = typeof payload.id === "string" ? payload.id.trim() : "";
   const status = payload.status === "approved" || payload.status === "rejected" ? payload.status : "";
-  if (!/^[a-zA-Z0-9-]{8,80}$/.test(id) || !status) return Response.json({ error: "invalid_request" }, { status: 400, headers });
+  if (!validReviewId.test(id) || !status) return Response.json({ error: "invalid_request" }, { status: 400, headers });
   try {
-    const db = await operationsDatabase();
-    await ensureReviewSchema();
+    const db = await ensureReviewSchema();
     const now = new Date().toISOString();
-    await db.batch([
+    const [, , read] = await db.batch<{ status: string; updatedAt: string }>([
       db.prepare("UPDATE guest_reviews SET status = ?, updated_at = ? WHERE id = ? AND status = 'pending'").bind(status, now, id),
-      db.prepare("UPDATE guest_review_files SET status = ? WHERE review_id = ? AND status = 'pending'").bind(status, id),
+      db.prepare(`UPDATE guest_review_files SET status = ? WHERE review_id = ? AND status = 'pending'
+        AND EXISTS (SELECT 1 FROM guest_reviews WHERE id = ? AND status = ?)`).bind(status, id, id, status),
+      db.prepare("SELECT status, updated_at AS updatedAt FROM guest_reviews WHERE id = ?").bind(id),
     ]);
-    return Response.json({ success: true, id, status, updatedAt: now }, { headers });
+    const review = read.results[0];
+    if (!review) return Response.json({ error: "not_found" }, { status: 404, headers });
+    if (review.status !== status) return Response.json({ error: "already_moderated", status: review.status }, { status: 409, headers });
+    return Response.json({ success: true, id, status: review.status, updatedAt: review.updatedAt }, { headers });
   } catch (error) {
     console.error("V review moderation unavailable", error);
     return Response.json({ error: "moderation_unavailable" }, { status: 503, headers });

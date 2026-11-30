@@ -7,6 +7,8 @@ import { DiscoveryCard } from "../components/discovery-card";
 import { DeferredDiscoveryMap, preloadListingMap } from "../components/deferred-listing-map";
 import { ModernSelect } from "../components/modern-select";
 import { paidAttractions, type DiscoveryItem } from "../data/world-data";
+import { ResultsViewToggle, useResultsViewMode } from "../components/results-view-toggle";
+import { ResultsFilterDisclosure, SelectedResultFilters } from "../components/selected-result-filters";
 import { MapIcon } from "../site-header";
 import { useMapViewState } from "../components/map-view-state";
 import { nearbyRecommendations, completeNearbyResults, nearbyPoint } from "../lib/nearby-recommendations";
@@ -117,21 +119,31 @@ export function AttractionsExplorer({ items = paidAttractions, initialArea, init
     return () => window.clearTimeout(timer);
   }, [nearby.defaultSort, searchQuery, initialArea, initialType, sortOptions]);
 
+  const { viewMode, setViewMode } = useResultsViewMode("activities");
+  const selectedFilters = [
+    query.trim() ? { id: "query", label: query.trim(), remove: () => changeQuery("") } : null,
+    area !== "הכל" ? { id: "area", label: area, remove: () => changeArea("הכל") } : null,
+    type !== "הכל" ? { id: "type", label: type, remove: () => changeType("הכל") } : null,
+  ];
+
   return <><NearbySortStatus state={nearby} />
+    <ResultsFilterDisclosure count={selectedFilters.filter(Boolean).length}>
+      <SelectedResultFilters filters={selectedFilters} onClear={resetFilters} />
     <form className="trail-filters attraction-filters" onSubmit={(event) => event.preventDefault()} aria-label="סינון אטרקציות בתשלום">
       <label><span>מה מתחשק לעשות?</span><input value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="לדוגמה: סוסים, שיט, סדנה" /></label>
       <ModernSelect label="אזור" value={area} onChange={changeArea} options={areas.map((item) => ({ value: item, label: item }))} />
       <ModernSelect label="סוג חוויה" value={type} onChange={changeType} options={types.map((item) => ({ value: item, label: item }))} />
     </form>
+    </ResultsFilterDisclosure>
     {resultItems.length > filtered.length && <NearbySearchNotice regionalOnly />}
     <div className="trail-results-head attraction-results-head">
       <div><strong>{displayed.length === 1 ? "חוויה אחת מתאימה" : `${displayed.length} חוויות מתאימות`}</strong><span>הספק, הזמינות והמחיר מוצגים רק לאחר אימות.</span></div>
-      <div className="trail-results-head__actions"><ModernSelect compact label={discoverySortLabel(language)} value={sort} onChange={changeSort} options={sortOptions} />{resultItems.length > 0 && <button className={`button map-button mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתצוגת רשימה" : "הצגת האטרקציות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={toggleResultsMap}><MapIcon /><span className="map-button__desktop-label">{mapOpen ? "תצוגת רשימה" : "תצוגה על מפה"}</span><span className="map-button__mobile-label" aria-hidden="true">מפה</span></button>}</div>
+      <div className="trail-results-head__actions"><ResultsViewToggle value={viewMode} onChange={setViewMode} /><ModernSelect className="discovery-sort-control compact-result-select" compact label={discoverySortLabel(language)} value={sort} onChange={changeSort} options={sortOptions} />{resultItems.length > 0 && <button className={`results-map-control ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתצוגת רשימה" : "הצגת האטרקציות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={toggleResultsMap}><MapIcon /><span className="results-map-control__desktop">{mapOpen ? "תצוגת רשימה" : "תצוגה על המפה"}</span><span className="results-map-control__mobile" aria-hidden="true">מפה</span></button>}</div>
     </div>
     {resultItems.length
       ? mapOpen
-        ? <div className="airbnb-map-split world-map-split"><MapSplitResultList items={displayed} getId={(item) => item.id} activeId={activeMapPlaceId} className="airbnb-map-split__results discovery-grid attraction-grid">{(item) => <DiscoveryCard key={item.id} item={item} mapActive={activeMapPlaceId === item.id} onActiveChange={(active) => setActiveMapPlaceId(active ? item.id : null)} />}</MapSplitResultList><div className="airbnb-map-split__map"><DeferredDiscoveryMap focusKey={area} items={resultItems} tone="activities" autoLoad onClose={closeResultsMap} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div>
-        : <div className="discovery-grid attraction-grid">{displayed.map((item) => <DiscoveryCard key={item.id} item={item} />)}</div>
+        ? <div className="airbnb-map-split world-map-split"><MapSplitResultList items={displayed} getId={(item) => item.id} activeId={activeMapPlaceId} className={`airbnb-map-split__results discovery-grid attraction-grid results-view results-view--${viewMode}`}>{(item) => <DiscoveryCard key={item.id} item={item} mapActive={activeMapPlaceId === item.id} onActiveChange={(active) => setActiveMapPlaceId(active ? item.id : null)} />}</MapSplitResultList><div className="airbnb-map-split__map"><DeferredDiscoveryMap focusKey={area} items={resultItems} tone="activities" autoLoad onClose={closeResultsMap} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div>
+        : <div className={`discovery-grid attraction-grid results-view results-view--${viewMode}`}>{displayed.map((item) => <DiscoveryCard key={item.id} item={item} />)}</div>
       : <div className="trail-empty"><h2>לא מצאנו התאמה לסינון הזה</h2><p>אפשר להסיר סינון או לבחור אזור סמוך.</p><button type="button" onClick={resetFilters}>ניקוי סינונים</button></div>}
   </>;
 }
