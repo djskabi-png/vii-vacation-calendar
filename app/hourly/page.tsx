@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title, description, alternates: { canonical }, openGraph: { type: "website", url: canonical, title, description } };
 }
 
-export async function HourlyLanding({ initialLocation, initialFilters }: { initialLocation?: string; initialFilters?: Record<string, string | number | boolean> }) {
+export async function HourlyLanding({ initialLocation, hidePopularSearches }: { initialLocation?: string; hidePopularSearches?: boolean }) {
   const hourlyPlaces = hourlyPlacesFromCatalog(await publicCatalogSummaries<(typeof hourlyCatalog.places)[number]>("rooms"));
   const title = initialLocation ? `חדרים לפי שעה ב${initialLocation}` : "חדרים לפי שעה";
   const description = initialLocation
@@ -59,7 +59,7 @@ export async function HourlyLanding({ initialLocation, initialFilters }: { initi
       items={hourlyPlaces}
       searchMode="hourly"
       initialSearchLocation={initialLocation}
-      initialFilters={initialFilters}
+      hidePopularSearches={hidePopularSearches}
       collectionTitle={initialLocation ? `חדרים וסוויטות לפי שעה ב${initialLocation}` : "חדרים וסוויטות לפי שעה בישראל"}
     />
   </>;
@@ -80,6 +80,8 @@ export default async function HourlyPage({ searchParams }: { searchParams?: Prom
       permanentRedirect(`${approved.path}${query.size ? `?${query}` : ""}`);
     }
   }
-  const initialFilters = Object.fromEntries(Object.entries(params || {}).flatMap(([key, value]) => value === undefined ? [] : [[key, Array.isArray(value) ? value.join(",") : value]]));
-  return <HourlyLanding initialFilters={initialFilters} />;
+  const hidePopularSearches = Object.entries(params || {}).some(([key, value]) =>
+    key !== "location" && key !== "area" && key !== "region" && Boolean(Array.isArray(value) ? value.join(",") : value),
+  );
+  return <HourlyLanding hidePopularSearches={hidePopularSearches} />;
 }
