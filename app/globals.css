@@ -9045,31 +9045,25 @@ html[data-locale="fr"] :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, label, lege
   justify-content: center;
   gap: 7px;
   padding: 0 16px;
-  border: 1px solid #c9dadd;
+  border: 1px solid #dce7e9;
   border-radius: 999px;
   color: #173c44;
   background: #fff;
-  box-shadow: 0 2px 8px rgba(4,55,64,.04);
+  box-shadow: inset 0 0 0 1px var(--quick-filter-ring, transparent), 0 2px 8px rgba(4,55,64,.04);
   font: 760 .79rem/1 Rubik, Heebo, Assistant, Arial, sans-serif;
   white-space: nowrap;
   cursor: pointer;
   transition: border-color .16s ease, background .16s ease, box-shadow .16s ease, transform .16s ease;
 }
-.search-quick-filters button:hover { border-color: #648b92; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(4,55,64,.09); }
-.search-quick-filters button.active::after {
-  content: "";
-  position: absolute;
-  inset-inline: 12px;
-  inset-block-end: 4px;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--teal-dark);
-  pointer-events: none;
+.search-quick-filters button:hover { border-color: #648b92; transform: translateY(-1px); box-shadow: inset 0 0 0 1px var(--quick-filter-ring, transparent), 0 6px 16px rgba(4,55,64,.09); }
+.search-quick-filters button.active {
+  border-color: #547b82;
+  --quick-filter-ring: #547b82;
 }
 .search-quick-filters button.active b { background: #eaf4f4; }
 .search-quick-filters button:disabled { cursor: progress; }
 .search-quick-filters button:disabled:not(.is-pending) { opacity: .72; }
-.search-quick-filters button.is-pending { box-shadow: 0 0 0 4px rgba(9,145,157,.12), 0 6px 18px rgba(4,55,64,.1); }
+.search-quick-filters button.is-pending { box-shadow: inset 0 0 0 1px var(--quick-filter-ring, transparent), 0 0 0 4px rgba(9,145,157,.12), 0 6px 18px rgba(4,55,64,.1); }
 .quick-filter-spinner {
   display: none;
   width: 15px;
