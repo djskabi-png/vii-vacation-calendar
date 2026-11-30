@@ -60,6 +60,10 @@ export function NavigationProgress() {
     const begin = (href: string, manualRetry = false) => {
       const next = new URL(href, window.location.href);
       if (next.origin !== window.location.origin) return;
+      // The search dispatcher and router can both announce the same intent.
+      // A duplicate must not replace its explicit failure behavior or restart
+      // either timer while the first request is still in flight.
+      if (pendingHref.current === next.href) return;
       if (`${next.pathname}?${next.searchParams.toString()}` === committedRoute.current) {
         if (timer.current) clearTimeout(timer.current);
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current);

@@ -22,6 +22,7 @@ function fixture(){
 test('a slow search offers retry without replaying an in-flight request and back clears it',()=>{
  const f=fixture();
  f.start('/vacations/center?adults=4','manual');
+ f.start('/vacations/center?adults=4');
  assert.ok(f.ctx.active);
  assert.equal(f.tasks.size,1);
  f.fire(4000);
