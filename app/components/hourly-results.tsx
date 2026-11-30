@@ -16,7 +16,7 @@ import { hourlySearchHref, mergeSearchHref } from "../data/world-search-landings
 import { matchesSearchLocation } from "../data/search-taxonomy";
 import { localizedPath } from "../i18n/locale-routing";
 import { useSiteLanguage } from "../i18n/locale-provider";
-import { ResultsViewToggle, useResultsViewMode } from "./results-view-toggle";
+import { ResultsViewToggle, useResultsFilterNavigation, useResultsViewMode } from "./results-view-toggle";
 import { ProgressiveResults } from "./progressive-results";
 import { trackSearchResults } from "../lib/analytics";
 import { nearbySearchRecommendations, completePlaceSearchResults, PLACE_SEARCH_MINIMUM_RESULTS } from "../lib/nearby-recommendations";
@@ -69,6 +69,7 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
   const [sort, setSort] = useState<DiscoverySortKey>(sortOptions.some((option) => option.value === requestedSort) ? requestedSort as DiscoverySortKey : "recommended");
   const { mapOpen, mapInteractive, openMap, closeMap } = useMapViewState();
   const { viewMode, setViewMode } = useResultsViewMode("hourly");
+  const { navigate: navigateFilters, sortPendingResults } = useResultsFilterNavigation(href => router.push(href, { scroll: false }));
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [mapVisibleIds, setMapVisibleIds] = useState<string[] | null>(null);
   const [visibleMapCount, setVisibleMapCount] = useState(0);
@@ -131,17 +132,22 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
     const requestedLocation = updates.location === undefined ? location : updates.location || "כל הארץ";
     if (window.location.pathname.replace(/\/$/, "").endsWith("/near-me")) {
       if (requestedLocation === "כל הארץ") params.delete("location"); else params.set("location", requestedLocation);
-      router.push(`${window.location.pathname}${params.size ? `?${params}` : ""}`, { scroll: false });
+      navigateFilters(`${window.location.pathname}${params.size ? `?${params}` : ""}`);
       return;
     }
     params.delete("location");
     const path = hourlySearchHref(requestedLocation);
-    router.push(localizedPath(mergeSearchHref(path, params), language), { scroll: false });
+    navigateFilters(localizedPath(mergeSearchHref(path, params), language));
   }
 
   function changeLocation(value: string) { setLocation(value); updateUrl({ location: value }); }
   function changePrice(value: string) { setMaximumPrice(Number(value)); updateUrl({ maxPrice: value }); }
-  function changeSort(value: string) { const next = sortOptions.some((option) => option.value === value) ? value as DiscoverySortKey : "recommended"; setSort(next); updateUrl({ sort: next === "recommended" && !window.location.pathname.replace(/\/$/, "").endsWith("/near-me") ? "" : next }); }
+  function changeSort(value: string) {
+    const next = sortOptions.some(option => option.value === value) ? value as DiscoverySortKey : "recommended";
+    setSort(next);
+    const sortParam = next === "recommended" && !window.location.pathname.replace(/\/$/, "").endsWith("/near-me") ? "" : next;
+    if (!sortPendingResults(sortParam)) updateUrl({ sort: sortParam });
+  }
 
   function toggleFeature(id: string) {
     setFeatures((current) => {

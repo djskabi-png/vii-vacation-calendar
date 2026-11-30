@@ -53,7 +53,7 @@ import { FilterControlIcon } from "../components/filter-control-icon";
 import type { ContextualSearchSuggestion } from "../components/search-after-results";
 import { DeferredSearchContent } from "../components/deferred-search-content";
 import { usePublishedCatalogSeed } from "../lib/published-catalog-seed";
-import { ResultsViewToggle, useResultsViewMode } from "../components/results-view-toggle";
+import { ResultsViewToggle, useResultsFilterNavigation, useResultsViewMode } from "../components/results-view-toggle";
 import { ProgressiveResults } from "../components/progressive-results";
 import { trackSearchResults } from "../lib/analytics";
 import { matchesVacationSearchFilter } from "../lib/vacation-search-filter-index";
@@ -424,6 +424,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
 
   const { mapOpen, mapInteractive, openMap, closeMap } = useMapViewState();
   const { viewMode, setViewMode } = useResultsViewMode("vacation");
+  const { navigate: navigateFilters, sortPendingResults } = useResultsFilterNavigation(href => router.push(href, { scroll: false }));
   const [area, setArea] = useState(initialArea && !isWholeCountrySelection(initialArea) ? initialArea : landing?.area && !isWholeCountrySelection(landing.area) ? landing.area : "הכל");
   const [selectedTypes, setSelectedTypes] = useState<string[]>(landingType ? [landingType] : []);
   const [guests, setGuests] = useState(Number.isFinite(initialGuestCount) ? Math.max(1, initialGuestCount) : 2);
@@ -517,16 +518,16 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       Object.entries(updates).forEach(([key, value]) => value === null ? params.delete(key) : params.set(key, value));
       if (nextArea === "הכל" || nextArea === "כל הארץ") params.delete("location"); else params.set("location", nextArea);
       if (nextTypes.length) params.set("types", nextTypes.join(",")); else params.delete("types");
-      router.push(localizedPath(withCurrentResultsView(`${pathname}${params.size ? `?${params}` : ""}`), language), { scroll: false });
+      navigateFilters(localizedPath(withCurrentResultsView(`${pathname}${params.size ? `?${params}` : ""}`), language));
       return;
     }
     const presentationHref = managedPresentationHref(landing?.initialFilters ? landing.path : undefined, searchQuery, updates);
     if (presentationHref) {
-      router.push(localizedPath(withCurrentResultsView(presentationHref), language), { scroll: false });
+      navigateFilters(localizedPath(withCurrentResultsView(presentationHref), language));
       return;
     }
     const nextUrl = buildVacationSearchUrl(initialParams.toString(), updates, nextTypes, nextArea);
-    router.push(localizedPath(withCurrentResultsView(nextUrl), language), { scroll: false });
+    navigateFilters(localizedPath(withCurrentResultsView(nextUrl), language));
   }
 
   function updateInstantSearchContext(filterId: string, updates: Record<string, string | null>, control?: HTMLButtonElement) {
@@ -703,7 +704,8 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       return;
     }
     setSort(nextSort);
-    updateSearchContext({ sort: nextSort === "recommended" && !pathname.replace(/\/$/, "").endsWith("/near-me") ? null : nextSort });
+    const nextSortParam = nextSort === "recommended" && !pathname.replace(/\/$/, "").endsWith("/near-me") ? null : nextSort;
+    if (!sortPendingResults(nextSortParam)) updateSearchContext({ sort: nextSortParam });
   }
 
   useEffect(() => {

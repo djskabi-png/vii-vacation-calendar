@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ModernSelect } from "./modern-select";
 import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
 
@@ -44,4 +44,39 @@ export function ResultsViewToggle({ value, onChange }: { value: ResultsViewMode;
   return <ModernSelect compact className="results-view-toggle compact-result-select" label={labels.label}
     value={value} onChange={next => onChange(next === "list" ? "list" : "grid")}
     options={[{ value: "grid", label: labels.grid }, { value: "list", label: labels.list }]} />;
+}
+
+/** Compose a fast follow-up sort on the requested filters while navigation is in flight. */
+export function useResultsFilterNavigation(push: (href: string) => void) {
+  const navigation = useRef<{ from: string; destination: string; expiresAt: number } | null>(null);
+
+  function identity(href: string) {
+    const url = new URL(href, window.location.origin);
+    url.searchParams.delete("view");
+    url.searchParams.sort();
+    return url.pathname + url.search;
+  }
+
+  function navigate(href: string) {
+    const from = identity(window.location.href);
+    navigation.current = from === identity(href) ? null : { from, destination: href, expiresAt: Date.now() + 8_000 };
+    push(href);
+  }
+
+  function sortPendingResults(sort: string | null) {
+    const pending = navigation.current;
+    if (!pending || pending.expiresAt < Date.now()) return false;
+    const current = identity(window.location.href);
+    if (current !== pending.from && current !== identity(pending.destination)) return false;
+    const target = new URL(pending.destination, window.location.origin);
+    const view = new URLSearchParams(window.location.search).get("view");
+    if (view === "list") target.searchParams.set("view", view);
+    else target.searchParams.delete("view");
+    if (sort) target.searchParams.set("sort", sort);
+    else target.searchParams.delete("sort");
+    navigate(target.pathname + target.search + target.hash);
+    return true;
+  }
+
+  return { navigate, sortPendingResults };
 }
