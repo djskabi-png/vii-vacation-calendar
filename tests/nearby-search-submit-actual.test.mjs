@@ -16,14 +16,14 @@ test('actual nearby choice preserves the browser point for ranking and does not 
  ctx.requestNearbyOrigin=async()=>{throw Error('denied')};selection=undefined;await actualFunction('chooseNearbyLocation',ctx)();assert.equal(selection,undefined);assert.match(status,/לא הצלחנו/);
 });
 for(const mode of ['vacation','events','spa','hourly'])test(`actual ${mode} submission uses the canonical nearby page without coordinates and retains date/party context`,()=>{
- let target,tracking;const emptyRange={from:'2026-11-26',till:'2026-11-28',to:'2026-11-28'};
+ let target,tracking,recent;const emptyRange={from:'2026-11-26',till:'2026-11-28',to:'2026-11-28'};
  const ctx={isSearchingRef:{current:false},clearedSearchRef:{current:false},setIsSearching:()=>{},setSearchCommitted:()=>{},closeMobileSearch:()=>{},locationValueRef:{current:'כל הארץ'},canonicalSearchLocation:value=>value,
- maximumPrice:0,spaAudience:null,spaDateRef:{current:{date:'2026-11-26',withoutDate:false}},guests:5,eventDateRangeRef:{current:emptyRange},vacationPartyRef:{current:{adults:3,children:2,infants:0,pets:0,rooms:2}},vacationDateRangeRef:{current:emptyRange},vacationFlexibleSearchRef:{current:null},
+ maximumPriceRef:{current:0},spaAudience:null,spaDateRef:{current:{date:'2026-11-26',withoutDate:false}},guests:5,eventDateRangeRef:{current:emptyRange},vacationPartyRef:{current:{adults:3,children:2,infants:0,pets:0,rooms:2}},vacationDateRangeRef:{current:emptyRange},vacationFlexibleSearchRef:{current:null},
  mode,isHourly:mode==='hourly',vacationType:mode==='vacation'?'וילות':undefined,cleanAccommodationPath:()=>'/villas',cleanVacationPath:()=>'/vacations',spaSearchHref:()=>'/spas/spa-with-pool',spaSearchStateFromValues:()=>({}),initialSpaFeatures:mode==='spa'?['pool','heated-pool']:[],eventSearchHref:()=>'/events/search',hourlySearchHref:()=>'/hourly',basePath:undefined,initialLocation:undefined,
  mergeSearchHref:(route,params)=>route+(params.size?'?'+params:''),applyVacationBedroomSelection,searchParamsKey:'',language:'he',isWholeCountrySelection:value=>value==='כל הארץ',nearbySelectionRef:{current:true},
- window:{location:{origin:'https://vii.spaplus.co',pathname:'/old',search:''},setTimeout:()=>0},trackSearchSubmitted:value=>{tracking=value},localizedPath:path=>path,router:{push:value=>{target=value}}};
+ window:{location:{origin:'https://vii.spaplus.co',pathname:'/old',search:''},setTimeout:()=>0},trackSearchSubmitted:value=>{tracking=value},recordRecentSearch:value=>{recent=value},localizedPath:path=>path,router:{push:value=>{target=value}}};
  ctx.semanticNearbyPath=semanticNearbyPath;
- actualFunction('search',ctx)();assert.ok(target);const url=new URL(target,'https://vii.spaplus.co');assert.equal(url.searchParams.has('sort'),false);assert.equal(url.searchParams.has('lat'),false);assert.equal(url.searchParams.has('lng'),false);assert.doesNotMatch(target,/32\.08|34\.78/);
+ actualFunction('search',ctx)();assert.ok(target);assert.deepEqual(recent,{mode,location:'כל הארץ',href:target});const url=new URL(target,'https://vii.spaplus.co');assert.equal(url.searchParams.has('sort'),false);assert.equal(url.searchParams.has('lat'),false);assert.equal(url.searchParams.has('lng'),false);assert.doesNotMatch(target,/32\.08|34\.78/);
  assert.equal(url.pathname,{vacation:'/vacations/near-me',events:'/events/near-me',spa:'/spas/near-me',hourly:'/hourly/near-me'}[mode]);
  if(mode==='vacation')assert.equal(url.searchParams.get('type'),'וילות');
  if(mode==='spa')assert.equal(url.searchParams.get('features'),'pool,heated-pool');
@@ -38,7 +38,7 @@ for(const mode of ['vacation','events','spa','hourly'])test(`actual ${mode} subm
  ctx.spaSearchHref=state=>state.features.length?'/spas/spa-with-pool':'/spas';
  ctx.spaSearchStateFromValues=(_location,_audience,features)=>({features});
  actualFunction('search',ctx)({
-   maximumPrice:0,spaAudience:null,spaDate:{date:null,withoutDate:false},eventGuests:0,eventDateRange:{from:null,to:null},
+   maximumPriceRef:{current:0},spaAudience:null,spaDate:{date:null,withoutDate:false},eventGuests:0,eventDateRange:{from:null,to:null},
    vacationDateRange:{from:null,till:null},vacationParty:{adults:2,children:0,infants:0,pets:0,rooms:1},
  });
  const cleared=new URL(target,'https://vii.spaplus.co');

@@ -1,4 +1,5 @@
 import { canonicalSearchLocation, locationMatchesQuery, normalizeGeographicName } from "./geographic-names.ts";
+import type { SearchMode } from "../data/search-taxonomy.ts";
 import type { PublicGeographyNode } from "./geography-search.ts";
 
 export const DESTINATION_PAGE_SIZE = 8;
@@ -36,8 +37,39 @@ export function matchingDestinations(inventory: readonly Destination[], query: s
     .slice(0, DESTINATION_PAGE_SIZE);
 }
 
-export function recentDestinations(raw: unknown, inventory: readonly Destination[]): string[] {
-  if (!Array.isArray(raw)) return [];
-  const valid = new Set(inventory.map(item => item.value));
-  return [...new Set(raw.filter((item): item is string => typeof item === "string").map(canonicalSearchLocation))].filter(value => value !== "כל הארץ" && valid.has(value)).slice(0, 3);
+export const RECENT_SEARCHES_KEY = "vii-recent-searches-v1";
+const RECENT_SEARCH_LIMIT = 6;
+
+export type RecentSearch = { mode: SearchMode; location: string; href: string };
+
+function validRecentSearch(value: unknown): value is RecentSearch {
+  if (!value || typeof value !== "object") return false;
+  const { mode, location, href } = value as Partial<RecentSearch>;
+  return (mode === "vacation" || mode === "events" || mode === "spa" || mode === "hourly")
+    && typeof location === "string" && location.trim().length > 0 && location.length <= 160
+    && typeof href === "string" && href.length <= 1200 && /^\/(?![\/\\])[a-z0-9]/i.test(href)
+    && !/[\\\x00-\x20#]/.test(href);
+}
+
+export function readRecentSearches(storage: Pick<Storage, "getItem">): RecentSearch[] {
+  try {
+    const data: unknown = JSON.parse(storage.getItem(RECENT_SEARCHES_KEY) || "null");
+    if (!Array.isArray(data)) return [];
+    const records = new Map<string, RecentSearch>();
+    for (const entry of data) {
+      if (validRecentSearch(entry) && !records.has(entry.href)) records.set(entry.href, entry);
+      if (records.size === RECENT_SEARCH_LIMIT) break;
+    }
+    return [...records.values()];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberRecentSearch(storage: Pick<Storage, "getItem" | "setItem">, search: RecentSearch): RecentSearch[] {
+  const history = readRecentSearches(storage);
+  if (!validRecentSearch(search)) return history;
+  const next = [search, ...history.filter(entry => entry.href !== search.href)].slice(0, RECENT_SEARCH_LIMIT);
+  try { storage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next)); } catch { /* Search works with storage disabled. */ }
+  return next;
 }

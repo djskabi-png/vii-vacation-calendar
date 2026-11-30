@@ -4,6 +4,7 @@ import { CurrencyText } from "./currency-text";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { History } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { vacationStayFromSearch } from "../lib/vacation-date-range";
@@ -39,7 +40,7 @@ import { eventSearchHref, hourlySearchHref, mergeSearchHref } from "../data/worl
 import { trackSearchSubmitted } from "../lib/analytics";
 import type { PlaceSearchResult } from "../data/search-place-inventory";
 import { useManagedGeography } from "./use-managed-geography";
-import { destinationInventory, matchingDestinations, recentDestinations, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE } from "../lib/destination-picker";
+import { destinationInventory, matchingDestinations, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
 import { latinBusinessAlias, localizedBusinessText } from "../i18n/localized-business-content";
@@ -243,12 +244,16 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const [datePickerMounted, setDatePickerMounted] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationQuery, setLocationQuery] = useState("");
-  const [recentLocations, setRecentLocations] = useState<string[]>([]);
+  const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
   const pickerCopy = destinationPickerCopy[language];
   useEffect(() => {
     if (!locationOpen) return;
-    try { setRecentLocations(JSON.parse(localStorage.getItem("vii-recent-destinations") || "[]")); } catch { setRecentLocations([]); }
+    try { setRecentSearches(readRecentSearches(localStorage)); } catch { /* Private browsing may block access to storage. */ }
   }, [locationOpen]);
+  function recordRecentSearch(entry: RecentSearch) {
+    try { setRecentSearches(rememberRecentSearch(localStorage, entry)); } catch { /* Keep navigation available. */ }
+  }
+
   const hasLocationQuery = locationQuery.trim().length > 0;
   const shouldLoadPlaceInventory = hasLocationQuery;
   const placeInventoryLoading = shouldLoadPlaceInventory && placeInventoryResult?.mode !== mode;
@@ -646,6 +651,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       const target = localizedPath(destination, language);
       const current = `${window.location.pathname}${window.location.search}`;
       if (current === target || `${current}/` === target || current === `${target}/`) {
+        recordRecentSearch({ mode, location: selectedLocation, href: destination });
         document.querySelector<HTMLElement>("[data-search-results], .results-heading, .search-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
         window.setTimeout(() => { isSearchingRef.current = false; setIsSearching(false); }, 240);
         return;
@@ -654,6 +660,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       // navigation reloads the header, locale runtime, styles and route data,
       // which made every search feel like a cold page load.
       router.push(target);
+      recordRecentSearch({ mode, location: selectedLocation, href: destination });
       window.setTimeout(() => { isSearchingRef.current = false; setIsSearching(false); }, 1200);
     } catch {
       isSearchingRef.current = false;
@@ -697,9 +704,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     const selectedLocation = canonicalSearchLocation(place);
     locationValueRef.current = selectedLocation;
     setLocationValue(selectedLocation);
-    const recent = recentDestinations([place, ...(Array.isArray(recentLocations) ? recentLocations : [])], destinations);
-    setRecentLocations(recent);
-    try { localStorage.setItem("vii-recent-destinations", JSON.stringify(recent)); } catch { /* Search still works when storage is unavailable. */ }
     setLocationOpen(false);
     setLocationQuery("");
     setLocationStatus("");
@@ -756,7 +760,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const visibleNamedPlaces = normalizedLocationQuery
     ? placeInventory.filter((place) => [place.name, place.location, place.area, translate(place.name), translate(place.location), translate(place.area)].some((value) => value.toLocaleLowerCase().includes(normalizedLocationQuery))).slice(0, DESTINATION_PAGE_SIZE - visibleDestinations.length)
     : [];
-  const visibleRecent = recentDestinations(recentLocations, destinations);
+  const visibleRecent = recentSearches.filter(({ mode: world }) => enabled(world));
+  const recentWorldLabels = { vacation: "נופש", events: "אירועים", spa: "ספא", hourly: "חדרים לפי שעה" };
   const destinationKind = (level: string) => level === "city" ? pickerCopy.city : level === "country" ? pickerCopy.country : pickerCopy.region;
 
   const searchSurface = (
@@ -811,14 +816,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
             </div>
           ) : (
             <div className="location-discovery">
-              {visibleRecent.length > 0 && (
-                <details className="location-recent-disclosure">
-                  <summary>{pickerCopy.recent}<span className="location-recent-chevron" aria-hidden="true" /></summary>
-                  <div className="location-recent">
-                    {visibleRecent.map(place => <button type="button" key={place} onClick={() => chooseLocation(place)}><PinIcon /><span>{translate(place)}</span></button>)}
-                  </div>
-                </details>
-              )}
               <section className="location-group location-group--primary">
                 <h3>{pickerCopy.quick}</h3>
                 <p className="location-status" role="status">{locationStatus ? translate(locationStatus) : ""}</p>
@@ -832,6 +829,37 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
                   })}
                 </div>
               </section>
+              {visibleRecent.length > 0 && (
+                <details className="location-recent-disclosure">
+                  <summary>{pickerCopy.recent}<span className="location-recent-chevron" aria-hidden="true" /></summary>
+                  <div className="location-recent">
+                    {visibleRecent.map(entry => {
+                      const url = new URL(entry.href, "https://vii.invalid");
+                      const nearby = url.pathname.endsWith("/near-me");
+                      const params = url.searchParams;
+                      const hasDates = ["from", "till", "to", "date"].some(key => /^\d{4}-\d{2}-\d{2}$/.test(params.get(key) || ""));
+                      const details = [translate(recentWorldLabels[entry.mode])];
+                      if (hasDates || params.has("dateMode")) {
+                        try { details.push(dateLabelFromSearch(params, entry.mode, language)); } catch { /* Ignore invalid dates already stored. */ }
+                      }
+                      if (entry.mode === "events" && Number(params.get("guests")) > 0) details.push(`${params.get("guests")} ${translate("משתתפים")}`);
+                      if (entry.mode === "spa") {
+                        const audience = SPA_AUDIENCES.find(option => option.id === params.get("spaFor"));
+                        if (audience) details.push(translate(audience.label));
+                      }
+                      if (entry.mode === "vacation") {
+                        const party = initialVacationParty(params, Number(params.get("guests")) || 2);
+                        details.push(`${party.adults + party.children} ${translate("אורחים")}`, `${party.rooms} ${translate("חדרים")}`);
+                      }
+                      if (Number(params.get("maxPrice")) > 0) details.push(`₪ ${params.get("maxPrice")}`);
+                      return <Link key={entry.href} href={localizedPath(entry.href, language)} prefetch={false} onClick={() => { recordRecentSearch(entry); closeMobileSearch(); }}>
+                        <History size={16} aria-hidden="true" />
+                        <span><strong>{nearby ? pickerCopy.nearby : translate(entry.location)}</strong><small>{details.map(detail => <bdi key={detail}>{detail}</bdi>)}</small></span>
+                      </Link>;
+                    })}
+                  </div>
+                </details>
+              )}
             </div>
           )}
           </div>

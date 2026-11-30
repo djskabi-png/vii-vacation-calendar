@@ -2,7 +2,7 @@ import { readEffectiveWorldCss } from "./helpers/world-css.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { destinationInventory, matchingDestinations, recentDestinations, QUICK_DESTINATIONS } from '../app/lib/destination-picker.ts';
+import { destinationInventory, matchingDestinations, readRecentSearches, rememberRecentSearch, RECENT_SEARCHES_KEY, QUICK_DESTINATIONS } from '../app/lib/destination-picker.ts';
 import { destinationPickerCopy } from '../app/i18n/destination-picker-copy.ts';
 const node = (key,title,level='city',parentKey='area:2',extra={}) => ({key,title,level,parentKey,titleEn:'',slug:'',featured:false,unassigned:false,gpsLat:null,gpsLong:null,...extra});
 const nodes=[node('district:1','צפון','district',null),node('area:2','גליל עליון','area','district:1'),...Array.from({length:1244},(_,i)=>node(`city:${i}`,`יישוב בדיקה ${i}`)),node('city:9999','ישרש','city','area:2',{titleEn:'Yashresh'}),node('city:118','בית ליד','city',null)];
@@ -10,7 +10,26 @@ const inventory=destinationInventory(nodes,[]);
 test('quick choices are bounded while full inventory remains searchable, even without places',()=>{assert.equal(QUICK_DESTINATIONS.length,6);assert.equal(matchingDestinations(inventory,'ישרש')[0].key,'city:9999');assert.equal(matchingDestinations(inventory,'Yashresh')[0].value,'ישרש');assert.equal(matchingDestinations(inventory,'יישוב בדיקה').length,8);assert.deepEqual(matchingDestinations(inventory,''),[]);});
 test('exact cities rank ahead of prefixes and contained labels, translated names are searchable',()=>{const set=destinationInventory([node('city:57','נתניה'),node('city:8','נתניה אחרת'),node('city:9','אזור נתניה')],[]);assert.equal(matchingDestinations(set,'נתניה')[0].value,'נתניה');assert.equal(matchingDestinations(set,'Netanya',s=>s==='נתניה'?'Netanya':s)[0].value,'נתניה');});
 test('canonical aliases collapse equivalent regions but never merge city and metropolitan scope',()=>{const set=destinationInventory([node('city:1','חיפה'),node('area:1','חיפה והסביבה','area'),node('area:2','חיפה והכרמל','area')],['חיפה והכרמל']);assert.equal(set.filter(x=>x.value==='חיפה והכרמל').length,1);assert.ok(set.some(x=>x.value==='חיפה'));assert.ok(matchingDestinations(set,'Haifa').some(x=>x.value==='חיפה והכרמל'));});
-test('partial feeds and malformed local history cannot break search',()=>{assert.ok(destinationInventory([null,{},node('city:1','')],['נתניה']).length>=6);assert.deepEqual(recentDestinations({bad:true},inventory),[]);assert.deepEqual(recentDestinations(['כל הארץ','ישרש','ישרש','missing','בית ליד'],inventory),['ישרש','בית ליד']);assert.ok(matchingDestinations(destinationInventory([],[]),'מרכז').length>0);});
+test('partial geography feeds retain usable destination suggestions', () => {
+  assert.ok(destinationInventory([null, {}, node('city:1', '')], ['נתניה']).length >= 6);
+  assert.ok(matchingDestinations(destinationInventory([], []), 'מרכז').length > 0);
+});
+test('committed search history preserves exact criteria and orders repeats first', () => {
+  const data = new Map([['vii-recent-destinations', '["צפון","מרכז"]']]);
+  const storage = {getItem: key => data.get(key), setItem: (key, value) => data.set(key, value)};
+  const first = {mode:'events',location:'מרכז',href:'/events/search/center?guests=70'};
+  const second = {...first,href:'/events/search/center?guests=80'};
+  assert.deepEqual(readRecentSearches(storage), []);
+  rememberRecentSearch(storage, first);
+  rememberRecentSearch(storage, second);
+  assert.deepEqual(readRecentSearches(storage), [second, first]);
+  assert.deepEqual(rememberRecentSearch(storage, first), [first, second]);
+  data.set(RECENT_SEARCHES_KEY, JSON.stringify([{...first,href:'//example.org'}, null, first, first, second]));
+  assert.deepEqual(readRecentSearches(storage), [first, second]);
+  assert.deepEqual(readRecentSearches({getItem() { throw Error('storage denied'); }}), []);
+  for (let i=1; i<=7; i++) rememberRecentSearch(storage, {...first,href:'/events/search/center?guests='+i});
+  assert.deepEqual(readRecentSearches(storage).map(entry=>entry.href), [7,6,5,4,3,2].map(i=>'/events/search/center?guests='+i));
+});
 test('all four worlds load the complete shared geography and cap combined suggestions',()=>{const source=readFileSync(new URL('../app/components/search-box.tsx',import.meta.url),'utf8');assert.match(source,/useManagedGeography\(\)/);assert.match(source,/const shouldLoadPlaceInventory = hasLocationQuery;/);assert.match(source,/DESTINATION_PAGE_SIZE - visibleDestinations.length/);assert.doesNotMatch(source,/locationGroups\.map|location-browse-trigger/);assert.match(source,/<details className="location-recent-disclosure">\s*<summary>\{pickerCopy\.recent\}/);assert.match(source,/QUICK_DESTINATIONS\.filter\([^\n]+\)\.map/);});
 test('progressive controls are fully localized',()=>{for(const lang of ['he','en','fr','ru']){const copy=destinationPickerCopy[lang];for(const [key,value] of Object.entries(copy))assert.ok(typeof value==='function'?value('X').includes('X'):value.trim().length,key);}});
 
