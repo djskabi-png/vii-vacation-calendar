@@ -502,6 +502,13 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   }, [pathname, router, searchParams, selectedStay]);
 
+  function withCurrentResultsView(href: string) {
+    const url = new URL(href, window.location.origin);
+    if (viewMode === "list") url.searchParams.set("view", "list");
+    else url.searchParams.delete("view");
+    return `${url.pathname}${url.search}${url.hash}`;
+  }
+
   function updateSearchContext(updates: Record<string, string | null>, nextTypes = selectedTypes, nextArea = area) {
     setSearchQueryOverride(null);
     if (pathname.replace(/\/$/, "").endsWith("/near-me")) {
@@ -510,16 +517,16 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       Object.entries(updates).forEach(([key, value]) => value === null ? params.delete(key) : params.set(key, value));
       if (nextArea === "הכל" || nextArea === "כל הארץ") params.delete("location"); else params.set("location", nextArea);
       if (nextTypes.length) params.set("types", nextTypes.join(",")); else params.delete("types");
-      router.push(localizedPath(`${pathname}${params.size ? `?${params}` : ""}`, language), { scroll: false });
+      router.push(localizedPath(withCurrentResultsView(`${pathname}${params.size ? `?${params}` : ""}`), language), { scroll: false });
       return;
     }
     const presentationHref = managedPresentationHref(landing?.initialFilters ? landing.path : undefined, searchQuery, updates);
     if (presentationHref) {
-      router.push(localizedPath(presentationHref, language), { scroll: false });
+      router.push(localizedPath(withCurrentResultsView(presentationHref), language), { scroll: false });
       return;
     }
     const nextUrl = buildVacationSearchUrl(initialParams.toString(), updates, nextTypes, nextArea);
-    router.push(localizedPath(nextUrl, language), { scroll: false });
+    router.push(localizedPath(withCurrentResultsView(nextUrl), language), { scroll: false });
   }
 
   function updateInstantSearchContext(filterId: string, updates: Record<string, string | null>, control?: HTMLButtonElement) {
@@ -540,10 +547,10 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       setPendingQuickFilter(filterId);
       setPendingQuickFilterRoute(true);
       setSearchQueryOverride(null);
-      window.requestAnimationFrame(() => router.push(localizedPath(destination, language), { scroll: false }));
+      window.requestAnimationFrame(() => router.push(localizedPath(withCurrentResultsView(destination), language), { scroll: false }));
       return;
     }
-    const nextHref = instantSearchHref(pathname, searchQuery, landing?.initialFilters, updates);
+    const nextHref = withCurrentResultsView(instantSearchHref(pathname, searchQuery, landing?.initialFilters, updates));
     const nextQuery = nextHref.includes("?") ? nextHref.slice(nextHref.indexOf("?") + 1) : "";
     const preservedScrollY = window.scrollY;
 
