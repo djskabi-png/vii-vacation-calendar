@@ -42,6 +42,7 @@ const config = {
   }],
   r2_buckets: [{ binding: "UPLOADS", bucket_name: "vii-owned-migration-staging-media" }],
   images: { binding: "IMAGES" },
+  ...(productionRuntimeCandidate ? { secrets: { required: ["VII_LEADS_SECRET"] } } : {}),
   vars: productionRuntimeCandidate ? { VII_GOOGLE_AUTH_MODE: "oidc-id-token" } : {
     VII_OWNER_STAGING_CATALOG_QA: "1",
     ...(rehearseGoogleIdToken ? { VII_GOOGLE_AUTH_MODE: "oidc-id-token" } : {}),

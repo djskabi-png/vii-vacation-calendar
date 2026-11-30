@@ -14,7 +14,7 @@ test("home date selection advances to guests instead of claiming to show results
 });
 
 test("vacation calendar keeps complete month data while business mode restores its selection summary and paging", () => {
-  assert.match(calendar, /visibleMonths = Array\.from\(\{ length: 12 \}/);
+  assert.match(calendar, /visibleMonths = useMemo\(\(\) => Array\.from\(\{ length: 12 \}/);
   assert.match(calendar, /visibleMonths\.map/);
   assert.match(calendar, /mode === "business" \? <div className="dialog-date-summary"/);
   assert.match(calendar, /className="month-nav calendar-month-nav"/);
@@ -22,5 +22,5 @@ test("vacation calendar keeps complete month data while business mode restores i
   assert.doesNotMatch(css, /\.secondary-month\s*\{[^}]*display:\s*none/);
   assert.match(css, /scroll-snap-type:\s*y proximity/);
   assert.match(calendar, /calendar-dialog-close[^>]*>×<\/button>/);
-  assert.match(calendar, /Intl\.DateTimeFormat\(locale, \{ weekday: "narrow" \}\)/);
+  assert.match(calendar, /Intl\.DateTimeFormat\(dateLocale, \{ weekday: "narrow" \}\)/);
 });

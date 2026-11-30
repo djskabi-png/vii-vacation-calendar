@@ -1,5 +1,8 @@
 import {vacationRegions} from '../data/vacation-landings.ts';
 import {curatedVacationSearchPages} from '../data/curated-vacation-search-pages.ts';
+import { canonicalSearchLocation } from './geographic-names.ts';
+import { approvedSearchLocationFromSlug } from './world-location-pages.ts';
+import { worldLocationPath } from './world-location-path.ts';
 type Filters=Record<string,string|number|boolean>;
 const transient=new Set(['date','from','to','till','checkin','checkout','guests','adults','children','infants','rooms','bedrooms','minPrice','maxPrice','sort','view','map','page','online','language','lang']);
 function source(value:string,locale:string){
@@ -39,6 +42,20 @@ export function approvedVacationPage(sourcePath:string,filters:Filters={},locale
  return null;
 }
 export function approvedVacationSourcePath(sourcePath:string,filters:Filters={},locale='he'){return approvedVacationPage(sourcePath,filters,locale)!==null;}
+
+export function approvedGeographicSearchPage(world: string, sourcePath: string, filters: Filters, locale: string) {
+ const parsed = source(sourcePath, locale);
+ const match = parsed?.path.match(/^\/(vacations|hourly)\/search\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
+ if (!parsed || !match) return null;
+ const mode = match[1] === 'vacations' ? 'vacation' : 'hourly';
+ if (world !== mode) return null;
+ const label = approvedSearchLocationFromSlug(mode, match[2]);
+ if (!label || worldLocationPath(mode, label) !== parsed.path) return null;
+ const { location, ...remaining } = { ...parsed.query, ...filters };
+ if (location && location !== match[2] && canonicalSearchLocation(String(location)) !== label) return null;
+ if (signature(remaining) !== '[]') return null;
+ return { label, path: (locale === 'he' ? '' : '/' + locale) + parsed.path };
+}
 
 export function searchApprovalFingerprint(sourcePath:string,filters:Filters={},locale='he'){
  const parsed=source(sourcePath,locale);return parsed?parsed.path+'|'+signature({...parsed.query,...filters}):null;

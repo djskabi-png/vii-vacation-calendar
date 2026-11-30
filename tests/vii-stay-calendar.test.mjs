@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {parseStayCalendar,stayCalendarDay,assessCalendarStay,supplierStayCalendar,enrichStayCalendarPrices,stayCalendarContractVariants,SupplierCalendarError,STAY_CALENDAR_STREAM_TYPE,streamStayCalendar,readStayCalendarResponse} from '../app/lib/vii-stay-calendar.ts';
+import { verifiedShortStayMinimum } from '../app/lib/vii-stay-calendar.ts';
 
 const from='2026-10-23',till='2026-10-28',siteID=2566;
 const day=(date,minNights=1,availableUnits=[1],closedArrival=false)=>({date,minNights,availableUnits,availableUnitCount:availableUnits.length,closedArrival});
@@ -12,6 +13,17 @@ test('arrival-specific minimum blocks min-1 and allows min, not a weekday consta
  assert.deepEqual(assessCalendarStay(c,from,'2026-10-25'),{allowed:false,reason:'min_nights',minimumNights:3,roomIDs:[],availableUnitCounts:{}});
  assert.equal(assessCalendarStay(c,from,'2026-10-26').allowed,true);
  assert.equal(assessCalendarStay(c,from,'2026-10-27').allowed,true);
+});
+test('search only labels a verified minimum when the same unit is available for the longer stay',()=>{
+ const c=parsed();
+ assert.equal(verifiedShortStayMinimum(c,from,'2026-10-25'),3);
+ assert.equal(verifiedShortStayMinimum(c,from,'2026-10-26'),null);
+ const broken=raw();
+ broken.rooms[0].dates[1]=day('2026-10-24',1,[2]);
+ assert.equal(verifiedShortStayMinimum(parseStayCalendar(broken,siteID,from,till),from,'2026-10-25'),null);
+ const mixed=raw();
+ mixed.rooms.push({roomID:4379,dates:[]});
+ assert.equal(verifiedShortStayMinimum(parseStayCalendar(mixed,siteID,from,till),from,'2026-10-25'),null);
 });
 test('closures and longer minimum on interior or departure nights do not block the stay',()=>{
  const c=parsed(); assert.equal(assessCalendarStay(c,from,'2026-10-28').allowed,true);

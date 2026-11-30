@@ -1,17 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync, readdirSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
 const version = process.env.VII_FLIGHT_PREDECESSOR || 'v928';
-assert.ok(['v822', 'v928'].includes(version), 'the predecessor must identify a verified client archive');
-const receipt = JSON.parse(readFileSync(new URL(`./fixtures/${version}-client-reference-ids.json`, import.meta.url)));
+const previousEntry = process.env.VII_FLIGHT_PREDECESSOR_ENTRY;
+const referenceIds = (source) => new Set([...source.matchAll(/([a-f0-9]{12})"?:async\(\)=>\{/g)].map(([, id]) => id));
+assert.ok(previousEntry || ['v822', 'v928'].includes(version), 'use an observed deployed entry or a known historical receipt');
+const receipt = previousEntry ? {clientReferenceIds: [...referenceIds(readFileSync(pathToFileURL(previousEntry), 'utf8'))]}
+  : JSON.parse(readFileSync(new URL(`./fixtures/${version}-client-reference-ids.json`, import.meta.url)));
 const known = new Set(receipt.clientReferenceIds);
+assert.ok(known.size > 40, 'previous deployment must supply its complete browser registry');
 const workerPromise=import(new URL('../dist/server/index.js',import.meta.url).href);
-test('the candidate browser registry can load the retained framework shims', () => {
+test('the candidate browser registry can load the retained framework shims', async () => {
   const directory = new URL('../dist/client/assets/', import.meta.url);
-  const entries = readdirSync(directory).filter(name => /^index-[\w-]+\.js$/.test(name));
-  assert.equal(entries.length, 1, 'find the real candidate browser entry');
-  const entry = readFileSync(new URL(entries[0], directory), 'utf8');
-  const references = new Set([...entry.matchAll(/([a-f0-9]{12})"?:async\(\)=>\{/g)].map(([, id]) => id));
+  const manifest = await import(new URL('../dist/server/__vite_rsc_assets_manifest.js', import.meta.url).href);
+  const entryName = (manifest.default?.bootstrapScriptContent || manifest.bootstrapScriptContent || '').match(/\/assets\/(index-[\w-]+\.js)/)?.[1];
+  assert.ok(entryName, 'find the active browser entry even when predecessor assets are retained');
+  const references = referenceIds(readFileSync(new URL(entryName, directory), 'utf8'));
+  assert.ok(references.size > 40);
   for (const id of Object.keys(receipt.retainedShimExports ?? {})) {
     assert.ok(references.has(id), `candidate browser is missing the retained shim ${id}`);
   }
@@ -25,7 +31,7 @@ for(const [path,world] of [['/spas','spa'],['/hourly','hourly'],['/events','even
   const imports = [...flight.matchAll(/^[0-9a-f]+:I(\[[^\r\n]+\])$/gm)].map(([, json]) => JSON.parse(json));
   const refs = [...new Set(imports.map(([id]) => id))];
   assert.ok(refs.length>5,'exercise real serialized client references');
-  assert.deepEqual(refs.filter(id => !known.has(id)), [], `${version} browser cannot resolve new client modules without a reload: ${path}`);
+  assert.deepEqual(refs.filter(id => !known.has(id)), [], `${previousEntry ? 'deployed predecessor' : version} browser cannot resolve new client modules without a reload: ${path}`);
   for (const [id, , name] of imports) {
     const exports = receipt.retainedShimExports?.[id];
     if (exports) assert.ok(exports.includes(name), `${version} is missing ${name} for ${id}`);

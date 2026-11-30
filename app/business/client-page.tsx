@@ -8,7 +8,7 @@ import { Info, Play } from "lucide-react";
 import { GalleryActionContent } from "../components/gallery-action-content";
 import Link from "next/link";
 import { UnifiedAmenityList } from "../components/unified-amenity-list";
-import { resolvedBusinessFeatureGroups, propertyAmenityGroupsForDisplay } from "../lib/live-business-amenities";
+import { resolvedBusinessFeatureGroups, propertyAmenityGroupsForDisplay, preserveVerifiedPlaceFacilities } from "../lib/live-business-amenities";
 import { BreadcrumbTrail } from "../components/breadcrumb-trail";
 import { vacationBreadcrumbForLocation, vacationBreadcrumbTrailForProperty } from "../data/vacation-landings";
 import { eventBreadcrumbsForLocation, hourlyBreadcrumbsForLocation } from "../data/world-search-landings";
@@ -318,7 +318,8 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
     ? resolveSupplierAvailability(supplierQuote.quote, supplierCalendarStay, dateRange.from, dateRange.till)
     : verifiedLastMinuteDeal || liveLegacyAvailability.quote || resolveAvailabilityForStay(property, selectedStay, "/business", null);
   const usesLiveLegacyAvailability = Boolean(legacyAvailabilitySourceFor(property.slug));
-  const vacationAvailabilityMode: "live" | "demo" | "inquiry" = ((supplierSiteID && canQuerySupplierDates) || usesLiveLegacyAvailability) ? "live" : property.demoOperations?.fictional ? "demo" : "inquiry";
+  const vacationAvailabilityMode: "live" | "demo" | "inquiry" = supplierCalendar.status === "phone_only" ? "inquiry"
+    : ((supplierSiteID && canQuerySupplierDates) || usesLiveLegacyAvailability) ? "live" : property.demoOperations?.fictional ? "demo" : "inquiry";
   const canCheckVacationDates = activeWorld === "vacation" && vacationAvailabilityMode !== "inquiry" && property.guests > 0;
   useLayoutEffect(() => {
     const intent = (window as Window & { __viiEarlyCalendarIntent?: { url: string; at: number } }).__viiEarlyCalendarIntent;
@@ -370,7 +371,10 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const highlights = [...areaHighlights, ...(property.highlights?.length ? property.highlights : property.features.map((label) => ({ label })))]
     .filter((highlight, index, items) => items.findIndex((item) => item.label === highlight.label) === index)
     .slice(0, 5);
-  const featureGroups = resolvedBusinessFeatureGroups(liveFeatureGroups, property.featureGroups);
+  const featureGroups = preserveVerifiedPlaceFacilities(
+    resolvedBusinessFeatureGroups(liveFeatureGroups, property.featureGroups),
+    legacyPlaceFeatureGroups(property.slug),
+  );
   // Place cards can carry unit previews. Before the supplier detail settles,
   // use accepted shared groups and never use a card preview as shared facts.
   const flatSharedFeatures = supplierSiteID ? supplierDetail?.features || [] : property.features;
@@ -601,9 +605,8 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
             </section> : null}
 
             <section id="features" className="feature-section">
-              <span className="eyebrow">עיקרי המקום</span>
-              <h2>מתקנים ושירותים</h2>
-              {propertyAmenityGroups.length ? <UnifiedAmenityList groups={propertyAmenityGroups} /> : <p className="feature-section__loading" aria-live="polite">{translate(featureGroupsSettled ? "פרטי המתקנים המלאים יתעדכנו ברענון הבא." : "טוענים את מתקני המקום…")}</p>}
+              <h2>{translate("מתקנים ושירותים")}</h2>
+              {propertyAmenityGroups.length ? <UnifiedAmenityList groups={propertyAmenityGroups} /> : <p className="feature-section__loading" aria-live="polite">{translate(featureGroupsSettled ? "פרטי המתקנים אינם זמינים כרגע." : "טוענים את מתקני המקום…")}</p>}
             </section>
 
             {verifiedSleepingRooms.length ? <VerifiedSleepingDetails placeName={localizedPropertyName} rooms={verifiedSleepingRooms} /> : property.sleepingArrangements?.length ? <SleepingArrangements placeName={property.name} arrangements={property.sleepingArrangements} /> : property.bedrooms ? <section id="sleeping" className="sleeping-summary" aria-labelledby="sleeping-summary-title"><span className="eyebrow">חדרי שינה אינם יחידות אירוח</span><h2 id="sleeping-summary-title">איפה ישנים?</h2><p>{property.scenario === "multi" ? `במתחם יש ${property.units || roomQuantity} יחידות אירוח ובהן ${property.bedrooms} חדרי שינה בסך הכול. פירוט השינה מופיע בתוך כל כרטיס יחידה.` : `במקום יש ${property.bedrooms} חדרי שינה. לפרטים על סוגי המיטות, בדקו מול המקום.`}</p></section> : null}
@@ -625,7 +628,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
 
         {complementaryContent ?? <BusinessComplementarySections property={property} trailInventory={trailInventory} complementaryInventory={complementaryInventory} providerInventory={providerInventory} />}
 
-        <section className="section section-tint"><div className="shell"><div className="section-head"><h2>מקומות נוספים שיכולים להתאים</h2></div><HomeMobileRail shufflePlaces id="vacation-detail-similar" label="מקומות נוספים שיכולים להתאים" className="card-grid">{relatedProperties.filter((item) => item.slug !== property.slug).slice(0, 3).map((item) => <PropertyCard key={item.slug} property={localizeRelatedProperty(item)} promotional />)}</HomeMobileRail></div></section>
+        <section className="section section-tint"><div className="shell"><div className="section-head"><h2>מקומות נוספים שיכולים להתאים</h2></div><HomeMobileRail shufflePlaces placeLimit={3} id="vacation-detail-similar" label="מקומות נוספים שיכולים להתאים" className="card-grid">{relatedProperties.filter((item) => item.slug !== property.slug).map((item) => <PropertyCard key={item.slug} property={localizeRelatedProperty(item)} promotional />)}</HomeMobileRail></div></section>
 
         <section className="property-page-endcap" aria-labelledby="property-endcap-title">
           <div className="shell property-page-endcap__inner">
@@ -642,7 +645,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
       </main>
 
       <CalendarDemo mode="business" businessKind={property.scenario} businessName={property.name} open={calendarOpen && canCheckVacationDates} onClose={() => setCalendarOpen(false)} guests={guests} maxGuests={activeOffering.maxGuests || property.guests} onGuestsChange={setGuests} totalUnits={roomQuantity}
-        liveCalendar={supplierCalendar.calendar} calendarRequired={Boolean(supplierSiteID)} calendarStatus={supplierCalendar.status} onRetryCalendar={supplierCalendar.retry} illustrative={Boolean(property.demoOperations?.fictional)}
+        liveCalendar={supplierCalendar.calendar} calendarRequired={Boolean(supplierSiteID)} calendarStatus={supplierCalendar.status === "phone_only" ? "idle" : supplierCalendar.status} onRetryCalendar={supplierCalendar.retry} illustrative={Boolean(property.demoOperations?.fictional)}
         availabilityResolver={property.demoOperations?.fictional ? demoAvailabilityForDate : undefined} priceResolver={property.demoOperations?.fictional ? (date) => demoNightlyPrice(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`, property.demoOperations!.weekdayNightlyPrice, property.demoOperations!.weekendNightlyPrice) : undefined} onConfirm={(result) => { const from = result.checkIn || ""; setDates(result.summary); setDateRange({ from, till: result.checkOut || "" }); setSelectedPrice(property.demoOperations?.fictional && from ? String(demoNightlyPrice(from, property.demoOperations.weekdayNightlyPrice, property.demoOperations.weekendNightlyPrice)) : ""); }} />
 
       <GalleryExperience key={`${property.slug}-${galleryOpen ? `${galleryTab}-${galleryStart}-${galleryTopic || "all"}` : "closed"}`} property={localizedGalleryProperty} guestPhotos={property.guestPhotos} open={galleryOpen} initialIndex={galleryStart} initialTab={galleryTab} initialTopic={galleryTopic} onAddGuestContent={() => { closeGallery(); setReviewOpen(true); }} onSelectionChange={updateGallerySelection} onClose={closeGallery} />

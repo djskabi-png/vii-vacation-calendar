@@ -1,6 +1,12 @@
 export const EVENT_DISCOVERY_VERSION = 3;
 export const EVENT_DISCOVERY_MAX_AGE_MS = 60 * 60_000;
 
+/** Supplier data may describe the largest unit rather than a venue total.
+ * Use it to confirm a party fits one unit, never to infer combined capacity. */
+export function matchesEventAttendance(place: { guests: number }, guests: number) {
+  return !guests || (Number.isFinite(place.guests) && place.guests >= guests);
+}
+
 // Event landings contain the complete matching set. A shared editorial rail's
 // twenty-card cap must not silently become an inventory limit.
 export function uniqueEventVenueItems<T>(items: readonly T[], identity: (item: T) => string | number): T[] {

@@ -7,6 +7,7 @@ import {
   readContentVersions, readManagedContentStates, readPublishedContent, readPublishedItems, saveContentItem,
 } from "../app/lib/content-studio.ts";
 import { decodeLegacyFaq, decodeLegacyMetadata, legacyLandingPublicPath, legacyLandingSources, legacySocialMetadata, promotedLegacyTarget } from "../app/lib/legacy-landing-editorial.ts";
+import reconciliation from "../app/data/legacy-launch-reconciliation.json" with { type: "json" };
 
 async function database() {
   const sqlite = new DatabaseSync(":memory:");
@@ -62,6 +63,29 @@ function change(item, status, title, action = "save", scheduledAt = null) {
     content: { ...item.draft, title, summary: "זהו תקציר עריכתי מלא של VII שמוכן להצגה בעמוד הציבורי.",
       metaTitle: `${title} באתר VII`, metaDescription: "תיאור מטא עריכתי מלא שמסביר לגולש מה ימצא בעמוד הציבורי לפני הכניסה אליו.", indexable: true } });
 }
+
+test("recovered search and archive destinations have writable content, FAQ and metadata", async () => {
+  const sources = new Map(legacyLandingSources().map(item => [legacyLandingPublicPath(item.key), item]));
+  const targets = [
+    ...reconciliation.pages.map(page => [page.canonicalPath, page]),
+    ...Object.entries(reconciliation.archivedEditorial).map(([id, page]) => [`/business?id=vacation-${id}`, page]),
+  ];
+  const db = await database();
+  try {
+    for (const [target, page] of targets) {
+      const editor = sources.get(target);
+      assert.ok(editor, target);
+      const item = await ensureContentItem(db, editor);
+      const draft = parseContentChange({ id: item.id, expectedVersion: item.version, status: "published", action: "publish", content: item.draft });
+      assert.ok(draft, target);
+      await saveContentItem(db, draft, "editor@vii.co.il");
+      const stored = (await readPublishedContent(db, "legacylanding", item.entityKey)).content;
+      assert.equal(stored.body, page.body, target);
+      assert.deepEqual(decodeLegacyFaq(stored.attributes.legacyFaq), page.faq, target);
+      assert.deepEqual(decodeLegacyMetadata(stored.attributes.legacyMetadata), page.metadata, target);
+    }
+  } finally { db.close(); }
+});
 
 test("content studio preserves supplier source while publishing and versioning a VII override", async () => {
   const db = await database();

@@ -2,8 +2,30 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { buildSergeyAmenityIndex, sergeyAmenityGroups } from "../app/lib/sergey-amenities.ts";
-import { fetchLiveBusinessAmenities, propertyAmenityGroupsForDisplay, resolvedBusinessFeatureGroups } from "../app/lib/live-business-amenities.ts";
+import { acceptedBusinessAmenities, fetchLiveBusinessAmenities, preserveVerifiedPlaceFacilities, propertyAmenityGroupsForDisplay, resolvedBusinessFeatureGroups } from "../app/lib/live-business-amenities.ts";
 import { businessAmenitiesResponse } from "../app/api/vii/business-amenities/route.ts";
+
+test("partial supplier metadata does not hide verified shared facilities or resurrect old capacity", () => {
+  const current = [{ title: "כללי", items: ["מכבדים שוברי מילואים"] }];
+  const archived = [{ title: "מידע", items: ["עד 35 אורחים"] }, { title: "מתחם חיצוני", items: ["בריכת שחייה מחוממת"] }];
+  assert.deepEqual(preserveVerifiedPlaceFacilities(current, archived), [...current, archived[1]]);
+  const withCurrentPool = [...current, { title: "מתחם חיצוני", items: ["בריכת שחייה"] }];
+  assert.deepEqual(preserveVerifiedPlaceFacilities(withCurrentPool, archived), withCurrentPool);
+});
+
+test("official list facilities are read when the single-place API has only metadata", async () => {
+  const fixture = async (url) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/1853")) return Response.json({ id: 1853, active: true, shared_amenities: [1] });
+    if (path.endsWith("/types")) return Response.json({
+      amenity_categories: [{ categoryID: 1, categoryName: "כללי" }, { categoryID: 2, categoryName: "מתחם חיצוני" }],
+      amenities: [{ id: 1, categoryID: 1, title: "מכבדים שוברי מילואים" }, { id: 2, categoryID: 2, title: "בריכה חדשה מהספק" }],
+    });
+    return Response.json({ places: [{ siteID: 1853, shared_amenities: [2] }] });
+  };
+  const result = await fetchLiveBusinessAmenities({ supplierId: 1853, token: "fixture", fetchImpl: fixture });
+  assert.deepEqual(result.groups, [{ title: "כללי", items: ["מכבדים שוברי מילואים"] }, { title: "מתחם חיצוני", items: ["בריכה חדשה מהספק"] }]);
+});
 
 test("official category and item order wins over shuffled shared amenity input", () => {
   const index = buildSergeyAmenityIndex({
@@ -121,6 +143,25 @@ test("vacation pages hydrate official groups without inventing a general group o
   assert.match(source, /resolvedBusinessFeatureGroups\(liveFeatureGroups, property\.featureGroups\)/);
   assert.doesNotMatch(source, /title: "כללי"/);
   assert.doesNotMatch(source, /supplierDetail\.rooms\.flatMap\(\(room\) => room\.features\)/);
+});
+
+test("the public endpoint returns verified shared groups during a supplier outage only for a published place", async () => {
+  const groups = [{ title: "מתחם חיצוני", items: ["בריכה"] }];
+  const db = { prepare: () => ({ bind: (world, id) => ({
+    first: async () => world === "vacations" && id === 2483
+      ? { summaryJson: "{}", detailJson: JSON.stringify({ featureGroups: groups, rooms: [{ featureGroups: [{ title: "יחידה", items: ["מיטה"] }] }] }) }
+      : null,
+  }) }) };
+  const dependencies = {
+    token: async () => "fixture",
+    load: async () => { throw new Error("supplier_unavailable"); },
+    accepted: (id) => acceptedBusinessAmenities(id, db),
+  };
+  const good = await businessAmenitiesResponse(new Request("https://vii.test/api/vii/business-amenities?id=2483&v=3"), dependencies);
+  assert.equal(good.status, 200);
+  assert.deepEqual(await good.json(), { supplierId: 2483, groups, source: "accepted-vii-place-amenities" });
+  const withdrawn = await businessAmenitiesResponse(new Request("https://vii.test/api/vii/business-amenities?id=857&v=3"), dependencies);
+  assert.equal(withdrawn.status, 503, "the migrated snapshot cannot restore a withdrawn place");
 });
 
 test("empty live enrichment never erases accepted amenity groups after slider navigation", () => {

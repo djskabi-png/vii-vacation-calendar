@@ -1,6 +1,7 @@
 import type { SiteLanguage } from "./locale-routing";
 
 export const unknownReviewer = "אורח";
+const israelEventDate = (date: string) => date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3.$2.$1");
 
 export const eventLiveCopy: Record<SiteLanguage, {
   checking: string;
@@ -15,7 +16,7 @@ export const eventLiveCopy: Record<SiteLanguage, {
   he: {
     checking: "בודקים זמינות ומחיר", error: "לא ניתן לאמת זמינות כרגע", unavailable: "אין זמינות במועד שבחרתם", availableNoPrice: "פנוי במועד שבחרתם",
     unknown: "אין מידע מאומת על זמינות למועד זה", duration: "משך האירוע", hours: (count) => `${count} שעות`,
-    available: (total, _count, date, _start) => `פנוי · ₪ ${total.toLocaleString("he-IL")} לאירוע · ${date}`,
+    available: (total, _count, date, _start) => `פנוי · \u2066₪ ${total.toLocaleString("he-IL")}\u2069 לאירוע · \u2066${israelEventDate(date)}\u2069`,
   },
   en: {
     checking: "Checking availability and price", error: "Availability could not be verified", unavailable: "Unavailable for your dates", availableNoPrice: "Available for your selected date",

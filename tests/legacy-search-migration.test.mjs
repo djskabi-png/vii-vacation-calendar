@@ -9,11 +9,23 @@ import { curatedVacationSearchPages } from "../app/data/curated-vacation-search-
 import { curatedEventSearchPages } from "../app/data/curated-event-search-pages.ts";
 import { legacyMissingSearchPages } from "../app/data/legacy-missing-search-pages.ts";
 import legacyEventSearchPages from "../app/data/legacy-event-search-pages.json" with { type: "json" };
+import launchReconciliation from "../app/data/legacy-launch-reconciliation.json" with { type: "json" };
 
 const exported = JSON.parse(readFileSync(new URL("../project_knowledge/launch/legacy-search-pages-complete-merged-20261022.json", import.meta.url), "utf8"));
 const publications = JSON.parse(readFileSync(new URL("../app/data/legacy-search-page-publications.json", import.meta.url), "utf8"));
 const redirects = JSON.parse(readFileSync(new URL("../app/data/legacy-redirect-inventory.json", import.meta.url), "utf8"));
 const opportunitySource = readFileSync(new URL("../app/lib/search-opportunities.ts", import.meta.url), "utf8");
+
+test("migrated FAQ wrappers are removed from the public text and the editable copy", async () => {
+  const slug = "israel-140303-c5ecf73b";
+  const original = publications.pages.find(page => page.slug === slug);
+  assert.ok(original.faq.some(({ answer }) => answer.includes("<span")));
+  const page = await publishedOpportunityByPath("vacation", slug, "he");
+  const editor = legacyLandingSources().find(source => source.key === `search.vacations.${slug}`);
+  assert.equal(page.faq.length, original.faq.length);
+  assert.equal(page.faq.some(({ answer }) => /<\/?(?:p|span)\b/i.test(answer)), false);
+  assert.deepEqual(page.faq, JSON.parse(editor.attributes.legacyFaq));
+});
 
 test("every legacy sitemap search page has one unique published replacement", () => {
   assert.ok(exported.legacySearchUrlCount >= 2313);
@@ -84,7 +96,7 @@ test("migrated pages satisfy publication content and URL requirements", () => {
 
 test("only publication-quality migrated pages are included in the managed search sitemap family", async () => {
   const [entries, vacationEntries] = await Promise.all([sitemapSection("search-pages"), sitemapSection("vacations")]);
-  const eligible = [...legacyVacationSearchPages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...legacyEventSearchPages.map(page => ({ ...page, fallbackMode: "nearby" })), ...curatedEventSearchPages]
+  const eligible = [...legacyVacationSearchPages, ...legacyMissingSearchPages, ...launchReconciliation.pages, ...curatedVacationSearchPages, ...legacyEventSearchPages.map(page => ({ ...page, fallbackMode: "nearby" })), ...curatedEventSearchPages]
     .filter((page) => publicSearchOpportunityAllowed({ ...page, body: page.body || page.metaDescription }));
   const urls = new Set(entries.map((entry) => new URL(entry.url).pathname));
   const vacationUrls = new Set(vacationEntries.map((entry) => new URL(entry.url).pathname));

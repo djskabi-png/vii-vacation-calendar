@@ -19,7 +19,7 @@ test("dedicated last-minute page keeps a truthful browse fallback without claimi
 test("event discovery exposes exactly one truthful result family after a failed live check", () => {
   const source = readFileSync(new URL("../app/components/event-last-minute.tsx", import.meta.url), "utf8");
   assert.match(source, /const showBrowseFallback = Boolean\(!busy && !candidates\.length && additionalPlaces\.length && \(search\.status === "ready" \|\| search\.status === "error"\)\)/);
-  assert.match(source, /const visibleAdditionalPlaces = showBrowseFallback \? additionalPlaces : \[\]/);
+  assert.match(source, /const visibleAdditionalPlaces = useRailRefreshOrder\([\s\S]*?showBrowseFallback \? additionalPlaces : \[\]/);
   assert.match(source, /role=\{showBrowseFallback \? "status" : "alert"\}/);
   assert.match(source, /title=\{showBrowseFallback \? text\.fallbackTitle : title\}/);
 });
@@ -129,7 +129,7 @@ test("event rail keeps quick date tabs and preset pages open directly on results
   assert.match(slider, /const active = useSectionActivation\(sectionId,deferUntilNearViewport,"900px 0px"\)/);
   assert.match(slider, /useStartingPrices\("events", active\)/);
   assert.match(slider, /supplierStartingPrice\(startingPrices\[place\.slug\] \|\| place\)/);
-  assert.match(slider, /priority: place => supplierStartingPrice\(startingPrices\[place\.slug\] \?\? place\) \? 0 : 1/);
+  assert.match(slider, /const additionalPlaces = orderDiscoveryRail[\s\S]*?rotateEligible: true,[\s\S]*?limit: Math\.max\(0, 20 - candidates\.length\)/);
   assert.match(slider, /<CatalogStartingPrice amount=\{startingPrice\}/);
   assert.match(slider, /showBrowseFallback/);
   assert.match(slider, /className="event-deals__check">\{text\.fallbackStatus\}/);

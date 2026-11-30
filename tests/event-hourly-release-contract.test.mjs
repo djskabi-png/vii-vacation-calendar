@@ -9,7 +9,10 @@ const read = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), "
 test("event details keep property and room feature disclosures scoped and omit redundant title action", () => {
   const source = read("app/events/place/client-page.tsx");
   assert.match(source, /const eventAmenityGroups = useMemo/);
-  assert.match(source, /<h2>\{translate\("מאפייני המקום"\)\}<\/h2>/);
+  assert.match(source, /<section id="event-features" className="event-amenity-scopes">/);
+  assert.match(source, /className="event-shared-amenities"/);
+  assert.match(source, /className="event-space-list" role="group" aria-label=\{singleSpace \? spaceCopy.single : spaceCopy.spaces\}/);
+  assert.match(source, /!singleSpace \|\| !sharedFeatureKeys.has\(featureKey\(item\)\)/);
   assert.equal((source.match(/<UnifiedAmenityList/g) || []).length, 2);
   assert.match(source, /className="supplier-room-amenities"/);
   assert.doesNotMatch(source, /translate\("בדיקת אירוע"\)/);
@@ -31,14 +34,21 @@ test("event WhatsApp handoff formats the chosen date for Israel", () => {
   assert.match(source, /`\$\{copy\.date\} \$\{formattedDate\}`/);
 });
 
-test("hourly room projection preserves API room order, exact names and image order", () => {
-  const place = catalog.places.find((entry) => entry.rooms.length > 1);
+test("hourly room projection puts the published Titanic rooms first in their display order", () => {
+  const place = catalog.places.find((entry) => entry.id === "hourly-475");
   assert.ok(place);
   const item = { id: place.id, description: place.description, features: [], images: place.images };
-  const details = getHourlyDetails(item, place);
-  assert.deepEqual(details.stayOptions.map((room) => room.roomId), place.rooms.map((room) => room.id));
-  assert.deepEqual(details.stayOptions.map((room) => room.title), place.rooms.map((room) => room.name || "יחידת אירוח"));
-  assert.deepEqual(details.stayOptions.map((room) => room.images || []), place.rooms.map((room) => room.images || []));
+  const expectedIds = [1155, 1699, 1700, 1143, 9001, 9000];
+  const roomsById = new Map(place.rooms.map(room => [room.id, room]));
+  const additionalRooms = [9001, 9000].map(id => ({ ...place.rooms[0], id, name: `Room ${id}` }));
+  const candidate = { ...place, rooms: [...additionalRooms, ...place.rooms] };
+  const details = getHourlyDetails(item, candidate);
+  assert.deepEqual(details.stayOptions.map(room => room.roomId), expectedIds);
+  for (const room of details.stayOptions) {
+    const original = roomsById.get(room.roomId) ?? additionalRooms.find(extra => extra.id === room.roomId);
+    assert.equal(room.title, original.name);
+    assert.deepEqual(room.images || [], original.images || []);
+  }
 });
 
 test("hourly feature disclosure uses one compact mobile section", () => {

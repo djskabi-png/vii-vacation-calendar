@@ -6,6 +6,7 @@ import type { D1Database } from "../../../../types/cloudflare-runtime";
 import { cachedAdminReport } from "../../../lib/admin-report-cache.ts";
 import { loadCachedBizConversions } from "../../../lib/biz-conversion-cache.ts";
 import { reportingDatabase } from "../../../lib/runtime-database.ts";
+import { bookingBusinessNameSql } from "../../../lib/booking-business-name.ts";
 
 const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
 
@@ -18,7 +19,7 @@ async function count(db: D1Database, table: string) {
 
 async function readActivities(db: D1Database): Promise<Activity[]> {
   const [bookings, reviews, leads, syncs, promotions] = await Promise.allSettled([
-    db.prepare(`SELECT id, place_name AS name, created_at AS at FROM vii_booking_audit ORDER BY created_at DESC LIMIT 5`).all<{ id: string; name: string; at: string }>(),
+    db.prepare(`SELECT b.id, ${bookingBusinessNameSql} AS name, b.created_at AS at FROM vii_booking_audit b ORDER BY b.created_at DESC LIMIT 5`).all<{ id: string; name: string; at: string }>(),
     db.prepare(`SELECT id, place_name AS name, created_at AS at FROM guest_reviews ORDER BY created_at DESC LIMIT 5`).all<{ id: string; name: string; at: string }>(),
     db.prepare(`SELECT submission_id AS id, place_name AS name, created_at AS at FROM whatsapp_leads ORDER BY created_at DESC LIMIT 5`).all<{ id: string; name: string; at: string }>(),
     db.prepare(`SELECT id, world, status, started_at AS at FROM supplier_catalog_runs ORDER BY started_at DESC LIMIT 5`).all<{ id: string; world: string; status: string; at: string }>(),

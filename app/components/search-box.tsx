@@ -39,13 +39,14 @@ import { eventSearchHref, hourlySearchHref, mergeSearchHref } from "../data/worl
 import { trackSearchSubmitted } from "../lib/analytics";
 import type { PlaceSearchResult } from "../data/search-place-inventory";
 import { useManagedGeography } from "./use-managed-geography";
-import { destinationInventory, matchingDestinations, destinationChildren, destinationPage, recentDestinations, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE } from "../lib/destination-picker";
+import { destinationInventory, matchingDestinations, recentDestinations, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE } from "../lib/destination-picker";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
 import { latinBusinessAlias, localizedBusinessText } from "../i18n/localized-business-content";
 import { useWorldAvailability } from "./world-availability-provider";
 import { nearbyDefaultSort, nearbyPageContent } from "../lib/nearby-page-content";
 import { semanticNearbyPath } from "../lib/homepage-search-href";
+import { applyVacationBedroomSelection, MAX_VACATION_BEDROOMS, minimumVacationBedrooms } from "../lib/vacation-party";
 
 type SpaAudience = "single" | "couple" | "group" | "day-pass";
 
@@ -102,7 +103,7 @@ const VACATION_PARTY_ROWS: Array<{
   { id: "children", label: "ילדים", description: "בגיל 2 עד 12", minimum: 0, maximum: 20 },
   { id: "infants", label: "תינוקות", description: "מתחת לגיל שנתיים", minimum: 0, maximum: 10 },
   { id: "pets", label: "חיות מחמד", description: "מביאים אתכם חיית מחמד?", minimum: 0, maximum: 5 },
-  { id: "rooms", label: "חדרים", description: "מספר חדרי השינה הדרוש", minimum: 1, maximum: 12 },
+  { id: "rooms", label: "חדרים", description: "מספר חדרי השינה הדרוש", minimum: 1, maximum: MAX_VACATION_BEDROOMS },
 ];
 
 function initialVacationParty(searchParams: { get(name: string): string | null }, fallbackGuests: number): VacationParty {
@@ -112,7 +113,7 @@ function initialVacationParty(searchParams: { get(name: string): string | null }
     children: Math.max(0, Number(searchParams.get("children")) || 0),
     infants: Math.max(0, Number(searchParams.get("infants")) || 0),
     pets: Math.max(0, Number(searchParams.get("pets")) || 0),
-    rooms: Math.max(1, Number(searchParams.get("rooms")) || 1),
+    rooms: Math.max(1, minimumVacationBedrooms(searchParams)),
   };
 }
 
@@ -241,12 +242,10 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const [datePickerMounted, setDatePickerMounted] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationQuery, setLocationQuery] = useState("");
-  const [browseKey, setBrowseKey] = useState<string | null | undefined>(undefined);
-  const [browsePage, setBrowsePage] = useState(0);
   const [recentLocations, setRecentLocations] = useState<string[]>([]);
   const pickerCopy = destinationPickerCopy[language];
   useEffect(() => {
-    if (!locationOpen) { setBrowseKey(undefined); setBrowsePage(0); return; }
+    if (!locationOpen) return;
     try { setRecentLocations(JSON.parse(localStorage.getItem("vii-recent-destinations") || "[]")); } catch { setRecentLocations([]); }
   }, [locationOpen]);
   const hasLocationQuery = locationQuery.trim().length > 0;
@@ -273,6 +272,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   }, [mode, shouldLoadPlaceInventory]);
   const [locationStatus, setLocationStatus] = useState("");
   const [locating, setLocating] = useState(false);
+  const nearbyRequestRef = useRef(0);
+  const clearedSearchRef = useRef(false);
   const [guestOpen, setGuestOpen] = useState(false);
   const [priceOpen, setPriceOpen] = useState(false);
   const [maximumPrice, setMaximumPrice] = useState(() => normalizeHourlyPrice(searchParams.get("maxPrice")));
@@ -324,19 +325,20 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       ? flexibleDateLabel(vacationFlexibleSearch, dateDisplayLanguage)
       : dates;
 
-  const restoreCommittedSearchState = useCallback(() => {
-    const committedParams = new URLSearchParams(searchParamsKey);
+  const restoreCommittedSearchState = useCallback((clear = false) => {
+    clearedSearchRef.current = clear;
+    const committedParams = new URLSearchParams(clear ? "" : searchParamsKey);
     const requestedLocation = committedParams.get("location");
     const committedLocation = requestedLocation
       ? (isWholeCountrySelection(requestedLocation) ? "כל הארץ" : requestedLocation)
-      : initialLocation || "כל הארץ";
+      : (!clear && initialLocation) || "כל הארץ";
     const committedStay = vacationStayFromSearch(committedParams, activeRouteLanguage(language));
     const committedVacationRange = { from: committedStay?.from || null, till: committedStay?.till || null };
     const committedFlexibleSearch = flexibleSearchFromParams(committedParams);
     const committedEventRange = { from: committedParams.get("from"), to: committedParams.get("to") };
     const committedSpaDate = { date: committedParams.get("date"), withoutDate: committedParams.get("withoutDate") === "1" };
-    const committedParty = initialVacationParty(committedParams, Number(committedParams.get("guests")) || initialGuests || 2);
-    nearbySelectionRef.current = nearbyDefaultSort(pathname, committedParams.get("sort")) === "nearest";
+    const committedParty = initialVacationParty(committedParams, Number(committedParams.get("guests")) || (!clear && initialGuests) || 2);
+    nearbySelectionRef.current = !clear && nearbyDefaultSort(pathname, committedParams.get("sort")) === "nearest";
     setNearbySelection(nearbySelectionRef.current);
     locationValueRef.current = committedLocation;
     vacationDateRangeRef.current = committedVacationRange;
@@ -350,8 +352,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     setVacationFlexibleSearch(committedFlexibleSearch);
     setEventDateRange(committedEventRange);
     setSpaDate(committedSpaDate);
-    setSpaAudience(parseSpaAudience(committedParams.get("spaFor") || initialSpaAudience || null));
-    setGuests(Number(committedParams.get("guests")) || initialGuests || defaultGuestCount(mode));
+    setSpaAudience(parseSpaAudience(committedParams.get("spaFor") || (!clear && initialSpaAudience) || null));
+    setGuests(Number(committedParams.get("guests")) || (!clear && initialGuests) || defaultGuestCount(mode));
     setVacationParty(committedParty);
     setMaximumPrice(normalizeHourlyPrice(committedParams.get("maxPrice")));
   }, [initialGuests, initialLocation, initialSpaAudience, language, mode, searchParamsKey]);
@@ -379,9 +381,25 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   }, []);
 
   const cancelMobileSearch = useCallback(() => {
+    nearbyRequestRef.current += 1;
+    setLocating(false);
     restoreCommittedSearchState();
     closeMobileSearch();
   }, [closeMobileSearch, restoreCommittedSearchState]);
+
+  function clearMobileSearch() {
+    nearbyRequestRef.current += 1;
+    setLocating(false);
+    restoreCommittedSearchState(true);
+    setLocationQuery("");
+    setLocationStatus("");
+    setLocationOpen(false);
+    setCalendarOpen(false);
+    setDatePickerMounted(false);
+    setGuestOpen(false);
+    setPriceOpen(false);
+    setMobileStep("overview");
+  }
 
   const closeGuestPicker = useCallback(() => {
     setGuestOpen(false);
@@ -492,6 +510,10 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     setIsSearching(true);
     setSearchCommitted(true);
     closeMobileSearch();
+    const retainedParams = new URLSearchParams(clearedSearchRef.current ? "" : searchParamsKey);
+    const selectedVacationType = clearedSearchRef.current ? undefined : vacationType;
+    const selectedSpaFeatures = clearedSearchRef.current ? [] : initialSpaFeatures;
+    const fallbackPath = clearedSearchRef.current ? undefined : basePath;
     const selectedLocation = overrides.location === undefined ? locationValueRef.current : canonicalSearchLocation(overrides.location);
     const selectedMaximumPrice = overrides.maximumPrice === undefined ? maximumPrice : overrides.maximumPrice;
     const selectedSpaAudience = overrides.spaAudience === undefined ? spaAudience : overrides.spaAudience;
@@ -501,11 +523,11 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     const selectedVacationParty = overrides.vacationParty || vacationPartyRef.current;
     const selectedVacationDateRange = overrides.vacationDateRange || vacationDateRangeRef.current;
     const selectedVacationFlexibleSearch = overrides.vacationFlexibleSearch === undefined ? vacationFlexibleSearchRef.current : overrides.vacationFlexibleSearch;
-    const cleanVacationRoute = mode === "vacation" ? (vacationType ? cleanAccommodationPath(vacationType, selectedLocation) : cleanVacationPath(selectedLocation)) : null;
-    const cleanSpaRoute = mode === "spa" ? spaSearchHref(spaSearchStateFromValues(selectedLocation, selectedSpaAudience || undefined, initialSpaFeatures)) : null;
+    const cleanVacationRoute = mode === "vacation" ? (selectedVacationType ? cleanAccommodationPath(selectedVacationType, selectedLocation) : cleanVacationPath(selectedLocation)) : null;
+    const cleanSpaRoute = mode === "spa" ? spaSearchHref(spaSearchStateFromValues(selectedLocation, selectedSpaAudience || undefined, selectedSpaFeatures)) : null;
     const cleanEventRoute = mode === "events" ? eventSearchHref(selectedLocation) : null;
     const cleanHourlyRoute = mode === "hourly" ? hourlySearchHref(selectedLocation) : null;
-    const route = cleanVacationRoute || cleanSpaRoute || cleanEventRoute || cleanHourlyRoute || (basePath && mode === "vacation" ? basePath : "/search/");
+    const route = cleanVacationRoute || cleanSpaRoute || cleanEventRoute || cleanHourlyRoute || (fallbackPath && mode === "vacation" ? fallbackPath : "/search/");
     let destination: string;
     const applyVacationDates = (params: URLSearchParams) => {
       params.delete("dates");
@@ -534,39 +556,39 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     } else if (mode === "vacation" && cleanVacationRoute) {
       const params = new URLSearchParams();
       applyVacationDates(params);
-      if (new URLSearchParams(searchParamsKey).get("online") === "1") params.set("online", "1");
+      if (retainedParams.get("online") === "1") params.set("online", "1");
       if (selectedVacationParty.adults !== 2) params.set("adults", String(selectedVacationParty.adults));
       if (selectedVacationParty.children) params.set("children", String(selectedVacationParty.children));
       if (selectedVacationParty.infants) params.set("infants", String(selectedVacationParty.infants));
       if (selectedVacationParty.pets) params.set("pets", String(selectedVacationParty.pets));
-      if (selectedVacationParty.rooms !== 1) params.set("rooms", String(selectedVacationParty.rooms));
+      applyVacationBedroomSelection(params, retainedParams, selectedVacationParty.rooms);
       destination = mergeSearchHref(route, params);
     } else {
       const params = new URLSearchParams();
-      if (mode === "vacation" && !basePath) {
+      if (mode === "vacation" && !fallbackPath) {
         params.set("location", isWholeCountrySelection(selectedLocation) && language !== "he" ? "all-country" : selectedLocation || "כל הארץ");
-      } else if (mode !== "events" && mode !== "spa" && !(basePath && mode === "vacation" && selectedLocation === initialLocation) && selectedLocation !== "כל הארץ") {
+      } else if (mode !== "events" && mode !== "spa" && !(fallbackPath && mode === "vacation" && selectedLocation === initialLocation) && selectedLocation !== "כל הארץ") {
         params.set("location", selectedLocation);
       }
       if (mode === "events") {
         if (selectedEventDateRange.from) params.set("from", selectedEventDateRange.from);
         if (selectedEventDateRange.to) params.set("to", selectedEventDateRange.to);
         if (selectedEventGuests > 0) params.set("guests", String(selectedEventGuests));
-        const selectedEventSlot = new URLSearchParams(searchParamsKey).get("slot");
+        const selectedEventSlot = retainedParams.get("slot");
         if (selectedEventSlot === "morning" || selectedEventSlot === "evening") params.set("slot", selectedEventSlot);
       } else if (mode === "spa") {
-        if(/^\/(?:en\/|fr\/|ru\/)?spas(?:\/|$)/.test(window.location.pathname))for(const key of ['minPrice','maxPrice','sort']){const value=new URLSearchParams(searchParamsKey).get(key);if(value)params.set(key,value);}
+        if(/^\/(?:en\/|fr\/|ru\/)?spas(?:\/|$)/.test(window.location.pathname))for(const key of ['minPrice','maxPrice','sort']){const value=retainedParams.get(key);if(value)params.set(key,value);}
         if (selectedSpaDate.date) params.set("date", selectedSpaDate.date);
         if (selectedSpaDate.withoutDate) params.set("withoutDate", "1");
       } else {
         applyVacationDates(params);
-        if (mode === "vacation" && new URLSearchParams(searchParamsKey).get("online") === "1") params.set("online", "1");
+        if (mode === "vacation" && retainedParams.get("online") === "1") params.set("online", "1");
         if (mode === "vacation" && selectedVacationParty.adults === 2 && selectedVacationParty.children === 0) params.set("guests", "2");
         if (selectedVacationParty.adults !== 2) params.set("adults", String(selectedVacationParty.adults));
         if (selectedVacationParty.children) params.set("children", String(selectedVacationParty.children));
         if (selectedVacationParty.infants) params.set("infants", String(selectedVacationParty.infants));
         if (selectedVacationParty.pets) params.set("pets", String(selectedVacationParty.pets));
-        if (selectedVacationParty.rooms !== 1) params.set("rooms", String(selectedVacationParty.rooms));
+        if (mode === "vacation") applyVacationBedroomSelection(params, retainedParams, selectedVacationParty.rooms);
       }
       destination = mergeSearchHref(route, params);
     }
@@ -575,10 +597,10 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       nearbyDestination.pathname = semanticNearbyPath(nearbyDestination.pathname, mode);
       // Clean category paths encode these selections in the pathname. Carry
       // them explicitly when moving to the permanent nearby landing page.
-      if (mode === "vacation" && vacationType) nearbyDestination.searchParams.set("type", vacationType);
+      if (mode === "vacation" && selectedVacationType) nearbyDestination.searchParams.set("type", selectedVacationType);
       if (mode === "spa") {
         if (selectedSpaAudience) nearbyDestination.searchParams.set("spaFor", selectedSpaAudience);
-        if (initialSpaFeatures.length) nearbyDestination.searchParams.set("features", initialSpaFeatures.join(","));
+        if (selectedSpaFeatures.length) nearbyDestination.searchParams.set("features", selectedSpaFeatures.join(","));
       }
       // The semantic nearby page owns nearest ordering by default. Keeping the
       // redundant query produced a duplicate parameter URL instead of the
@@ -664,16 +686,18 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
 
   async function chooseNearbyLocation() {
     if (locating) return;
+    const request = ++nearbyRequestRef.current;
     setLocating(true);
     setLocationStatus("מאתרים את המיקום שלך...");
     try {
       await requestNearbyOrigin();
+      if (request !== nearbyRequestRef.current) return;
       // Do not turn precise coordinates into a city-only filter. The complete
       // country inventory is ranked by the retained browser point.
       chooseLocation("כל הארץ", true);
     } catch {
-      setLocationStatus("לא הצלחנו לקבל מיקום מהדפדפן. אפשר לאפשר גישה למיקום ולנסות שוב, או לבחור עיר ואזור.");
-    } finally { setLocating(false); }
+      if (request === nearbyRequestRef.current) setLocationStatus("לא הצלחנו לקבל מיקום מהדפדפן. אפשר לאפשר גישה למיקום ולנסות שוב, או לבחור עיר ואזור.");
+    } finally { if (request === nearbyRequestRef.current) setLocating(false); }
   }
   function expandMobileSearch() {
     if (window.matchMedia("(max-width: 820px)").matches) setMobileExpanded(true);
@@ -699,8 +723,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const visibleNamedPlaces = normalizedLocationQuery
     ? placeInventory.filter((place) => [place.name, place.location, place.area, translate(place.name), translate(place.location), translate(place.area)].some((value) => value.toLocaleLowerCase().includes(normalizedLocationQuery))).slice(0, DESTINATION_PAGE_SIZE - visibleDestinations.length)
     : [];
-  const browseParent = destinations.find(item => item.key === browseKey);
-  const browseItems = destinationPage(destinationChildren(destinations, browseKey ?? null), browsePage);
   const visibleRecent = recentDestinations(recentLocations, destinations);
   const destinationKind = (level: string) => level === "city" ? pickerCopy.city : level === "country" ? pickerCopy.country : pickerCopy.region;
 
@@ -716,51 +738,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
         {mobileExpanded && <div className="search-mobile-sheet-head"><strong>{translate(mobileSheetTitle)}</strong><div className="search-mobile-sheet-head__actions">{enabled("gift-card") ? <Link className="search-gift-card-link" href={localizedPath("/gift-card", language)} onClick={closeMobileSearch} aria-label={translate("קנה שובר מתנה")}><GiftIcon /><span>{translate("קנה שובר מתנה")}</span></Link> : null}<button type="button" onClick={closeActiveMobileSection} aria-label={guestOpen ? "סגירת בחירת האורחים" : "סגירת אפשרויות החיפוש"}>×</button></div></div>}
         {mobileExpanded && showWorlds && <div className="search-mobile-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
         <div className={`search-field-wrap search-step search-step--location ${mobileStep === "location" ? "active" : ""}`}>
-          <button type="button" className="search-field" aria-expanded={locationOpen} onClick={() => { setMobileStep("location"); expandMobileSearch(); setLocationOpen((value) => !value); setGuestOpen(false); setPriceOpen(false); }}><PinIcon /><span><small>{mode === "events" ? "אזור או מקום" : isHourly ? "עיר או אזור" : "לאן נוסעים"}</small><strong>{translate(displayedLocation)}</strong></span></button>
-          {locationOpen && <div className="search-popover location-list location-list--progressive" role="dialog" aria-modal="true" aria-labelledby={`location-dialog-title-${mode}`}>
-            <header className="location-list__header">
-              <div><h2 id={`location-dialog-title-${mode}`}>{translate("חיפוש יעד")}</h2><small>{translate("הקלידו עיר, אזור או שם מקום")}</small></div>
-              <button type="button" className="location-list__close" onClick={closeLocationPicker} aria-label={translate("סגירת אפשרויות החיפוש")}>×</button>
-            </header>
-            {showWorlds && <div className="search-dialog-worlds search-desktop-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
-            <div className="location-list__body">
-            <div className="location-list__input-row"><label className="location-list__search"><input aria-label={translate("חיפוש יעד")} value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder={translate("הקלידו עיר, אזור או שם מקום")} autoFocus /></label>{locationQuery ? <button type="button" className="location-clear" aria-label={pickerCopy.clear} onClick={() => setLocationQuery("")}>×</button> : null}</div>
-            <div className="location-list__content">
-            {locationQuery.trim() ? (
-              <div className="location-search-results">
-                {placeInventoryLoading ? <p role="status">{translate("מחפשים מקומות...")}</p> : null}
-                {visibleDestinations.length > 0 ? <h3>{translate("אזורים ויישובים")}</h3> : null}
-                {visibleDestinations.map((place) => <button type="button" key={place.key} className={place.value === locationValue ? "selected" : ""} onClick={() => chooseLocation(place.value)}><PinIcon /><span>{translate(place.value)}<small>{destinationKind(place.level)}</small></span></button>)}
-                {visibleNamedPlaces.length > 0 ? <h3>{translate("מקומות מתאימים")}</h3> : null}
-                {visibleNamedPlaces.map((place) => { const name = localizedBusinessText(place.name, language, translate, latinBusinessAlias(place.name) || ({ he: "מקום", en: "Place", ru: "Место", fr: "Lieu" }[language])); const kind = localizedBusinessText(place.kind, language, translate, ({ he: "מקום", en: "Place", ru: "Место", fr: "Lieu" }[language])); const location = localizedBusinessText(place.location, language, translate, latinBusinessAlias(place.location) || ({ he: "ישראל", en: "Israel", ru: "Израиль", fr: "Israël" }[language])); const placeHref = localizedPath(place.href, language); return <Link key={`${mode}-${place.id}`} className="location-place-result" href={placeHref} target="_blank" rel="noopener noreferrer" onClick={(event) => openPlaceInSameTabOnMobile(event, placeHref)}><PinIcon /><span><strong>{name}</strong><small>{kind} · {location}</small></span></Link>; })}
-                {placeInventoryError ? <p role="alert">{translate("לא ניתן לטעון את המקומות כרגע.")}</p> : null}
-                {!placeInventoryLoading && !placeInventoryError && visibleDestinations.length === 0 && visibleNamedPlaces.length === 0 ? <p>{translate("לא מצאנו יעד או מקום מתאים.")}</p> : null}
-              </div>
-            ) : browseKey !== undefined ? (
-              <div className="location-browser">
-                <button type="button" className="location-browser__back" onClick={() => { setBrowseKey(browseParent ? browseParent.parentKey : undefined); setBrowsePage(0); }}>{pickerCopy.back}</button>
-                <h3 aria-live="polite">{browseParent ? translate(browseParent.value) : pickerCopy.browse}</h3>
-                {browseParent ? <button type="button" className="location-browser__select" onClick={() => chooseLocation(browseParent.value)}>{pickerCopy.searchRegion(translate(browseParent.value))}</button> : null}
-                <div className="location-search-results">{browseItems.items.map(place => <button type="button" key={place.key} onClick={() => { if (destinationChildren(destinations, place.key).length) { setBrowseKey(place.key); setBrowsePage(0); } else chooseLocation(place.value); }}><PinIcon /><span>{translate(place.value)}<small>{destinationKind(place.level)}</small></span>{destinationChildren(destinations, place.key).length ? <span className="location-browser__refine">{pickerCopy.refine}</span> : null}</button>)}</div>
-                {!browseItems.items.length ? <p role="status">{pickerCopy.typeInstead}</p> : null}
-                {browseItems.pages > 1 ? <nav className="location-browser__pages" aria-label={pickerCopy.pages}><button type="button" disabled={browseItems.current === 0} onClick={() => setBrowsePage(browseItems.current - 1)}>{pickerCopy.previous}</button><span aria-live="polite">{browseItems.current + 1} / {browseItems.pages}</span><button type="button" disabled={browseItems.current + 1 >= browseItems.pages} onClick={() => setBrowsePage(browseItems.current + 1)}>{pickerCopy.next}</button></nav> : null}
-              </div>
-            ) : (
-              <div className="location-discovery">
-                <button type="button" className="location-nearby" onClick={chooseNearbyLocation} disabled={locating}>
-                  <span className="location-nearby__icon"><PinIcon /></span>
-                  <span><strong>{translate(nearbyLabel)}</strong><small>{translate("נמצא את האזור הקרוב לפי המיקום שלכם")}</small></span>
-                  <b aria-hidden="true">←</b>
-                </button>
-                {locationStatus ? <p className="location-status" role="status">{translate(locationStatus)}</p> : null}
-                {visibleRecent.length ? <section className="location-group"><h3>{pickerCopy.recent}</h3><div className="location-recent">{visibleRecent.map(place => <button type="button" key={place} onClick={() => chooseLocation(place)}><PinIcon /><span>{translate(place)}</span></button>)}</div></section> : null}
-                <section className="location-group location-group--primary"><h3>{pickerCopy.quick}</h3><div>{QUICK_DESTINATIONS.map(place => <button type="button" key={place} className={place === locationValue ? "selected" : ""} aria-pressed={place === locationValue} onClick={() => chooseLocation(place)}><PinIcon /><span>{translate(place)}</span></button>)}</div></section>
-                <button type="button" className="location-browse-trigger" onClick={() => { setBrowseKey(null); setBrowsePage(0); }}>{pickerCopy.browse}</button>
-              </div>
-            )}
-            </div>
-            </div>
-          </div>}
+          <button type="button" className="search-field" aria-expanded={locationOpen} aria-controls={locationOpen ? `location-options-${mode}` : undefined} onClick={() => { setMobileStep("location"); expandMobileSearch(); setLocationOpen((value) => !value); setGuestOpen(false); setPriceOpen(false); }}><PinIcon /><span><small>{mode === "events" ? "אזור או מקום" : isHourly ? "עיר או אזור" : "לאן נוסעים"}</small><strong>{translate(displayedLocation)}</strong></span></button>
         </div>
         {isHourly && <div className="search-field-wrap search-field-wrap--price">
           <button type="button" className="search-field" aria-expanded={priceOpen} onClick={() => { setPriceOpen((value) => !value); setLocationOpen(false); }}><span><small>מחיר לשעתיים עד</small><strong><CurrencyText text={maximumPrice ? `₪ ${maximumPrice}` : "ללא הגבלת מחיר"} /></strong></span></button>
@@ -788,7 +766,51 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
                 </div>
               : <div className="search-popover guest-picker"><strong>משתתפים</strong><div><button type="button" disabled={guests <= 0} onClick={() => setGuests((value) => Math.max(0, value - 5))} aria-label="הפחתת משתתפים">−</button><label className="guest-picker__number"><span className="sr-only">כמות משתתפים</span><input type="number" inputMode="numeric" min="0" max="1000" step="5" value={guests || ""} placeholder="0" aria-label="כמות משתתפים" onChange={(event) => { const value = Number(event.target.value); setGuests(Number.isFinite(value) ? Math.min(1000, Math.max(0, Math.round(value))) : 0); }} /></label><button type="button" disabled={guests >= 1000} onClick={() => setGuests((value) => Math.min(1000, value + 5))} aria-label="הוספת משתתפים">+</button></div><button type="button" className="popover-done" onClick={saveEventGuests}>סיום</button></div>)}
         </div>}
-        <button type="button" className={`search-submit ${isSearching ? "is-searching" : ""}`} onClick={() => search()} disabled={isSearching} aria-busy={isSearching}><span className="search-submit__icon" aria-hidden="true">{isSearching ? <i /> : <SearchIcon />}</span><span>{isSearching ? "מחפשים..." : "חיפוש"}</span></button>
+        {locationOpen && <div className="search-popover location-list location-list--progressive" id={`location-options-${mode}`} role={mobileExpanded ? "region" : "dialog"} aria-modal={mobileExpanded ? undefined : true} aria-label={mobileExpanded ? translate("חיפוש יעד") : undefined} aria-labelledby={mobileExpanded ? undefined : `location-dialog-title-${mode}`}>
+          <header className="location-list__header">
+            <div><h2 id={`location-dialog-title-${mode}`}>{translate("חיפוש יעד")}</h2><small>{translate("הקלידו עיר, אזור או שם מקום")}</small></div>
+            <button type="button" className="location-list__close" onClick={closeLocationPicker} aria-label={translate("סגירת אפשרויות החיפוש")}>×</button>
+          </header>
+          {showWorlds && <div className="search-dialog-worlds search-desktop-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
+          <div className="location-list__body">
+          <div className="location-list__input-row"><label className="location-list__search"><input aria-label={translate("חיפוש יעד")} value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder={translate("הקלידו עיר, אזור או שם מקום")} autoFocus={!mobileExpanded} /></label>{locationQuery ? <button type="button" className="location-clear" aria-label={pickerCopy.clear} onClick={() => setLocationQuery("")}>×</button> : null}</div>
+          <div className="location-list__content">
+          {locationQuery.trim() ? (
+            <div className="location-search-results">
+              {placeInventoryLoading ? <p role="status">{translate("מחפשים מקומות...")}</p> : null}
+              {visibleDestinations.length > 0 ? <h3>{translate("אזורים ויישובים")}</h3> : null}
+              {visibleDestinations.map((place) => <button type="button" key={place.key} className={place.value === locationValue ? "selected" : ""} onClick={() => chooseLocation(place.value)}><PinIcon /><span>{translate(place.value)}<small>{destinationKind(place.level)}</small></span></button>)}
+              {visibleNamedPlaces.length > 0 ? <h3>{translate("מקומות מתאימים")}</h3> : null}
+              {visibleNamedPlaces.map((place) => { const name = localizedBusinessText(place.name, language, translate, latinBusinessAlias(place.name) || ({ he: "מקום", en: "Place", ru: "Место", fr: "Lieu" }[language])); const kind = localizedBusinessText(place.kind, language, translate, ({ he: "מקום", en: "Place", ru: "Место", fr: "Lieu" }[language])); const location = localizedBusinessText(place.location, language, translate, latinBusinessAlias(place.location) || ({ he: "ישראל", en: "Israel", ru: "Израиль", fr: "Israël" }[language])); const placeHref = localizedPath(place.href, language); return <Link key={`${mode}-${place.id}`} className="location-place-result" href={placeHref} target="_blank" rel="noopener noreferrer" onClick={(event) => openPlaceInSameTabOnMobile(event, placeHref)}><PinIcon /><span><strong>{name}</strong><small>{kind} · {location}</small></span></Link>; })}
+              {placeInventoryError ? <p role="alert">{translate("לא ניתן לטעון את המקומות כרגע.")}</p> : null}
+              {!placeInventoryLoading && !placeInventoryError && visibleDestinations.length === 0 && visibleNamedPlaces.length === 0 ? <p>{translate("לא מצאנו יעד או מקום מתאים.")}</p> : null}
+            </div>
+          ) : (
+            <div className="location-discovery">
+              <button type="button" className="location-nearby" onClick={chooseNearbyLocation} disabled={locating}>
+                <span className="location-nearby__icon"><PinIcon /></span>
+                <span><strong>{translate(nearbyLabel)}</strong><small>{translate("נמצא את האזור הקרוב לפי המיקום שלכם")}</small></span>
+                <b aria-hidden="true">←</b>
+              </button>
+              {locationStatus ? <p className="location-status" role="status">{translate(locationStatus)}</p> : null}
+              {visibleRecent.length > 0 && (
+                <details className="location-recent-disclosure">
+                  <summary>{pickerCopy.recent}<span className="location-recent-chevron" aria-hidden="true" /></summary>
+                  <div className="location-recent">
+                    {visibleRecent.map(place => <button type="button" key={place} onClick={() => chooseLocation(place)}><PinIcon /><span>{translate(place)}</span></button>)}
+                  </div>
+                </details>
+              )}
+              <section className="location-group location-group--primary"><h3>{pickerCopy.quick}</h3><div>{QUICK_DESTINATIONS.map(place => <button type="button" key={place} className={place === locationValue ? "selected" : ""} aria-pressed={place === locationValue} onClick={() => chooseLocation(place)}><PinIcon /><span>{translate(place)}</span></button>)}</div></section>
+            </div>
+          )}
+          </div>
+          </div>
+        </div>}
+        <div className="search-actions">
+          {mobileExpanded && <button type="button" className="search-clear-all" onClick={clearMobileSearch}>{{ he: "ניקוי הכול", en: "Clear all", ru: "Сбросить всё", fr: "Tout effacer" }[language]}</button>}
+          <button type="button" className={`search-submit ${isSearching ? "is-searching" : ""}`} onClick={() => search()} disabled={isSearching} aria-busy={isSearching}><span className="search-submit__icon" aria-hidden="true">{isSearching ? <i /> : <SearchIcon />}</span><span>{isSearching ? "מחפשים..." : "חיפוש"}</span></button>
+        </div>
         </div>
         <span className="search-status" role="status" aria-live="polite">{isSearching ? "מחפשים" : ""}</span>
       </div>

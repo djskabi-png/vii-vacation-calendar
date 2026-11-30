@@ -1,6 +1,7 @@
 import { authorizedAdminSession } from "../../../lib/admin-session.ts";
 import { operationsDatabase } from "../../../lib/operations-audit.ts";
 import { ensureReviewSchema } from "../../../lib/review-storage.ts";
+import { bookingBusinessNameSql } from "../../../lib/booking-business-name.ts";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     const bookingFilters: string[] = [];
     const bookingArgs: unknown[] = [];
     if (query) {
-      bookingFilters.push("(b.id LIKE ? OR b.place_id LIKE ? OR b.place_name LIKE ? OR b.supplier_id LIKE ? OR i.booking_id = ? OR i.order_id = ?)");
+      bookingFilters.push(`(b.id LIKE ? OR b.place_id LIKE ? OR ${bookingBusinessNameSql} LIKE ? OR b.supplier_id LIKE ? OR i.booking_id = ? OR i.order_id = ?)`);
       const id = /^\d{1,15}$/.test(query) ? Number(query) : null;
       bookingArgs.push(pattern, pattern, pattern, pattern, id, id);
     }
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
     const bookingWhere = bookingFilters.length ? ` WHERE ${bookingFilters.join(" AND ")}` : "";
     const reviewWhere = query ? " WHERE (id LIKE ? OR place_name LIKE ?)" : "";
     const bookingSource = "vii_booking_audit b LEFT JOIN vii_booking_supplier_identifiers i ON i.id = b.id";
-    const bookingRows = db.prepare(`SELECT b.id, b.world, b.place_id AS placeId, b.place_name AS placeName,
+    const bookingRows = db.prepare(`SELECT b.id, b.world, b.place_id AS placeId, ${bookingBusinessNameSql} AS placeName,
       b.destination, b.status, b.supplier_id AS supplierId, b.created_at AS createdAt, b.updated_at AS updatedAt,
       c.arrival_date AS arrivalDate, c.departure_date AS departureDate,
       f.amount, f.currency, i.booking_id AS supplierBookingId, i.order_id AS supplierOrderId, i.room_id AS supplierRoomId

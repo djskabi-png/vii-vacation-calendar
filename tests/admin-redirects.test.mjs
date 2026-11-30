@@ -6,6 +6,8 @@ import { ensureRedirectSchema, normalizeRedirectSource, parseRedirectInput, shou
 import { DELETE, GET, POST } from "../app/api/admin/redirects/route.ts";
 import { mergedRedirectInventory } from "../app/lib/redirect-admin-inventory.ts";
 import bundledRedirects from "../app/data/legacy-redirect-inventory.json" with { type: "json" };
+import { legacyDisposition, legacyRedirectSources } from "../app/lib/legacy-route-map.ts";
+import reconciliation from "../app/data/legacy-launch-reconciliation.json" with { type: "json" };
 
 test("redirect editor rejects active routes, system paths and external targets", () => {
   const good = { sourcePath: "/legacy-villa-123", targetPath: "/villas/north", status: 301, active: true };
@@ -42,7 +44,8 @@ test("redirect API denies anonymous reads and writes", async () => {
 
 test("redirect administration merges the complete bundled inventory with managed precedence", () => {
   const baseline = mergedRedirectInventory([], { pageSize: 100 });
-  const bundledTotal = Object.keys(bundledRedirects.redirects).length + bundledRedirects.gone.length;
+  const bundledTotal = new Set(legacyRedirectSources.map(normalizeRedirectSource)).size;
+  assert.ok(bundledTotal > Object.keys(bundledRedirects.redirects).length + bundledRedirects.gone.length);
   assert.equal(baseline.allTotal, bundledTotal);
   assert.equal(baseline.baselineTotal, bundledTotal);
   assert.equal(baseline.rows.length, 100);
@@ -50,16 +53,35 @@ test("redirect administration merges the complete bundled inventory with managed
     { source_path: "/villa_circle", target_path: "/business?id=vacation-999", status: 301, active: 1, deleted: 0, updated_at: "2026-10-25T00:00:00.000Z", updated_by: "owner@example.test" },
     { source_path: "/villa_yotam", target_path: null, status: 301, active: 0, deleted: 1, updated_at: "2026-10-25T00:00:00.000Z", updated_by: "owner@example.test" },
   ], { query: "villa_circle", pageSize: 100 });
-  assert.equal(result.total, 1);
-  assert.equal(result.rows[0].target_path, "/business?id=vacation-999");
-  assert.equal(result.rows[0].origin, "managed");
-  assert.equal(result.rows[0].bundled, true);
+  assert.ok(result.rows.some(row => row.source_path === "/villa_circle"));
+  for (const row of result.rows) {
+    assert.equal(row.target_path, "/business?id=vacation-999");
+    assert.equal(row.origin, "managed");
+    assert.equal(row.bundled, true);
+  }
   const deleted = mergedRedirectInventory([
     { source_path: "/villa_yotam", target_path: null, status: 301, active: 0, deleted: 1, updated_at: "2026-10-25T00:00:00.000Z", updated_by: "owner@example.test" },
   ], { query: "villa_yotam", pageSize: 100 });
   assert.equal(deleted.total, 0);
   assert.equal(deleted.deleted, 1);
-  assert.equal(deleted.allTotal, bundledTotal - 1);
+  assert.equal(deleted.allTotal, bundledTotal - legacyRedirectSources.filter(source => source.toLowerCase() === "/villa_yotam").length);
+});
+
+test("reconciled source URLs and legacy overrides match the runtime target in management", () => {
+  const { pages } = mergedRedirectInventory([], { pageSize: 200 });
+  const bySource = new Map(Array.from({ length: pages }, (_, index) =>
+    mergedRedirectInventory([], { page: index + 1, pageSize: 200 }).rows)
+    .flat().map(row => [row.source_path, row]));
+  for (const source of legacyRedirectSources) {
+    const runtime = legacyDisposition(source);
+    const admin = bySource.get(normalizeRedirectSource(source));
+    assert.equal(admin?.status, runtime?.status, source);
+    if (runtime?.status === 301) assert.equal(admin?.target_path, runtime.target, source);
+  }
+  assert.equal(Object.keys(reconciliation.redirects).length, 35);
+  for (const [source, target] of Object.entries(reconciliation.redirects)) {
+    assert.deepEqual(legacyDisposition(source), { status: 301, target }, source);
+  }
 });
 
 test("inactive legacy suppliers never redirect to a public 404", () => {

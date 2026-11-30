@@ -16,6 +16,7 @@ export function isProtectedRedirectPath(path: string) {
 
 export function shouldCheckRedirect(path: string) {
   if (!path.startsWith("/") || (/\.[^/]+$/.test(path) && !/\.(html?|php)$/i.test(path))) return false;
+  if (/^\/events\/s(?:\/|$)/i.test(path)) return true;
   return !currentRoutes.some((prefix) => prefixMatch(path, prefix)) && !isProtectedRedirectPath(path);
 }
 
@@ -42,7 +43,7 @@ export function parseRedirectInput(value: unknown) {
   if (status === 410) return { sourcePath, targetPath: null, status: 410 as const, active };
   if (typeof target !== "string" || target.length > 400 || !/^\/[a-zA-Z0-9/_~%?=&+.-]+$/.test(target) || target.startsWith("//") || target.includes("..")) return null;
   const targetPath = target.split("?")[0].replace(/\/$/, "") || "/";
-  if (targetPath === sourcePathname || isProtectedRedirectPath(targetPath) || shouldCheckRedirect(targetPath)) return null;
+  if (targetPath.toLowerCase() === sourcePathname.toLowerCase() || isProtectedRedirectPath(targetPath) || shouldCheckRedirect(targetPath)) return null;
   return { sourcePath, targetPath: target, status: 301 as const, active };
 }
 

@@ -9,7 +9,7 @@ test("live availability requests have bounded exits instead of permanent loading
   const calendar = read("../app/components/use-vii-stay-calendar.ts");
   const spa = read("../app/components/world-map-results.tsx");
   assert.match(search, /discoveryJson\("\/api\/vii\/live-search"/);
-  assert.match(calendar, /Stay calendar timed out/);
+  assert.match(calendar, /const deadline = window\.setTimeout\([\s\S]*?status: "error"[\s\S]*?controller\.abort\(\);/);
   assert.match(calendar, /8_000/);
   assert.match(spa, /Spa availability timed out/);
   // The actual deadline/cancellation state transitions are exercised in

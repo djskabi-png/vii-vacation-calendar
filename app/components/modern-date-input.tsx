@@ -30,7 +30,14 @@ export function ModernDateInput({ value, defaultValue, onChange, name, min, max,
   const hiddenRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const suppressFocusOpen = useRef(false);
-  const close = () => { setOpen(false); suppressFocusOpen.current = true; fieldRef.current?.focus(); };
+  const close = () => {
+    setOpen(false);
+    const field = fieldRef.current;
+    if (field && field !== document.activeElement) {
+      suppressFocusOpen.current = true;
+      field.focus({ preventScroll: true });
+    }
+  };
   useEffect(() => { setDisplay(displayDate(current)); }, [current]);
   useEffect(() => { const canonical = display === "" ? "" : canonicalDate(display); fieldRef.current?.setCustomValidity(canonical !== null && (canonical === "" || calendarDateValidity(canonical, lower, upper) === 'valid') ? '' : labels[5]); }, [display, lower, upper, language]);
   useEffect(() => { const form = fieldRef.current?.form; const reset = () => { const next = String(defaultValue || ''); if (!controlled) setInner(next); setDisplay(displayDate(next)); setOpen(false); }; form?.addEventListener('reset', reset); return () => form?.removeEventListener('reset', reset); }, [controlled, defaultValue]);
@@ -49,10 +56,14 @@ export function ModernDateInput({ value, defaultValue, onChange, name, min, max,
   };
   const show = () => { if (disabled || props.readOnly) return; const date = parse(current) || parse(lower || '') || parse(upper || '') || new Date(); setMonth(new Date(date.getFullYear(), date.getMonth(), 1)); setOpen(true); };
   useEffect(() => { if (openRequest > 0 && !disabled && !props.readOnly) { show(); fieldRef.current?.focus(); } }, [openRequest]);
-  return <div ref={containerRef} className={`modern-date-input ${className || ""} ${labelClassName || ''}`} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }} onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); } }}>
+  return <div ref={containerRef} className={`modern-date-input ${className || ""} ${labelClassName || ''}`} onBlur={event => {
+    // WebKit can blur the input without focusing a day button on a tap.
+    // Outside taps are handled by the pointer listener.
+    if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }} onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); } }}>
     {label ? <label htmlFor={fieldId}>{label}</label> : null}
     <input ref={hiddenRef} type="hidden" name={name} value={current} disabled={disabled} readOnly />
-    <div className="modern-date-input__control"><input {...props} ref={fieldRef} type="text" id={fieldId} className={`modern-date-input__field ${className || ""}`} value={display} placeholder={props.placeholder || "dd.mm.yyyy"} dir="ltr" inputMode="numeric" pattern="[0-9]{2}\.[0-9]{2}\.[0-9]{4}" required={required} disabled={disabled} aria-controls={popupId} aria-expanded={open} onChange={event => { const nextDisplay = event.target.value; setDisplay(nextDisplay); const next = nextDisplay === "" ? "" : canonicalDate(nextDisplay); if (next !== null && (next === "" || calendarDateValidity(next, lower, upper) === 'valid')) { if (!controlled) setInner(next); if (hiddenRef.current) { hiddenRef.current.value = next; onChange?.({ ...event, target: hiddenRef.current, currentTarget: hiddenRef.current } as ChangeEvent<HTMLInputElement>); } } }} onFocus={event => { props.onFocus?.(event); if (suppressFocusOpen.current) suppressFocusOpen.current = false; else show(); }} />
+    <div className="modern-date-input__control"><input {...props} ref={fieldRef} type="text" id={fieldId} className={`modern-date-input__field ${className || ""}`} value={display} placeholder={props.placeholder || "dd.mm.yyyy"} dir="ltr" inputMode={props.inputMode ?? "numeric"} pattern="[0-9]{2}\.[0-9]{2}\.[0-9]{4}" required={required} disabled={disabled} aria-controls={popupId} aria-expanded={open} onClick={event => { props.onClick?.(event); if (!open) show(); }} onChange={event => { const nextDisplay = event.target.value; setDisplay(nextDisplay); const next = nextDisplay === "" ? "" : canonicalDate(nextDisplay); if (next !== null && (next === "" || calendarDateValidity(next, lower, upper) === 'valid')) { if (!controlled) setInner(next); if (hiddenRef.current) { hiddenRef.current.value = next; onChange?.({ ...event, target: hiddenRef.current, currentTarget: hiddenRef.current } as ChangeEvent<HTMLInputElement>); } } }} onFocus={event => { props.onFocus?.(event); if (suppressFocusOpen.current) suppressFocusOpen.current = false; else show(); }} />
     <button type="button" className="modern-date-input__toggle" aria-label={labels[0]} aria-haspopup="dialog" aria-expanded={open} disabled={disabled || props.readOnly} onClick={() => open ? close() : show()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v4m10-4v4M4 10h16M5 5h14v15H4V5Z" /></svg></button></div>
     {open ? <div id={popupId} className="modern-date-input__popup" role="dialog" aria-label={labels[0]} dir={language === 'he' ? 'rtl' : 'ltr'}>
       <div className="modern-date-input__nav"><button type="button" aria-label={labels[1]} disabled={!!lower && iso(month).slice(0, 7) <= lower.slice(0, 7)} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()-1, 1))}>{language === "he" ? "›" : "‹"}</button><strong>{month.toLocaleDateString(locale, { month: "long", year: "numeric" })}</strong><button type="button" aria-label={labels[2]} disabled={!!upper && iso(month).slice(0, 7) >= upper.slice(0, 7)} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth()+1, 1))}>{language === "he" ? "‹" : "›"}</button></div>

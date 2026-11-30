@@ -96,3 +96,9 @@ test('concurrent cold requests share one canonical read and one fill, without re
  await assert.rejects(reusePublicVacationSearch({...failed,readFresh:async()=>{attempts++;throw Error('canonical failed');}}),/canonical failed/);
  assert.equal((await reusePublicVacationSearch({...failed,readFresh:async()=>{attempts++;return snapshot('recovered');}}))[0].name,'recovered');assert.equal(attempts,2);
 });
+test('a stalled regional snapshot cache yields to the canonical catalog within the interactive budget', {timeout:700}, async()=>{
+ const f=await fixture();let reads=0;
+ f.env.UPLOADS.get=()=>new Promise(()=>{});
+ const result=await reusePublicVacationSearch({...f, readFresh:async()=>{reads++;return snapshot('Fresh D1');}});
+ assert.equal(reads,1);assert.equal(result[0].name,'Fresh D1');
+});

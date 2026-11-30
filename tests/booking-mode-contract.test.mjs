@@ -37,7 +37,7 @@ test("incomplete vacation data keeps availability date-first and preserves the b
   assert.match(vacationHub, /בחרו תאריכים כדי לראות זמינות ומחיר/);
   assert.match(vacationHub, /"בחירת תאריכים"/);
   assert.doesNotMatch(business, /phoneRevealed \? <a className="phone-reveal phone-reveal--visible"/);
-  assert.match(booking, /if \(!onlineReady\)/);
+  assert.match(booking, /if \(!onlineReady && !editableSupplierStay\)/);
   assert.match(booking, /<DirectPhoneLink phone=\{props.phone\}/);
   assert.doesNotMatch(booking, /phoneRevealed|לחצו להצגת המספר/);
   assert.match(booking, /placement: "booking_phone_fallback"/);

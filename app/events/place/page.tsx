@@ -15,6 +15,7 @@ import { providerProfiles } from "../../data/world-data";
 import { nearbyRecommendations } from "../../lib/nearby-recommendations";
 import { serverLocalePath, serverPublicCopy } from "../../i18n/server-public-copy";
 import { localizedEventPlace } from "../../i18n/localized-event-place";
+import { eventShareCover } from "./share-cover";
 
 type Props = { searchParams: Promise<{ id?: string }> };
 
@@ -45,12 +46,13 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const localized = localizedEventPlace(place, language, translate);
   const title = localized.name;
   const description = localized.description;
+  const shareCover = await eventShareCover(place);
   return {
     title,
     description,
     alternates: { canonical },
-    openGraph: { type: "website", url: canonical, title, description, images: [{ url: place.image, alt: title }] },
-    twitter: { card: "summary_large_image", title, description, images: [place.image] },
+    openGraph: { type: "website", url: canonical, title, description, images: shareCover ? [{ url: shareCover, alt: title }] : undefined },
+    twitter: { card: "summary_large_image", title, description, images: shareCover ? [shareCover] : undefined },
   };
 }
 

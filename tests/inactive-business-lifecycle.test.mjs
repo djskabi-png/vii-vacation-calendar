@@ -45,7 +45,7 @@ test("inactive public page is indexable but has no contact or offer surface", as
 test("active accepted supplier rows override historical inactive archive records", async () => {
   const archive = await source("app/lib/inactive-business-archive.ts");
   assert.match(archive, /readSupplierCatalogEntry\(database, world, supplierId\)/);
-  assert.match(archive, /if \(await readSupplierCatalogEntry\(database, world, supplierId\)\) return null/);
+  assert.match(archive, /if \(active && publicCatalogEntryAllowed\(active\.summary\)\) return null/);
   assert.match(await source("app/business/page.tsx"), /resolveVacationProperty as resolveProperty/);
   for (const route of ["app/lib/vacation-business-route.ts", "app/events/place/[id]/page.tsx", "app/discover/place/[id]/page.tsx"]) {
     assert.match(await source(route), /publicCatalogSelectedSummaries/);

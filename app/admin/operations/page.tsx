@@ -100,7 +100,7 @@ export default function OperationsPage() {
       <button className={styles.refresh} type="button" onClick={() => void refresh(0, appliedQuery || "")} disabled={loading} aria-label="רענון הדוח" title="רענון הדוח"><RefreshCw size={18} aria-hidden="true" /></button>
     </header>
     <form className={styles.filters} onSubmit={(event) => { event.preventDefault(); submitSearch(); }}>
-      <label htmlFor="operation-query">חיפוש לפי אסמכתה, מספר הזמנה או מקום</label>
+      <label htmlFor="operation-query">חיפוש לפי שם העסק, אסמכתה או מספר הזמנה</label>
       <input id="operation-query" value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} />
       <select aria-label="תחום הזמנה" value={world} onChange={(event) => setWorld(event.target.value)}><option value="">כל התחומים</option><option value="vacation">נופש</option><option value="spa">ספא</option><option value="events">אירועים</option><option value="hourly">חדרים לפי שעה</option></select>
       <select aria-label="מצב הזמנה" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">כל המצבים</option>{Object.entries(statusText).filter(([key]) => !["pending", "approved", "rejected"].includes(key)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
@@ -125,11 +125,12 @@ export default function OperationsPage() {
             value != null && String(value).toLowerCase() === appliedQuery.toLowerCase())}
         >
           <summary>
-            <strong>{item.placeName || item.placeId}</strong>
+            <strong><bdi>{item.placeName || item.placeId}</bdi></strong>
             <code dir="ltr">{item.id}</code>
             <span className={styles.operationStatus} data-status={item.status}>{statusText[item.status] || item.status}</span>
           </summary>
           <dl className={styles.bookingDetail}>
+            <div><dt>שם העסק</dt><dd><bdi>{item.placeName && item.placeName !== item.placeId ? item.placeName : "שם העסק לא זמין"}</bdi></dd></div>
             <div><dt>תחום</dt><dd>{worlds[item.world] || item.world}</dd></div>
             <div><dt>מערכת ההזמנה</dt><dd>{item.destination === "sergey" ? "BizOnline" : "מערכת הלידים של ספא פלוס"}</dd></div>
             <div><dt>מזהה מקום</dt><dd><bdi>{item.placeId}</bdi></dd></div>

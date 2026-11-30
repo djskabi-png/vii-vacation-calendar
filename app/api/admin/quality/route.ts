@@ -1,4 +1,7 @@
 import { authorizedAdminSession } from "../../../lib/admin-session.ts";
+import { readVacationUnitGaps } from "../../../lib/vacation-unit-gaps.ts";
+import { readCalendarObservations } from "../../../lib/stay-calendar-operations.ts";
+import { readSupplierCatalogState } from "../../../lib/supplier-catalog-store.ts";
 import { readQualityDashboard, readQualityRunStatus, readQualityScopeOptions, runQualityChecks, persistQualityJobProgress, updateQualityIncident, updateQualitySchedule, type QualityNotificationEnvironment, type QualityRunLevel } from "../../../lib/quality-platform.ts";
 import { requiredRuntimeDatabase } from "../../../lib/runtime-database.ts";
 import { createManualQualityJob, consumeQualityJob } from "../../../lib/quality-job-platform.ts";
@@ -52,6 +55,30 @@ export async function GET(request: Request) {
   try {
     if (query.get("scope") === "metadata") return Response.json(readQualityScopeOptions(), { headers });
     const db = await requiredRuntimeDatabase("quality_database_unavailable");
+    if (query.get("calendarIssues") === "1") return Response.json(await readCalendarObservations(db), { headers });
+    if (query.get("eventCapacityGaps") === "1") {
+      const state = await readSupplierCatalogState(db, "events");
+      if (!state?.activeRunId) throw new Error("event_catalog_unavailable");
+      const { results } = await db.prepare(`SELECT supplier_id AS id,
+        json_extract(summary_json, '$.name') AS name,
+        COALESCE(json_extract(summary_json, '$.guests'), 0) AS guests
+        FROM supplier_catalog_entries
+        WHERE world = 'events' AND run_id = ?
+          AND COALESCE(json_extract(summary_json, '$.active'), 1) <> 0
+          AND (COALESCE(json_extract(summary_json, '$.guests'), 0) <= 0
+            OR (json_extract(summary_json, '$.capacityScope') = 'unit' AND json_extract(summary_json, '$.units') > 1))
+        ORDER BY guests <= 0 DESC, supplier_id`).bind(state.activeRunId).all();
+      return Response.json(results, { headers });
+    }
+    if (query.get("unitGaps") === "1") {
+      const supplier = query.get("supplierId");
+      const offset = query.get("offset") ?? "0";
+      const world = query.get("world") ?? "vacations";
+      if ((supplier !== null && !/^[1-9]\d{0,9}$/.test(supplier)) || !/^\d{1,5}$/.test(offset) || (world !== "vacations" && world !== "rooms")) {
+        return Response.json({ error: "invalid_unit_gap_query" }, { status: 400, headers });
+      }
+      return Response.json(await readVacationUnitGaps(db, supplier === null ? null : Number(supplier), Number(offset), world), { headers });
+    }
     if(query.has("intentKey")) {
       const key=query.get("intentKey") || "";
       if(!/^[A-Za-z0-9:_-]{8,120}$/.test(key))return Response.json({error:"invalid_idempotency_key"},{status:400,headers});

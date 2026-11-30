@@ -24,7 +24,7 @@ test("date launcher uses one clear mobile hierarchy", () => {
 });
 
 test("mobile amenities stay short until the visitor expands them", () => {
-  assert.match(business, /<h2>מתקנים ושירותים<\/h2>/);
+  assert.match(business, /<h2>\{translate\("מתקנים ושירותים"\)\}<\/h2>/);
   assert.match(business, /const propertyAmenityGroups = displayFeatureGroups\.map/);
   assert.match(business, /<UnifiedAmenityList groups=\{propertyAmenityGroups\} \/>/);
   assert.match(styles, /\.unified-amenities__toggle/);

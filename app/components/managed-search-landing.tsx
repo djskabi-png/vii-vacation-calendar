@@ -19,6 +19,7 @@ import type { SearchOpportunity } from "../lib/search-opportunities.ts";
 import { breadcrumbSchema, collectionSchema, faqSchema } from "../lib/seo";
 import { WorldLanding } from "./world-landing";
 import EventSearchPage from "../events/search/page";
+import { matchesEventAttendance } from "../lib/event-discovery-contract";
 import styles from "../find/[slug]/search-landing.module.css";
 import { PublishedCatalogSeed } from "../lib/published-catalog-seed";
 
@@ -27,7 +28,7 @@ type Result = { id: string; name: string; location: string; area: string; descri
 function filterEvent(place: EventPlace, location: string, filters: Record<string, string | number | boolean>) {
   return matchesSearchLocation(place, location) && (typeof filters.type !== "string" || place.type === filters.type) &&
     (typeof filters.eventType !== "string" || place.eventTypes.includes(filters.eventType)) &&
-    (typeof filters.guests !== "number" || place.capacityScope === "unit" || place.guests >= filters.guests) &&
+    (typeof filters.guests !== "number" || matchesEventAttendance(place, filters.guests)) &&
     (filters.noise !== true || place.features.some((feature) => feature.includes("ללא הגבלת רעש")));
 }
 

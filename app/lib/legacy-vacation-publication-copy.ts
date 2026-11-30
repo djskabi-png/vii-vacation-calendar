@@ -2,6 +2,10 @@ import publications from "../data/legacy-search-page-publications.json" with { t
 
 const automaticDescription = /שנבדקו\s+ואושר(?:ו)?\s+ע["״]י\s+מיזם\s+V\b/i;
 
+export function legacyFaqText(value: string) {
+  return value.replace(/<[^>]*>/g, "").trim();
+}
+
 function repairLegacyWording(text: string) {
   return text.replace(/\s+ב\s+עם\s+/g, " עם ")
     .replace(/\s+עם\s+מתאים\s+ל/g, " שמתאים ל")

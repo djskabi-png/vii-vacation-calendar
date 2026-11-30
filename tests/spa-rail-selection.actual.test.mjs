@@ -41,6 +41,6 @@ test('the supplier six-day horizon never grows an unsupported date at cutoff or 
  assert.equal(spaDealDays(new Date('2026-11-08T22:01:00Z')).length,6);assert.equal(spaWeekdaySlugs.length,7);
 });
 test('a media failure cannot remove an otherwise valid package from the rail',()=>{
- const offers=[{siteId:1,packageId:2},{siteId:3,packageId:4}];assert.equal(expression('visibleOffers',{offers}).length,2);
+ const offers=[{siteId:1,packageId:2},{siteId:3,packageId:4}];assert.equal(expression('visibleOffers',{offers,useRailRefreshOrder:(_scope,list)=>list,layout:'grid'}).length,2);
  assert.match(source,/spa-deal-card__image--unavailable/);
 });

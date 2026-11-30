@@ -88,8 +88,8 @@ test("all vacation discovery surfaces use the shared online-first comparator", (
       assert.match(source, /prioritizeOnlineFirst/);
       assert.match(source, /matchesVacationOnlineBooking/);
     } else if (file.includes("home-live-deals")) {
-      assert.match(source, /canonicalVerifiedSliderItems/);
-      assert.match(source, /useDocumentSeed/);assert.match(source,/promotionWeight/);assert.doesNotMatch(source, /orderDiscoveryRail/);
+      assert.match(source, /canonicalVerifiedItems\(eligibleDeals/);
+      assert.match(source, /useDocumentSeed/);assert.match(source,/promotionWeight/);assert.match(source, /orderDiscoveryItems\(pool, \{ \.\.\.options, online: isHomeDealOnlineEligible/);
     } else {
       assert.match(source, /orderDiscoveryItems\(/);
       assert.match(source, /isHomeDealOnlineEligible/);

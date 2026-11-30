@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { incidentTransition, qualityHeartbeatWindow, qualityNotificationProviderStatus, qualityRegistry, readQualityDashboard, readQualityRunStatus, runQualityChecks, shouldStartQualityHeartbeat, updateQualitySchedule } from "../app/lib/quality-platform.ts";
+import { executeQualityCheck, incidentTransition, qualityHeartbeatWindow, qualityNotificationProviderStatus, qualityRegistry, readQualityDashboard, readQualityRunStatus, runQualityChecks, shouldStartQualityHeartbeat, updateQualitySchedule } from "../app/lib/quality-platform.ts";
 import { homeDealDates } from '../app/lib/home-deal-dates.ts';
 
 test("small run polling performs one fresh SELECT after shared schema initialization", async () => {
@@ -71,6 +71,10 @@ function fixture() {
 }
 
 const success = async (url, options) => {
+  if (url.includes("/api/vii/place-detail?world=vacations")) {
+    const expected = qualityRegistry.find((check) => check.vacationDetail?.id === Number(new URL(url).searchParams.get("id"))).vacationDetail;
+    return Response.json({ detail: { rooms: [{ bedrooms: expected.bedrooms, features: expected.bed ? [expected.bed] : [], featureGroups: (expected.groupTitles || []).map((title) => ({ title, items: ["verified fixture"] })) }] } });
+  }
   if(options?.method==='HEAD')return new Response(null,{headers:{'content-type':'image/jpeg','content-length':'1000'}});
   if(url.includes('/api/catalog?world=')&&new URL(url).searchParams.has('id'))return Response.json({entry:{supplierId:Number(new URL(url).searchParams.get('id')),detail:{images:['/api/vii/media/general.jpg'],rooms:[{images:['/api/vii/media/unit.jpg']}]}}});
   if(url.includes('/api/catalog?world='))return Response.json({entries:[{supplierId:1},{supplierId:2},{supplierId:3}],world:new URL(url).searchParams.get('world')});
@@ -79,6 +83,7 @@ const success = async (url, options) => {
   if(url.endsWith('/api/vii/live-search')){const request=JSON.parse(options.body);return Response.json({world:'events',discoveryVersion:3,scope:{date:request.from,guests:20},cache:{checkedAt:new Date().toISOString()},results:[],places:[]});}
   if (url.includes("/api/vii/business-amenities")) return Response.json({ source: "biz-shared-amenities", groups: [{ title: "מתחם חיצוני", items: ["בריכה"] }, { title: "מתחם פנימי", items: ["מזגן"] }] });
   if (url.includes("/api/")) return Response.json({ world: url.includes("events") ? "events" : url.includes("rooms") ? "rooms" : url.includes("spa") ? "spa" : "vacations", entries: [{ id: "vacation-1" }], prices: {}, review: null, authenticated: false, reviews: [], items: [], slider: [], section: [], popular: [], cities: [], types: [], capabilities: {}, coordinatesReady: true, interactiveMap: true });
+  if (/vacation-(2210|2574)|hourly-475/.test(url)) return new Response('<main><div class="property-gallery discovery-detail__gallery-media"></div><section id="features"></section><section id="location"></section><a href="tel:0">WhatsApp</a>' + " ".repeat(2400) + '</main>', { headers: { "content-type": "text/html" } });
   if (url.endsWith("/sitemap.xml")) return new Response("<?xml version=\"1.0\"?><sitemapindex><sitemap><loc>https://example.test/sitemaps/core/1.xml</loc></sitemap><sitemap><loc>https://example.test/sitemaps/vacations/1.xml</loc></sitemap>" + "x".repeat(500) + "</sitemapindex>", { status: 200, headers: { "content-type": "application/xml" } });
   if (url.endsWith(".xml")) return new Response("<?xml version=\"1.0\"?><urlset><loc>https://example.test/</loc>" + "x".repeat(1_200) + "</urlset>", { status: 200, headers: { "content-type": "application/xml" } });
   const tokens = ["<main", "discovery-card", "results-list", "חיפוש", "נופש", "property-gallery", "tel:", "חוות דעת", "מיקום", "וואטסאפ", "אירועים", "אירועים ברגע האחרון", "אירועים פנויים לחמישי", "אירועים פנויים לשישי", "מקומות לאירועים בצפון", "חדרים לפי שעה", "ספא", "ספא להיום", "ספא למחר", "חבילות", "אטרקציות", "event-booking", "טיולים", "ספקים", "חגים", "רגע האחרון", "שאלות", "מצטרפים", "פרסום עסק", "תקנון", "פרטיות", "id=\"sleeping\"", "איפה תשנו?", "חדר שינה אחד", "מיטה זוגית", "חדר שינה 1 - סוויטת הורים", "מתחם חיצוני", "מתחם פנימי", "מטבח מאובזר", "חדרי הרחצה", "לציבור הדתי", "במיוחד לילדים", "ניתן להזמין"];
@@ -137,6 +142,17 @@ test("recurring registry is comprehensive, read-only and excludes accessibility 
   assert.ok(qualityRegistry.filter((check) => check.family === "seo-legacy").every((check) => check.timeoutMs === 45_000));
   assert.ok(qualityRegistry.filter((check) => check.family === "maps").length >= 4);
   assert.ok(new Set(qualityRegistry.map((check) => check.family)).size >= 10);
+});
+
+test("place monitor checks deferred facts without mistaking initial HTML for the hydrated page", async () => {
+  for (const check of qualityRegistry.filter((check) => check.vacationDetail)) {
+    const origin = "https://vii.test";
+    assert.equal((await executeQualityCheck(check, origin, success)).status, "passed");
+    const incomplete = await executeQualityCheck(check, origin, (url, options) =>
+      url.includes("/api/vii/place-detail?") ? Promise.resolve(Response.json({ detail: { rooms: [{ bedrooms: 0 }] } })) : success(url, options));
+    assert.equal(incomplete.status, "failed");
+    assert.match(incomplete.observed, /missing:verified bedrooms/);
+  }
 });
 
 test("visitor heartbeat uses a stable five-minute bucket and cannot recurse", () => {

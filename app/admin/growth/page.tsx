@@ -10,7 +10,7 @@ type GrowthState = { sitemap: "checking" | "healthy" | "error"; sitemapUrls: num
 const initial: GrowthState = { sitemap: "checking", sitemapUrls: 0, sitemapFiles: 0, robots: "checking", measurement: "checking", searches: 0, pending: 0, published: 0, zeroResults: 0, generatedAt: null };
 const modules = [
   { title: "עמודי חיפוש ותוכן", description: "עריכה, שאלות, מטא, תזמון, גרסאות ופרסום למפת האתר.", href: "/admin/search-pages", icon: FileSearch, label: "מערכת מלאה" },
-  { title: "תור הזדמנויות", description: "סדר עדיפות לעמודים שנוצרו מחיפושים אמיתיים.", href: "/admin/content-queue", icon: Search, label: "מבוסס ביקוש" },
+  { title: "תור עמודי חיפוש", description: "דפי חיפוש שמחכים לעדכון, בדיקה או אישור.", href: "/admin/content-queue", icon: Search, label: "מבוסס ביקוש" },
   { title: "מודיעין חיפושים", description: "מגמות, אזורים, תחומים וחיפושים שלא החזירו תוצאה.", href: "/admin/search-analytics", icon: BarChart3, label: "מדידה פנימית" },
   { title: "כתובות והפניות", description: "301 ו־410, תיעוד שינויים ובקרת כתובות ישנות.", href: "/admin/redirects", icon: Route, label: "מנוהל" },
   { title: "קידום מקומות", description: "טיוטות קידום מבוקרות בלי להציג השפעה ציבורית שלא אומתה.", href: "/admin/discovery-promotions", icon: TrendingUp, label: "טיוטות" },

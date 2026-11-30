@@ -25,6 +25,7 @@ import { discoveryJson } from "../lib/discovery-client-cache.ts";
 import { orderDiscoveryItems, orderDiscoveryRail } from "../lib/discovery-slider-order";
 import {usePublicPromotionWeights} from "./use-public-promotion-weights";
 import { useDocumentSeed } from "./use-document-seed";
+import { useRailRefreshOrder } from "./use-rail-refresh-order";
 import { scheduleSpaDealFollowup } from "../lib/spa-followup";
 import { spaDealDays, supportedSpaDealDate, spaRailSelectionHref } from "../lib/spa-deal-window.ts";
 import { spaAllPackagesLabel } from "../i18n/spa-deal-link-copy.ts";
@@ -127,7 +128,8 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
  const requestPending=!unsupportedDate && (status==="loading" || Boolean(data && data.region!==regionLabel));
  const refreshing=requestPending && data!==null;
  const offers=data ? (layout === "grid" ? orderDiscoveryItems : orderDiscoveryRail)(data.offers[date]?.[audience] || [], { id: offer => `${offer.siteId}:${offer.packageId}`, seed: `${documentSeed}:spa:${date}:${audience}`, promotionWeight:offer=>promotionWeight(offer.siteId), priority: offer => offer.price, rotateEligible:true }) : [];
- const visibleOffers=offers;
+ const visibleOffers=useRailRefreshOrder(layout === "rail" && status === "ready" && documentSeed !== "0"
+  ? `${sectionId}:${date}:${audience}:${regionLabel || ""}` : null, offers, offer => offer.siteId);
  const expandedRegion=!!scope && status==="ready" && data?.region===regionLabel && data?.expandedRegions?.[date]?.[audience]===true;
  const linkDate=date || (clock && validSpaDealDate(requestedDate)?normalizeDealDate(requestedDate,clock.now):"");
  const today = clock ? eventDealDate(0,clock.now) : "";

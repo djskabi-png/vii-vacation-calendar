@@ -21,6 +21,7 @@ export type SpaDetails = {
   sourceAbout?: string[];
   packages: SpaPackage[];
   facilities: string[];
+  optionalFacilities?: string[];
   treatments?: { name: string; durations?: string[]; priceNote?: string }[];
   suitableFor: string[];
   address?: string;
@@ -66,7 +67,8 @@ export function getSpaDetails(id: string, suppliedSite?: SpaPlusSite): SpaDetail
     editorialSummary: spaEditorialSummary(site),
     ...(site.about?.length ? { sourceAbout: site.about.filter(Boolean) } : {}),
     packages,
-    facilities: [],
+    facilities: [...new Set((site.features || []).map(label => label.trim()).filter(Boolean))],
+    optionalFacilities: [...new Set((site.optionalFeatures || []).filter(feature => !feature.packageId).map(feature => feature.label.trim()).filter(Boolean))],
     suitableFor,
     address: [site.address, site.city].filter(Boolean).join(", "),
     phone: site.phone || undefined,

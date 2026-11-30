@@ -14,7 +14,8 @@ test("mobile business details place bookable units before the long facilities in
 
 test("mobile facilities use one shared unboxed progressive disclosure", () => {
   assert.match(css, /\.unified-amenities__list\s*\{[^}]*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/s);
-  assert.match(css, /@media\s*\(max-width:\s*760px\)[\s\S]*\.unified-amenities__list\s*\{\s*grid-template-columns:\s*1fr;/s);
+  assert.match(css, /\.unified-amenities__list\s*\{[^}]*grid-template-columns:\s*1fr;/s);
+  assert.match(css, /@container\s*\(min-width:\s*700px\)[\s\S]*\.unified-amenities__group\s*\{/s);
   assert.match(css, /\.unified-amenities__toggle:focus-visible/);
   assert.doesNotMatch(css, /\.unified-amenities__list li\s*\{[^}]*border:/s);
 });

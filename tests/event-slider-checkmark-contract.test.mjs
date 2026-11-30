@@ -24,5 +24,5 @@ test("event place and room feature groups use the shared centered semantic icon"
   assert.doesNotMatch(detail, /function EventFeatureCheck\(\)/);
   assert.doesNotMatch(detail, /<span key=\{feature\}>✓/);
   assert.match(css, /\.unified-amenities__icon \{[^}]*display:\s*grid;[^}]*place-items:\s*center;/s);
-  assert.match(css, /\.unified-amenities__icon svg \{[^}]*width:\s*21px;[^}]*height:\s*21px;/s);
+  assert.match(css, /\.unified-amenities__icon svg \{[^}]*width:\s*16px;[^}]*height:\s*16px;/s);
 });

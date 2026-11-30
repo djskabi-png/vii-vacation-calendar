@@ -151,7 +151,7 @@ test("production sync gates source changes before staging and UI never falls bac
   assert.match(runtime,/validateCandidate: async \(entries, previous\) => \{/);
   assert.match(runtime,/if \(world === "spa"\) await validateSpaEditorialCandidate\(entries\)/);
   assert.match(runtime,/await archiveGalleryCandidate/);
-  assert.match(runtime,/await validateCatalogMedia\(world, previous, entries, options, true\)/);
+  assert.match(runtime,/return validateCatalogMedia\(world, previous, entries, options, true\)/);
   const sync=await readFile(new URL("../app/lib/supplier-catalog-sync.ts",import.meta.url),"utf8");
   assert.ok(sync.indexOf("await input.validateCandidate")<sync.indexOf("await stageSupplierCatalogEntries"));
   const ui=await readFile(new URL("../app/discover/place/client-page.tsx",import.meta.url),"utf8");

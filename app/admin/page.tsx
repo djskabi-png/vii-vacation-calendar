@@ -31,7 +31,7 @@ const modules = [
   { title: "ביצועי עסקים", description: "משפך חשיפה, כניסה, פעולה והמרה לכל עסק.", href: "/admin/business-performance", icon: BarChart3 },
   { title: "קטלוגים וספקים", description: "מצב ארבעת התחומים, משיכות ואבחון תקלות.", href: "/admin/catalog-sync", icon: CalendarSync },
   { title: "מודיעין חיפושים", description: "מה אנשים ביקשו, איפה ומה לא מצא תוצאה.", href: "/admin/search-analytics", icon: Search },
-  { title: "תור אישורים", description: "עמודים שממתינים לבדיקה לפי ביקוש ומוכנות.", href: "/admin/content-queue", icon: ListChecks },
+  { title: "תור עמודי חיפוש", description: "טיוטות לעדכון עמודים קיימים והצעות לעמודים חדשים.", href: "/admin/content-queue", icon: ListChecks },
   { title: "הפניות וכתובות", description: "ניהול 301 ו־410 עם גרסאות ותיעוד.", href: "/admin/redirects", icon: Route },
   { title: "הזמנות וחוות דעת", description: "בקשות, סטטוסים, אסמכתאות וטיפול.", href: "/admin/operations", icon: Star },
   { title: "פניות וואטסאפ", description: "פניות שנשמרו לפני המעבר לשיחה.", href: "/admin/whatsapp-leads", icon: MessageCircle },

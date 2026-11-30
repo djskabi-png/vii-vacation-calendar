@@ -40,5 +40,5 @@ test("highlight strip is a five-column desktop row and a safe mobile scroller", 
   assert.match(css, /grid-auto-columns: 132px/);
   assert.match(css, /scroll-snap-type: inline mandatory/);
   assert.match(css, /\.unified-amenities__list\s*\{[^}]*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/s);
-  assert.match(css, /@media[^{}]*max-width:[^{}]*\{[\s\S]*?\.unified-amenities__list\s*\{\s*grid-template-columns:\s*1fr;/s);
+  assert.match(css, /\.unified-amenities__list\s*\{[^}]*grid-template-columns:\s*1fr;/s);
 });

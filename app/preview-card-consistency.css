@@ -58,9 +58,8 @@
 .event-result-card__location svg { flex: 0 0 14px; width: 14px; height: 18px; }
 .event-result-card__location span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .event-result-card .event-capacity { margin: 0; min-block-size: 0; font-size: .8rem; line-height: 1.4; }
-.event-result-card__offer { min-block-size: 6em; font-size: .75rem; line-height: 1.5; }
+.event-result-card__offer { min-block-size: 0; font-size: .75rem; line-height: 1.5; }
 .event-result-card__offer:empty { display: none; }
-.event-list:has(.event-live-status) .event-result-card__offer { display: block; }
 .event-result-card .event-live-status { margin: 0; font-size: inherit; line-height: inherit; overflow-wrap: anywhere; }
 .event-result-card .event-card__actions { margin-top: 4px; min-block-size: 0; align-content: start; }
 .event-result-card .stay-card__contact { min-width: 0; min-height: 40px; padding: 8px; }

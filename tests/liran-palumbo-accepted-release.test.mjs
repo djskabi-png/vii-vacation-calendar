@@ -8,11 +8,11 @@ test("one shared amenity contract shows five plain facts and one counted control
   const component = read("app/components/unified-amenity-list.tsx");
   const css = read("app/globals.css");
   assert.match(component, /COLLAPSED_AMENITY_COUNT = 5/);
-  assert.match(component, /uniqueItems\.slice\(0, COLLAPSED_AMENITY_COUNT\)/);
+  assert.match(component, /let remaining = COLLAPSED_AMENITY_COUNT;[\s\S]*group\.items\.slice\(0, remaining\);[\s\S]*remaining -= items\.length;/);
   assert.match(component, /translate\("הצגת כל"\).*uniqueItems\.length.*translate\("המאפיינים"\)/);
   assert.equal((component.match(/unified-amenities__toggle/g) || []).length, 1);
   assert.match(component, /aria-expanded=\{expanded\}/);
-  assert.match(css, /\.unified-amenities__list li \{[^}]*padding: 3px 0/);
+  assert.match(css, /\.unified-amenities__list li \{[^}]*line-height: 1\.55/);
   assert.doesNotMatch(css.match(/\.unified-amenities__list li \{[^}]*\}/)?.[0] || "", /border|background/);
 });
 

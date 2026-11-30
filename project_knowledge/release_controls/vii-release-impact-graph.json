@@ -861,6 +861,7 @@
         "app/lib/supplier-catalog-store.ts",
         "app/lib/published-supplier-ids.ts",
         "app/lib/bundled-published-supplier-ids.ts",
+        "app/lib/accepted-bundled-catalog.ts",
         "app/lib/supplier-detail-contract.ts",
         "app/lib/schema-initializer.ts",
         "app/lib/max-compounds-api.ts",
@@ -885,6 +886,7 @@
         "drizzle/0014_supplier_catalog_generation_index.sql",
         "drizzle/meta/0014_snapshot.json",
         "app/lib/business-amenities-cache.ts",
+        "app/api/vii/business-amenities/route.ts",
         "app/lib/sergey-amenities.ts",
         "app/lib/gallery-api-audit-job.ts",
         "app/lib/r2-json-cas.ts",
@@ -921,6 +923,7 @@
       "ownerBox": "global-shell",
       "match": [
         "app/layout.tsx",
+        "public/sw.js",
         "app/components/page-shell.tsx",
         "app/components/accessibility-widget.tsx",
         "app/page.tsx",
@@ -930,6 +933,7 @@
         "app/site-header.tsx",
         "app/lib/header-search-visibility.ts",
         "app/globals.css",
+        "app/mobile-stability.css",
         "app/lib/world-availability.ts",
         "app/lib/deployment-media-aliases.generated.ts",
         "public/og-v3.png",
@@ -1031,6 +1035,7 @@
         "app/data/world-search-landings.ts",
         "app/components/vacation-landing-route.tsx",
         "app/components/search-box.tsx",
+        "app/lib/destination-picker.ts",
         "app/components/managed-search-landing.tsx",
         "app/lib/server-public-search-catalog.ts",
         "app/lib/legacy-route-map.ts",
@@ -1220,7 +1225,13 @@
         "app/lib/admin-professor.ts",
         "app/lib/professor-business-breakdown.ts",
         "app/lib/professor-period-bounds.ts",
-        "app/lib/admin-content-queue-filters.ts"
+        "app/lib/admin-content-queue-filters.ts",
+        "app/lib/admin-content-queue.ts",
+        "app/lib/admin-redirects.ts",
+        "app/lib/redirect-admin-inventory.ts",
+        "app/lib/search-editorial-checks.ts",
+        "app/lib/booking-business-name.ts",
+        "app/lib/vacation-unit-gaps.ts"
       ]
     },
     {
@@ -1229,6 +1240,8 @@
       "match": [
         "app/components/vacation-booking-hub.tsx",
         "app/components/use-vii-stay-calendar.ts",
+        "app/components/use-visible-stay-minimum.ts",
+        "app/lib/stay-calendar-operations.ts",
         "app/api/vii/stay-calendar/route.ts",
         "app/lib/vii-stay-calendar.ts",
         "app/calendar-demo.tsx",
@@ -1508,6 +1521,7 @@
       "ownerBox": "discovery-exposure",
       "match": [
         "app/components/use-document-seed.ts",
+        "app/components/use-rail-refresh-order.ts",
         "app/components/use-public-promotion-weights.ts",
         "app/components/home-mobile-rail.tsx",
         "app/lib/place-rail-children.ts",

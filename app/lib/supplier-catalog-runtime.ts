@@ -169,6 +169,14 @@ export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract
   const contentIssues = catalogContentIntegrityIssues(world, previous, candidate.entries).filter(issue=>!authoritativeDetails.has(issue.supplierId));
   const imageIssueIds = new Set(contentIssues.filter((issue) => issue.path === "detail.images").map((issue) => issue.supplierId));
   const nextById = new Map(candidate.entries.map((entry) => [entry.supplierId, entry]));
+  const selectedDetail = world === "vacations" && supplierId !== undefined ? nextById.get(supplierId) : undefined;
+  const amenityInspection = selectedDetail && authoritativeDetails.has(selectedDetail.supplierId) ? (() => {
+    const summary = selectedDetail.summary as { name?: string };
+    const detail = selectedDetail.detail as { features?: unknown[]; featureGroups?: Array<{ title: string; items: unknown[] }>; rooms?: unknown[] };
+    return { name: summary.name, sharedFeatures: detail.features?.length ?? 0,
+      groups: (detail.featureGroups || []).map(group => ({ title: group.title, count: group.items.length })),
+      rooms: detail.rooms?.length ?? 0 };
+  })() : undefined;
   const missingMediaEvidence = previous.flatMap((old) => {
     const next = nextById.get(old.supplierId);
     if (!next || !imageIssueIds.has(old.supplierId)) return [];
@@ -182,7 +190,7 @@ export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract
     return unique.length ? [{ supplierId: old.supplierId, oldImageCount: oldImages.length, newImageCount: nextImages.length,
       removedTrustedFilenames: unique.slice(0, 10), removedTrustedFilenamesTruncated: unique.length > 10 }] : [];
   });
-  return { world, fetchedAt: candidate.fetchedAt, sourceInventory: candidate.sourceInventory, authoritativeDetailIds:[...authoritativeDetails],deferredDetailIds:candidate.deferredDetailIds,deferredDetailIdsTruncated:candidate.deferredDetailIdsTruncated,detailProofIssues:candidate.detailProofIssues, diff: {
+  return { world, fetchedAt: candidate.fetchedAt, ...(amenityInspection ? { amenityInspection } : {}), sourceInventory: candidate.sourceInventory, authoritativeDetailIds:[...authoritativeDetails],deferredDetailIds:candidate.deferredDetailIds,deferredDetailIdsTruncated:candidate.deferredDetailIdsTruncated,detailProofIssues:candidate.detailProofIssues, diff: {
     before: diff.before, candidate: diff.after, added: diff.added, changed: diff.changed,
     removed: diff.removed.slice(0, 100), removedTruncated: diff.removed.length > 100,
     removedChildren: diff.removedChildren.slice(0, 100), removedChildrenTruncated: diff.removedChildren.length > 100,

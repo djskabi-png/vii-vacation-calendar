@@ -1,5 +1,4 @@
 import sergey from "../../data/sergey-public-catalog.json" with { type: "json" };
-import bedroomIndex from "../../data/accepted-bedroom-index.json" with { type: "json" };
 import { acceptedSergeySummaries, acceptedSergeyDetail } from "../../lib/accepted-bundled-catalog.ts";
 import hourly from "../../data/sergey-hourly-catalog.json" with { type: "json" };
 import spa from "../../data/spaplus-catalog.json" with { type: "json" };
@@ -32,14 +31,7 @@ function worldFrom(value: string | null): SupplierCatalogWorld | null {
 async function bundledEntries(world: SupplierCatalogWorld) {
   if (world === "spa") return spa.sites.map((site) => ({ supplierId: site.id, summary: site }));
   if (world === "rooms") return hourly.places.map((place) => ({ supplierId: place.supplierId, summary: place }));
-  // Summary/list requests must never hydrate every detail record merely to
-  // derive an optional bedroom count. Detail JSON is loaded only for an
-  // explicit supplierId request below.
-  return (acceptedSergeySummaries(world) as Array<{ supplierId: number }>).map((summary) => {
-    const key = `${world === "vacations" ? "vacation" : "event"}-${summary.supplierId}`;
-    const bedrooms = Number((bedroomIndex as Record<string, unknown>)[key]) || 0;
-    return { supplierId: summary.supplierId, summary: bedrooms ? { ...summary, bedrooms } : summary };
-  });
+  return (acceptedSergeySummaries(world) as Array<{ supplierId: number }>).map(summary => ({ supplierId: summary.supplierId, summary }));
 }
 
 async function bundledDetail(world: SupplierCatalogWorld, supplierId: number) {

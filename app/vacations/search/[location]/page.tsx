@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { VacationLandingRoute } from "../../../components/vacation-landing-route.tsx";
 import { approvedWorldLocation } from "../../../lib/world-location-pages.ts";
+import { publicSearchContent } from "../../../lib/public-search-page-snapshot.ts";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ location: string }> };
@@ -9,8 +10,9 @@ type Props = { params: Promise<{ location: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const approved = await approvedWorldLocation("vacation", (await params).location);
   if (!approved) return { robots: { index: false, follow: false } };
-  const title = `נופש ב${approved.label}`;
-  const description = `${title}, מקומות אירוח פעילים עם תמונות, מתקנים, אפשרויות הזמנה ופרטי קשר.`;
+  const content = await publicSearchContent(approved.path);
+  const title = content?.metaTitle || `נופש ב${approved.label}`;
+  const description = content?.metaDescription || `${title}, מקומות אירוח פעילים עם תמונות, מתקנים, אפשרויות הזמנה ופרטי קשר.`;
   return { title, description, alternates: { canonical: approved.path }, openGraph: { type: "website", url: approved.path, title, description } };
 }
 

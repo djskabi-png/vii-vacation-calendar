@@ -10,7 +10,7 @@ const css = await readEffectiveWorldCss();
 test("accommodation landing passes page-specific guide and FAQ content to the visible page", () => {
   assert.match(route, /guideTitle/);
   assert.match(route, /guideParagraphs/);
-  assert.match(route, /faqs,/);
+  assert.match(route, /faqs:\s*landing\.listings\.length\s*\|\|\s*editorial\s*\?\s*faqs\s*:\s*\[\]/);
   assert.match(search, /id="accommodation-guide"/);
   assert.match(search, /id="accommodation-faq"/);
   assert.match(search, /שאלות ותשובות על \{landing\.breadcrumb\}/);

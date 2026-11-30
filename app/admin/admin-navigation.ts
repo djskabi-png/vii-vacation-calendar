@@ -15,7 +15,7 @@ export const adminNavigationGroups = [
     { href: "/admin/content-studio?popularWorld=spa", label: "חיפושים נפוצים", hint: "הצעות החיפוש בכל עולם, סדר ותמונות", icon: Search },
     { href: "/admin/worlds", label: "הפעלת עולמות", hint: "הגדרת העולמות שמופיעים באתר", icon: Sparkles },
     { href: "/admin/search-analytics", label: "מודיעין חיפושים", hint: "ביקוש, אזורים ואפס תוצאות", icon: Search },
-    { href: "/admin/content-queue", label: "תור אישורים", hint: "עמודים שנוצרו מביקוש אמיתי", icon: ListChecks },
+    { href: "/admin/content-queue", label: "תור עמודי חיפוש", hint: "טיוטות לעדכון ולאישור", icon: ListChecks },
     { href: "/admin/discovery-promotions", label: "קידום מקומות", hint: "טיוטות וקידום מבוקר", icon: TrendingUp },
     { href: "/admin/redirects", label: "כתובות והפניות", hint: "301, 410 ובקרת כתובות", icon: Route },
   ] },

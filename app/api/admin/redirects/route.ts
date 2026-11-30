@@ -1,5 +1,5 @@
 import { authorizedAdminSession } from "../../../lib/admin-session.ts";
-import { normalizeRedirectSource, parseRedirectInput, redirectsDatabase, shouldCheckRedirect, type RedirectRecord } from "../../../lib/admin-redirects.ts";
+import { normalizeRedirectSource, parseRedirectInput, redirectRecordForPath, redirectsDatabase, shouldCheckRedirect, type RedirectRecord } from "../../../lib/admin-redirects.ts";
 import { bundledRedirectRecord, mergedRedirectInventory } from "../../../lib/redirect-admin-inventory.ts";
 
 const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
@@ -55,12 +55,12 @@ export async function POST(request: Request) {
       ]);
       if (forward || incoming) return Response.json({ error: "redirect_chain" }, { status: 409, headers });
     }
-    const previous = await db.prepare("SELECT source_path, target_path, status, active, deleted, updated_at, updated_by FROM vii_redirects WHERE source_path = ?").bind(change.sourcePath).first<RedirectRecord>();
+    const previous = await redirectRecordForPath(db, change.sourcePath);
     const now = new Date().toISOString();
-    const next: RedirectRecord = { source_path: change.sourcePath, target_path: change.targetPath, status: change.status, active: change.active ? 1 : 0, deleted: 0, updated_at: now, updated_by: actor };
+    const next: RedirectRecord = { source_path: previous?.source_path || change.sourcePath, target_path: change.targetPath, status: change.status, active: change.active ? 1 : 0, deleted: 0, updated_at: now, updated_by: actor };
     await db.batch([
       db.prepare(`INSERT INTO vii_redirects (source_path, target_path, status, active, deleted, updated_at, updated_by) VALUES (?, ?, ?, ?, 0, ?, ?) ON CONFLICT(source_path) DO UPDATE SET target_path = excluded.target_path, status = excluded.status, active = excluded.active, deleted = 0, updated_at = excluded.updated_at, updated_by = excluded.updated_by`).bind(next.source_path, next.target_path, next.status, next.active, next.updated_at, next.updated_by),
-      db.prepare("INSERT INTO vii_redirect_events (id, source_path, old_value, new_value, at, actor) VALUES (?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), change.sourcePath, previous ? JSON.stringify(previous) : null, JSON.stringify(next), now, actor),
+      db.prepare("INSERT INTO vii_redirect_events (id, source_path, old_value, new_value, at, actor) VALUES (?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), next.source_path, previous ? JSON.stringify(previous) : null, JSON.stringify(next), now, actor),
     ]);
     return Response.json({ redirect: next }, { headers });
   } catch (error) {
@@ -85,22 +85,22 @@ export async function DELETE(request: Request) {
   if (!shouldCheckRedirect(sourcePath.split("?")[0])) return Response.json({ error: "invalid_redirect" }, { status: 400, headers });
   try {
     const db = await redirectsDatabase();
-    const previous = await db.prepare("SELECT source_path, target_path, status, active, deleted, updated_at, updated_by FROM vii_redirects WHERE source_path = ?")
-      .bind(sourcePath).first<RedirectRecord>();
+    const previous = await redirectRecordForPath(db, sourcePath)
+    const storedSource = previous?.source_path || sourcePath;
     const baseline = bundledRedirectRecord(sourcePath);
     if ((!previous || previous.deleted) && !baseline) return Response.json({ error: "not_found" }, { status: 404, headers });
     const now = new Date().toISOString();
     const current = previous && !previous.deleted ? previous : baseline!;
-    const tombstone: RedirectRecord = { source_path: sourcePath, target_path: null, status: current.status,
+    const tombstone: RedirectRecord = { source_path: storedSource, target_path: null, status: current.status,
       active: 0, deleted: 1, updated_at: now, updated_by: actor };
     await db.batch([
       db.prepare(`INSERT INTO vii_redirects (source_path, target_path, status, active, deleted, updated_at, updated_by)
         VALUES (?, NULL, ?, 0, 1, ?, ?)
         ON CONFLICT(source_path) DO UPDATE SET target_path = NULL, status = excluded.status, active = 0,
           deleted = 1, updated_at = excluded.updated_at, updated_by = excluded.updated_by`)
-        .bind(sourcePath, current.status, now, actor),
+        .bind(storedSource, current.status, now, actor),
       db.prepare("INSERT INTO vii_redirect_events (id, source_path, old_value, new_value, at, actor) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(crypto.randomUUID(), sourcePath, JSON.stringify(current), JSON.stringify(tombstone), now, actor),
+        .bind(crypto.randomUUID(), storedSource, JSON.stringify(current), JSON.stringify(tombstone), now, actor),
     ]);
     return Response.json({ deleted: true, sourcePath }, { headers });
   } catch (error) {

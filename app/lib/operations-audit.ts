@@ -1,5 +1,6 @@
 import type { D1Database } from "../../types/cloudflare-runtime";
 import { requiredRuntimeDatabase } from "./runtime-database.ts";
+import { readVacationBookingBusinessName } from "./booking-business-name.ts";
 
 export type BookingAudit = {
   id: string;
@@ -96,13 +97,19 @@ export async function applySpaProviderBookingReceipt(entry: { id: string; eventI
 export async function recordBookingAudit(entry: BookingAudit) {
   const db = await operationsDatabase();
   const now = new Date().toISOString();
+  const vacationId = entry.world === "vacation" && entry.placeName === entry.placeId
+    ? entry.placeId.match(/^vacation-([1-9]\d*)$/)?.[1] : null;
+  const placeName = (vacationId ? await readVacationBookingBusinessName(db, Number(vacationId)).catch(() => null) : null) || entry.placeName;
   const statements = [db.prepare(`INSERT INTO vii_booking_audit
     (id, world, place_id, place_name, destination, status, supplier_id, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET status = excluded.status, supplier_id = excluded.supplier_id,
+      place_name = CASE WHEN vii_booking_audit.place_id = excluded.place_id
+        AND (TRIM(vii_booking_audit.place_name) = '' OR TRIM(vii_booking_audit.place_name) = excluded.place_id)
+        AND excluded.place_name <> excluded.place_id THEN excluded.place_name ELSE vii_booking_audit.place_name END,
       updated_at = excluded.updated_at`)
     .bind(entry.id.slice(0, 100), entry.world.slice(0, 40), entry.placeId.slice(0, 100),
-      entry.placeName.slice(0, 160), entry.destination, entry.status,
+      placeName.slice(0, 160), entry.destination, entry.status,
       entry.supplierId?.slice(0, 100) || null, now, now)];
   if (entry.supplierBookingId || entry.supplierOrderId || entry.supplierRoomId) {
     statements.push(db.prepare(`INSERT INTO vii_booking_supplier_identifiers (id, booking_id, order_id, room_id)

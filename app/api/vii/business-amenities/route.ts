@@ -1,4 +1,4 @@
-import { fetchLiveBusinessAmenities } from "../../../lib/live-business-amenities.ts";
+import { acceptedBusinessAmenities, fetchLiveBusinessAmenities, type LiveBusinessAmenities } from "../../../lib/live-business-amenities.ts";
 import { supplierToken } from "../../../lib/vii-supplier-token.ts";
 
 const publicCache = {
@@ -12,10 +12,8 @@ const noStore = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosnif
 
 export async function businessAmenitiesResponse(request: Request, dependencies: {
   token: () => Promise<string>;
-  load: (supplierId: number, token: string) => Promise<{
-    groups: Array<{ title: string; items: string[] }>;
-    source: "biz-shared-amenities" | "migrated-vii-place-amenities";
-  }>;
+  load: (supplierId: number, token: string) => Promise<LiveBusinessAmenities>;
+  accepted?: (supplierId: number) => Promise<LiveBusinessAmenities | null>;
 }) {
   const url = new URL(request.url);
   const supplierId = Number(url.searchParams.get("id"));
@@ -30,6 +28,8 @@ export async function businessAmenitiesResponse(request: Request, dependencies: 
     const result = await dependencies.load(supplierId, token);
     return Response.json({ supplierId, ...result }, { headers: publicCache });
   } catch {
+    const accepted = await dependencies.accepted?.(supplierId).catch(() => null);
+    if (accepted) return Response.json({ supplierId, ...accepted }, { headers: publicCache });
     return Response.json({ error: "amenities_temporarily_unavailable" }, { status: 503, headers: noStore });
   }
 }
@@ -38,5 +38,6 @@ export async function GET(request: Request) {
   return businessAmenitiesResponse(request, {
     token: supplierToken,
     load: (supplierId, token) => fetchLiveBusinessAmenities({ supplierId, token }),
+    accepted: acceptedBusinessAmenities,
   });
 }

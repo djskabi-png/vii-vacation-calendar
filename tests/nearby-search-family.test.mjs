@@ -36,7 +36,7 @@ test("SSR and managed place-search surfaces use the same minimum-eighteen invent
   assert.match(shared, /PLACE_SEARCH_MINIMUM_RESULTS = 18/);
   assert.match(shared, /limit: PLACE_SEARCH_MINIMUM_RESULTS/);
   assert.match(shared, /maximumDistanceKm: PLACE_SEARCH_NEARBY_RADIUS_KM/);
-  assert.match(shared, /managed\.filter\(\(candidate\) => candidate\.distanceKm <= PLACE_SEARCH_NEARBY_RADIUS_KM\)/);
+  assert.match(shared, /managed\.filter\(\(candidate\) => options\.expandToNearest \|\| candidate\.distanceKm <= PLACE_SEARCH_NEARBY_RADIUS_KM\)/);
   assert.match(shared, /PLACE_SEARCH_NEARBY_RADIUS_KM = 35/);
   const managed = await read("app/components/managed-search-landing.tsx");
   assert.match(managed, /nearbySearchRecommendations\(eligible, location, \[\],/);

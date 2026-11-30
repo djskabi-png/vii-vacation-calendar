@@ -1,4 +1,5 @@
-import {approvedVacationPage,searchApprovalFingerprint} from './search-page-approval.ts';
+import launchReconciliation from "../data/legacy-launch-reconciliation.json" with { type: "json" };
+import {approvedGeographicSearchPage,approvedVacationPage,searchApprovalFingerprint} from './search-page-approval.ts';
 import type { D1Database } from "../../types/cloudflare-runtime";
 import { searchPageDatabase, searchPageDefinitions, searchPageInventory } from "./search-page-content.ts";
 import { searchAnalyticsDatabase } from "./search-analytics.ts";
@@ -12,7 +13,8 @@ import { completeLegacySearchFilters, completeLegacySearchSourcePath } from "./l
 import { legacyMissingSearchPages } from "../data/legacy-missing-search-pages.ts";
 import legacyEventSearchPages from "../data/legacy-event-search-pages.json" with { type: "json" };
 import { curatedEventSearchPages } from "../data/curated-event-search-pages.ts";
-import { legacyVacationSearchPages } from "./legacy-vacation-publication-copy.ts";
+import { legacyFaqText, legacyVacationSearchPages } from "./legacy-vacation-publication-copy.ts";
+import { searchEditorialReadiness } from "./search-editorial-checks.ts";
 
 export const opportunityStatuses = ["pending", "draft", "review", "scheduled", "published", "archived"] as const;
 export type OpportunityStatus = (typeof opportunityStatuses)[number];
@@ -57,6 +59,7 @@ export type SearchOpportunity = {
   priority: number;
   existingApproved?: boolean;
   existingApprovedPath?: string | null;
+  publishedPath?: string | null;
   fallbackMode?: "nearby";
   editPath?: string;
 };
@@ -83,10 +86,14 @@ function legacyBody(page: LegacySearchPageRecord) {
 
 function hydrateLegacyPage(page: LegacySearchPageRecord): LegacySearchOpportunity {
   const generatedAt = legacySearchPublications.generatedAt;
+  const faq = (page.faq ?? []).map(({ question, answer }) => ({
+    question: legacyFaqText(question),
+    answer: legacyFaqText(answer),
+  }));
   return { ...page, sourcePath: page.world === "events" ? page.sourcePath : completeLegacySearchSourcePath(page), origin: "managed", world: page.world || "vacation", locale: "he", filters: page.world === "events" ? { ...(page.filters || {}) } : completeLegacySearchFilters(page),
     proposedPath: page.canonicalPath, suggestedTitle: page.h1, firstSeenAt: generatedAt, lastSeenAt: generatedAt,
     searches: 0, uniqueSessions: 0, internalSearches: 0, internalUniqueSessions: 0, internalOnly: false,
-    zeroResults: 0, status: "published", assignee: null, body: legacyBody(page), faq: page.faq || [], robotsIndex: true,
+    zeroResults: 0, status: "published", assignee: null, body: legacyBody(page), faq, robotsIndex: true,
     scheduledAt: null, publishedAt: generatedAt, version: 1, updatedBy: "system-legacy-migration", readiness: 100, priority: 0 };
 }
 
@@ -103,7 +110,7 @@ export function publicSearchOpportunityAllowed(page: Pick<SearchOpportunity, "ti
 const migratedEventSearchPages: LegacySearchPageRecord[] = (legacyEventSearchPages as LegacySearchPageRecord[])
   .map(page => ({ ...page, world: "events", fallbackMode: "nearby" }));
 
-const staticSearchPages = ([...legacyVacationSearchPages, ...legacyMissingSearchPages, ...curatedVacationSearchPages, ...migratedEventSearchPages, ...curatedEventSearchPages.map(page => ({ ...page, world: "events" as const }))] as LegacySearchPageRecord[])
+const staticSearchPages = ([...legacyVacationSearchPages, ...legacyMissingSearchPages, ...launchReconciliation.pages, ...curatedVacationSearchPages, ...migratedEventSearchPages, ...curatedEventSearchPages.map(page => ({ ...page, world: "events" as const }))] as LegacySearchPageRecord[])
   .map(hydrateLegacyPage)
   .filter(publicSearchOpportunityAllowed);
 let approvalIndex:Map<string,Set<string>>|null=null;
@@ -112,6 +119,8 @@ export function approvedExistingPath(world:string,sourcePath:string,filters:Reco
  let definitions=definitionApprovalIndexes.get(locale);if(!definitions){definitions=new Map(searchPageDefinitions.map(page=>[page.world+':'+searchApprovalFingerprint(page.path,{},locale),page.path]));definitionApprovalIndexes.set(locale,definitions);}
  const exact=definitions.get(world+':'+searchApprovalFingerprint(sourcePath,filters,locale));if(exact)return (locale==='he'?'':'/'+locale)+exact;
  const region=world==='vacation'?approvedVacationPage(sourcePath,filters,locale):null;if(region)return region;
+ const geographic = approvedGeographicSearchPage(world, sourcePath, filters, locale);
+ if (geographic) return geographic.path;
  if(!approvalIndex){
   approvalIndex=new Map();
   for(const page of staticSearchPages){
@@ -159,7 +168,7 @@ type OpportunityRow = {
   firstSeenAt: string; lastSeenAt: string; searchCount: number; zeroResultCount: number; status: OpportunityStatus;
   assignee: string | null; title: string | null; metaTitle: string | null; metaDescription: string | null;
   h1: string | null; summary: string | null; body: string | null; faqJson: string; slug: string | null;
-  canonicalPath: string | null; robotsIndex: number; scheduledAt: string | null; publishedAt: string | null;
+  canonicalPath: string | null; robotsIndex: number; scheduledAt: string | null; publishedAt: string | null; publishedPath?: string | null;
   version: number; updatedAt: string | null; updatedBy: string | null; periodSearches: number; uniqueSessions: number;
   internalPeriodSearches: number; internalUniqueSessions: number; periodZeroResults: number;
 };
@@ -168,16 +177,7 @@ function safeJson<T>(value: string, fallback: T): T {
   try { return JSON.parse(value) as T; } catch { return fallback; }
 }
 
-function fieldReady(row: Pick<SearchOpportunity, "title" | "metaTitle" | "metaDescription" | "h1" | "summary" | "body" | "slug">) {
-  return [row.title.length >= 8, row.metaTitle.length >= 8, row.metaDescription.length >= 40,
-    row.h1.length >= 8, row.summary.length >= 30, row.body.length >= 120, /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(row.slug)];
-}
-
-export function opportunityReadiness(row: Pick<SearchOpportunity, "title" | "metaTitle" | "metaDescription" | "h1" | "summary" | "body" | "slug">, existing = false) {
-  const checks = fieldReady(row);
-  if (existing) checks[5] = true;
-  return Math.round(checks.filter(Boolean).length / checks.length * 100);
-}
+export const opportunityReadiness = searchEditorialReadiness;
 
 export function opportunityInternalOnly(row: Pick<OpportunityRow, "searchCount" | "status" | "canonicalKey">) {
   return Number(row.searchCount || 0) === 0 && row.status === "pending" && !row.canonicalKey.startsWith("managed:");
@@ -206,7 +206,8 @@ function hydrate(row: OpportunityRow): SearchOpportunity {
   return {
     id: row.id,
     origin: row.canonicalKey.startsWith("managed:") ? "managed" : "search",
-    world: row.world, locale: row.locale, location: row.location,
+    world: row.world, locale: row.locale,
+    location: row.location === 'אחר' ? approvedGeographicSearchPage(row.world, row.sourcePath, filters, row.locale)?.label || row.location : row.location,
     filters, sourcePath: row.sourcePath, proposedPath: row.proposedPath, suggestedTitle: row.suggestedTitle,
     latestResultCount: Number(row.latestResultCount || 0), firstSeenAt: row.firstSeenAt, lastSeenAt: row.lastSeenAt,
     searches, uniqueSessions, internalSearches, internalUniqueSessions,
@@ -216,7 +217,7 @@ function hydrate(row: OpportunityRow): SearchOpportunity {
     // Once an editor deliberately advances an item, keep it visible as authored work.
     internalOnly: opportunityInternalOnly(row),
     zeroResults, status: row.status, existingApproved: approvedExisting, existingApprovedPath, assignee: row.assignee,
-    ...content, faq, canonicalPath: row.canonicalPath || row.proposedPath, robotsIndex: row.robotsIndex === 1,
+    ...content, faq, canonicalPath: row.canonicalPath || row.proposedPath, publishedPath: row.publishedPath || null, robotsIndex: row.robotsIndex === 1,
     scheduledAt: row.scheduledAt, publishedAt: row.publishedAt, version: Number(row.version || 0),
     updatedAt: row.updatedAt, updatedBy: row.updatedBy,
     readiness: opportunityReadiness(content, approvedExisting),
@@ -267,15 +268,18 @@ const selectColumns = `o.id, o.canonical_key AS canonicalKey, o.world, o.locale,
   o.canonical_path AS canonicalPath, o.robots_index AS robotsIndex, o.scheduled_at AS scheduledAt,
   o.published_at AS publishedAt, o.version, o.updated_at AS updatedAt, o.updated_by AS updatedBy`;
 
+const selectActivePublishedPath = "CASE WHEN p.scheduled_at IS NULL OR p.scheduled_at <= ? THEN p.canonical_path END AS publishedPath";
+const joinPublications = "LEFT JOIN vii_search_page_publications p ON p.opportunity_id = o.id";
+
 export async function readOpportunityDashboard(db: D1Database, days: number) {
   const since = new Date(Date.now() - days * 86400_000).toISOString();
-  const [rows, globalUnique, globalInternal] = await Promise.all([db.prepare(`SELECT ${selectColumns},
+  const [rows, globalUnique, globalInternal] = await Promise.all([db.prepare(`SELECT ${selectColumns}, ${selectActivePublishedPath},
     COALESCE((SELECT COUNT(*) FROM vii_search_demand_events e WHERE e.opportunity_id = o.id AND e.internal = 0 AND e.created_at >= ?), 0) AS periodSearches,
     COALESCE((SELECT COUNT(DISTINCT e.session_id) FROM vii_search_demand_events e WHERE e.opportunity_id = o.id AND e.internal = 0 AND e.created_at >= ? AND e.session_id IS NOT NULL), 0) AS uniqueSessions,
     COALESCE((SELECT COUNT(*) FROM vii_search_demand_events e WHERE e.opportunity_id = o.id AND e.internal = 1 AND e.created_at >= ?), 0) AS internalPeriodSearches,
     COALESCE((SELECT COUNT(DISTINCT e.session_id) FROM vii_search_demand_events e WHERE e.opportunity_id = o.id AND e.internal = 1 AND e.created_at >= ? AND e.session_id IS NOT NULL), 0) AS internalUniqueSessions,
     COALESCE((SELECT COUNT(*) FROM vii_search_demand_events e WHERE e.opportunity_id = o.id AND e.internal = 0 AND e.created_at >= ? AND e.zero_result = 1), 0) AS periodZeroResults
-    FROM vii_search_page_opportunities o ORDER BY o.last_seen_at DESC`).bind(since, since, since, since, since).all<OpportunityRow>(),
+    FROM vii_search_page_opportunities o ${joinPublications} ORDER BY o.last_seen_at DESC`).bind(new Date().toISOString(), since, since, since, since, since).all<OpportunityRow>(),
     db.prepare("SELECT COUNT(DISTINCT session_id) AS count FROM vii_search_demand_events WHERE internal = 0 AND created_at >= ? AND session_id IS NOT NULL").bind(since).first<{ count: number }>(),
     db.prepare("SELECT COUNT(*) AS count FROM vii_search_demand_events WHERE internal = 1 AND created_at >= ?").bind(since).first<{ count: number }>(),
   ]);
@@ -301,11 +305,11 @@ export async function readOpportunityDashboard(db: D1Database, days: number) {
 }
 
 export async function readOpportunity(db: D1Database, id: string) {
-  const row = await db.prepare(`SELECT ${selectColumns}, o.search_count AS periodSearches,
+  const row = await db.prepare(`SELECT ${selectColumns}, ${selectActivePublishedPath}, o.search_count AS periodSearches,
     (SELECT COUNT(DISTINCT e.session_id) FROM vii_search_demand_events e WHERE e.opportunity_id = o.id AND e.internal = 0 AND e.session_id IS NOT NULL) AS uniqueSessions,
     (SELECT COUNT(*) FROM vii_search_demand_events e WHERE e.opportunity_id = o.id AND e.internal = 1) AS internalPeriodSearches,
     (SELECT COUNT(DISTINCT e.session_id) FROM vii_search_demand_events e WHERE e.opportunity_id = o.id AND e.internal = 1 AND e.session_id IS NOT NULL) AS internalUniqueSessions,
-    o.zero_result_count AS periodZeroResults FROM vii_search_page_opportunities o WHERE o.id = ?`).bind(id).first<OpportunityRow>();
+    o.zero_result_count AS periodZeroResults FROM vii_search_page_opportunities o ${joinPublications} WHERE o.id = ?`).bind(new Date().toISOString(), id).first<OpportunityRow>();
   if (!row) {
     const legacy = legacyOpportunityById(id);
     return legacy ? { opportunity: legacy, versions: [] } : null;

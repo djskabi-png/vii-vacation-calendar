@@ -43,6 +43,7 @@ import { DirectPhoneLink } from "../../components/direct-phone-link";
 import { useSiteLanguage } from "../../i18n/locale-provider";
 import { latinBusinessAlias, localizedBusinessList, localizedBusinessText } from "../../i18n/localized-business-content";
 import { projectEventPlaceDetail } from "../../lib/event-place-detail";
+import { normalizeReviewSummary } from "../../lib/review-summary";
 import { CurrencyText } from "../../components/currency-text";
 
 function completeFeatureGroups(groups: { title: string; items: string[] }[] | undefined, features: string[]) {
@@ -60,6 +61,9 @@ function displayEventDate(value: string) {
 
 export default function EventPlacePage({ initialSlug, initialPlace, relatedPlaces, relatedContent, providerInventory, supplierDetail: initialSupplierDetail, supplierDetailUrl }: { initialSlug: string; initialPlace: EventPlace; relatedPlaces?: EventPlace[]; relatedContent?: ReactNode; providerInventory: DiscoveryItem[]; supplierDetail?: SupplierPlaceDetail; supplierDetailUrl?: string }) {
   const supplierDetail = useDeferredSupplierDetail(supplierDetailUrl, initialSupplierDetail);
+  const supplierReviews = supplierDetail?.reviews;
+  // The venue summary can outlive its review records. Count only reviews the visitor can open.
+  const visibleReviewSummary = normalizeReviewSummary({ count: 0, list: supplierReviews, score: supplierDetail?.reviewScore });
   const { language, translate } = useSiteLanguage();
   const searchParams = useSearchParams();
   const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get("from") || "") ? searchParams.get("from") || "" : "";
@@ -96,6 +100,16 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
     title: localizedBusinessList([group.title], language, translate)[0] || translate("מאפיינים נוספים"),
     items: localizedBusinessList(group.items, language, translate),
   })), [featureGroups, language, translate]);
+  const rooms = supplierDetail?.rooms || [];
+  const singleSpace = rooms.length === 1 && rooms[0].quantity === 1;
+  const featureKey = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
+  const sharedFeatureKeys = new Set(featureGroups.flatMap(group => group.items.map(featureKey)));
+  const spaceCopy = {
+    he: { combined: "מתקנים וחללי אירוח", shared: "מאפייני המקום", spaces: "חללי האירוח", single: "חלל האירוע", count: (n: number) => `${n} חללים זהים`, capacity: (n: number) => `עד ${n} משתתפים בחלל`, built: (n: number) => `שטח בנוי ${n} מ״ר`, total: (n: number) => `שטח כללי ${n} מ״ר` },
+    en: { combined: "Amenities and event spaces", shared: "Venue amenities", spaces: "Event spaces", single: "Event space", count: (n: number) => `${n} identical spaces`, capacity: (n: number) => `Up to ${n} guests per space`, built: (n: number) => `Indoor area: ${n} m²`, total: (n: number) => `Total area: ${n} m²` },
+    ru: { combined: "Удобства и пространства для мероприятий", shared: "Удобства площадки", spaces: "Пространства для мероприятий", single: "Пространство для мероприятия", count: (n: number) => `Одинаковые пространства: ${n}`, capacity: (n: number) => `До ${n} гостей в пространстве`, built: (n: number) => `Площадь помещения: ${n} м²`, total: (n: number) => `Общая площадь: ${n} м²` },
+    fr: { combined: "Équipements et espaces de réception", shared: "Équipements du lieu", spaces: "Espaces de réception", single: "Espace de réception", count: (n: number) => `${n} espaces identiques`, capacity: (n: number) => `Jusqu’à ${n} personnes par espace`, built: (n: number) => `Surface intérieure : ${n} m²`, total: (n: number) => `Surface totale : ${n} m²` },
+  }[language];
   const eventContentCopy = {
     he: { name: "מתחם אירועים מאומת", location: "ישראל", description: (name: string, location: string) => `${name} הוא מתחם אירועים ב${location}. כאן תוכלו לראות תמונות, מתקנים, קיבולת ודרכי יצירת קשר.`, unit: "מתחם אירוח", policy: "הערות ותנאים נוספים מאושרים ישירות מול המקום." },
     en: { name: "Verified event venue", location: "Israel", description: (name: string, location: string) => `${name} is a verified event venue in ${location}. Explore its photos, amenities, capacity and contact options.`, unit: "Event space", policy: "Additional notes and terms are confirmed directly with the venue." },
@@ -115,11 +129,11 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
   const phoneHref = ownerPhone ? `tel:${ownerPhone.replace(/[^\d+]/g, "")}` : undefined;
   const sectionLinks = useMemo<DetailSectionLink[]>(() => [
     ...(place.description ? [{ href: "#event-about" as const, label: translate("על המקום") }] : []),
-    ...(place.features.length ? [{ href: "#event-features" as const, label: translate("מתקנים") }] : []),
+    ...(eventAmenityGroups.length || rooms.length ? [{ href: "#event-features" as const, label: translate("מתקנים") }] : []),
     { href: "#event-map", label: translate("מיקום") },
     { href: "#reviews", label: translate("חוות דעת") },
     { href: "#event-booking", label: translate("הזמנה") },
-  ], [place.description, place.features, translate]);
+  ], [place.description, eventAmenityGroups.length, rooms.length, translate]);
   const eventProviders = providerInventory.filter((item) => item.image);
 
   function submitInquiry(event: FormEvent<HTMLFormElement>) {
@@ -155,8 +169,8 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
         <div className="shell event-gallery-wrap"><FavoriteButton className="discovery-detail__favorite" id={place.slug} world="events" name={place.name} location={`${place.location}, ${place.area}`} image={place.image} href={eventPlaceHref(place)} meta={`${place.type} · עד ${place.guests} אורחים ביחידה הגדולה`} /><PropertyGallery images={place.images} name={localizedPlaceName} onOpen={(index) => openGallery("all", index)} /></div>
         <DetailReviewSummary
           className="shell detail-mobile-review-summary"
-          rating={supplierDetail?.reviewScore ?? place.score}
-          reviewCount={supplierDetail?.reviewCount ?? place.reviews}
+          rating={visibleReviewSummary.score}
+          reviewCount={visibleReviewSummary.count}
           outOfTenLabel={translate("מתוך 10")}
           reviewsLabel={translate("חוות דעת")}
           numberLocale={language === "he" ? "he-IL" : language === "en" ? "en-GB" : language === "ru" ? "ru-RU" : "fr-FR"}
@@ -168,8 +182,8 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
           onlineHref="#event-booking"
           onOnlineAction={openEventCalendar}
           onlineLabel="שליחת בקשה למקום"
-          rating={supplierDetail?.reviewScore ?? place.score}
-          reviewCount={supplierDetail?.reviewCount ?? place.reviews}
+          rating={visibleReviewSummary.score}
+          reviewCount={visibleReviewSummary.count}
           outOfTenLabel={translate("מתוך 10")}
           reviewsLabel={translate("חוות דעת")}
           numberLocale={language === "he" ? "he-IL" : language === "en" ? "en-GB" : language === "ru" ? "ru-RU" : "fr-FR"}
@@ -178,18 +192,40 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
         <div className="shell event-place-layout">
           <div>
             {place.description ? <section id="event-about"><h2>{translate("על המקום")}</h2><ExpandableDescription text={localizedDescription} /></section> : null}
-            {eventAmenityGroups.length ? <section id="event-features"><h2>{translate("מאפייני המקום")}</h2><UnifiedAmenityList groups={eventAmenityGroups} /></section> : null}
-            {supplierDetail?.rooms.length ? <section className="supplier-rooms"><h2>מתחמים במקום</h2><div>{supplierDetail.rooms.map((room, index) => {
-              const roomGroups = completeFeatureGroups(room.featureGroups, room.features).map((group) => ({
-                title: localizedBusinessList([group.title], language, translate)[0] || translate("מאפיינים נוספים"),
-                items: localizedBusinessList(group.items, language, translate),
-              }));
-              return <article key={`${room.name}-${index}`}><h3>{safeEventText(room.name, `${eventContentCopy.unit} ${index + 1}`)}</h3>{room.quantity > 0 || room.guests > 0 || room.builtArea || room.area || room.totalArea ? <p>{room.quantity > 0 ? `${room.quantity} ${room.quantity === 1 ? "מתחם" : "מתחמים"}` : ""}{room.quantity > 0 && room.guests > 0 ? " · " : ""}{room.guests > 0 ? `עד ${room.guests} משתתפים ביחידה` : ""}{room.builtArea || room.area ? ` · שטח בנוי ${room.builtArea || room.area} מ״ר` : ""}{room.totalArea ? ` · שטח כללי ${room.totalArea} מ״ר` : ""}</p> : null}{roomGroups.length ? <UnifiedAmenityList groups={roomGroups} className="supplier-room-amenities" /> : null}</article>;
-            })}</div></section> : null}
+            {eventAmenityGroups.length || rooms.length ? (
+              <section id="event-features" className="event-amenity-scopes">
+                <h2>{eventAmenityGroups.length && rooms.length ? spaceCopy.combined : eventAmenityGroups.length ? spaceCopy.shared : singleSpace ? spaceCopy.single : spaceCopy.spaces}</h2>
+                {eventAmenityGroups.length ? <div className="event-shared-amenities">
+                  {rooms.length ? <h3>{spaceCopy.shared}</h3> : null}
+                  <UnifiedAmenityList groups={eventAmenityGroups} groupHeading={rooms.length ? "h4" : "h3"} />
+                </div> : null}
+                {rooms.length ? <div className="event-space-list" role="group" aria-label={singleSpace ? spaceCopy.single : spaceCopy.spaces}>
+                  {rooms.map((room, index) => {
+                    const roomGroups = completeFeatureGroups(room.featureGroups, room.features).flatMap(group => {
+                      const items = localizedBusinessList(group.items.filter(item => !singleSpace || !sharedFeatureKeys.has(featureKey(item))), language, translate);
+                      return items.length ? [{ title: localizedBusinessList([group.title], language, translate)[0] || translate("מאפיינים נוספים"), items }] : [];
+                    });
+                    const sameAsVenue = singleSpace && featureKey(room.name) === featureKey(place.name);
+                    const builtArea = room.builtArea || room.area;
+                    const facts = [
+                      room.quantity > 1 && spaceCopy.count(room.quantity),
+                      room.guests > 0 && spaceCopy.capacity(room.guests),
+                      builtArea && spaceCopy.built(builtArea),
+                      room.totalArea && spaceCopy.total(room.totalArea),
+                    ].filter(Boolean);
+                    return <article key={room.id || `${room.name}-${index}`}>
+                      {!sameAsVenue || eventAmenityGroups.length ? <h3>{sameAsVenue ? spaceCopy.single : safeEventText(room.name, singleSpace ? spaceCopy.single : `${eventContentCopy.unit} ${index + 1}`)}</h3> : null}
+                      {facts.length ? <p className="event-space-list__facts">{facts.join(" · ")}</p> : null}
+                      {roomGroups.length ? <UnifiedAmenityList groups={roomGroups} className="supplier-room-amenities" groupHeading={sameAsVenue && !eventAmenityGroups.length ? "h3" : "h4"} /> : null}
+                    </article>;
+                  })}
+                </div> : null}
+              </section>
+            ) : null}
             <ListingAccessibility slug={place.slug} features={place.features} filterIds={place.searchFilterIds} featureGroups={featureGroups} />
             <section id="event-map" className="location-card"><div><span className="eyebrow">המיקום</span><h2>{localizedLocation}</h2><p>{localizedArea}</p>{typeof place.lat === "number" && typeof place.lng === "number" ? <span className="location-card__inline-note">מגדילים, מקטינים ומזיזים את המפה כאן בעמוד.</span> : <span className="location-card__inline-note">המיקום המדויק טרם נמסר על ידי המקום.</span>}</div>{typeof place.lat === "number" && typeof place.lng === "number" ? <DeferredListingMap listings={[place]} mode="events" single /> : null}</section>
             <section className="policies-section"><h2>חשוב לדעת</h2><div>{place.guests > 0 ? <article><b>קיבולת</b><p>עד {place.guests} אורחים ביחידה הגדולה. קיבולת האירוע כולו תיבדק מול המקום.</p></article> : null}<article><b>תיאום</b><p>התאריך, הקיבולת והמחיר הסופי מאושרים ישירות מול המקום בבקשה אחת.</p></article>{supplierDetail?.policy.remarks ? <article><b>הערות המקום</b><p>{safeEventText(supplierDetail.policy.remarks, eventContentCopy.policy)}</p></article> : null}</div></section>
-            <GuestReviewStudio placeName={localizedPlaceName} subjectId={place.slug} rating={supplierDetail?.reviewScore ?? place.score} reviewCount={supplierDetail?.reviewCount ?? place.reviews} supplierReviews={supplierDetail?.reviews} />
+            <GuestReviewStudio placeName={localizedPlaceName} subjectId={place.slug} rating={visibleReviewSummary.score} reviewCount={visibleReviewSummary.count} supplierReviews={supplierReviews} />
           </div>
 
           <aside id="event-booking" className="booking-card event-inquiry"><CalendarIcon /><span className="eyebrow">בדיקת אירוע</span><h2>{translate(eventWhatsAppDestination(ownerWhatsapp) ? "פנייה בוואטסאפ למקום" : "יצירת קשר עם המקום")}</h2>{!eventWhatsAppDestination(ownerWhatsapp) ? <div className="event-inquiry-contact">{phoneHref ? <a className="button primary wide" href={phoneHref}><span dir="ltr">{ownerPhone}</span></a> : <p role="status">{translate("פרטי הקשר של המקום אינם זמינים כרגע.")}</p>}</div> : submitState === "success" ? <div className="inquiry-success" role="status"><b>{translate("וואטסאפ נפתח")}</b><p>{translate("אפשר להמשיך את הפנייה בשיחה עם המקום.")}</p></div> : <form onSubmit={submitInquiry}><ModernDateInput openRequest={dateOpenRequest} label={<>תאריך מבוקש</>} name="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} required  /><label>כמות משתתפים<input name="guests" type="number" min="1" value={eventGuests} onChange={(event) => setEventGuests(event.target.value)} placeholder="הקלידו כמות" required /></label><ModernSelect label={slotCopy.label} value={eventSlot || "both"} onChange={(value) => setEventSlot(value === "both" ? undefined : value as EventSlot)} options={[{ value: "both", label: slotCopy.both }, { value: "morning", label: slotCopy.morning }, { value: "evening", label: slotCopy.evening }]} /><p role="status" aria-live="polite"><CurrencyText text={eventDate && Number(eventGuests) > 0 ? eventQuote : "בחרו תאריך וכמות משתתפים לבדיקה"} /></p>{place.eventTypes.length ? <ModernSelect name="eventType" label="סוג האירוע" defaultValue={place.eventTypes[0]} options={place.eventTypes.map((item) => ({ value: item, label: item }))} /> : null}<label>שם מלא<input name="name" type="text" autoComplete="name" minLength={2} required /></label><label>טלפון<input name="phone" type="tel" inputMode="tel" autoComplete="tel" minLength={7} required /></label><label className="form-honey" aria-hidden="true">אתר החברה<input name="company_site" tabIndex={-1} autoComplete="off" /></label><label className="consent legal-consent"><input name="privacy" type="checkbox" required /><span>קראתי והסכמתי ל<Link href="/legal/terms">תקנון האתר</Link> ול<Link href="/legal/privacy">מדיניות הפרטיות</Link>, ואני מאשר או מאשרת טיפול בפרטים לצורך הבקשה.</span></label><button className="button primary wide" type="submit" disabled={submitState === "submitting"}>{submitState === "submitting" ? translate("פותחים וואטסאפ...") : translate("המשך לוואטסאפ")}</button>{submitState === "error" ? <p className="form-error" role="alert">לא הצלחנו לפתוח את וואטסאפ. הפרטים נשמרו בטופס ואפשר לנסות שוב.</p> : null}<small>זו בקשת בירור בלבד. אין חיוב או אישור הזמנה.</small></form>}</aside>

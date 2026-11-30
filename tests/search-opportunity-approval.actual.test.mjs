@@ -16,6 +16,12 @@ test('existing regional and exact feature routes are classified without approvin
  assert.equal(approvedExistingPath('events','/events/near-me',{sort:'nearest',guests:4},'he'),'/events/near-me');
  assert.equal(approvedExistingPath('hourly','/hourly/near-me',{sort:'nearest',date:'2026-11-10'},'he'),'/hourly/near-me');
  assert.equal(approvedExistingPath('events','/events/search',{sort:'nearest'},'he'),null);
+ assert.equal(approvedExistingPath('hourly','/hourly/search/south',{},'he'),'/hourly/search/south');
+ assert.equal(approvedExistingPath('vacation','/vacations/search/yavneel',{location:'יבנאל',from:'2026-12-01'},'he'),'/vacations/search/yavneel');
+ assert.equal(approvedExistingPath('vacation','/vacations/search/pekiin-hahadasha',{},'he'),'/vacations/search/pekiin-hahadasha');
+ assert.equal(approvedExistingPath('hourly','/hourly/search/south',{location:'צפון'},'he'),null);
+ assert.equal(approvedExistingPath('hourly','/hourly/search/south',{features:'pool'},'he'),null);
+ assert.equal(approvedExistingPath('vacation','/vacations/search/nothing-like-this',{},'he'),null);
  assert.equal(searchPageDefinitions.find(page=>page.path==='/vacations/north')?.world,'vacation');
 });
 test('actual dashboard preserves editorial states and excludes only existing pending demand from work queue',async()=>{const f=fixture();try{seed(f,'north');seed(f,'review','/vacations/north',{},'review');seed(f,'unknown','/vacations/north?accessible=1',{accessible:true});const view=await readOpportunityDashboard(f.db,30),north=view.opportunities.find(p=>p.id==='north');assert.equal(north.status,'pending');assert.equal(north.existingApprovedPath,'/vacations/north');assert.equal(view.metrics.pending,2);assert.ok(view.metrics.published>0);assert.equal(view.opportunities.find(p=>p.id==='review').status,'review');}finally{f.sql.close();}});

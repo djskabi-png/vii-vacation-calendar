@@ -9,14 +9,14 @@ test('every static place/trail recommendation family explicitly opts in, semanti
    assert.ok(rails.every(rail=>rail.includes('shufflePlaces')),path);
  }
  assert.match(read('events/page.tsx'),/<EventRail[^>]+railId="event-places-rail"[^>]+shufflePlaces warmAheadImages title=\{translate\("מקומות לאירועים"\)\}>\{eventPlaces\.map/);
- assert.match(read('events/page.tsx'),/<EventRail[^>]+railId="event-providers-rail"[^>]+shufflePlaces title=\{translate\("ספקים לאירוע"\)\}/);
+ assert.match(read('events/page.tsx'),/<EventRail[^>]+railId="event-providers-rail"[^>]+shufflePlaces placeLimit=\{12\} title=\{translate\("ספקים לאירוע"\)\}/);
  assert.doesNotMatch(read('world-editorial-links.tsx'.replace(/^/,'components/')),/<HomeMobileRail shufflePlaces/);
  assert.doesNotMatch(read('events/page.tsx'),/<EventRail shufflePlaces title="סוגי מקומות/);
 });
 test('quote rails reuse proof and managed rank without a daily tiebreaker shadowing refresh',()=>{
  const homeDeals=read('components/home-live-deals.tsx');
- assert.match(homeDeals,/canonicalVerifiedSliderItems/);
- assert.match(homeDeals,/useDocumentSeed/);assert.match(homeDeals,/promotionWeight/);assert.doesNotMatch(homeDeals,/orderDiscoveryRail/);
+ assert.match(homeDeals,/canonicalVerifiedItems\(eligibleDeals/);
+ assert.match(homeDeals,/useDocumentSeed/);assert.match(homeDeals,/promotionWeight/);assert.match(homeDeals,/orderDiscoveryRail\(pool,[^\n]*rotateEligible: true/);
  const holidayDeals=read('components/holiday-live-deals.tsx');
  assert.match(holidayDeals,/orderDiscoveryItems/);assert.match(holidayDeals,/useDocumentSeed/);
  assert.match(holidayDeals,/isHomeDealOnlineEligible/);assert.match(holidayDeals,/managedVacationPriority/);

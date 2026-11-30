@@ -1,6 +1,7 @@
 import { cache } from "react";
 import generated from "../data/inactive-business-archive.generated.json" with { type: "json" };
 import { publicCatalogDatabase } from "./runtime-database.ts";
+import { publicCatalogEntryAllowed } from "./public-catalog-policy.ts";
 import { readSupplierCatalogArchiveEntry, readSupplierCatalogEntry, supplierCanonicalPath, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
 
 export type InactiveBusiness = {
@@ -73,7 +74,8 @@ export const inactiveBusiness = cache(async (world: SupplierCatalogWorld, suppli
     // The accepted active generation is authoritative. This check prevents a
     // historical static archive record from shadowing a supplier that was
     // reactivated after the current application bundle was built.
-    if (await readSupplierCatalogEntry(database, world, supplierId)) return null;
+    const active = await readSupplierCatalogEntry(database, world, supplierId);
+    if (active && publicCatalogEntryAllowed(active.summary)) return null;
     const archived = await readSupplierCatalogArchiveEntry(database, world, supplierId);
     if (archived?.status === "inactive") {
       return projectRuntimeArchive(world, supplierId, archived.summary, archived.detail, archived.canonicalPath,

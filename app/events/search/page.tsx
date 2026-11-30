@@ -4,13 +4,12 @@ import { useNearbySort, NearbySortStatus } from "../../components/use-nearby-sor
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { DeferredListingMap, preloadListingMap } from "../../components/deferred-listing-map";
 import { ModernSelect } from "../../components/modern-select";
 import { StructuredData } from "../../components/structured-data";
 import { breadcrumbSchema, collectionSchema } from "../../lib/seo";
-import { SupplierCapacityNotice } from "../../components/supplier-capacity-notice";
 import { UnavailablePlaceNotice } from "../../components/unavailable-place-notice";
 import { PageShell } from "../../components/page-shell";
 import { SearchBox } from "../../components/search-box";
@@ -43,7 +42,7 @@ import { NearbySearchNotice } from "../../components/nearby-search-notice";
 import { useManagedGeography } from "../../components/use-managed-geography";
 import { RegionalAvailability } from "../../components/regional-availability";
 import { matchesEventVenueType, matchesEventOccasion, matchesEventSearchLocation, eventVenueTypes, normalizeEventVenueType, normalizeEventOccasion, eventFacilityOrder, eventOccasionOrder, eventVenueTypeOrder, orderedEventFacetValues } from "../../lib/event-search-taxonomy";
-import { orderEventResults } from "../../lib/event-discovery-contract";
+import { matchesEventAttendance, orderEventResults } from "../../lib/event-discovery-contract";
 import {usePublicPromotionWeights} from "../../components/use-public-promotion-weights";
 import { RecommendedPlacesBanner } from "../../components/recommended-place-banner";
 import { usePublicPromotionFlags } from "../../components/use-public-promotion-weights";
@@ -62,6 +61,42 @@ const EVENT_SORT_VALUES: EventSortKey[] = ["recommended", "nearest", "popular", 
 function runtimeEventPlace(value: unknown): EventPlace {
   const place = value as EventPlace;
   return { ...place, description: supplierDisplayDescription(place) };
+}
+
+function eventGuestCount(value: number) {
+  return Number.isFinite(value) ? Math.max(0, Math.min(1000, Math.trunc(value))) : 0;
+}
+
+function EventCapacityFilter({ guests, onCommit }: { guests: number; onCommit: (value: number) => void }) {
+  const rangeRef = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const displayed = draft ?? (guests ? String(guests) : "");
+  function commit(value: number) {
+    setDraft(null);
+    const count = eventGuestCount(value);
+    if (count !== guests) onCommit(count);
+  }
+  const commitRange = useEffectEvent((value: number) => commit(value));
+
+  useEffect(() => {
+    const range = rangeRef.current;
+    if (!range) return;
+    // Native change commits at the end of a drag. React's onChange fires on each input tick.
+    const onChange = () => commitRange(range.valueAsNumber);
+    range.addEventListener("change", onChange);
+    return () => range.removeEventListener("change", onChange);
+  }, []);
+
+  return <fieldset><legend>כמות משתתפים</legend>
+    <div className="event-capacity-filter">
+      <input ref={rangeRef} type="range" min="0" max="1000" step="5" value={eventGuestCount(Number(displayed))} aria-label="כמות משתתפים"
+        onInput={event => setDraft(event.currentTarget.value)} onPointerCancel={() => setDraft(null)} />
+      <input type="number" inputMode="numeric" min="0" max="1000" step="1" value={displayed} placeholder="0" aria-label="הקלדת כמות משתתפים"
+        onChange={event => setDraft(event.currentTarget.value)}
+        onBlur={event => commit(Number(event.currentTarget.value))}
+        onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+    </div>
+  </fieldset>;
 }
 
 export default function EventSearchPage({ initialArea, landingTitle, landingDescription, initialSearchParams, managedPath, managedBody, managedFaq, beforeResults }: { initialArea?: string; landingTitle?: string; landingDescription?: string; initialSearchParams?: Record<string, string>; managedPath?: string; managedBody?: string; managedFaq?: Array<{ question: string; answer: string }>; beforeResults?: ReactNode }) {
@@ -91,7 +126,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
   const [type, setType] = useState(normalizeEventVenueType(initialParams.get("type")));
   const [eventType, setEventType] = useState(normalizeEventOccasion(initialParams.get("eventType")));
   const [facility, setFacility] = useState(initialParams.get("features") || "הכל");
-  const [guests, setGuests] = useState(Number.isFinite(initialGuests) && initialGuests > 0 ? Math.max(10, initialGuests) : initialEventFrom ? 20 : 0);
+  const [guests, setGuests] = useState(eventGuestCount(initialGuests) || (initialEventFrom ? 20 : 0));
   const [noNoiseLimit, setNoNoiseLimit] = useState(initialParams.get("noise") === "1");
   const [accessibleOnly, setAccessibleOnly] = useState(initialParams.get("accessible") === "1");
   const { mapOpen, mapInteractive, openMap, closeMap } = useMapViewState();
@@ -104,21 +139,36 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
   const [liveRetry, setLiveRetry] = useState(0);
 
   function updateUrl(updates: Record<string, string | null>) {
+    if (updates.guests !== undefined && Object.keys(updates).length === 1) {
+      const url = new URL(window.location.href);
+      if (updates.guests === null) url.searchParams.delete("guests");
+      else url.searchParams.set("guests", updates.guests);
+      if (url.href === window.location.href) return;
+      const scrollY = window.scrollY;
+      window.history.pushState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          // Results reflow can move the browser's scroll anchor after the commit.
+          if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(window.scrollX, scrollY);
+        });
+      });
+      return;
+    }
     const presentationHref = managedPresentationHref(managedPath, searchQuery, updates);
-    if (presentationHref) { router.push(localizedPath(presentationHref, language)); return; }
+    if (presentationHref) { router.push(localizedPath(presentationHref, language), { scroll: false }); return; }
     const params = managedSearchParams(window.location.search, initialSearchParams);
     Object.entries(updates).forEach(([key, value]) => value === null ? params.delete(key) : params.set(key, value));
     const requestedArea = updates.location === undefined ? area : updates.location || "הכל";
     if (window.location.pathname.replace(/\/$/, "").endsWith("/near-me")) {
       if (requestedArea === "הכל" || requestedArea === "כל הארץ") params.delete("location"); else params.set("location", requestedArea);
-      router.push(`${window.location.pathname}${params.size ? `?${params}` : ""}`);
+      router.push(`${window.location.pathname}${params.size ? `?${params}` : ""}`, { scroll: false });
       return;
     }
     params.delete("location");
     const requestedType = normalizeEventVenueType(params.get('type'));
     const path = requestedType !== 'הכל' ? eventCombinationHref(requestedArea, requestedType) : eventSearchHref(requestedArea);
     if (requestedType !== 'הכל') params.delete('type');
-    router.push(localizedPath(mergeSearchHref(path, params), language));
+    router.push(localizedPath(mergeSearchHref(path, params), language), { scroll: false });
   }
 
   function changeFilter(key: "location" | "type" | "eventType" | "features" | "guests" | "noise" | "accessible" | "sort" | "slot", value: string | boolean | number) {
@@ -141,7 +191,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
       const requestedArea = params.get("location");
       const requestedGuests = Number(params.get("guests") || 0);
       setArea(requestedArea && requestedArea !== "כל הארץ" ? requestedArea : initialArea && initialArea !== "כל הארץ" ? initialArea : "הכל");
-      setGuests(Number.isFinite(requestedGuests) && requestedGuests > 0 ? Math.max(10, requestedGuests) : params.get("from") ? 20 : 0);
+      setGuests(eventGuestCount(requestedGuests) || (params.get("from") ? 20 : 0));
       setType(normalizeEventVenueType(params.get("type")));
       setEventType(normalizeEventOccasion(params.get("eventType")));
       setFacility(params.get("features") || "הכל");
@@ -191,14 +241,13 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
   useEffect(() => {
     if (!eventFrom || searchParams.get("guests")) return;
     const timer = window.setTimeout(() => {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("guests")) return;
-      params.set("guests", "20");
-      params.delete("location");
-      router.replace(localizedPath(mergeSearchHref(eventSearchHref(area), params), language), { scroll: false });
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("guests")) return;
+      url.searchParams.set("guests", "20");
+      router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [area, eventFrom, language, router, searchParams]);
+  }, [eventFrom, router, searchParams]);
   const supplierStatus = (slug: string) => {
     if (!eventFrom || !eventTo || !guests || !/^event-\d+$/.test(slug)) return null;
     if (supplierSearch.status === "loading") return liveCopy.checking;
@@ -221,7 +270,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
   const matchesHardFilters = (place: EventPlace) => matchesEventVenueType(place, type)
     && matchesEventOccasion(place, eventType)
     && eventMatchesFeatureSelection(place, facility)
-    && (!guests || place.capacityScope === "unit" || place.guests >= guests)
+    && matchesEventAttendance(place, guests)
     && (!noNoiseLimit || place.features.some((feature) => feature.includes("ללא הגבלת רעש")))
     && (!accessibleOnly || matchesVacationSearchFilter(place, "accessible"));
   const filtered = useMemo(() => {
@@ -346,7 +395,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
               <ModernSelect retainSelectedOption label="סוג אירוע" value={eventType} onChange={(value) => changeFilter("eventType", value)} options={eventTypes.map((item) => ({ value: item, label: item }))} />
               <ModernSelect label="מתקנים ושירותים" value={facility} onChange={(value) => changeFilter("features", value)} options={[...facilities.map((item) => ({ value: item, label: item })), ...(facility !== "הכל" && !facilities.includes(facility) ? [{ value: facility, label: eventFeatureSelectionLabel(facility) }] : [])]} />
               <ModernSelect label={slotCopy.label} value={slot || "both"} onChange={(value) => changeFilter("slot", value === "both" ? "" : value)} options={[{ value: "both", label: slotCopy.both }, { value: "morning", label: slotCopy.morning }, { value: "evening", label: slotCopy.evening }]} />
-              <fieldset><legend>כמות משתתפים</legend><div className="event-capacity-filter"><input type="range" min="0" max="1000" step="5" value={guests} aria-label="כמות משתתפים" onChange={(event) => changeFilter("guests", Number(event.target.value))} /><input type="number" inputMode="numeric" min="0" max="1000" step="5" value={guests || ""} placeholder="0" aria-label="הקלדת כמות משתתפים" onChange={(event) => changeFilter("guests", Math.min(1000, Math.max(0, Number(event.target.value) || 0)))} /></div></fieldset>
+              <EventCapacityFilter guests={guests} onCommit={value => changeFilter("guests", value || (eventFrom ? 20 : 0))} />
               <label><input type="checkbox" checked={noNoiseLimit} onChange={(event) => changeFilter("noise", event.target.checked)} /> ללא הגבלת רעש</label>
               <label><input type="checkbox" checked={accessibleOnly} onChange={(event) => changeFilter("accessible", event.target.checked)} /> נגישות לנכים</label>
               <div className="filter-panel__mobile-sort">
@@ -358,7 +407,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
           </aside>
           <section className={`event-list results-view results-view--${viewMode}${mapOpen ? " event-list--map-open" : ""}`}>
             <section className="results-heading"><div><h1>{landingTitle && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? landingTitle : eventHeading}</h1><div className="results-heading__meta">{!eventAvailabilityPending && !eventAvailabilityError ? <p className="discovery-results-count">{displayed.length} מקומות מתאימים לחיפוש</p> : null}{landingDescription && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? <p>{landingDescription}</p> : null}</div></div></section>
-            {guests > 0 && eventPlaces.some((place) => place.capacityScope === "unit") ? <SupplierCapacityNotice /> : null}
+            {guests > 0 && eventPlaces.some((place) => place.capacityScope === "unit") ? <p role="status">מוצגים מקומות שבהם הקיבולת שפורסמה מספיקה להרכב שבחרתם. אם צריך לשלב כמה חללים, כדאי לברר ישירות מול המקום.</p> : null}
             {datedEventSearch && (eventAvailabilityPending || eventAvailabilityError || supplierSearch.stale || !resultSet.length) ? <div className="online-booking-filter-notice" role={eventAvailabilityError ? "alert" : "status"} aria-busy={eventAvailabilityPending}>
               <p>{eventAvailabilityPending ? "בודקים אילו מקומות פנויים למועד ולכמות המשתתפים שבחרתם..." : eventAvailabilityError ? "לא הצלחנו לבדוק זמינות כרגע. אפשר לנסות שוב או לשנות את החיפוש." : supplierSearch.stale ? "מוצגות תוצאות הבדיקה האחרונה. הזמינות תאושר שוב לפני ההזמנה." : "לא נמצאו מקומות פנויים בבחירה הזו."}</p>
               {eventAvailabilityError ? <button className="button secondary" type="button" onClick={() => setLiveRetry((value) => value + 1)}>לנסות שוב</button> : null}

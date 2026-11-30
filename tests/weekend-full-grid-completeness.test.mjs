@@ -37,8 +37,8 @@ test("online readiness changes full-grid order but never removes telephone-ready
 
 test("HomeLiveDeals separates full grids from bounded rails and paces expensive grid cards", () => {
   const source = readFileSync(new URL("../app/components/home-live-deals.tsx", import.meta.url), "utf8");
-  assert.match(source, /layout === "grid"\s*\? canonicalVerifiedItems\(eligibleDeals/);
-  assert.match(source, /: canonicalVerifiedSliderItems\(eligibleDeals/);
+  assert.match(source, /canonicalVerifiedItems\(eligibleDeals/);
+  assert.match(source, /layout === "rail" \? orderDiscoveryRail\(pool[\s\S]*?: orderDiscoveryItems\(pool/);
   assert.match(source, /layout === "grid" \|\| deferUntilNearViewport && layout === "rail"/);
 
   const weekend = readFileSync(new URL("../app/weekend/[period]/page.tsx", import.meta.url), "utf8");

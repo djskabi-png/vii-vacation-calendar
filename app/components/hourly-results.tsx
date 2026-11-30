@@ -33,7 +33,7 @@ import { managedSearchParams } from "../lib/managed-search-params";
 const featureFilters = [
   { id: "parking", label: "חניה", terms: ["חניה"] },
   { id: "independent", label: "כניסה עצמאית", terms: ["כניסה עצמאית", "ללא מפגש"] },
-  { id: "jacuzzi", label: "ג׳קוזי", terms: ["ג׳קוזי"] },
+  { id: "jacuzzi", label: "ג׳קוזי", terms: ["ג׳קוזי", "ג'קוזי", "ג’קוזי"] },
   { id: "pool", label: "בריכה", terms: ["בריכה"] },
 ];
 
@@ -101,7 +101,7 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
       const featuresMatch = features.every((featureId) => featureFilters.find((filter) => filter.id === featureId)?.terms.some((term) => searchable.includes(term)) ?? true);
       return priceMatches && featuresMatch;
     });
-    return nearbySearchRecommendations(eligible, location, managedGeography, { key: (item) => item.id, origin: { location, area: location, ...center } });
+    return nearbySearchRecommendations(eligible, location, managedGeography, { key: (item) => item.id, origin: { location, area: location, ...center }, expandToNearest: true });
   }, [features, filtered, items, location, managedGeography, maximumPrice]);
   const resultItems = useMemo(() => {
     const ordered = orderGroupedDiscoveryResults(filtered, completePlaceSearchResults(filtered, nearbyRecovery, (item) => item.id), sort, `${documentSeed}:hourly-search`, sortModel, (item) => item.id);
@@ -130,12 +130,12 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
     const requestedLocation = updates.location === undefined ? location : updates.location || "כל הארץ";
     if (window.location.pathname.replace(/\/$/, "").endsWith("/near-me")) {
       if (requestedLocation === "כל הארץ") params.delete("location"); else params.set("location", requestedLocation);
-      router.push(`${window.location.pathname}${params.size ? `?${params}` : ""}`);
+      router.push(`${window.location.pathname}${params.size ? `?${params}` : ""}`, { scroll: false });
       return;
     }
     params.delete("location");
     const path = hourlySearchHref(requestedLocation);
-    router.push(localizedPath(mergeSearchHref(path, params), language));
+    router.push(localizedPath(mergeSearchHref(path, params), language), { scroll: false });
   }
 
   function changeLocation(value: string) { setLocation(value); updateUrl({ location: value }); }

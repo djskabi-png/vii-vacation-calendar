@@ -45,6 +45,13 @@ test('critical styles also retain streamed loading surfaces before the complete 
   }
 });
 
+test('opening the destination picker before deferred CSS keeps its input and results stacked', () => {
+  for (const world of ['all', 'vacations', 'events', 'spa', 'hourly']) {
+    assert.match(virtual.criticalStyles[world], /\.location-list--progressive>\.location-list__body\{[^}]*flex-direction:column/);
+    assert.match(virtual.criticalStyles[world], /\.location-list__content\{[^}]*overflow-y:auto/);
+  }
+});
+
 test('SPA and home rails keep their complete card geometry before deferred styles arrive', () => {
   for (const world of ['all', 'spa']) {
     assert.match(virtual.criticalStyles[world], /\.spa-package-deals \.event-rail\{[^}]*display:flex/);

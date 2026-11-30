@@ -2,21 +2,59 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, BarChart3, CalendarDays, CheckCircle2, CircleDashed, FilePenLine, Filter, RefreshCw, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowUpLeft, CalendarDays, CheckCircle2, Filter, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { ModernDateInput } from "../../components/modern-date-input";
 import { contentQueueRangeError, filterContentQueue, type ContentQueueStatus } from "../../lib/admin-content-queue-filters";
+import type { contentQueueItem } from "../../lib/admin-content-queue";
+import { useAdminAccess, useAdminCanEdit } from "../admin-access-context";
+import { adminRouteAllowed } from "../access-policy";
 import styles from "./content-queue.module.css";
 
-type PageKind = "existing_enrichment" | "new_proposal" | "legacy_redirect";
-type Item = { id: string; path: string; title: string; world: string; location: string; searches: number; uniqueSessions: number; results: number; readiness: number; priority: number; status: ContentQueueStatus; firstSeenAt: string; lastSeenAt: string; pageKind: PageKind; publicPath: string | null; sourcePath: string; targetPath: string; editHref: string; nextAction: string; publicationState: "live" | "scheduled" | "not_live"; sitemapState: "listed" | "pending_publication"; redirectState: "requires_verification" | "not_applicable" };
+type Item = ReturnType<typeof contentQueueItem> & { status: ContentQueueStatus };
+type PageKind = Item["pageKind"];
 const names: Record<string, string> = { vacation: "נופש", events: "אירועים", hourly: "חדרים לפי שעה", spa: "ספא" };
-const statuses = { pending: "ממתין לעריכה", draft: "טיוטה", review: "מוכן לבדיקה", scheduled: "מתוזמן" };
+const statuses = { pending: "ממתין לעריכה", draft: "טיוטה", review: "ממתין לאישור", scheduled: "מתוזמן" };
 const validStatuses = new Set(["all", "pending", "draft", "review", "scheduled"]);
 const validWorlds = new Set(["all", ...Object.keys(names)]);
-const validKinds = new Set(["all", "existing_enrichment", "new_proposal", "legacy_redirect"]);
-const kindLabels: Record<PageKind, string> = { existing_enrichment: "עמוד פעיל להעמקה", new_proposal: "עמוד חדש לאישור", legacy_redirect: "עמוד ישן להפניה" };
-const dateLabel = (value: string) => new Date(value).toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem" });
+const kindLabels: Record<PageKind, string> = { existing_enrichment: "עדכון עמוד קיים", new_proposal: "הקמת עמוד חדש" };
+const validKinds = new Set(["all", ...Object.keys(kindLabels)]);
+const israelDate = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" });
+const israelTime = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+function WorkItem({ item, canEdit }: { item: Item; canEdit: boolean }) {
+  const scheduledAt = item.status === "scheduled" && item.scheduledAt ? new Date(item.scheduledAt) : null;
+  const hasSchedule = scheduledAt && Number.isFinite(scheduledAt.getTime());
+  const action = item.status === "scheduled" ? "בדיקת תזמון" : item.missing.length ? "השלמת השדות" : "בדיקת הטיוטה";
+  return <article className={styles.workItem}>
+    <div className={styles.itemMain}>
+      <div className={styles.itemMeta}><span data-status={item.status}>{statuses[item.status]}</span><small>{[kindLabels[item.pageKind], names[item.world] || item.world, item.location].filter(Boolean).join(" · ")}</small></div>
+      <h3>{item.title}</h3>
+      {item.publicPath ? <div className={styles.publicRoute}>
+        <span>העמוד הציבורי הפעיל</span>
+        <a href={item.publicPath} target="_blank" rel="noreferrer"><bdi dir="ltr">{item.publicPath}</bdi><ArrowUpLeft size={15} aria-hidden="true" /></a>
+      </div> : <div className={styles.publicRoute}>
+        <span>{hasSchedule ? "עמוד חדש מתוזמן לפרסום" : "עמוד חדש שטרם פורסם"}</span>
+        {item.proposedPath ? <span>כתובת מתוכננת <bdi dir="ltr">{item.proposedPath}</bdi></span> : null}
+      </div>}
+      <details className={styles.demand}>
+        <summary>{item.searches.toLocaleString("he-IL")} חיפושים ב־30 יום</summary>
+        <p>{item.uniqueSessions.toLocaleString("he-IL")} מבקרים ייחודיים · {item.results.toLocaleString("he-IL")} תוצאות בחיפוש האחרון</p>
+        {item.lastSeenAt ? <p>חיפוש אחרון <bdi>{israelDate.format(new Date(item.lastSeenAt))}</bdi></p> : null}
+        {item.sourcePath ? <a href={item.sourcePath} target="_blank" rel="noreferrer">פתיחת החיפוש המקורי <ArrowUpLeft size={14} aria-hidden="true" /></a> : null}
+      </details>
+    </div>
+    <div className={styles.todo}>
+      {hasSchedule ? <><h4>מועד הפרסום</h4><p><bdi>{israelDate.format(scheduledAt)}</bdi> בשעה <bdi>{israelTime.format(scheduledAt)}</bdi> לפי שעון ישראל</p></> : null}
+      {item.missing.length ? <><h4>מה חסר בטיוטה</h4><ul>{item.missing.map((check) => <li key={check.field}>{check.label} <small>{check.hint}</small></li>)}</ul></> : null}
+      {!hasSchedule && !item.missing.length ? <><h4>הצעד הבא</h4><p>לבדוק את תוכן הטיוטה ואת הכתובת בלשונית הפרסום.</p></> : null}
+      <a className={styles.editLink} href={item.editHref}>{canEdit ? action : "פתיחת פרטי הטיוטה"} <ArrowLeft size={16} aria-hidden="true" /></a>
+    </div>
+  </article>;
+}
+
 export default function ContentQueuePage() {
+  const access = useAdminAccess();
+  const canEdit = useAdminCanEdit();
   const params = useSearchParams();
   const [items, setItems] = useState<Item[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState(""); const [forbidden, setForbidden] = useState(false);
   const [query, setQuery] = useState(() => params.get("q") || "");
@@ -42,15 +80,30 @@ export default function ContentQueuePage() {
     const result = filterContentQueue(items, { query, status, world, from, to, minSearches, maxSearches }, names).filter((item) => kind === "all" || item.pageKind === kind);
     return [...result].sort((a, b) => sort === "searches" ? b.searches - a.searches : sort === "recent" ? Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt) : sort === "readiness" ? a.readiness - b.readiness : b.priority - a.priority);
   }, [items, status, world, kind, query, from, to, minSearches, maxSearches, sort]);
-  const averageReadiness = items.length ? Math.round(items.reduce((sum, item) => sum + item.readiness, 0) / items.length) : 0;
+  const statusCounts = items.reduce<Partial<Record<ContentQueueStatus, number>>>((counts, item) => {
+    counts[item.status] = (counts[item.status] || 0) + 1;
+    return counts;
+  }, {});
   const activeFilters = [query.trim(), status !== "all", world !== "all", kind !== "all", from, to, minSearches, maxSearches].filter(Boolean).length;
+  const advancedFilterCount = [world !== "all", kind !== "all", from, to, minSearches, maxSearches, sort !== "priority"].filter(Boolean).length;
   const resetFilters = () => { setQuery(""); setStatus("all"); setWorld("all"); setKind("all"); setFrom(""); setTo(""); setMinSearches(""); setMaxSearches(""); setSort("priority"); };
   return <main className={styles.page} dir="rtl">
-    <header className={styles.header}><div><span>גילוי ותוכן</span><h1>תור אישורי תוכן</h1><p>חיפושים אמיתיים שהפכו להזדמנויות לעמודים. העדיפות משלבת ביקוש, מוכנות והיקף התוצאות. משלימים תוכן ומפרסמים רק אחרי בדיקה.</p></div><button type="button" onClick={() => void load()} disabled={loading} aria-label="רענון התור"><RefreshCw size={18} className={loading ? styles.spin : ""} /></button></header>
-    <section className={styles.summary} aria-label="סיכום תור"><button type="button" onClick={resetFilters} aria-label={`הצגת כל ${items.length} העמודים לטיפול`}><CircleDashed size={18} /><span>לטיפול</span><strong>{items.length}</strong></button><button type="button" onClick={() => setSort("searches")} aria-label="מיון לפי כמות חיפושים"><BarChart3 size={18} /><span>חיפושים מצטברים</span><strong>{items.reduce((sum, item) => sum + item.searches, 0).toLocaleString("he-IL")}</strong></button><button type="button" onClick={() => setSort("readiness")} aria-label="מיון לפי העמודים שהכי רחוקים מפרסום"><Sparkles size={18} /><span>מוכנות ממוצעת</span><strong>{averageReadiness}%</strong></button><a href="/admin/search-pages?status=active"><FilePenLine size={18} /><span>סביבת העריכה המלאה</span><ArrowLeft size={16} /></a></section>
-    <section className={styles.toolbar}><label><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="חיפוש לפי עמוד, אזור או תחום" /></label><div><Filter size={15} />{[["all", "הכול"], ["pending", "ממתינים"], ["draft", "טיוטות"], ["review", "לבדיקה"], ["scheduled", "מתוזמנים"]].map(([value, label]) => <button type="button" key={value} onClick={() => setStatus(value as "all" | ContentQueueStatus)} aria-pressed={status === value}>{label}</button>)}</div></section>
-    <section className={styles.advancedFilters} aria-label="סינון מתקדם של תור האישורים"><header><div><SlidersHorizontal size={17} /><strong>סינון מתקדם</strong>{activeFilters ? <span>{activeFilters} מסננים פעילים</span> : null}</div>{activeFilters ? <button type="button" onClick={resetFilters}><X size={14} /> ניקוי הכול</button> : null}</header><div className={styles.filterGrid}><ModernDateInput label={<>נראה לאחרונה מתאריך</>} value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} /><ModernDateInput label={<>עד תאריך</>} value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /><label><span>מינימום חיפושים</span><input type="number" inputMode="numeric" min="0" value={minSearches} onChange={(event) => setMinSearches(event.target.value)} placeholder="למשל 5" /></label><label><span>מקסימום חיפושים</span><input type="number" inputMode="numeric" min="0" value={maxSearches} onChange={(event) => setMaxSearches(event.target.value)} placeholder="ללא הגבלה" /></label><label><span>תחום</span><select value={world} onChange={(event) => setWorld(event.target.value)}><option value="all">כל התחומים</option>{Object.entries(names).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label><span>סוג טיפול</span><select value={kind} onChange={(event) => setKind(event.target.value as "all" | PageKind)}><option value="all">כל סוגי הטיפול</option>{Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label><span>מיון</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="priority">עדיפות לטיפול</option><option value="searches">הכי הרבה חיפושים</option><option value="recent">נראה לאחרונה</option><option value="readiness">הכי רחוק מפרסום</option></select></label></div>{rangeError ? <p className={styles.filterError} role="alert">{rangeError} המסנן הזה לא יופעל עד לתיקון הטווח.</p> : <p className={styles.filterHint}><CalendarDays size={14} /> התאריך מתייחס לפעם האחרונה שבה החיפוש נמדד, לפי שעון ישראל.</p>}</section>
+    <header className={styles.header}><div><h1>תור עמודי חיפוש</h1><p>טיוטות לעדכון עמודים קיימים והצעות לעמודים חדשים בעקבות חיפושי גולשים.</p></div><button type="button" onClick={() => void load()} disabled={loading} aria-label="רענון התור"><RefreshCw size={18} className={loading ? styles.spin : ""} /></button></header>
+    <nav className={styles.workLinks} aria-label="כלי העבודה בניהול">
+      <a href="/admin/search-pages?status=existing">עמודי חיפוש פעילים <ArrowLeft size={15} aria-hidden="true" /></a>
+      {adminRouteAllowed(access, "/admin/quality") ? <a href="/admin/quality#quality-incidents">תקלות באתר <ArrowLeft size={15} aria-hidden="true" /></a> : null}
+      {adminRouteAllowed(access, "/admin/redirects") ? <a href="/admin/redirects">כתובות והפניות <ArrowLeft size={15} aria-hidden="true" /></a> : null}
+    </nav>
+    <section className={styles.toolbar}><label><Search size={16} aria-hidden="true" /><input aria-label="חיפוש בתור לפי עמוד, כתובת, אזור או תחום" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="חיפוש לפי שם עמוד, כתובת או אזור" /></label><div><Filter size={15} aria-hidden="true" />{(["all", "pending", "draft", "review", "scheduled"] as const).map((value) => <button type="button" key={value} onClick={() => setStatus(value)} aria-pressed={status === value}>{value === "all" ? "הכול" : statuses[value]} <b>{value === "all" ? items.length : statusCounts[value] || 0}</b></button>)}</div></section>
+    <details className={styles.advancedFilters} open={Boolean(advancedFilterCount) || undefined}>
+      <summary><SlidersHorizontal size={17} aria-hidden="true" /><strong>סינון מתקדם</strong>{advancedFilterCount ? <span>{advancedFilterCount} פעילים</span> : null}</summary>
+      {activeFilters ? <div className={styles.filterReset}><button type="button" onClick={resetFilters}><X size={14} aria-hidden="true" /> ניקוי הכול</button></div> : null}
+      <div className={styles.filterGrid}><ModernDateInput label={<>חיפוש אחרון מתאריך</>} value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} /><ModernDateInput label={<>עד תאריך</>} value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} /><label><span>מינימום חיפושים</span><input type="number" inputMode="numeric" min="0" value={minSearches} onChange={(event) => setMinSearches(event.target.value)} placeholder="למשל 5" /></label><label><span>מקסימום חיפושים</span><input type="number" inputMode="numeric" min="0" value={maxSearches} onChange={(event) => setMaxSearches(event.target.value)} placeholder="ללא הגבלה" /></label><label><span>תחום</span><select value={world} onChange={(event) => setWorld(event.target.value)}><option value="all">כל התחומים</option>{Object.entries(names).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label><span>סוג טיפול</span><select value={kind} onChange={(event) => setKind(event.target.value as "all" | PageKind)}><option value="all">כל סוגי הטיפול</option>{Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label><span>מיון</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="priority">עדיפות לטיפול</option><option value="searches">הכי הרבה חיפושים</option><option value="recent">נראה לאחרונה</option><option value="readiness">הכי רחוק מפרסום</option></select></label></div>{rangeError ? <p className={styles.filterError} role="alert">{rangeError} המסנן הזה לא יופעל עד לתיקון הטווח.</p> : <p className={styles.filterHint}><CalendarDays size={14} /> התאריך מתייחס לפעם האחרונה שבה החיפוש נמדד, לפי שעון ישראל.</p>}
+    </details>
     {forbidden ? <section className={styles.state}><h2>נדרשת הרשאת מנהל</h2><a href="/api/auth/google?returnTo=%2Fadmin%2Fcontent-queue">כניסה עם Google</a></section> : null}{error ? <section className={styles.state} role="alert"><h2>התור אינו זמין</h2><p>{error}</p><button type="button" onClick={() => void load()}>ניסיון חוזר</button></section> : null}{loading && !items.length ? <section className={styles.state} role="status"><RefreshCw className={styles.spin} /><p>טוענים אותות חיפוש...</p></section> : null}
-    {!loading && !forbidden && !error ? <section className={styles.queue}><header><div><h2>עמודים שממתינים לעבודה</h2><p>{filtered.length} מתוך {items.length} הזדמנויות</p></div><small>כל פריט מציג אם הוא כבר באוויר, מהו מקורו ומה הצעד הבא.</small></header>{filtered.length ? <div className={styles.list}>{filtered.map((item, index) => <article key={item.id}><div className={styles.rank}>{String(index + 1).padStart(2, "0")}</div><div className={styles.itemMain}><div className={styles.itemMeta}><span data-status={item.status}>{statuses[item.status]}</span><small>{kindLabels[item.pageKind]} · {names[item.world] || item.world} · {item.location}</small></div><h3>{item.title}</h3><code dir="ltr">{item.targetPath}</code><p className={styles.nextAction}><b>הצעד הבא:</b> {item.nextAction}</p><div className={styles.routeFacts}><span>{item.publicationState === "live" ? "פעיל באתר" : item.publicationState === "scheduled" ? "מתוזמן" : "עדיין לא פורסם"}</span><span>{item.sitemapState === "listed" ? "במפת האתר" : "ייכנס למפה רק לאחר פרסום"}</span>{item.redirectState === "requires_verification" ? <span>נדרשת בדיקת 301</span> : null}</div><div className={styles.itemStats}><span><b>{item.searches}</b> חיפושים</span><span><b>{item.uniqueSessions}</b> ייחודיים</span><span><b>{item.results}</b> תוצאות</span><span>נראה לאחרונה {dateLabel(item.lastSeenAt)}</span></div><div className={styles.routeLinks}><a href={item.sourcePath} target="_blank" rel="noreferrer">מקור החיפוש</a>{item.publicPath ? <a href={item.publicPath} target="_blank" rel="noreferrer">העמוד הציבורי</a> : null}</div></div><div className={styles.readiness}><strong>{item.readiness}%</strong><span><i style={{ width: `${item.readiness}%` }} /></span><small>מוכנות</small></div><a href={item.editHref}>פתיחה ועריכה <ArrowLeft size={16} /></a></article>)}</div> : <div className={styles.empty}><CheckCircle2 size={34} /><h2>אין עמודים במסנן הזה</h2><p>אפשר לאפס את הסינון או לעבור למודיעין החיפושים כדי לראות את כל הביקוש שנמדד.</p><button type="button" onClick={resetFilters}>איפוס מסננים</button></div>}</section> : null}
+    {!loading && !forbidden && !error ? <section className={styles.queue}>
+      <header><h2>עמודים בתור</h2><p role="status">{filtered.length} מתוך {items.length}</p></header>
+      {filtered.length ? <div className={styles.list}>{filtered.map((item) => <WorkItem key={item.id} item={item} canEdit={canEdit} />)}</div> : <div className={styles.empty}><CheckCircle2 size={34} aria-hidden="true" /><h3>{items.length ? "אין עמודים שמתאימים לסינון" : "אין עמודים שממתינים לטיפול"}</h3>{items.length ? <button type="button" onClick={resetFilters}>איפוס מסננים</button> : null}</div>}
+    </section> : null}
   </main>;
 }

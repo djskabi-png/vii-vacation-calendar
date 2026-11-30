@@ -1,6 +1,31 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { collapseVacationPartyRooms, isWholePropertySupplierUnit, vacationRoomGuests, vacationRoomsFromSearchParams } from "../app/lib/vacation-party.ts";
+import { applyVacationBedroomSelection, collapseVacationPartyRooms, isWholePropertySupplierUnit, minimumVacationBedrooms, vacationBedroomFilterUpdates, vacationRoomGuests, vacationRoomsFromSearchParams } from "../app/lib/vacation-party.ts";
+
+test("vacation guest chooser enforces its bedroom minimum independently of supplier composition", () => {
+  const url = new URLSearchParams("rooms=5&adults=2");
+  assert.equal(minimumVacationBedrooms(url), 5);
+  assert.equal(vacationRoomsFromSearchParams(url).length, 2);
+  assert.equal(minimumVacationBedrooms(new URLSearchParams("rooms=5&bedrooms=3")), 5);
+  assert.equal(minimumVacationBedrooms(new URLSearchParams("rooms=2&bedrooms=5")), 5);
+  assert.equal(minimumVacationBedrooms(new URLSearchParams("rooms=12")), 12);
+  assert.equal(minimumVacationBedrooms(new URLSearchParams("rooms=1")), 0);
+  assert.equal(minimumVacationBedrooms(new URLSearchParams("rooms=Infinity&bedrooms=4.5")), 0);
+});
+
+test("date resubmission retains bedroom selection and weakening the filter removes conflicting rooms", () => {
+  const current = new URLSearchParams("rooms=2&bedrooms=5");
+  const unchanged = new URLSearchParams("from=2026-12-03&till=2026-12-05");
+  applyVacationBedroomSelection(unchanged, current, 5);
+  assert.equal(unchanged.get("rooms"), "2");
+  assert.equal(unchanged.get("bedrooms"), "5");
+  const changed = new URLSearchParams();
+  applyVacationBedroomSelection(changed, current, 4);
+  assert.equal(minimumVacationBedrooms(changed), 4);
+  assert.deepEqual(vacationBedroomFilterUpdates(current, 0), { bedrooms: null, rooms: null });
+  assert.deepEqual(vacationBedroomFilterUpdates(new URLSearchParams("rooms=5"), 4), { bedrooms: "4", rooms: null });
+  assert.deepEqual(vacationBedroomFilterUpdates(current, 6), { bedrooms: "6" });
+});
 
 function params(values) {
   return new URLSearchParams(values);

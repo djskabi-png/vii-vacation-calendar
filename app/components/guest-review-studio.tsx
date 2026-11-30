@@ -4,7 +4,8 @@ import { ModernDateInput } from "../components/modern-date-input";
 
 /* eslint-disable @next/next/no-img-element */
 
-import { ChangeEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { LegacyReview } from "../data/legacy-vacation-profiles";
 import type { SupplierPlaceDetail } from "../data/supplier-place-detail";
 import { useSiteLanguage } from "../i18n/locale-provider";
@@ -102,22 +103,36 @@ export function GuestReviewStudio({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const resolvedSubjectId = useMemo(() => subjectId || placeName, [placeName, subjectId]);
   const isOpen = Boolean(open) || localOpen;
   const isTrail = subjectType === "trail";
   const hasPublishedReviewContent = supplierReviews.length > 0 || publishedReviews.length > 0;
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && closeDialog();
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return;
+    const body = document.body;
+    const { scrollX, scrollY, visualViewport } = window;
+    const previous = { position: body.style.position, top: body.style.top, left: body.style.left, width: body.style.width, overflow: body.style.overflow };
+    Object.assign(body.style, { position: "fixed", top: `-${scrollY}px`, left: `-${scrollX}px`, width: `${document.documentElement.clientWidth}px`, overflow: "hidden" });
+    const syncViewport = () => {
+      if (!visualViewport) return;
+      dialog.style.setProperty("--review-viewport-height", `${visualViewport.height}px`);
+      dialog.style.setProperty("--review-viewport-top", `${visualViewport.offsetTop}px`);
+      body.style.width = `${document.documentElement.clientWidth}px`;
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    syncViewport();
+    visualViewport?.addEventListener("resize", syncViewport);
+    visualViewport?.addEventListener("scroll", syncViewport);
+    dialog.showModal();
+    return () => {
+      visualViewport?.removeEventListener("resize", syncViewport);
+      visualViewport?.removeEventListener("scroll", syncViewport);
+      dialog.close();
+      Object.assign(body.style, previous);
+      window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -192,7 +207,7 @@ export function GuestReviewStudio({
     event.preventDefault();
     const nextScore = event.key === "ArrowUp" || event.key === "ArrowRight" ? Math.min(5, score + 1) : Math.max(1, score - 1);
     setRating(nextScore);
-    document.querySelector<HTMLButtonElement>(`.rating-picker button[data-score="${nextScore}"]`)?.focus();
+    dialogRef.current?.querySelector<HTMLButtonElement>(`.rating-picker button[data-score="${nextScore}"]`)?.focus({ preventScroll: true });
   }
 
   return <section className="review-experience" id="reviews" aria-labelledby="reviews-title">
@@ -238,11 +253,11 @@ export function GuestReviewStudio({
       </div>
     </div>
 
-    {isOpen ? <div className="review-studio" role="dialog" aria-modal="true" aria-label={buttonLabel} onMouseDown={(event) => event.target === event.currentTarget && closeDialog()}>
+    {isOpen && typeof document !== "undefined" ? createPortal(<dialog ref={dialogRef} className="review-studio" aria-label={buttonLabel} onCancel={(event) => { event.preventDefault(); closeDialog(); }} onClick={(event) => { if (event.target === event.currentTarget) closeDialog(); }}>
       <form className="review-studio__panel" onSubmit={submitReview}>
         <header><div><span>{isTrail ? copy.dialogTrail : copy.dialog}</span><h2>{placeName}</h2></div><button type="button" onClick={closeDialog} aria-label={copy.closeLabel}>{copy.close}</button></header>
         {finished ? <div className="review-studio__success" role="status"><span>✓</span><h3>{copy.successTitle}</h3><p>{copy.successBody}</p><button className="button secondary" type="button" onClick={closeDialog}>{copy.done}</button></div> : <>
-          <section className="review-studio__main"><span className="review-studio__step">1</span><div><h3>{isTrail ? copy.shortTrail : copy.short}</h3><div className="review-studio__identity"><label>{copy.displayName}<input name="author" type="text" minLength={2} required /></label><ModernDateInput label={<>{isTrail ? copy.tripDate : copy.visitDate}</>} name="visitDate" max={new Date().toISOString().slice(0, 10)} required  /></div><div className="review-rating-field"><span className="review-rating-field__label">{copy.yourRating}</span><div className="rating-picker" role="radiogroup" aria-label={isTrail ? copy.trailRating : copy.placeRating}>{[1,2,3,4,5].map((score) => <button key={score} data-score={score} className={score <= rating ? "is-filled" : ""} type="button" role="radio" aria-checked={rating === score} tabIndex={rating === score || (!rating && score === 1) ? 0 : -1} onClick={() => setRating(score)} onKeyDown={(event) => handleRatingKeyDown(event, score)} aria-label={copy.stars(score)}><span aria-hidden="true">★</span></button>)}</div><output className={rating ? "is-selected" : ""} aria-live="polite">{rating ? copy.outOfFive(rating, ratingFeedback) : ratingFeedback}</output></div><label>{isTrail ? copy.trailPrompt : copy.placePrompt}<textarea name="review" required rows={4} minLength={20} /></label></div></section>
+          <section className="review-studio__main"><span className="review-studio__step">1</span><div><h3>{isTrail ? copy.shortTrail : copy.short}</h3><div className="review-studio__identity"><label>{copy.displayName}<input name="author" type="text" minLength={2} required /></label><ModernDateInput label={<>{isTrail ? copy.tripDate : copy.visitDate}</>} name="visitDate" inputMode="none" max={new Date().toISOString().slice(0, 10)} required  /></div><div className="review-rating-field"><span className="review-rating-field__label">{copy.yourRating}</span><div className="rating-picker" role="radiogroup" aria-label={isTrail ? copy.trailRating : copy.placeRating}>{[1,2,3,4,5].map((score) => <button key={score} data-score={score} className={score <= rating ? "is-filled" : ""} type="button" role="radio" aria-checked={rating === score} tabIndex={rating === score || (!rating && score === 1) ? 0 : -1} onClick={() => setRating(score)} onKeyDown={(event) => handleRatingKeyDown(event, score)} aria-label={copy.stars(score)}><span aria-hidden="true">★</span></button>)}</div><output className={rating ? "is-selected" : ""} aria-live="polite">{rating ? copy.outOfFive(rating, ratingFeedback) : ratingFeedback}</output></div><label>{isTrail ? copy.trailPrompt : copy.placePrompt}<textarea name="review" required rows={4} minLength={20} /></label></div></section>
           <details className="review-studio__optional"><summary>{copy.optional}</summary><div>{!isTrail ? <><label>{copy.booking}<input name="booking" /></label><label className="review-upload"><input name="receipt" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" /><span>{copy.receipt}</span><small>{copy.verificationOnly}</small></label></> : null}<label className="review-upload review-upload--photos"><input ref={photoInputRef} name="photos" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple onChange={selectPhotos} /><span>{copy.choosePhotos}</span><small>{copy.upToPhotos}</small></label>{previews.length ? <div className="review-preview">{previews.map((url, index) => <img key={url} src={url} alt={copy.selectedPhoto(index + 1)} title={copy.selectedPhoto(index + 1)} />)}</div> : null}</div></details>
           <label className="review-consent"><input name="consent" value="yes" required type="checkbox" /><span>{copy.consent}</span></label>
           {submitError ? <p className="review-studio__error" role="alert">{submitError}</p> : null}
@@ -250,6 +265,6 @@ export function GuestReviewStudio({
           <p className="review-studio__notice">{copy.privacy}</p>
         </>}
       </form>
-    </div> : null}
+    </dialog>, document.body) : null}
   </section>;
 }

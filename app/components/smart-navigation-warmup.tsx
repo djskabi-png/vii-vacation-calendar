@@ -14,6 +14,9 @@ export function SmartNavigationWarmup() {
 
   useEffect(() => {
     const basePath = stripLanguagePrefix(pathname);
+    // Search visitors often choose a region immediately. Leave that request
+    // the connection and browser time; links below still warm on actual intent.
+    if (/^\/search(?:\/|$)/.test(basePath)) return;
     if (basePath === "/" || /^\/(?:admin|account|favorites|booking)(?:\/|$)/.test(basePath)) return;
     const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
     if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;

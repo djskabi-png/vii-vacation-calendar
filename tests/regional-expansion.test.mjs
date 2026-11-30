@@ -111,7 +111,7 @@ test('all four visitor locales disclose geography only, without technical explan
   for(const p of ['home-live-deals','event-last-minute','spa-package-deals'])assert.match(read(p),/regionalExpansionCopy\[language\]/);
   assert.match(read('spa-package-deals'),/expandedRegions\?\.\[date\]\?\.\[audience\]/);
   assert.match(read('event-last-minute'),/!search.expandedRegion && !matchesSearchLocation/);
-  assert.match(read('home-live-deals'),/canonicalVerifiedSliderItems/);
+  assert.match(read('home-live-deals'),/canonicalVerifiedItems\(eligibleDeals/);
   assert.match(read('home-live-deals'),/const eligibleDeals =/);
 });
 test('regional rails span the whole results grid on desktop rather than one property cell',()=>{

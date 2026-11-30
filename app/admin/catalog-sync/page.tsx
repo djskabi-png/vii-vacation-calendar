@@ -89,6 +89,7 @@ function RunDiagnostics({ world, runId }: { world: World; runId: string }) {
 
 type CandidateInspection = {
   fetchedAt: string;
+  amenityInspection?: { name?: string; sharedFeatures: number; groups: Array<{ title: string; count: number }>; rooms: number };
   sourceInventory?: { listedCount: number; activeCount: number; inactiveIds: number[]; inactiveIdsTruncated: boolean; unknownActivityIds: number[]; unknownActivityIdsTruncated: boolean; previousInactiveIds?: number[]; previousInactiveIdsTruncated?: boolean; previousUnknownActivityIds?: number[]; previousUnknownActivityIdsTruncated?: boolean };
   diff: { before: number; candidate: number; added: number; changed: number; removed: number[]; removedTruncated: boolean; removalWithinGuard?: boolean };
   contentIssues: Array<{ supplierId: number; path: string; reason: string }>;
@@ -131,6 +132,10 @@ function CandidateComparison({ world,onRefresh,disabled }: { world: "vacations" 
       <p>{result.contentIssues.length ? "נמצאו נתונים שדורשים בדיקה" : "לא נמצא אובדן תוכן במקומות שנבדקו"}</p>
       {result.contentIssues.length ? <ul>{result.contentIssues.map((issue, index) => <li key={`${issue.supplierId}-${index}`}><span>מזהה מקום: </span><span dir="ltr">{issue.supplierId} · {issue.path} · {issue.reason}</span></li>)}</ul> : null}
       {result.contentIssuesTruncated ? <small>מוצגים עד 100 ממצאים</small> : null}
+      {result.amenityInspection ? <p>
+        בספק מופיע {result.amenityInspection.name || "שם שלא נמסר"} · {result.amenityInspection.sharedFeatures} מאפייני מתחם · {result.amenityInspection.rooms} יחידות
+        {result.amenityInspection.groups.length ? <><br />{result.amenityInspection.groups.map(group => `${group.title} (${group.count})`).join(" · ")}</> : null}
+      </p> : null}
       {result.detailProofIssues?.length ? <details><summary>סיבת אי־אימות פרטי הספק</summary><ul>{result.detailProofIssues.map(issue=><li key={issue.supplierId}><span dir="ltr">{issue.supplierId}: {issue.code}</span></li>)}</ul></details> : null}
       {result.missingMediaEvidence?.length ? <details><summary>ראיות תמונות שהוסרו <span dir="ltr">({result.missingMediaEvidence.length}/{result.missingMediaEvidenceTotal ?? result.missingMediaEvidence.length})</span></summary><ul>{result.missingMediaEvidence.map((item) => <li key={item.supplierId}>מקום <span dir="ltr">{item.supplierId}</span>: {item.oldImageCount} לפני, {item.newImageCount} אחרי · <span dir="ltr">{item.removedTrustedFilenames.join(", ")}</span>{item.removedTrustedFilenamesTruncated ? "..." : ""}</li>)}</ul></details> : null}
     </div> : null}

@@ -188,7 +188,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     if (window.location.pathname.replace(/\/$/, "").endsWith("/near-me")) {
       for (const [key, value] of Object.entries({ location: nextLocation === "כל הארץ" ? "" : nextLocation, spaFor: nextAudience, features: nextFilters.join(","), sort: nextSort })) value ? params.set(key, value) : params.delete(key);
       if (clearPrice) { params.delete("minPrice"); params.delete("maxPrice"); }
-      router.push(`${window.location.pathname}${params.size ? `?${params}` : ""}`);
+      router.push(`${window.location.pathname}${params.size ? `?${params}` : ""}`, { scroll: false });
       return;
     }
     params.delete("location");
@@ -199,7 +199,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     else params.set("sort", nextSort);
     const path = spaSearchHref(spaSearchStateFromValues(nextLocation, nextAudience, nextFilters));
     const query = params.toString();
-    router.push(localizedPath(`${path}${query ? `?${query}` : ""}`, language));
+    router.push(localizedPath(`${path}${query ? `?${query}` : ""}`, language), { scroll: false });
   }
 
   function changeLocation(value: string) { setLocation(value); updateUrl(value, spaAudience, selectedFilters); }
@@ -230,12 +230,12 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     if(window.location.pathname?.replace(/\/$/, "").endsWith("/near-me")){
       for(const [key,value] of Object.entries({location:location==="כל הארץ"?"":location,spaFor:spaAudience,features:selectedFilters.join(",")})) value?query.set(key,value):query.delete(key);
       setPriceError(false);
-      router.push(`${window.location.pathname}${query.size?'?'+query:''}`);
+      router.push(`${window.location.pathname}${query.size?'?'+query:''}`, { scroll: false });
       return;
     }
     query.delete('location');query.delete('spaFor');query.delete('features');
     setPriceError(false);
-    router.push(localizedPath(`${spaSearchHref(spaSearchStateFromValues(location,spaAudience,selectedFilters))}${query.size?'?'+query:''}`,language));
+    router.push(localizedPath(`${spaSearchHref(spaSearchStateFromValues(location,spaAudience,selectedFilters))}${query.size?'?'+query:''}`,language), { scroll: false });
   }
 
   function clearDateAndFilters() {
@@ -251,7 +251,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     params.delete("minPrice");params.delete("maxPrice");
     setMinimumPrice("");setMaximumPrice("");setPriceError(false);
     setSort("recommended");
-    router.push(localizedPath(spaSearchHref(spaSearchStateFromValues("כל הארץ", "", [])) + (params.toString() ? `?${params}` : ""), language));
+    router.push(localizedPath(spaSearchHref(spaSearchStateFromValues("כל הארץ", "", [])) + (params.toString() ? `?${params}` : ""), language), { scroll: false });
   }
 
   const hasFilters = location !== "כל הארץ" || spaAudience !== "" || selectedFilters.length > 0 || requestedMinPrice>0 || Number.isFinite(requestedMaxPrice);

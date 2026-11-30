@@ -19,24 +19,37 @@ test("content queue filters by inclusive Israel date, demand and status", async 
 test("admin numbers link to their natural work queues", async () => {
   const highlights = await readFile(new URL("app/admin/admin-highlight-board.tsx", root), "utf8");
   const searchPages = await readFile(new URL("app/admin/search-pages/page.tsx", root), "utf8");
-  const queueApi = await readFile(new URL("app/api/admin/content-queue/route.ts", root), "utf8");
+  const queueModel = await readFile(new URL("app/lib/admin-content-queue.ts", root), "utf8");
   assert.match(highlights, /pending_pages[\s\S]*href: "\/admin\/content-queue"/);
   assert.match(searchPages, /status=active/);
   assert.match(searchPages, /status=existing/);
-  assert.match(queueApi, /firstSeenAt: item\.firstSeenAt, lastSeenAt: item\.lastSeenAt/);
+  assert.match(queueModel, /firstSeenAt: item\.firstSeenAt, lastSeenAt: item\.lastSeenAt/);
 });
 
-test("content approval queue separates live enrichment, new proposals and legacy redirects", async () => {
-  const [queueApi, queuePage] = await Promise.all([
-    readFile(new URL("app/api/admin/content-queue/route.ts", root), "utf8"),
-    readFile(new URL("app/admin/content-queue/page.tsx", root), "utf8"),
-  ]);
-  assert.match(queueApi, /existing_enrichment/);
-  assert.match(queueApi, /new_proposal/);
-  assert.match(queueApi, /legacy_redirect/);
-  assert.match(queueApi, /publicationState/);
-  assert.match(queueApi, /sitemapState/);
-  assert.match(queuePage, /העמוד הציבורי/);
-  assert.match(queuePage, /נדרשת בדיקת 301/);
-  assert.match(queuePage, /סוג טיפול/);
+test("approval queue identifies approved north intent and names actionable missing fields", async () => {
+  const { contentQueueItem } = await import("../app/lib/admin-content-queue.ts");
+  const north = {
+    id: "north", title: "מקומות נופש בצפון", world: "vacation", locale: "he", location: "צפון",
+    status: "pending", slug: "north-08a7a71d", canonicalPath: "/search/vacations/north-08a7a71d",
+    sourcePath: "/vacations/north", existingApprovedPath: "/vacations/north",
+    metaTitle: "מקומות נופש בצפון", metaDescription: "", h1: "מקומות נופש בצפון",
+    summary: "בחרו מקום נופש בצפון לפי מיקום והרכב האורחים.", body: "",
+  };
+  const existing = contentQueueItem(north);
+  assert.equal(existing.pageKind, "existing_enrichment");
+  assert.equal(existing.publicPath, "/vacations/north");
+  assert.equal(existing.proposedPath, null);
+  assert.equal(existing.sourcePath, null);
+  assert.deepEqual(existing.missing.map(({ field }) => field), ["metaDescription"]);
+  assert.equal(existing.editHref, "/admin/search-pages?id=north&tab=seo");
+
+  const proposal = contentQueueItem({ ...north, existingApprovedPath: null, origin: "managed" });
+  assert.equal(proposal.pageKind, "new_proposal");
+  assert.equal(proposal.publicPath, null);
+  assert.equal(proposal.proposedPath, "/search/vacations/north-08a7a71d");
+  assert.deepEqual(proposal.missing.map(({ field }) => field), ["body", "metaDescription"]);
+  assert.equal(proposal.editHref, "/admin/search-pages?id=north&tab=content");
+  assert.equal(contentQueueItem({ ...north, existingApprovedPath: null, slug: "invalid URL" }).proposedPath, null);
+  assert.equal(contentQueueItem({ ...north, existingApprovedPath: null, publishedPath: null, world: "unknown" }).proposedPath, null);
+  assert.equal(contentQueueItem({ ...north, existingApprovedPath: null, publishedPath: null, locale: "unknown" }).proposedPath, null);
 });

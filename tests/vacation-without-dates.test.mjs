@@ -26,5 +26,6 @@ test('clearing dates preserves online filter on clean regional routes as well as
   const clean=search.slice(search.indexOf('} else if (mode === "vacation" && cleanVacationRoute)'),search.indexOf('} else {',search.indexOf('} else if (mode === "vacation" && cleanVacationRoute)')));
   assert.match(clean,/get\("online"\) === "1"\) params.set\("online", "1"\)/);
   assert.match(clean,/applyVacationDates\(params\)/);
-  for(const field of ['adults','children','infants','pets','rooms']) assert.ok(clean.includes(`params.set("${field}"`),`${field} retained`);
+  for(const field of ['adults','children','infants','pets']) assert.ok(clean.includes(`params.set("${field}"`),`${field} retained`);
+  assert.match(clean,/applyVacationBedroomSelection\(params, retainedParams, selectedVacationParty.rooms\)/);
 });

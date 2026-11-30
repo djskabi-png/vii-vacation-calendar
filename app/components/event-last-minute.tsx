@@ -24,6 +24,7 @@ import { orderDiscoveryRail } from "../lib/discovery-slider-order";
 import {usePublicPromotionWeights} from "./use-public-promotion-weights";
 import {orderDiscoveryItems} from "../lib/discovery-slider-order";
 import { useDocumentSeed } from "./use-document-seed";
+import { useRailRefreshOrder } from "./use-rail-refresh-order";
 import { useStartingPrices } from "../lib/use-starting-prices";
 import { supplierStartingPrice } from "../lib/supplier-starting-price";
 import { CatalogStartingPrice } from "./catalog-starting-price";
@@ -98,7 +99,10 @@ export function EventLastMinute({ places, sectionId = "event-last-minute", regio
     if (offer?.available !== true || !offer.from || !offer.slot) return [];
     return [{ place, offer }];
   }), item => item.place.slug);
-  const candidates=(layout === "grid" ? orderDiscoveryItems : orderDiscoveryRail)(rawCandidates,{id:item=>item.place.slug,seed:`${documentSeed}:events:${date}:${guests}:${selectedSlot}`,promotionWeight:item=>promotionWeight(item.place.slug),rotateEligible:true});
+  const orderedCandidates=(layout === "grid" ? orderDiscoveryItems : orderDiscoveryRail)(rawCandidates,{id:item=>item.place.slug,seed:`${documentSeed}:events:${date}:${guests}:${selectedSlot}`,promotionWeight:item=>promotionWeight(item.place.slug),rotateEligible:true});
+  const refreshScope = layout === "rail" && date && !documentSeed.startsWith("0:")
+    ? `${sectionId}:${date}:${guests}:${selectedSlot || ""}:${scope?.label || ""}` : null;
+  const candidates = useRailRefreshOrder(search.status === "ready" ? refreshScope : null, orderedCandidates, item => item.place.slug);
   const confirmed = new Set(candidates.map(({ place }) => place.slug));
   const additionalPlaces = orderDiscoveryRail(places.flatMap((place) => {
     if (!place.image || confirmed.has(place.slug)) return [];
@@ -120,7 +124,8 @@ export function EventLastMinute({ places, sectionId = "event-last-minute", regio
   // never sit beside verified offers or inherit a selected-date availability
   // label when the live supplier check failed or returned no verified offer.
   const showBrowseFallback = Boolean(!busy && !candidates.length && additionalPlaces.length && (search.status === "ready" || search.status === "error"));
-  const visibleAdditionalPlaces = showBrowseFallback ? additionalPlaces : [];
+  const visibleAdditionalPlaces = useRailRefreshOrder(refreshScope && showBrowseFallback ? `${refreshScope}:browse` : null,
+    showBrowseFallback ? additionalPlaces : [], place => place.slug);
   const railId = `${sectionId}-rail`;
   const hasRailItems = Boolean(candidates.length || visibleAdditionalPlaces.length);
 

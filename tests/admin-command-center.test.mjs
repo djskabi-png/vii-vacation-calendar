@@ -110,8 +110,8 @@ test("growth center reports verified local capabilities and honest external conn
   assert.match(sitemapRoute, /sitemapAdminReport/);
 });
 
-test("content queue retains demand, readiness, priority and direct editing", async () => {
+test("content queue retains demand and priority with actionable editing", async () => {
   const page = await read("app/admin/content-queue/page.tsx");
-  for (const behavior of ["חיפושים מצטברים", "מוכנות ממוצעת", "העדיפות משלבת ביקוש", "חיפושים", "ייחודיים", "תוצאות", "פתיחה ועריכה"]) assert.match(page, new RegExp(behavior));
+  for (const behavior of ["עדיפות לטיפול", "חיפושים", "ייחודיים", "תוצאות", "מה חסר בטיוטה", "השלמת השדות"]) assert.match(page, new RegExp(behavior));
   assert.match(page, /href=\{item\.editHref\}/);
 });

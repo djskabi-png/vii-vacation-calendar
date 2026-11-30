@@ -4,7 +4,7 @@ export const adminModules = [
   { id: "quality", label: "איכות ויציבות", editable: true, pages: ["/admin/quality"], apis: ["quality", "quality-attestation"] },
   { id: "content", label: "סטודיו תוכן", editable: true, pages: ["/admin/content-studio"], apis: ["content-studio"] },
   { id: "worlds", label: "בקרת עולמות", editable: true, pages: ["/admin/worlds"], apis: ["worlds"] },
-  { id: "search", label: "עמודי חיפוש ותור אישורים", editable: true, pages: ["/admin/search-pages", "/admin/content-queue"], apis: ["search-pages", "content-queue"] },
+  { id: "search", label: "עמודי חיפוש ותור עבודה", editable: true, pages: ["/admin/search-pages", "/admin/content-queue"], apis: ["search-pages", "content-queue"] },
   { id: "analytics", label: "דוחות וביצועי עסקים", editable: true, pages: ["/admin/search-analytics", "/admin/business-performance"], apis: ["search-analytics", "business-performance"] },
   { id: "professor", label: "שאל את פרופסור", editable: true, pages: ["/admin/professor"], apis: ["professor"] },
   { id: "promotions", label: "קידום מקומות", editable: true, pages: ["/admin/discovery-promotions"], apis: ["discovery-promotions"] },

@@ -140,3 +140,43 @@ test('detail authority can retain up to fifteen minutes in the global tier witho
  await writeGlobalPublicCache(store,key,build,new Uint8Array([1]),headers);
  const read=await readGlobalPublicCache(store,key,build);assert.ok(read);assert.ok(Number(read.headers.get('X-VII-Cache-Until'))<=Date.now()+900_000);assert.equal(headers.get('X-VII-Cache-Until'),String(original));
 });
+
+test('co-located public search shares a quick filter across regions and skips a duplicate storage lookup only on its own miss',async()=>{
+ const f=fixture();const upstream=globalThis.fetch;const reads=[];
+ try{
+  f.env.VII_ORIGIN_MODE='owned';
+  f.env.OWNED_APP={fetch:(request,checked)=>{reads.push({path:new URL(request.url).search,checked});return upstream(request);}};
+  for(const path of ['/search','/search?pool=1']){
+   f.region();
+   const cold=await worker.fetch(request(path),f.env,f.ctx);assert.equal(cold.headers.get('X-VII-Edge-Delivery'),'MISS');
+   await cold.text();await f.drain();f.region();
+   const warm=await worker.fetch(request(path),f.env,f.ctx);
+   assert.equal(warm.headers.get('X-VII-Edge-Cache-Backend'),'global-r2');
+   await warm.text();await f.drain();
+  }
+  assert.equal(f.store.writes,2);
+  assert.deepEqual(reads,[{path:'',checked:true},{path:'?pool=1',checked:true}]);
+  for(const query of ['pool=0','pool=1&spa=1','pool=1&pool=1','pool=1&from=2026-11-28','guests=2']){
+   assert.equal(globalPublicVariant(request('/search?'+query),'global-build'),false,query);
+  }
+  const dated=await worker.fetch(request('/search?pool=1&from=2026-11-28'),f.env,f.ctx);
+  await dated.text();await f.drain();assert.equal(reads.at(-1).checked,undefined);
+ }finally{f.restore();}
+});
+test('only ordinary co-located regional search navigation can reuse the edge persistent read', async()=>{
+ const f=fixture(); const upstream=globalThis.fetch; const seen=[];
+ const href='/vacations/center.rsc?_rsc=hEdSYtBncL1HUmIT';
+ const headers={Accept:'text/x-component',RSC:'1','X-Vinext-Interception-Context':'/search'};
+ try{
+  f.env.VII_ORIGIN_MODE='owned';
+  f.env.OWNED_APP={fetch:(request,checked)=>{seen.push(checked);return upstream(request);}};
+  const cold=await worker.fetch(request(href,headers),f.env,f.ctx);
+  assert.equal(cold.headers.get('X-VII-Edge-Delivery'),'MISS');await cold.text();await f.drain();
+  f.region();
+  const warm=await worker.fetch(request(href,headers),f.env,f.ctx);
+  assert.equal(warm.headers.get('X-VII-Edge-Cache-Backend'),'global-r2');await warm.text();await f.drain();
+  const thin=await worker.fetch(request(href+'&guests=3',{...headers,'X-VII-Catalog-Navigation':'search-v1'}),f.env,f.ctx);
+  assert.equal(thin.headers.get('X-VII-Edge-Cache-Skip'),'client_catalog_navigation');await thin.text();await f.drain();
+  assert.deepEqual(seen,[true,undefined]);
+ }finally{f.restore();}
+});

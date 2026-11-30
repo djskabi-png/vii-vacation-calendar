@@ -218,7 +218,7 @@ function cacheHeaders(response: Response, policy: PublicCachePolicy, state: "HIT
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-export async function readPublicCache(policy: PublicCachePolicy, env: CacheEnvironment | undefined, ctx?: Context) {
+export async function readPublicCache(policy: PublicCachePolicy, env: CacheEnvironment | undefined, ctx?: Context, persistentTimeoutMs = 750) {
   const local = memory.get(policy.key);
   if (local) {
     if (local.expiresAt > Date.now()) {
@@ -240,7 +240,7 @@ export async function readPublicCache(policy: PublicCachePolicy, env: CacheEnvir
   // Production435 showed that150ms rejected valid cross-region R2 hits.
   // Keep a finite budget, but prefer a750ms stored hit over a multi-second
   // full render when the isolate does not retain a memory entry.
-  const cached = await cacheLookup(env.UPLOADS.get(policy.key), 750);
+  const cached = await cacheLookup(env.UPLOADS.get(policy.key), persistentTimeoutMs);
   if (!cached) return null;
   const expiresAt = Number(cached.customMetadata?.expiresAt);
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return null;

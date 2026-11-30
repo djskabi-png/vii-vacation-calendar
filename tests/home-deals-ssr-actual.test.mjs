@@ -11,6 +11,7 @@ import * as freshness from '../app/lib/home-offer-freshness.ts';
 import {orderDiscoveryItems, orderDiscoveryRail} from '../app/lib/discovery-slider-order.ts';
 import {isHomeDealOnlineEligible} from '../app/lib/vacation-online-first.ts';
 import {canonicalVerifiedItems,canonicalVerifiedSliderItems} from '../app/lib/verified-slider-offers.ts';
+import {useRailRefreshOrder} from '../app/components/use-rail-refresh-order.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -22,6 +23,7 @@ function fixture(clock=null) {
  vm.runInNewContext(hookJs,{module:hookModule,exports:hookModule.exports,require:n=>n==='react'?React:{schedulePacedRailRender:()=>{throw Error('SSR must not schedule');}}});
  const mocks={
  './use-document-seed':{useDocumentSeed:()=> '0'},
+  './use-rail-refresh-order':{useRailRefreshOrder},
  './use-public-promotion-weights':{usePublicPromotionWeights:()=>()=>0},
  '../lib/discovery-slider-order':{orderDiscoveryItems, orderDiscoveryRail},
  '../lib/vacation-online-first':{isHomeDealOnlineEligible},

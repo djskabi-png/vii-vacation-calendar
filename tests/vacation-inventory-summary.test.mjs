@@ -32,3 +32,8 @@ test("the visible search result set drives the live inventory summary", () => {
   assert.match(searchSource, /className="results-heading__inventory discovery-results-count" aria-live="polite"/);
   assert.match(css, /\.results-heading__inventory \{[^}]*font-variant-numeric: tabular-nums/);
 });
+
+test("the mobile vacation inventory summary can use the full heading width", async () => {
+  const mobileStyles = await readFile(new URL("../app/mobile-polish.css", import.meta.url), "utf8");
+  assert.match(mobileStyles, /\.results-heading__inventory\.discovery-results-count\s*\{[^}]*display: block;[^}]*max-width: 100%;[^}]*overflow: visible;/);
+});

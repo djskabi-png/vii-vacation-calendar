@@ -1,15 +1,52 @@
 import { buildSergeyAmenityIndex, sergeyAmenityGroups } from "./sergey-amenities.ts";
-import { legacyPlaceFeatureGroups } from "../data/legacy-place-feature-groups.ts";
+import { correctLegacyPlaceFeatureText, legacyPlaceFeatureGroups } from "../data/legacy-place-feature-groups.ts";
 import { cachedAmenityTaxonomy, cachedBusinessAmenities, cachedSharedAmenityList } from "./business-amenities-cache.ts";
 import { runtimeCatalogDatabase } from "./published-supplier-ids.ts";
-import { readSupplierCatalogState } from "./supplier-catalog-store.ts";
+import { readSupplierCatalogEntry, readSupplierCatalogState } from "./supplier-catalog-store.ts";
 import type { D1Database } from "../../types/cloudflare-runtime";
 
 export type LiveBusinessAmenityGroup = { title: string; items: string[] };
 export type LiveBusinessAmenities = {
   groups: LiveBusinessAmenityGroup[];
-  source: "biz-shared-amenities" | "migrated-vii-place-amenities";
+  source: "biz-shared-amenities" | "migrated-vii-place-amenities" | "accepted-vii-place-amenities";
 };
+
+const legacyFacilityTopics = new Set(["מתחם חיצוני", "מתחם פנימי", "מטבח מאובזר", "חדרי הרחצה", "חדרי רחצה", "לציבור הדתי", "במיוחד לילדים", "מתחם ספא", "משחקי שולחן", "משחקי ילדים"]);
+const administrativeTopics = new Set(["מידע", "כללי", "קהל יעד"]);
+
+function hasFacilityGroups(groups: LiveBusinessAmenityGroup[]) {
+  return groups.some(group => group.items.length && !administrativeTopics.has(group.title.trim()));
+}
+
+/** Partial provider metadata can coexist with previously verified facilities.
+ * Capacity, audience and offers are never taken from the historical fallback. */
+export function preserveVerifiedPlaceFacilities(
+  groups: LiveBusinessAmenityGroup[],
+  migrated: LiveBusinessAmenityGroup[] = [],
+): LiveBusinessAmenityGroup[] {
+  if (hasFacilityGroups(groups)) return groups;
+  return [...groups, ...migrated.filter(group => legacyFacilityTopics.has(group.title.trim()) && group.items.length)];
+}
+
+export async function acceptedBusinessAmenities(
+  supplierId: number,
+  database?: D1Database | null,
+): Promise<LiveBusinessAmenities | null> {
+  const db = database === undefined ? await runtimeCatalogDatabase() : database;
+  if (!db) return null;
+  const entry = await readSupplierCatalogEntry(db, "vacations", supplierId);
+  if (!entry) return null;
+  const value: unknown = record(entry.detail).featureGroups;
+  const groups = Array.isArray(value) ? value.flatMap((group) => {
+    const { title, items } = record(group);
+    return typeof title === "string" && title.trim() && Array.isArray(items)
+      ? [{ title, items: items.filter((item): item is string => typeof item === "string" && Boolean(item.trim())) }]
+      : [];
+  }).filter((group) => group.items.length) : [];
+  const migrated = legacyPlaceFeatureGroups(`vacation-${supplierId}`);
+  if (groups.length) return { groups: preserveVerifiedPlaceFacilities(correctLegacyPlaceFeatureText(`vacation-${supplierId}`, groups), migrated), source: "accepted-vii-place-amenities" };
+  return migrated?.length ? { groups: migrated, source: "migrated-vii-place-amenities" } : null;
+}
 
 export function resolvedBusinessFeatureGroups(
   liveGroups: LiveBusinessAmenityGroup[] | null,
@@ -86,18 +123,23 @@ export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl 
     const taxonomy = await cachedAmenityTaxonomy({ token, db, fetchImpl, now, sourceRevision: revision });
     const index = buildSergeyAmenityIndex(taxonomy.value);
     const detailGroups = sergeyAmenityGroups(detail.shared_amenities, index);
-    if (detailGroups.length) return { groups: detailGroups, source: "biz-shared-amenities" };
+    if (hasFacilityGroups(detailGroups)) return { groups: detailGroups, source: "biz-shared-amenities" };
 
   // Biz may publish the shared place taxonomy in the list contract before the
   // detail contract catches up. The list still carries official amenity IDs;
   // use it only when the detail contract has no usable shared groups. Room
   // amenities are deliberately never used here.
-    const list = await cachedSharedAmenityList({ token, db, fetchImpl, now, sourceRevision: revision });
-    const listGroups = sergeyAmenityGroups(list.value[String(supplierId)], index);
-    if (listGroups.length) return { groups: listGroups, source: "biz-shared-amenities" };
+    const list = await cachedSharedAmenityList({ token, db, fetchImpl, now, sourceRevision: revision })
+      .catch(error => { if (!detailGroups.length) throw error; return null; });
+    const listGroups = sergeyAmenityGroups(list?.value[String(supplierId)], index);
+    if (hasFacilityGroups(listGroups)) return { groups: [...detailGroups, ...listGroups.filter(group => !administrativeTopics.has(group.title))], source: "biz-shared-amenities" };
+    if (detailGroups.length || listGroups.length) return { groups: detailGroups.length ? detailGroups : listGroups, source: "biz-shared-amenities" };
     const migratedGroups = acceptedDetailAuthoritative ? [] : legacyPlaceFeatureGroups(`vacation-${supplierId}`) || [];
     if (migratedGroups.length) return { groups: migratedGroups, source: "migrated-vii-place-amenities" };
     return { groups: [], source: "biz-shared-amenities" };
   }});
-  return cached.value;
+  const result = cached.value;
+  if (result.source === "migrated-vii-place-amenities") return { ...result, groups: correctLegacyPlaceFeatureText(`vacation-${supplierId}`, result.groups) };
+  if (!result.groups.length) return result;
+  return { ...result, groups: preserveVerifiedPlaceFacilities(result.groups, legacyPlaceFeatureGroups(`vacation-${supplierId}`)) };
 }

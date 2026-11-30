@@ -36,10 +36,10 @@ test("homepage uses scheduled dated snapshots without unsupported static offers"
   assert.match(deals, /`\/api\/vii\/home-holiday-deals\?\$\{new URLSearchParams/);
   assert.match(deals, /holiday\.exactStay \? \{ from: holiday\.from, till: holiday\.till \} : \{\}/);
   assert.match(deals, /displayedDeals\.map/);
-  assert.match(deals, /canonicalVerifiedSliderItems\(/);
+  assert.match(deals, /canonicalVerifiedItems\(eligibleDeals/);
   assert.match(deals, /useDocumentSeed/);
   assert.match(deals, /promotionWeight/);
-  assert.doesNotMatch(deals, /orderDiscoveryRail/);
+  assert.match(deals, /orderDiscoveryRail\(pool,[^\n]*rotateEligible: true/);
   assert.match(route, /readCachedDiscovery/);
   assert.doesNotMatch(route, /supplierToken|getHomeDeals/);
   assert.match(warmer, /supplierToken\(\)/);

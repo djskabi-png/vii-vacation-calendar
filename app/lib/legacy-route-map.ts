@@ -1,6 +1,7 @@
 import inventory from "../data/legacy-redirect-inventory.json" with { type: "json" };
 import {canonicalLegacyTarget,legacySearchStateKeys as searchStateKeys} from './legacy-target-policy.ts';
 import legacyEventSearchPages from "../data/legacy-event-search-pages.json" with { type: "json" };
+import reconciliation from "../data/legacy-launch-reconciliation.json" with { type: "json" };
 
 export type LegacyDisposition = { status: 301; target: string } | { status: 410 };
 
@@ -32,9 +33,6 @@ const reviewedLegacyCanonicalRedirects: Record<string, string> = {
   "/villa_la_familiya": "/business?id=vacation-1197",
   "/villa_monsoon_premium": "/business?id=vacation-458",
 };
-for (const page of legacyEventSearchPages as Array<{ legacySourcePath?: string; canonicalPath?: string }>) {
-  if (page.legacySourcePath && page.canonicalPath) reviewedLegacyCanonicalRedirects[page.legacySourcePath.toLowerCase()] = page.canonicalPath;
-}
 export function normalizedLegacySource(input: URL | string) {
   const url = input instanceof URL ? input : new URL(input, "https://www.vii.co.il");
   const pathname = (url.pathname.replace(/\/+$/, "") || "/").toLowerCase();
@@ -48,6 +46,17 @@ for (const page of legacyEventSearchPages as Array<{ legacySourcePath?: string; 
   if (page.legacySourcePath && page.canonicalPath) reviewedLegacyCanonicalRedirects[normalizedLegacySource(page.legacySourcePath)] = page.canonicalPath;
 }
 reviewedLegacyCanonicalRedirects["/events/s/qiryat_atta/11235130831"] = "/events/search/kiryat-ata";
+for (const [source, target] of Object.entries(reconciliation.redirects)) {
+  reviewedLegacyCanonicalRedirects[normalizedLegacySource(source)] = target;
+}
+
+export const legacyRedirectSources = [...new Set([
+  ...Object.keys(inventory.redirects),
+  ...gone,
+  ...Object.keys(reviewedLegacyCanonicalRedirects),
+  ...Object.keys(reconciliation.redirects),
+  ...reconciliation.redirectAliases,
+])];
 
 export function legacyDisposition(input: URL | string): LegacyDisposition | null {
   const url = input instanceof URL ? input : new URL(input, "https://www.vii.co.il");

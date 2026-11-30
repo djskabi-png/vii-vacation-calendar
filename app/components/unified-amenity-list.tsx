@@ -8,6 +8,7 @@ type UnifiedAmenityListProps = {
   items?: readonly string[];
   groups?: readonly { title: string; items: readonly string[] }[];
   className?: string;
+  groupHeading?: "h3" | "h4";
 };
 
 const COLLAPSED_AMENITY_COUNT = 5;
@@ -16,7 +17,7 @@ function normalizedKey(value: string) {
   return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
 }
 
-export function UnifiedAmenityList({ items = [], groups = [], className = "" }: UnifiedAmenityListProps) {
+export function UnifiedAmenityList({ items = [], groups = [], className = "", groupHeading: GroupHeading = "h3" }: UnifiedAmenityListProps) {
   const { translate } = useSiteLanguage();
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -24,6 +25,7 @@ export function UnifiedAmenityList({ items = [], groups = [], className = "" }: 
     const seen = new Set<string>();
     const accepted = groups.flatMap((group) => {
       const title = group.title.trim();
+      if (!title) return [];
       const acceptedItems = group.items.flatMap((item) => {
         const value = item.trim().replace(/\s+/g, " ");
         const key = normalizedKey(value);
@@ -31,7 +33,7 @@ export function UnifiedAmenityList({ items = [], groups = [], className = "" }: 
         seen.add(key);
         return [value];
       });
-      return title && acceptedItems.length ? [{ title, items: acceptedItems }] : [];
+      return acceptedItems.length ? [{ title, items: acceptedItems }] : [];
     });
     const ungrouped = items.flatMap((item) => {
       const value = item.trim().replace(/\s+/g, " ");
@@ -43,25 +45,28 @@ export function UnifiedAmenityList({ items = [], groups = [], className = "" }: 
     return ungrouped.length ? [...accepted, { title: "מאפיינים נוספים", items: ungrouped }] : accepted;
   }, [groups, items]);
   const uniqueItems = useMemo(() => normalizedGroups.flatMap((group) => group.items), [normalizedGroups]);
-  const visibleItems = expanded ? uniqueItems : uniqueItems.slice(0, COLLAPSED_AMENITY_COUNT);
   const canExpand = uniqueItems.length > COLLAPSED_AMENITY_COUNT;
-  const showGrouped = normalizedGroups.length > 0 && (expanded || !canExpand);
+  let remaining = COLLAPSED_AMENITY_COUNT;
+  const previewGroups = [...normalizedGroups].sort((a, b) => {
+    const summary = (title: string) => Number(["מידע", "כללי", "קהל יעד"].includes(title));
+    return summary(a.title) - summary(b.title);
+  });
+  const visibleGroups = expanded || !canExpand ? normalizedGroups : previewGroups.flatMap(group => {
+    const items = group.items.slice(0, remaining);
+    remaining -= items.length;
+    return items.length ? [{ ...group, items }] : [];
+  });
 
   return <div className={`unified-amenities${className ? ` ${className}` : ""}`}>
     <div id={listId}>
-      {showGrouped ? <div className="unified-amenities__groups">
-        {normalizedGroups.map((group) => <section className="unified-amenities__group" key={group.title}>
-          <h3>{translate(group.title)}</h3>
+      <div className="unified-amenities__groups">
+        {visibleGroups.map((group) => <section className="unified-amenities__group" key={group.title}>
+          <GroupHeading>{translate(group.title)}</GroupHeading>
           <ul className="unified-amenities__list">
             {group.items.map((item) => <li key={item}><FeatureIcon label={item} className="unified-amenities__icon" /><span>{translate(item)}</span></li>)}
           </ul>
         </section>)}
-      </div> : <ul className="unified-amenities__list">
-        {visibleItems.map((item) => <li key={item}>
-          <FeatureIcon label={item} className="unified-amenities__icon" />
-          <span>{translate(item)}</span>
-        </li>)}
-      </ul>}
+      </div>
     </div>
     {canExpand ? <button
       type="button"

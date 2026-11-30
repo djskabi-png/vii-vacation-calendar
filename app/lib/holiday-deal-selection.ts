@@ -88,13 +88,13 @@ export function holidayStayMatchesPlan(plan: readonly HolidayStayQuery[], from: 
     : from === query.dates.from && till === query.dates.till));
 }
 
-export function holidayForRequestedStay<T extends Pick<HomeHoliday, "id" | "name" | "from" | "till">>(
+export function holidayForRequestedStay<T extends Pick<HomeHoliday, "id" | "name" | "from" | "till" | "nights">>(
   holidays: readonly T[],
   candidate: { from: string; till: string },
 ) {
   const nights = Math.round((Date.parse(`${candidate.till}T00:00:00Z`) - Date.parse(`${candidate.from}T00:00:00Z`)) / 86_400_000);
   if (!Number.isFinite(nights) || nights < 1 || nights > HOLIDAY_FLEXIBLE_MAX_NIGHTS) return null;
-  return holidays.find((holiday) => holiday.from === candidate.from && candidate.till <= holiday.till) ?? null;
+  return holidays.find((holiday) => holiday.from === candidate.from && nights === holiday.nights && candidate.till <= holiday.till) ?? null;
 }
 
 export function holidayDealSearchHref(holiday: Pick<HomeHoliday, "id" | "from" | "till" | "nights">, selection: HolidaySelection) {

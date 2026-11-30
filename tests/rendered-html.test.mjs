@@ -524,8 +524,7 @@ test("gift cards, corporate experiences and MASU form one internal journey", asy
   assert.match(worldData, /id: "masu-home-wellness"/);
   assert.doesNotMatch(worldData, /id: "masu-home-wellness"[^\n]*rating:/);
   assert.match(businessSource, /property-provider-strip/);
-  assert.match(businessSource, /item\.id === "masu-home-wellness"/);
-  assert.match(eventSource, /item\.id === "masu-home-wellness"/);
+  assert.match(businessSource, /providers\.map\(\(item\) => <DiscoveryCard key=\{item\.id\} item=\{item\}/);
   assert.match(eventSource, /eventProviders\.map/);
   assert.doesNotMatch(eventSource, /<MasuExperience context="event"/);
   assert.match(discoverySource, /<MasuExperience context=/);
@@ -706,7 +705,7 @@ test("keeps calendar contexts, real listing ids and maps", async () => {
   assert.match(eventSearch, /mode="events" autoLoad/);
   assert.match(eventSearch, /const \[guests, setGuests\] = useState\(/);
   assert.match(eventSearch, /initialGuests/);
-  assert.match(eventSearch, /place.capacityScope === "unit" \|\| place.guests >= guests/);
+  assert.match(eventSearch, /matchesEventAttendance\(place, guests\)/);
   assert.match(eventPlace, /startEventWhatsAppInquiry\(/);
   const inquiryHelper = await readFile(new URL('../app/lib/event-whatsapp-inquiry.ts', import.meta.url), 'utf8');
   assert.match(inquiryHelper, /purpose: 'whatsapp_enquiry'/);
@@ -725,7 +724,7 @@ test("keeps calendar contexts, real listing ids and maps", async () => {
   assert.match(homeShowcase, /כל סיבה טובה הופכת כאן לאירוע/);
   assert.match(homeShowcase, /<SpaPackageDeals deferUntilNearViewport \/>/);
   assert.match(homeShowcase, /orderDiscoveryRail\(hourlyPlaces/);
-  assert.match(homeShowcase, /compare: \(a, b\) => Number\(!\(a.image && a.priceLabel\)\) - Number\(!\(b.image && b.priceLabel\)\)/);
+  assert.match(homeShowcase, /featuredHourly = orderDiscoveryRail\(hourlyPlaces,[\s\S]*?id: item => item\.id[\s\S]*?seed: `\$\{documentSeed\}:home-hourly`/);
   assert.match(homeShowcase, /featuredHourly\.map/);
   assert.doesNotMatch(homeShowcase, /המחיר והזמינות הסופיים יאומתו/);
 });
@@ -1543,7 +1542,7 @@ test("business depth pages do not fill nearby sections with unverified places", 
   assert.match(businessPage, /localTrails\.length \?/);
   assert.match(trailData, /limit = 6/);
   assert.doesNotMatch(trailData, /\.\.\.exact, \.\.\.fallback, \.\.\.trails/);
-  assert.match(businessPage, /\.slice\(0, 6\)/);
+  assert.match(businessPage, /nearbyTrails\(property\.area, property\.location, 6,/);
 });
 
 test("all depth recommendation sections stay full", async () => {

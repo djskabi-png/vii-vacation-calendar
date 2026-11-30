@@ -143,8 +143,11 @@ test("cold public documents do not read whole runtime catalogs before sending HT
     assert.match(source, /bundledPublicCatalogSummaries/);
     assert.doesNotMatch(source, /publicCatalogSummaries</);
   }
-  assert.match(business, /bundledPublicCatalogSelectedSummaries/);
-  assert.match(business, /publicCatalogSelectedSummaries<Property>\("vacations", \[Number\(supplierId\)\]\)/);
+  const vacationPropertyResolver = await readFile(new URL("app/lib/vacation-business-route.ts", root), "utf8");
+  assert.match(business, /resolveVacationProperty as resolveProperty/);
+  assert.match(vacationPropertyResolver, /bundledPublicCatalogSelectedSummaries<Property>\("vacations", ids\)/);
+  assert.match(vacationPropertyResolver, /const ids = \[Number\(supplierId\)\]/);
+  assert.match(vacationPropertyResolver, /publicCatalogSelectedSummaries<Property>\("vacations", ids\)/);
   assert.doesNotMatch(business, /publicCatalogDetail/);
 });
 
@@ -311,7 +314,7 @@ test("homepage does not prefetch heavyweight search result documents before inte
     readFile(new URL("app/components/world-switcher.tsx", root), "utf8"),
   ]);
   assert.match(page, /href=\{localizedPath\("\/search", language\)\} prefetch=\{false\}/);
-  assert.match(page, /href=\{localizedPath\(`\/search\?location=\$\{encodeURIComponent\(destination\.name\)\}`, language\)\} prefetch=\{false\}/);
+  assert.match(page, /href=\{localizedPath\(destination\.href, language\)\} prefetch=\{false\}/);
   assert.match(showcase, /href=\{item\.href\}[\s\S]*?prefetch=\{false\}/);
   assert.match(deals, /href=\{localizedPath\(searchHref, language\)\} prefetch=\{false\}/);
   assert.doesNotMatch(switcher, /world-dock__prehydrate|globalSearchHref/);

@@ -204,7 +204,7 @@ const worker = {
       if (state.status === "blocked") console.error("VII supplier media backfill blocked", state.failures.slice(0, 3));
     })().catch((error) => console.error("VII supplier media backfill unavailable", error)));
   },
-  async fetch(request: Request, env: Env, ctx: ExecutionContext, refreshPublic = false): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext, refreshPublic = false, skipPersistentCacheRead = false): Promise<Response> {
     return withServerRequestReads(async () => {
     const workerStarted = performance.now();
     // Vinext's local production server does not provide Cloudflare bindings.
@@ -316,7 +316,7 @@ const worker = {
     if (cachePolicy && !refreshPublic) {
       const lookupStarted = performance.now();
       try {
-        const cached = await readPublicCache(cachePolicy, env, ctx);
+        const cached = await readPublicCache(cachePolicy, skipPersistentCacheRead ? undefined : env, ctx);
         cacheLookupMs = Math.round(performance.now() - lookupStarted);
         if (cached) {
           const cacheReadMs = cacheLookupMs;
@@ -562,7 +562,7 @@ export default {
       EXPECTED_BUILD: publicCacheBuild,
       CATALOG_REVISIONS: "1",
       CATALOG_DB: env.DB,
-      OWNED_APP: { fetch: (upstream) => worker.fetch(upstream, env, ctx) },
+      OWNED_APP: { fetch: (upstream, sharedSearchCacheChecked) => worker.fetch(upstream, env, ctx, false, sharedSearchCacheChecked) },
     }, ctx);
   },
 };

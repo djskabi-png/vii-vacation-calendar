@@ -70,14 +70,14 @@ export function nearbyPoint(place: CoordinatePlace) {
 /** Search origins use the authoritative city hierarchy before any coarse fallback. */
 export function nearbySearchRecommendations<T extends CoordinatePlace>(
   pool: readonly T[], selection: string, nodes: readonly PublicGeographyNode[],
-  options: { key: (item: T) => string; origin?: CoordinatePlace },
+  options: { key: (item: T) => string; origin?: CoordinatePlace; expandToNearest?: boolean },
 ): T[] {
   const managed = nearbyPlacesForSelection(pool, nodes, selection,
     { limit: PLACE_SEARCH_MINIMUM_RESULTS, maximumDistanceKm: PLACE_SEARCH_NEARBY_RADIUS_KM, minimumResults: PLACE_SEARCH_MINIMUM_RESULTS, origin: options.origin ? exactPoint(options.origin) : null });
   // A ranked managed candidate proves that the authoritative origin was
   // resolved, even when all candidates lie outside the local radius. Keep
   // that empty result rather than retrying from a different coarse center.
-  if (managed.length) return managed.filter((candidate) => candidate.distanceKm <= PLACE_SEARCH_NEARBY_RADIUS_KM)
+  if (managed.length) return managed.filter((candidate) => options.expandToNearest || candidate.distanceKm <= PLACE_SEARCH_NEARBY_RADIUS_KM)
     .map((candidate) => candidate.place);
   // The managed hierarchy is loaded independently in client searches. If it
   // is delayed or temporarily unavailable, an exact catalog match with valid
@@ -98,7 +98,7 @@ export function nearbySearchRecommendations<T extends CoordinatePlace>(
     if (!target || !key || seen.has(key)) return [];
     seen.add(key);
     const distance = distanceKm(point, target);
-    return distance <= PLACE_SEARCH_NEARBY_RADIUS_KM ? [{ item, distance, index }] : [];
+    return options.expandToNearest || distance <= PLACE_SEARCH_NEARBY_RADIUS_KM ? [{ item, distance, index }] : [];
   }).sort((a, b) => a.distance - b.distance || a.index - b.index)
     .slice(0, PLACE_SEARCH_MINIMUM_RESULTS).map((candidate) => candidate.item);
 }

@@ -113,7 +113,8 @@ test("business and event detail pages stream accepted build shells and defer cur
     read("app/events/place/[id]/page.tsx"),
     read("app/events/place/client-page.tsx"),
   ]);
-  for (const source of [business, eventQuery, eventPath]) {
+  const vacationPropertyResolver = await read("app/lib/vacation-business-route.ts");
+  for (const source of [business + vacationPropertyResolver, eventQuery, eventPath]) {
     assert.doesNotMatch(source, /publicCatalogDetail/);
     assert.match(source, /bundledPublicCatalogSelectedSummaries/);
     assert.match(source, /supplierDetailUrl/);

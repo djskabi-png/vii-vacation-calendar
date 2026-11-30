@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -29,6 +30,37 @@ test("service worker never replays an old rendered document across releases", ()
   assert.match(navigation, /caches\.match\(OFFLINE\)/);
   assert.doesNotMatch(navigation, /cache\.put\(request/);
   assert.doesNotMatch(navigation, /caches\.match\(request\)/);
+});
+
+test("the public asset can stream to the page before the service worker cache opens", async () => {
+  const listeners = new Map();
+  let openCache;
+  const delayedCache = new Promise((resolve) => { openCache = resolve; });
+  const stored = [];
+  const url = "https://vii.test/assets/calendar.js";
+  const network = new Response("calendar bundle");
+  const lifetimes = [];
+  const responses = [];
+  runInNewContext(source("../public/sw.js"), {
+    self: { location: { origin: "https://vii.test" }, addEventListener: (type, listener) => listeners.set(type, listener) },
+    URL, Response,
+    caches: { match: async () => undefined, open: () => delayedCache },
+    fetch: async () => network,
+  });
+  const dispatch = (request) => listeners.get("fetch")({
+    request,
+    waitUntil: (promise) => lifetimes.push(promise),
+    respondWith: (promise) => responses.push(promise),
+  });
+  dispatch({ method: "GET", url: "https://vii.test/api/vii/stay-calendar", destination: "" });
+  assert.equal(responses.length, 0, "the service worker leaves live availability to the browser");
+  dispatch({ method: "GET", url, destination: "script" });
+  assert.equal(lifetimes.length, 1);
+  assert.equal(await (await responses[0]).text(), "calendar bundle");
+  assert.equal(network.bodyUsed, true);
+  openCache({ put: async (request, response) => stored.push([request.url, await response.text()]) });
+  await lifetimes[0];
+  assert.deepEqual(stored, [[url, "calendar bundle"]]);
 });
 
 test("PWA controls cover install, iOS guidance, update and offline states in all public languages", () => {

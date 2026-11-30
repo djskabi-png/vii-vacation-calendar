@@ -332,6 +332,11 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
+  .results-heading__inventory.discovery-results-count {
+    display: block;
+    max-width: 100%;
+    overflow: visible;
+  }
   .discovery-sort-control.modern-select--compact,
   .results-toolbar > .results-toolbar__sort.discovery-sort-control {
     width: auto;

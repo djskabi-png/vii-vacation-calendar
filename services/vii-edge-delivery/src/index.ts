@@ -1,5 +1,5 @@
 import { warmHolidaySnapshots } from './holiday-warm.ts';
-import { warmCoreDocuments } from './public-warm.ts';
+import { regionalWarmPaths, warmCoreDocuments } from './public-warm.ts';
 import {publicDiscoveryCachePolicy} from '../../../shared/public-discovery-cache.ts';
 import {globalPublicVariant,readGlobalPublicCache,writeGlobalPublicCache,type PublicCacheBucket} from './global-public-cache.ts';
 import { qualityGateway, type QualityGatewayEnvironment } from './quality-gateway.ts';
@@ -15,7 +15,7 @@ import type { D1Database } from "../../../types/cloudflare-runtime";
 type OriginFetch = (request: Request) => Promise<Response>;
 export type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {
   ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket;CATALOG_REVISIONS?:string;
-  VII_ORIGIN_MODE?:string;VII_PRIMARY_HOST_ENABLED?:string;OWNED_APP?:{fetch:OriginFetch};
+  VII_ORIGIN_MODE?:string;VII_PRIMARY_HOST_ENABLED?:string;OWNED_APP?:{fetch:(request:Request, sharedSearchCacheChecked?:boolean)=>Promise<Response>};
   CATALOG_DB?: Pick<D1Database, "prepare">;
 };
 type EdgeExecutionContext = { waitUntil(promise: Promise<unknown>): void };
@@ -487,7 +487,16 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const origin = new URL(url.pathname + (canonicalSpaPackageDocument ? "" : url.search), documentOrigin);
   const lookupMs = Math.round(performance.now() - lookupStarted);
   const originStarted = performance.now();
-  let response = publicDocumentRedirect(await fetchPublicRead(request, origin, fetchOrigin, staleGlobal), origin, url);
+  // Only the co-located app can skip its second persistent cache read.
+  // Keep routing, revision validation, memory, and regional cache unchanged.
+  const regionalSearchFlight = url.pathname.endsWith(".rsc") && !catalogNavigationHint
+    && regionalWarmPaths.includes(url.pathname.slice(0, -4).replace(/^\/(?:en|ru|fr)(?=\/)/, ""));
+  const mainSearchDocument = ordinaryDocument && /^\/(?:en\/|ru\/|fr\/)?search\/?$/.test(url.pathname);
+  const sharedSearchCacheChecked = Boolean(ownedApp && owned && env.PUBLIC_CACHE && globalVariant
+    && !refresh && (mainSearchDocument || regionalSearchFlight));
+  const readOrigin: OriginFetch = sharedSearchCacheChecked && ownedApp
+    ? upstream => ownedApp.fetch(upstream, true) : fetchOrigin;
+  let response = publicDocumentRedirect(await fetchPublicRead(request, origin, readOrigin, staleGlobal), origin, url);
   response = qualifyDatedSpaPackageEntry(response, url, expectedBuild);
   let originExpiry = Number(response.headers.get("X-VII-Cache-Until"));
   // The origin computes its discovery lease after the service hop. Admit a

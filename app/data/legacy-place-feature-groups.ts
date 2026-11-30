@@ -19,7 +19,15 @@ const verifiedOverrides: Record<string, ListingFeatureGroup[]> = {
   ],
 };
 
+export function correctLegacyPlaceFeatureText(slug: string, groups: ListingFeatureGroup[]): ListingFeatureGroup[] {
+  if (slug !== "vacation-2402") return groups;
+  return groups.map((group) => group.title === "מידע" ? {
+    ...group,
+    items: group.items.map((item) => item === "סך הכל חדרי שינה במתחם 4" ? "סך הכל חדרי שינה במתחם 5" : item),
+  } : group);
+}
+
 export function legacyPlaceFeatureGroups(slug: string) {
   const groups = verifiedOverrides[slug] || (migrated.groups as Record<string, ListingFeatureGroup[]>)[slug];
-  return groups?.map((group) => ({ ...group, items: [...group.items] }));
+  return groups && correctLegacyPlaceFeatureText(slug, groups.map((group) => ({ ...group, items: [...group.items] })));
 }

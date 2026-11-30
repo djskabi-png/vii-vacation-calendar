@@ -6,7 +6,7 @@ const source = readFileSync(new URL("../app/components/search-box.tsx", import.m
 
 test("closing any mobile date flow returns to the unchanged page", () => {
   assert.match(source, /const closeMobileSearch = useCallback\(\(\) => \{[\s\S]*?setCalendarOpen\(false\);[\s\S]*?setLocationOpen\(false\);[\s\S]*?setGuestOpen\(false\);[\s\S]*?setMobileExpanded\(false\);[\s\S]*?setMobileStep\("overview"\);/);
-  assert.match(source, /const restoreCommittedSearchState = useCallback\(\(\) => \{[\s\S]*?setLocationValue\([\s\S]*?setDates\([\s\S]*?setVacationDateRange\([\s\S]*?setVacationParty\(/);
+  assert.match(source, /const restoreCommittedSearchState = useCallback\(\(clear = false\) => \{[\s\S]*?setLocationValue\([\s\S]*?setDates\([\s\S]*?setVacationDateRange\([\s\S]*?setVacationParty\(/);
   assert.match(source, /const cancelMobileSearch = useCallback\(\(\) => \{[\s\S]*?restoreCommittedSearchState\(\);[\s\S]*?closeMobileSearch\(\);/);
   assert.equal((source.match(/onCancel=\{cancelMobileSearch\}/g) || []).length, 3);
   assert.equal((source.match(/onClose=\{\(\) => setCalendarOpen\(false\)\}/g) || []).length, 3);

@@ -14,12 +14,36 @@ test("every bundled hourly room keeps its own full amenity set and the place sho
   for (const place of places) {
     const projected = getHourlyDetails({ id: place.id, description: place.description, features: ["listing-preview-only"] }, place);
     assert.deepEqual(projected.amenities, place.features);
-    for (const [index, room] of place.rooms.entries()) {
-      assert.deepEqual(projected.stayOptions[index].amenities, room.features);
-      assert.deepEqual(projected.stayOptions[index].amenityGroups, room.featureGroups);
+    assert.equal(projected.stayOptions.length, place.rooms.length);
+    for (const room of place.rooms) {
+      const option = projected.stayOptions.find(option => option.roomId === room.id);
+      assert.deepEqual(option?.amenities, room.features);
+      assert.deepEqual(option?.amenityGroups, room.featureGroups);
     }
     const common = projected.amenityGroups.find(group => group.title === "בכל החדרים");
     if (common) assert.ok(common.items.every(item => place.rooms.every(room => room.features.includes(item))));
+  }
+});
+
+test("hourly detail keeps full supplier general albums and exact legacy shared groups", async () => {
+  const { getHourlyDetails } = createSourceLoader()("app/data/hourly-details.ts");
+  const { places } = JSON.parse(await read("app/data/sergey-hourly-catalog.json"));
+  const legacy = JSON.parse(await read("app/data/legacy-hourly-amenities.json"));
+  assert.equal(Object.keys(legacy).length, 54);
+  const client = await read("app/discover/place/client-page.tsx");
+  assert.match(client, /if \(item\.world === "hourly"\) return;[\s\S]*?\/api\/vii\/card-galleries/);
+  for (const [id, count] of [["hourly-2712", 21], ["hourly-2305", 20], ["hourly-475", 25]]) {
+    const place = places.find(row => row.id === id);
+    const item = {id, description: place.description, features: [], images: place.images};
+    const details = getHourlyDetails(item, place);
+    assert.equal(details.galleryImages.length, count, id);
+    assert.deepEqual(details.amenityGroups, legacy[id]);
+    const roomsById = new Map(place.rooms.map(room => [room.id, room]));
+    assert.deepEqual(details.stayOptions.map(room => room.images || []), details.stayOptions.map(room => roomsById.get(room.roomId).images || []));
+    const currentGroups = [{title: "מקור הספק", items: ["מתקן מאומת"]}];
+    const current = getHourlyDetails(item, {...place, featureGroups: currentGroups});
+    assert.deepEqual(current.amenityGroups[0], currentGroups[0]);
+    assert.ok(!current.amenityGroups.includes(legacy[id][0]));
   }
 });
 

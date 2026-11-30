@@ -31,7 +31,7 @@ test("actual bundled list preserves bedroom facts without invoking any detail re
   assert.ok(declaration);
   const code = ts.transpileModule(declaration.getText(ast), {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
   let detailCalls = 0;
-  const list = new Function("ctx", `with(ctx){${code};return bundledEntries;}`)({acceptedSergeySummaries,bedroomIndex,acceptedSergeyDetail:()=>{detailCalls++;throw new Error("list may not hydrate detail");}});
+  const list = new Function("ctx", `with(ctx){${code};return bundledEntries;}`)({acceptedSergeySummaries,acceptedSergeyDetail:()=>{detailCalls++;throw new Error("list may not hydrate detail");}});
   for (const world of ["vacations","events"]) {
     const rows = await list(world);
     const accepted = acceptedSergeySummaries(world);
@@ -40,8 +40,9 @@ test("actual bundled list preserves bedroom facts without invoking any detail re
       const key = `${world === "vacations" ? "vacation" : "event"}-${row.supplierId}`;
       const compactBedrooms = Number(bedroomIndex[key] || 0);
       const acceptedBedrooms = Number(accepted[index].bedrooms || 0);
-      assert.equal(row.summary.bedrooms || 0, compactBedrooms || acceptedBedrooms, key);
+      assert.equal(row.summary.bedrooms || 0, acceptedBedrooms || compactBedrooms, key);
     }
   }
+  assert.equal(acceptedSergeySummaries("vacations").find(row => row.supplierId === 1667)?.bedrooms, 4);
   assert.equal(detailCalls,0);
 });

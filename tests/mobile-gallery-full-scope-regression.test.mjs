@@ -24,6 +24,6 @@ test("a short video gallery does not stretch its only card to the full viewer he
 test("discovery detail hydrates the complete public gallery without blocking its first shell", () => {
   assert.match(discoveryDetail, /fetch\("\/api\/vii\/card-galleries"/);
   assert.match(discoveryDetail, /items: \[\{ world: item\.world, id: item\.id \}\]/);
-  assert.match(discoveryDetail, /if \(current\?\.length\) setGalleryImages\(\[\.\.\.new Set\(current\)\]\)/);
+  assert.match(discoveryDetail, /if \(uniqueImages\.length >= bundledGalleryImages\.length\) setGalleryImages\(uniqueImages\)/);
   assert.match(discoveryDetail, /const gallerySubject = \{ name: item\.name, images: galleryImages \}/);
 });

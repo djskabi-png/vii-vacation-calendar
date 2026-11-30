@@ -27,12 +27,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (["style", "script", "font", "image"].includes(request.destination)) {
-    event.respondWith(caches.match(request).then((cached) => {
-      const fresh = fetch(request).then((response) => {
-        if (response.ok) void caches.open(CACHE).then((cache) => cache.put(request, response.clone()));
-        return response;
-      }).catch(() => cached || Response.error());
-      return cached || fresh;
-    }));
+    const cached = caches.match(request).catch(() => undefined);
+    const fresh = cached.then(() => fetch(request)).catch(() => Response.error());
+    const cacheUpdate = fresh.then(async (response) => {
+      if (!response.ok) return;
+      // The browser may start reading the original as soon as respondWith resolves.
+      const copy = response.clone();
+      const cache = await caches.open(CACHE);
+      await cache.put(request, copy);
+    }).catch(() => undefined);
+    event.waitUntil(cacheUpdate);
+    event.respondWith(cached.then((response) => response || fresh));
   }
 });

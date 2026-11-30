@@ -191,7 +191,19 @@ export function assessCalendarStay(calendar: StayCalendar, from: string, till: s
   return { allowed: false, reason: results.every((result) => result.reason === "closed_to_arrival") ? "closed_to_arrival" : "not_available", roomIDs: [], availableUnitCounts: {} };
 }
 
-export async function supplierStayCalendar(options: { siteID: number; from: string; till: string; token: string; publishedIds: ReadonlySet<number>; fetchImpl?: typeof fetch }) {
+export function verifiedShortStayMinimum(calendar: StayCalendar, from: string, till: string) {
+  // The search result identifies the property, but not a room when the quote
+  // is rejected. A multi-room calendar alone cannot prove party compatibility.
+  if (calendar.rooms.length !== 1) return null;
+  const room = calendar.rooms[0];
+  const rule = assessCalendarStay(calendar, from, till, room.roomID);
+  const minimum = rule.minimumNights;
+  if (rule.reason !== "min_nights" || !minimum || minimum > 30) return null;
+  const departure = new Date(Date.parse(from + "T00:00:00Z") + minimum * 86_400_000).toISOString().slice(0, 10);
+  return assessCalendarStay(calendar, from, departure, room.roomID).allowed ? minimum : null;
+}
+
+export async function supplierStayCalendar(options: { siteID: number; from: string; till: string; token: string; publishedIds: ReadonlySet<number>; fetchImpl?: typeof fetch; timeoutMs?: number }) {
   const { siteID, from, till, token, publishedIds } = options;
   if (!integer(siteID, 1) || !publishedIds.has(siteID) || !validDate(from) || !validDate(till) || daysBetween(from, till) < 0 || daysBetween(from, till) > 365) throw Error("invalid_calendar");
   if (!token) throw new SupplierCalendarError("missing_supplier_token");
@@ -201,7 +213,7 @@ export async function supplierStayCalendar(options: { siteID: number; from: stri
       // The supplier's GET endpoints may issue an infrastructure redirect before
       // returning JSON. Fetch strips Authorization on cross-origin redirects, while
       // a same-origin redirect must be followed like the other working VII calls.
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, cache: "no-store", redirect: "follow", signal: AbortSignal.timeout(20_000),
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, cache: "no-store", redirect: "follow", signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
     });
   } catch (error) {
     throw new SupplierCalendarError(error instanceof DOMException && error.name === "TimeoutError" ? "supplier_timeout" : "supplier_transport");

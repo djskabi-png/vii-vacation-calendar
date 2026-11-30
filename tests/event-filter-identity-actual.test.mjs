@@ -8,13 +8,14 @@ import catalog from '../app/data/sergey-public-catalog.json' with {type:'json'};
 import {normalizeEventVenueType,matchesEventOccasion,matchesEventVenueType} from '../app/lib/event-search-taxonomy.ts';
 import {matchesSearchLocation} from '../app/data/search-taxonomy.ts';
 import {uniqueSearchLocations} from '../app/lib/geographic-names.ts';
+import {matchesEventAttendance} from '../app/lib/event-discovery-contract.ts';
 const require=createRequire(import.meta.url);
 const aliases=[['לופט','לופטים'],['וילה','וילות'],['מתחם אירוח','מתחמי אירוח'],['מתחם אירועים','מתחמי אירועים'],['מתחם קיץ','מתחמי קיץ'],['חדר קריוקי','חדרי קריוקי']];
 // Execute the actual page predicate, not a second implementation of its comparison.
 const page=readFileSync(new URL('../app/events/search/page.tsx',import.meta.url),'utf8');
 const ast=ts.createSourceFile('page.tsx',page,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 let predicate;function visit(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)==='matchesHardFilters')predicate=n.initializer.getText(ast);ts.forEachChild(n,visit)}visit(ast);
-function actualPredicate(type){const js=ts.transpileModule('const predicate='+predicate+';',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;return new Function('type','matchesEventVenueType','matchesEventOccasion','eventType','facility','guests','noNoiseLimit','accessibleOnly','eventMatchesFeatureSelection','matchesVacationSearchFilter',js+';return predicate;')(type,matchesEventVenueType,matchesEventOccasion,'הכל','הכל',0,false,false,()=>true,()=>true)}
+function actualPredicate(type){const js=ts.transpileModule('const predicate='+predicate+';',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;return new Function('type','matchesEventVenueType','matchesEventOccasion','eventType','facility','guests','noNoiseLimit','accessibleOnly','eventMatchesFeatureSelection','matchesVacationSearchFilter','matchesEventAttendance',js+';return predicate;')(type,matchesEventVenueType,matchesEventOccasion,'הכל','הכל',0,false,false,()=>true,()=>true,matchesEventAttendance)}
 test('actual event page accepts both provider singular and route plural without changing business facts',()=>{
  for(const [singular,plural]of aliases)for(const stored of [singular,plural])for(const selected of [singular,plural])assert.equal(actualPredicate(selected)({type:stored,eventTypes:[],features:[]}),true,stored+' / '+selected);
  assert.equal(actualPredicate('לופטים')({type:'וילה',eventTypes:[],features:[]}),false);
@@ -85,4 +86,26 @@ test('actual event change handler normalizes a selected alias before state and U
  const change=new Function('normalizeEventVenueType','setArea','setType','setEventType','setFacility','setGuests','setNoNoiseLimit','setAccessibleOnly','setSort','setSlot','EVENT_SORT_VALUES','updateUrl',js+';return changeFilter;')(normalizeEventVenueType,noop,v=>state.push(v),noop,noop,noop,noop,noop,noop,noop,[],v=>urls.push(v));
  change('type','לופט');assert.equal(state.at(-1),'לופטים');assert.deepEqual(urls.at(-1),{type:'לופטים'});
  change('type','הכל');assert.equal(state.at(-1),'הכל');assert.deepEqual(urls.at(-1),{type:null});
+});
+
+test('guest edits retain the exact approved landing, other filters, and the current framework history state',()=>{
+ let handler;
+ function scan(n){if(ts.isFunctionDeclaration(n)&&n.name?.text==='updateUrl')handler=n.getText(ast);ts.forEachChild(n,scan)}
+ scan(ast);
+ const js=ts.transpileModule(handler,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ const location=new URL('https://vii.spaplus.co/search/events/israel-35aac0f1?slot=evening#event-results');
+ const state={navigation:'retained'};
+ const writes=[];
+ const restored=[];
+ const window={location,scrollX:0,scrollY:623,requestAnimationFrame:fn=>fn(),scrollTo(x,y){restored.push([x,y]);this.scrollY=y;},history:{state,pushState(nextState,_unused,href){writes.push([nextState,href]);location.href=new URL(href,location).href;window.scrollY=722;}}};
+ const router={push(){assert.fail('capacity must not navigate away from the current view');}};
+ const update=new Function('window','router',js+';return updateUrl;')(window,router);
+ update({guests:'130'});
+ update({guests:'130'});
+ update({guests:null});
+ assert.deepEqual(writes,[
+  [state,'/search/events/israel-35aac0f1?slot=evening&guests=130#event-results'],
+  [state,'/search/events/israel-35aac0f1?slot=evening#event-results'],
+ ]);
+ assert.deepEqual(restored, [[0,623],[0,623]]);
 });

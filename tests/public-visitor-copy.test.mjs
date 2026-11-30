@@ -73,7 +73,9 @@ test("hourly data and localized visitor guidance preserve useful truth without i
   const transpiled = ts.transpileModule(source.replace(/^import .*;\r?\n/gm, ""), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   const catalog = JSON.parse(await readFile(resolve(root, "app/data/sergey-hourly-catalog.json"), "utf8"));
-  new Function("exports", "hourlyCatalog", "hourlyEntryMode", transpiled)(module.exports, catalog, hourlyEntryMode);
+  const legacyAmenities = JSON.parse(await readFile(resolve(root, "app/data/legacy-hourly-amenities.json"), "utf8"));
+  const legacyRoomOrder = JSON.parse(await readFile(resolve(root, "app/data/legacy-hourly-room-order.json"), "utf8"));
+  new Function("exports", "hourlyCatalog", "hourlyEntryMode", "legacyAmenities", "legacyRoomOrder", transpiled)(module.exports, catalog, hourlyEntryMode, legacyAmenities, legacyRoomOrder);
   const realPlace = catalog.places.find((place) => place.id === "hourly-1891");
   assert.ok(realPlace);
   const details = module.exports.getHourlyDetails({ id: realPlace.id, description: "תיאור המקום", features: [] }, realPlace);

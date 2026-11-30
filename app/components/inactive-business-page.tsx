@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { StructuredData } from "./structured-data";
+import { PageShell } from "./page-shell";
 import type { InactiveBusiness } from "../lib/inactive-business-archive.ts";
 import styles from "./inactive-business-page.module.css";
 
 const worlds = {
-  vacations: { label: "נופש", href: "/vacations" },
-  events: { label: "אירועים", href: "/events" },
-  rooms: { label: "חדרים לפי שעה", href: "/hourly" },
-  spa: { label: "ספא", href: "/spas" },
+  vacations: { label: "נופש", href: "/vacations", variant: "vacation" },
+  events: { label: "אירועים", href: "/events", variant: "events" },
+  rooms: { label: "חדרים לפי שעה", href: "/hourly", variant: "hourly" },
+  spa: { label: "ספא", href: "/spas", variant: "spa" },
 } as const;
 
 function absolutePublicUrl(value: string) {
@@ -30,12 +31,13 @@ export function inactiveBusinessMetadata(place: InactiveBusiness) {
   };
 }
 
-export default function InactiveBusinessPage({ place }: { place: InactiveBusiness }) {
+export default function InactiveBusinessPage({ place, faq = [] }: { place: InactiveBusiness; faq?: { question: string; answer: string }[] }) {
   const world = worlds[place.world];
   const location = [place.location, place.area].filter(Boolean).join(" · ");
   const publicUrl = `https://vii.spaplus.co${place.canonicalPath}`;
   const businessType = place.world === "events" ? "EventVenue" : place.world === "spa" ? "DaySpa" : "LodgingBusiness";
-  return <main className={styles.page}>
+  return <PageShell variant={world.variant}>
+    <main id="main-content" className={styles.page}>
     <StructuredData data={[
       {
         "@context": "https://schema.org",
@@ -91,8 +93,13 @@ export default function InactiveBusinessPage({ place }: { place: InactiveBusines
       <section className={styles.about}>
         <h2>מידע על המקום</h2>
         <p>{place.description}</p>
+        {faq.length ? <section aria-label="שאלות ותשובות">
+          <h2>שאלות ותשובות</h2>
+          {faq.map(({ question, answer }) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
+        </section> : null}
         <div className={styles.actions}><Link href={world.href}>למקומות פעילים בתחום {world.label}</Link></div>
       </section>
     </div>
-  </main>;
+    </main>
+  </PageShell>;
 }

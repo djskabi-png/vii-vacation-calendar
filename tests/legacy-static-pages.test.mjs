@@ -26,7 +26,7 @@ test("migrates the substantive privacy and terms structure", async () => {
     read("../app/legal/privacy/page.tsx"),
     read("../app/legal/terms/page.tsx"),
   ]);
-  for (const heading of ["מסירת פרטים ומידע אישי", "מידע שנאסף במהלך השימוש באתר", "מסירת מידע לצדדים שלישיים", "עוגיות וטכנולוגיות דומות", "עיון, תיקון ומחיקת מידע", "שינויים במדיניות"]) assert.match(privacy, new RegExp(heading));
+  for (const heading of ["מסירת פרטים ומידע אישי", "מידע שנאסף במהלך השימוש באתר", "מסירת מידע לצדדים שלישיים", "עוגיות, מדידה והעדפות פרטיות", "עיון, תיקון ומחיקת מידע", "שינויים במדיניות"]) assert.match(privacy, new RegExp(heading));
   for (const heading of ["שירותי הפלטפורמה", "גישה ושימוש באתר", "מידע, תוכן וקניין רוחני", "הזמנות וביטול עסקה", "בריאות, בטיחות ואחריות", "דין וסמכות שיפוט"]) assert.match(terms, new RegExp(heading));
   assert.match(privacy, /514301837/);
   assert.match(terms, /514301837/);

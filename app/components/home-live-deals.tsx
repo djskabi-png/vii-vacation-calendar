@@ -21,6 +21,7 @@ import { useDealClock } from "./use-deal-clock";
 import { discoveryJson } from "../lib/discovery-client-cache.ts";
 import { capHomeHolidayTabs } from "../lib/home-slider-contract.ts";
 import {useDocumentSeed} from "./use-document-seed";
+import { useRailRefreshOrder } from "./use-rail-refresh-order";
 import {usePublicPromotionWeights} from "./use-public-promotion-weights";
 import {orderDiscoveryItems, orderDiscoveryRail} from "../lib/discovery-slider-order";
 import {isHomeDealOnlineEligible} from "../lib/vacation-online-first";
@@ -464,7 +465,7 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
     ? scopedData?.key === selectionKey && isFreshHomeOffer(scopedData.value) ? scopedData.value : null
     : null);
   const eligibleDeals = useMemo(() => retainedData?.deals?.filter(deal => !clock || eligibleDealDate(deal.from, clock.now)) || [], [retainedData?.deals, clock?.key]);
-  const displayedDeals = useMemo(() => {
+  const orderedDeals = useMemo(() => {
     const pool = canonicalVerifiedItems(eligibleDeals, deal => deal.siteID);
     const options = { id: (deal: HomeDeal) => deal.siteID, seed: `${documentSeed}:vacation:${mode}:${mode === "holidays" ? holidayId : period}:${guests}`,
       promotionWeight: (deal: HomeDeal) => promotionWeight(deal.siteID) };
@@ -472,6 +473,8 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
       : orderDiscoveryItems(pool, { ...options, online: isHomeDealOnlineEligible,
         priority: deal => scope && !matchesSearchLocation({ location: deal.city, area: deal.area }, scope.label) ? 1 : 0 });
   }, [eligibleDeals,layout,documentSeed,mode,holidayId,period,guests,scope?.label,promotionWeight]);
+  const displayedDeals = useRailRefreshOrder(layout === "rail" && retainedData && !documentSeed.startsWith("0:")
+    ? `${sectionId}:${selectionKey}` : null, orderedDeals, deal => deal.siteID);
   // Full pages retain every verified identity, but mount expensive card
   // contents in small paint-separated batches. Rails keep their existing
   // viewport activation and 20-card presentation boundary.

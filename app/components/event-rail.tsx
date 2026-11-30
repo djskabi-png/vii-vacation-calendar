@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { SliderRailControls } from "./slider-rail-controls";
-import { orderPlaceRailChildren } from "../lib/place-rail-children";
+import { orderPlaceRailChildren, placeRailKey } from "../lib/place-rail-children";
 import { useDocumentSeed } from "./use-document-seed";
+import { useRailRefreshOrder } from "./use-rail-refresh-order";
 import { useSiteLanguage } from "../i18n/locale-provider";
 
 export function EventRail({ title, children, shufflePlaces = false, placeLimit, warmAheadImages = false, railId: providedRailId, showControls = true }: { title: string; children: ReactNode; shufflePlaces?: boolean; placeLimit?: number; warmAheadImages?: boolean; railId?: string; showControls?: boolean }) {
@@ -14,7 +15,10 @@ export function EventRail({ title, children, shufflePlaces = false, placeLimit, 
   const railId = providedRailId || generatedRailId;
   const seed = useDocumentSeed();
   const { language } = useSiteLanguage();
-  const rendered = shufflePlaces ? orderPlaceRailChildren(children, `${seed}:${railId}`, placeLimit) : children;
+  const ordered = shufflePlaces ? orderPlaceRailChildren(children, `${seed}:${railId}`, placeLimit) : [];
+  const rotated = useRailRefreshOrder(shufflePlaces && !seed.startsWith("0:")
+    ? `${providedRailId || title}:${seed.slice(seed.indexOf(":") + 1)}` : null, ordered, placeRailKey);
+  const rendered = shufflePlaces ? rotated : children;
   useLayoutEffect(() => {
     if (rail.current) rail.current.scrollLeft = 0;
   }, [seed, title]);

@@ -5,6 +5,18 @@ function nonEmptyGroups(groups: ListingFeatureGroup[] | undefined) {
   return (groups || []).filter((group) => group.title.trim() && group.items.length);
 }
 
+function isGeneralEventAlbum(title: string) {
+  return /^(?:כללי(?:ת)?|גלרי(?:ה|ית) כללי(?:ת)?|general(?: gallery)?)$/iu.test(title.trim().replace(/\s+/g, " "));
+}
+
+export function eventGalleryCover(base: Pick<EventPlace, "image" | "images" | "galleryGroups">, detail?: Pick<SupplierPlaceDetail, "images" | "galleryGroups"> | null) {
+  const groups = detail?.galleryGroups?.length ? detail.galleryGroups : base.galleryGroups;
+  return groups?.find(group => isGeneralEventAlbum(group.title) && group.images.some(Boolean))?.images.find(Boolean)
+    || detail?.images?.find(Boolean)
+    || base.images.find(Boolean)
+    || base.image;
+}
+
 export function eventFeatureGroups(detail: SupplierPlaceDetail): ListingFeatureGroup[] {
   // Only shared supplier amenities belong to the venue. Room/space groups are
   // rendered inside their owning room and must never be promoted to the place.
@@ -40,17 +52,24 @@ export function eventRoomOptions(detail: SupplierPlaceDetail): StayOption[] {
 }
 
 export function projectEventPlaceDetail(base: EventPlace, detail?: SupplierPlaceDetail): EventPlace {
-  if (!detail) return base;
+  const image = eventGalleryCover(base, detail);
+  const sourceGroups = detail?.galleryGroups?.length ? detail.galleryGroups : base.galleryGroups;
+  const galleryGroups = sourceGroups && [...sourceGroups].sort((left, right) =>
+    Number(isGeneralEventAlbum(right.title)) - Number(isGeneralEventAlbum(left.title)));
+  const images = [...new Set([image, ...(galleryGroups?.flatMap(group => group.images) || []), ...(detail?.images || []), ...base.images].filter(Boolean))];
+  if (!detail) return { ...base, image, images, galleryGroups };
   const featureGroups = eventFeatureGroups(detail);
   const supplierFeatures = [...new Set([...(detail.features || []), ...featureGroups.flatMap((group) => group.items)])];
-  const hasSupplierPropertyAmenities = featureGroups.length > 0 || supplierFeatures.length > 0;
+  // Explicit empty shared categories are authoritative. The compact legacy
+  // summary can mix venue and space facts and is only a missing-data fallback.
+  const hasSupplierPropertyAmenities = Array.isArray(detail.featureGroups) || Array.isArray(detail.features);
   const roomOptions = eventRoomOptions(detail);
   return {
     ...base,
     name: detail.name || base.name,
-    image: detail.images[0] || base.image,
-    images: [...new Set([...(detail.images || []), ...(base.images || [])])],
-    galleryGroups: detail.galleryGroups?.length ? detail.galleryGroups : base.galleryGroups,
+    image,
+    images,
+    galleryGroups,
     location: detail.location || base.location,
     area: detail.area || base.area,
     lat: detail.lat ?? base.lat,

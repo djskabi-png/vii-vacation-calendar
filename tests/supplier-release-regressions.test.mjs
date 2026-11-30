@@ -44,16 +44,21 @@ test("exact legacy source identities redirect without carrying an old price", as
   }
 });
 
-test("event attendance requests do not exclude places using lodging unit capacity", async () => {
+test("event attendance filters by published capacity and leaves undated unfiltered inventory intact", async () => {
   const normal = await (await render("/events/search")).text();
   const large = await (await render("/events/search?guests=1000")).text();
+  const family = await (await render("/search/events/family-events?guests=60")).text();
   const unknown = await (await render("/events/search?type=unverified&eventType=unverified")).text();
-  const cards = (html) => new Set([...html.matchAll(/href="\/events\/place\/(event-\d+)"/g)].map((match) => match[1])).size;
+  const cards = (html) => new Set([...html.matchAll(/<article class="event-result-card[^"]*" data-map-place-id="(event-\d+)"/g)].map((match) => match[1])).size;
+  const renderedCapacities = (html) => [...html.replaceAll("<!-- -->", "").matchAll(/class="event-capacity">עד (\d+)/g)].map(match => Number(match[1]));
   const acceptedIds = new Set(acceptedCatalogState.worlds.events.ids);
   const acceptedEventCount = [...catalog.places, ...acceptedCatalogState.worlds.events.additions]
     .filter((place) => place.world === "events" && acceptedIds.has(place.supplierId)).length;
   assert.equal(cards(normal), acceptedEventCount);
-  assert.equal(cards(large), cards(normal));
+  assert.ok(cards(large) < cards(normal));
+  assert.ok(renderedCapacities(large).every(capacity => capacity >= 1000));
+  assert.ok(cards(family) > 0);
+  assert.ok(renderedCapacities(family).every(capacity => capacity >= 60));
   assert.equal(cards(unknown), 0, "unknown event filters must not silently show unrelated venues");
 });
 

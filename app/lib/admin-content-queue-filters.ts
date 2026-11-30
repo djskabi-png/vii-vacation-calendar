@@ -8,6 +8,8 @@ export type ContentQueueFilterItem = {
   searches: number;
   firstSeenAt: string;
   lastSeenAt: string;
+  publicPath?: string | null;
+  proposedPath?: string | null;
 };
 
 export type ContentQueueFilters = {
@@ -57,7 +59,8 @@ export function filterContentQueue<T extends ContentQueueFilterItem>(items: T[],
     const lastSeen = israelDateKey(item.lastSeenAt);
     return (filters.status === "all" || item.status === filters.status)
       && (filters.world === "all" || item.world === filters.world)
-      && (!term || `${item.title} ${item.location} ${worldLabels[item.world] || item.world}`.toLocaleLowerCase("he").includes(term))
+      && (!term || [item.title, item.location, worldLabels[item.world] || item.world, item.publicPath, item.proposedPath]
+        .join(" ").toLocaleLowerCase("he").includes(term))
       && (!filters.from || lastSeen >= filters.from)
       && (!filters.to || lastSeen <= filters.to)
       && (minimum === null || item.searches >= minimum)

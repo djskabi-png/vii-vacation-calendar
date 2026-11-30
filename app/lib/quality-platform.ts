@@ -27,6 +27,7 @@ export type QualityCheck = {
   forbidden?: readonly string[];
   semanticContract?: typeof DISCOVERY_READINESS_VERSION;
   catalogMediaWorld?: "vacations" | "events" | "rooms" | "spa";
+  vacationDetail?: { id: number; bedrooms: number; groupTitles?: readonly string[]; bed?: string };
 };
 
 export type QualityNotificationEnvironment = {
@@ -72,8 +73,8 @@ export const qualityRegistry: readonly QualityCheck[] = [
   ]),
   html({ checkId: "search.location.semantic", family: "search", world: "vacations", route: "/search?location=%D7%9E%D7%A9%D7%9E%D7%A8%20%D7%94%D7%99%D7%A8%D7%93%D7%9F", viewport: "desktop", severity: "critical", cadenceMinutes: 5, timeoutMs: 12_000, expected: "Sparse-location search keeps the server-rendered search shell and no error surface; hydrated results are covered by browser QA and catalog probes", releaseBlocking: true, requiredAll: ["<main", "results-list"], forbidden: ["Error 1102", "Worker exceeded resource limits", "404 Not Found"] }),
   html({ checkId: "place.vacation.semantic", family: "place-pages", world: "vacations", route: "/business?id=vacation-116", viewport: "mobile", severity: "critical", cadenceMinutes: 5, timeoutMs: 14_000, expected: "Vacation place contains gallery, contacts, reviews and location", releaseBlocking: true, requiredAll: ["property-gallery", "tel:", "\u05d7\u05d5\u05d5\u05ea \u05d3\u05e2\u05ea", "\u05de\u05d9\u05e7\u05d5\u05dd"], requiredAny: ["\u05d5\u05d5\u05d0\u05d8\u05e1\u05d0\u05e4", "WhatsApp"] }),
-  html({ checkId: "place.vacation.legacy-parity", family: "place-pages", world: "vacations", route: "/business?id=vacation-2210", viewport: "mobile", severity: "critical", cadenceMinutes: 60, timeoutMs: 14_000, expected: "Legacy vacation parity keeps all verified bedrooms and supplier amenity topics", releaseBlocking: true, requiredAll: ["חדר שינה 1 - סוויטת הורים", "מתחם חיצוני", "מתחם פנימי", "מטבח מאובזר", "חדרי הרחצה", "לציבור הדתי", "במיוחד לילדים", "ניתן להזמין"] }),
-  html({ checkId: "place.vacation.sleeping-fallback", family: "place-pages", world: "vacations", route: "/business?id=vacation-2574", viewport: "mobile", severity: "critical", cadenceMinutes: 60, timeoutMs: 14_000, expected: "A verified room-level bedroom count keeps the main sleeping section even when the supplier group has a custom title", releaseBlocking: true, requiredAll: ["id=\"sleeping\"", "איפה תשנו?", "חדר שינה אחד", "מיטה זוגית"] }),
+  html({ checkId: "place.vacation.legacy-parity", family: "place-pages", world: "vacations", route: "/business?id=vacation-2210", viewport: "mobile", severity: "critical", cadenceMinutes: 60, timeoutMs: 14_000, expected: "The public place shell and its deferred data keep the verified bedrooms and amenity groups", releaseBlocking: true, requiredAll: ["property-gallery", 'id="features"'], vacationDetail: { id: 2210, bedrooms: 4, groupTitles: ["חדר שינה 1 - סוויטת הורים", "מתחם חיצוני", "מתחם פנימי", "מטבח מאובזר", "חדרי הרחצה", "לציבור הדתי", "במיוחד לילדים", "ניתן להזמין"] } }),
+  html({ checkId: "place.vacation.sleeping-fallback", family: "place-pages", world: "vacations", route: "/business?id=vacation-2574", viewport: "mobile", severity: "critical", cadenceMinutes: 60, timeoutMs: 14_000, expected: "The public place shell and its deferred data keep the verified single bedroom and double bed", releaseBlocking: true, requiredAll: ["property-gallery", 'id="features"'], vacationDetail: { id: 2574, bedrooms: 1, bed: "מיטה זוגית" } }),
 
   html({ checkId: "world.vacations.semantic", family: "world-landings", world: "vacations", route: "/search", viewport: "mobile", severity: "critical", cadenceMinutes: 10, timeoutMs: 12_000, expected: "Vacation results keep the server-rendered search shell and controls; hydrated cards are covered by browser QA and catalog probes", releaseBlocking: true, requiredAll: ["<main", "results-list"] }),
   html({ checkId: "world.events.semantic", family: "world-landings", world: "events", route: "/events", viewport: "mobile", severity: "critical", cadenceMinutes: 10, timeoutMs: 14_000, expected: "Events landing renders cards and search controls", releaseBlocking: true, requiredAll: ["<main", "discovery-card"], requiredAny: ["\u05d0\u05d9\u05e8\u05d5\u05e2\u05d9\u05dd", "\u05de\u05e7\u05d5\u05de\u05d5\u05ea \u05dc\u05d0\u05d9\u05e8\u05d5\u05e2\u05d9\u05dd"] }),
@@ -83,7 +84,7 @@ export const qualityRegistry: readonly QualityCheck[] = [
   html({ checkId: "world.attractions.semantic", family: "world-landings", world: "activities", route: "/attractions", viewport: "mobile", severity: "high", cadenceMinutes: 10, timeoutMs: 12_000, expected: "Attractions landing renders paid experience cards", releaseBlocking: true, requiredAll: ["<main", "discovery-card"], requiredAny: ["\u05d0\u05d8\u05e8\u05e7\u05e6\u05d9\u05d5\u05ea", "\u05d7\u05d5\u05d5\u05d9\u05d5\u05ea"] }),
 
   html({ checkId: "place.event.semantic", family: "place-pages", world: "events", route: "/events/place/event-2", viewport: "mobile", severity: "high", cadenceMinutes: 60, timeoutMs: 14_000, expected: "Event place contains gallery, contacts, reviews and booking inquiry", releaseBlocking: true, requiredAll: ["property-gallery", "tel:", "\u05d7\u05d5\u05d5\u05ea \u05d3\u05e2\u05ea", "event-booking"] }),
-  html({ checkId: "place.hourly.semantic", family: "place-pages", world: "hourly", route: "/discover/place/hourly-475", viewport: "mobile", severity: "high", cadenceMinutes: 60, timeoutMs: 14_000, expected: "Hourly place contains gallery, contacts and location", releaseBlocking: true, requiredAll: ["tel:", "\u05de\u05d9\u05e7\u05d5\u05dd"], requiredAny: ["\u05d5\u05d5\u05d0\u05d8\u05e1\u05d0\u05e4", "WhatsApp", "\u05db\u05e0\u05d9\u05e1\u05d4 \u05d3\u05d9\u05e1\u05e7\u05e8\u05d8\u05d9\u05ea"] }),
+  html({ checkId: "place.hourly.semantic", family: "place-pages", world: "hourly", route: "/discover/place/hourly-475", viewport: "mobile", severity: "high", cadenceMinutes: 60, timeoutMs: 14_000, expected: "Hourly place contains gallery, contacts and location", releaseBlocking: true, requiredAll: ["tel:", "discovery-detail__gallery-media", 'id="location"'], requiredAny: ["\u05d5\u05d5\u05d0\u05d8\u05e1\u05d0\u05e4", "WhatsApp", "\u05db\u05e0\u05d9\u05e1\u05d4 \u05d3\u05d9\u05e1\u05e7\u05e8\u05d8\u05d9\u05ea"] }),
   html({ checkId: "place.spa.semantic", family: "place-pages", world: "spa", route: "/discover/place/spa-6", viewport: "mobile", severity: "high", cadenceMinutes: 60, timeoutMs: 14_000, expected: "Spa place contains gallery or packages and location", releaseBlocking: true, requiredAll: ["\u05de\u05d9\u05e7\u05d5\u05dd"], requiredAny: ["\u05d7\u05d1\u05d9\u05dc\u05d5\u05ea", "\u05d8\u05d9\u05e4\u05d5\u05dc\u05d9\u05dd", "\u05d2\u05dc\u05e8"] }),
   html({ checkId: "world.trails.semantic", family: "world-landings", world: "trails", route: "/trails", viewport: "desktop", severity: "high", cadenceMinutes: 60, timeoutMs: 12_000, expected: "Trails explorer renders", releaseBlocking: true, requiredAll: ["<main"], requiredAny: ["\u05d8\u05d9\u05d5\u05dc\u05d9\u05dd", "\u05de\u05e1\u05dc\u05d5\u05dc\u05d9\u05dd"] }),
   html({ checkId: "world.providers.semantic", family: "world-landings", world: "providers", route: "/providers", viewport: "desktop", severity: "high", cadenceMinutes: 60, timeoutMs: 12_000, expected: "Providers catalog renders", releaseBlocking: true, requiredAll: ["<main"], requiredAny: ["\u05e1\u05e4\u05e7\u05d9\u05dd", "\u05e9\u05d9\u05e8\u05d5\u05ea\u05d9\u05dd"] }),
@@ -221,6 +222,26 @@ async function checksDue(db: D1Database, now: Date, trigger: "scheduled" | "manu
   return qualityRegistry.filter((check) => minute % (cadenceById.get(check.checkId) || check.cadenceMinutes) === 0);
 }
 
+async function missingVacationDetail(expected: NonNullable<QualityCheck["vacationDetail"]>, origin: string, fetcher: typeof fetch, signal: AbortSignal) {
+  const url = new URL(`/api/vii/place-detail?world=vacations&id=${expected.id}`, origin);
+  const response = await fetcher(url.toString(), { signal, headers: { accept: "application/json" } });
+  if (!response.ok) return [`place-detail HTTP ${response.status}`];
+  const { detail } = await response.json() as {
+    detail?: { rooms?: { bedrooms?: number; quantity?: number; features?: string[]; featureGroups?: { title: string; items: string[] }[] }[]; featureGroups?: { title: string; items: string[] }[] };
+  };
+  if (!Array.isArray(detail?.rooms) || detail.rooms.length === 0) return ["place-detail rooms"];
+  const bedroomCount = detail.rooms.reduce((total, room) => total + (room.bedrooms || 0) * (room.quantity || 1), 0);
+  const groups = [...(detail.featureGroups || []), ...detail.rooms.flatMap((room) => room.featureGroups || [])]
+    .filter((group) => Array.isArray(group.items) && group.items.length > 0);
+  const titles = new Set(groups.map((group) => group.title));
+  const facts = new Set([...groups.flatMap((group) => group.items), ...detail.rooms.flatMap((room) => room.features || [])]);
+  return [
+    ...(bedroomCount === expected.bedrooms ? [] : [`verified bedrooms ${expected.bedrooms}`]),
+    ...(expected.bed && !facts.has(expected.bed) ? [expected.bed] : []),
+    ...(expected.groupTitles || []).filter((title) => !titles.has(title)),
+  ];
+}
+
 export async function executeQualityCheck(check: QualityCheck, origin: string, fetcher: typeof fetch, signal?: AbortSignal) {
   if (check.catalogMediaWorld) return executeCatalogMediaCheck(check, origin, fetcher, signal);
   const started = Date.now();
@@ -228,12 +249,13 @@ export async function executeQualityCheck(check: QualityCheck, origin: string, f
   const url = new URL(check.route, origin).toString();
   if((Boolean(probe)!==Boolean(check.semanticContract))||probe&&(check.semanticContract!==DISCOVERY_READINESS_VERSION||check.route!==probe.route))return {status:'blocked' as const,statusCode:null,durationMs:0,observed:'discovery_readiness_contract_mismatch',url};
   try {
+    const deadline = signal ? AbortSignal.any([signal, AbortSignal.timeout(check.timeoutMs)]) : AbortSignal.timeout(check.timeoutMs);
     const response = await fetcher(url, {
       method: probe?.method??"GET",
       ...(probe&&'body' in probe?{body:probe.body}:{}),
       redirect: "follow",
       headers: { "user-agent": "VII-Quality-Monitor/2.0", ...(probe?.method==='POST'?{'Content-Type':'application/json'}:{}), accept: check.contentKind === "image" ? "image/avif,image/webp,image/png,image/jpeg" : check.contentKind === "json" ? "application/json" : check.contentKind === "xml" ? "application/xml,text/xml" : "text/html" },
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(check.timeoutMs)]) : AbortSignal.timeout(check.timeoutMs),
+      signal: deadline,
     });
     const type = response.headers.get("content-type") || "";
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -245,12 +267,15 @@ export async function executeQualityCheck(check: QualityCheck, origin: string, f
     const missingAll = (check.requiredAll || []).filter((token) => !body.includes(token));
     const hasAny = !check.requiredAny?.length || check.requiredAny.some((token) => body.includes(token));
     const forbidden = (check.forbidden || []).filter((token) => body.includes(token));
+    const missingDetail = check.vacationDetail && response.ok && expectedType && !missingAll.length
+      ? await missingVacationDetail(check.vacationDetail, origin, fetcher, deadline) : [];
     const readiness=probe?(()=>{try{return probe.validate(JSON.parse(body),Date.now());}catch{return {ok:false,reason:'invalid_snapshot_json'};}})():{ok:true};
     const evidenceValidUntil=probe&&readiness.ok?discoveryEvidenceValidUntil(JSON.parse(body),started):null;
     const passed = response.status >= 200 && response.status < 400 && expectedType && bytes.byteLength >= (check.minBytes || 256)
-      && missingAll.length === 0 && hasAny && forbidden.length === 0 && readiness.ok && (!probe||evidenceValidUntil!==null&&Date.parse(evidenceValidUntil)>Date.now());
+      && missingAll.length === 0 && missingDetail.length === 0 && hasAny && forbidden.length === 0 && readiness.ok && (!probe||evidenceValidUntil!==null&&Date.parse(evidenceValidUntil)>Date.now());
     const assertions = [
       missingAll.length ? `missing:${missingAll.join("|")}` : null,
+      missingDetail.length ? `missing:${missingDetail.join("|")}` : null,
       !hasAny ? `missing-any:${check.requiredAny?.join("|")}` : null,
       forbidden.length ? `forbidden:${forbidden.join("|")}` : null,
       !readiness.ok&&'reason' in readiness?`snapshot:${readiness.reason}`:null,
@@ -650,7 +675,10 @@ export async function readQualityRunStatus(db: D1Database, input: { runId?: stri
           passed_count AS passedCount,failed_count AS failedCount,degraded_count AS degradedCount,blocked_count AS blockedCount,duration_ms AS durationMs,
           total_checks AS totalChecks,current_check_id AS currentCheckId FROM quality_runs WHERE status='running' ORDER BY started_at DESC LIMIT 1`).first()
       : null;
-  return { generatedAt: new Date().toISOString(), run: row || null };
+  const results = row && input.runId ? (await db.prepare(`SELECT check_id AS checkId, status, status_code AS statusCode,
+    observed, checked_at AS checkedAt FROM quality_results WHERE run_id=?
+    ORDER BY checked_at DESC, check_id LIMIT 150`).bind(input.runId).all()).results : [];
+  return { generatedAt: new Date().toISOString(), run: row || null, results };
 }
 
 export async function updateQualityIncident(db: D1Database, input: { incidentId: string; action: "acknowledge" | "resolve" | "reopen"; actor: string }) {

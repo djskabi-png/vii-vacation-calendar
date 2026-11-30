@@ -23,6 +23,7 @@ import { localizedPath } from "../i18n/locale-routing";
 import { attachVerifiedSupplierVideo } from "../lib/verified-supplier-videos";
 import InactiveBusinessPage, { inactiveBusinessMetadata } from "../components/inactive-business-page";
 import { resolveInactiveVacationProperty, resolveVacationProperty as resolveProperty } from "../lib/vacation-business-route.ts";
+import { archivedVacationEditorialPath, decodeLegacyFaq, legacyLandingEditorial, legacySocialMetadata } from "../lib/legacy-landing-editorial.ts";
 
 type QueryValue = string | string[] | undefined;
 type BusinessParams = { id?: QueryValue; mode?: QueryValue; dates?: QueryValue; from?: QueryValue; till?: QueryValue; guests?: QueryValue; rooms?: QueryValue; adults?: QueryValue; children?: QueryValue; infants?: QueryValue; roomID?: QueryValue; price?: QueryValue; illustrative?: QueryValue; source?: QueryValue; period?: QueryValue };
@@ -41,7 +42,13 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const property = await resolveProperty(id);
   if (!property) {
     const archived = await resolveInactiveVacationProperty(id);
-    return archived ? inactiveBusinessMetadata(archived) : { title: "המקום אינו זמין", robots: { index: false, follow: false } };
+    if (!archived) return { title: "המקום אינו זמין", robots: { index: false, follow: false } };
+    const basic = inactiveBusinessMetadata(archived);
+    const editorial = await legacyLandingEditorial(archivedVacationEditorialPath(archived.supplierId));
+    if (!editorial?.content) return basic;
+    const { metaTitle: title, metaDescription: description, indexable } = editorial.content;
+    return { ...basic, title, description, robots: { index: indexable, follow: true },
+      ...legacySocialMetadata(editorial.tags, archived.canonicalPath, title, description) };
   }
   const { language, translate } = await serverPublicCopy();
   const name = translate(property.name);
@@ -64,9 +71,8 @@ async function BusinessComplementaryContent({ property }: { property: Property }
     bundledPublicCatalogSummaries<SpaPlusSite>("spa").catch(() => [] as SpaPlusSite[]),
     managedDiscoveryItems(fallbackAttractions, "attractions").catch(() => fallbackAttractions),
   ]);
-  const rotationSeed = crypto.randomUUID();
-  const complementaryInventory = nearbyRecommendations([...spaPlacesFromSites(spaSites), ...attractions], property, { key: (item) => `${item.world}:${item.id}`, limit: 6, rotationSeed }).items;
-  const localTrails = nearbyTrails(property.area, property.location, 6, { inventory: trailInventory, lat: property.lat, lng: property.lng, rotationSeed });
+  const complementaryInventory = nearbyRecommendations([...spaPlacesFromSites(spaSites), ...attractions], property, { key: (item) => `${item.world}:${item.id}`, limit: 6 }).items;
+  const localTrails = nearbyTrails(property.area, property.location, 6, { inventory: trailInventory, lat: property.lat, lng: property.lng });
   const providers = discoveryItems.filter((item) => item.world === "providers" && item.image);
   const providerInventory = providers;
   return <BusinessComplementarySections property={{ name: property.name, area: property.area, location: property.location, lat: property.lat, lng: property.lng }} trailInventory={localTrails} complementaryInventory={complementaryInventory} providerInventory={providerInventory} />;
@@ -92,14 +98,20 @@ export default async function Page({ searchParams }: Props) {
   const property = await resolveProperty(params.id);
   if (!property) {
     const archived = await resolveInactiveVacationProperty(params.id);
-    if (archived) return <InactiveBusinessPage place={archived} />;
+    if (archived) {
+      const editorial = (await legacyLandingEditorial(archivedVacationEditorialPath(archived.supplierId)))?.content;
+      return <InactiveBusinessPage place={editorial ? { ...archived, name: editorial.title, description: editorial.body } : archived}
+        faq={editorial ? decodeLegacyFaq(editorial.attributes.legacyFaq) || [] : []} />;
+    }
     notFound();
   }
   const properties = bundledProperties.map((entry) => entry.slug === property.slug ? property : entry);
   // Public pages render from the accepted platform snapshot. Supplier refreshes
   // belong to the ingestion pipeline and must never sit on the visitor's
   // critical path or turn a slow upstream API into a slow business page.
-  const relatedProperties = nearbyRecommendations(properties, property, { key: (item) => item.slug, exclude: property.slug, limit: 3, rotationSeed: crypto.randomUUID() }).items;
+  // HTML and Flight may be served independently. Pick the same nearby pool for
+  // both; the rail rotates that eligible pool once the document is mounted.
+  const relatedProperties = nearbyRecommendations(properties, property, { key: (item) => item.slug, exclude: property.slug, limit: 9 }).items;
   const propertyWithVerifiedVideo = attachVerifiedSupplierVideo(property);
   const initialProperty = propertyWithVerifiedVideo;
   const supplierDetailUrl = supplierId ? `/api/vii/place-detail?world=vacations&id=${supplierId}` : undefined;

@@ -25,9 +25,9 @@ test("complete vacation grids use neutral skeletons instead of temporary busines
 
 test("spa refresh without verified data exits skeleton state and keeps a bounded transport", async () => {
   const source = await readFile(new URL("../app/components/spa-package-deals.tsx", import.meta.url), "utf8");
-  assert.match(source, /timeoutMs:5_000, totalTimeoutMs:7_000, retries:1/);
-  assert.match(source, /return\{key:requestKey,data:previous,status:previous\?"ready":"error"\}/);
-  assert.doesNotMatch(source, /status:followup\?"loading"/);
+  assert.match(source, /timeoutMs:7_000, totalTimeoutMs:10_000, retries:1/);
+  assert.match(source, /return\{key:requestKey,data:previous,status:previous\?"ready":followup\?"loading":"error"\}/);
+  assert.match(source, /clearTimeout\(followupTimer\)/);
 });
 
 test("amenities preserve accepted topic groups and do not promote room facts to the property", async () => {

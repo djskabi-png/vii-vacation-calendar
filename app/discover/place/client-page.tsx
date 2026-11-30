@@ -223,9 +223,12 @@ function SpaContent({ details }: { details: SpaDetails }) {
     </section>
     {details.packages.length ? <section className="section section-tint" id="spa-packages"><div className="shell"><div className="section-head spa-packages-head"><div><span className="eyebrow">{translate("לבחירה קלה וברורה")}</span><h2>{translate("חבילות הספא")}</h2><p>{translate("בחרו את החבילה שמתאימה לכם ובדקו מועד פנוי לפני ההזמנה.")}</p></div></div><div className="spa-packages-grid">{details.packages.map((pack) => <SpaPackageCard key={pack.id} pack={pack} onBook={(selected) => setBooking(selected.id)} requestedDate={pack.id === selectedPackage && validSpaDealDate(requestedDate) ? requestedDate : undefined} />)}</div><p className="spa-price-note">{translate("המחיר והזמינות הסופיים מוצגים לפני אישור ההזמנה.")}</p></div></section> : <section className="section section-tint" id="spa-packages"><div className="shell depth-final-cta"><div><span className="eyebrow">חבילות ספא</span><h2>לבירור חבילות ומחירים</h2><p>בדקו חבילות וזמינות לפני ההזמנה.</p></div><button className="button primary" type="button" onClick={() => setBooking("site")}>בדיקת אפשרויות בספא פלוס</button></div></section>}
     {selectedBooking ? <SpaBookingDialog bookingUrl={selectedBooking.url} title={selectedBooking.title} onClose={() => setBooking()} /> : null}
-    {(details.treatments?.length || details.facilities.length) ? <section className="section shell spa-details-grid">
+    {(details.treatments?.length || details.facilities.length || details.optionalFacilities?.length) ? <section className="section shell spa-details-grid">
       {details.treatments?.length ? <div id="spa-treatments" className="spa-detail-panel"><h2>{translate("טיפולים")}</h2><div className="spa-treatment-list">{details.treatments.map((treatment) => <article key={treatment.name}><strong>{translate(treatment.name)}</strong>{treatment.durations?.length ? <span>{treatment.durations.map(translate).join(" · ")}</span> : null}{treatment.priceNote ? <small><CurrencyText text={translate(treatment.priceNote)} /></small> : null}</article>)}</div></div> : null}
-      {details.facilities.length > 0 && <div id="spa-facilities" className="spa-detail-panel"><h2>{translate("מתקנים ושירותים")}</h2><ul className="spa-facility-list">{details.facilities.map((facility) => <li key={facility}><FeatureIcon label={facility} className="spa-facility-icon" /><span>{translate(facility)}</span></li>)}</ul></div>}
+      {details.facilities.length > 0 || details.optionalFacilities?.length ? <div id="spa-facilities" className="spa-detail-panel spa-detail-panel--facilities"><h2>{translate("מתקנים ושירותים")}</h2><UnifiedAmenityList groups={[
+        { title: "מתקני הספא", items: details.facilities },
+        { title: "אפשרויות נוספות", items: details.optionalFacilities || [] },
+      ]} /></div> : null}
     </section> : null}
     {(details.hours?.length || details.arrivalNotes?.length) ? <section className="section section-soft" id="spa-info"><div className="shell spa-visit-info"><div><h2>שעות ופרטים שימושיים</h2>{details.hours?.length ? <ul className="spa-hours-list" aria-label="שעות פעילות">{details.hours.map((entry) => <li key={entry}>{translate(entry)}</li>)}</ul> : null}</div>{details.arrivalNotes?.length ? <ul aria-label="פרטים שימושיים">{details.arrivalNotes.map((note) => <li key={note}>{localizedBusinessText(note, language, translate, sourceFallback)}</li>)}</ul> : null}</div></section> : null}
     {details.faq?.length ? <section className="section shell spa-faq"><div className="section-head"><div><span className="eyebrow">{translate("שאלות נפוצות")}</span><h2>{translate("כל מה שרציתם לדעת")}</h2></div></div><div>{details.faq.map((entry) => <details key={entry.question}><summary>{translate(entry.question)}</summary><p>{translate(entry.answer)}</p></details>)}</div></section> : null}
@@ -386,12 +389,14 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
   const spaDetails = item.world === "spa" ? initialSpaDetails || getSpaDetails(item.id) : undefined;
   const providerDetails = item.world === "providers" ? getProviderDetails(item.id) : undefined;
   const providerBreadcrumbs = item.world === "providers" ? providerSearchBreadcrumbs(item) : null;
-  const hourlyDetails = item.world === "hourly" ? initialHourlyDetails || getHourlyDetails(item) : undefined;
+  const hourlyDetails = useMemo(() => item.world === "hourly" ? initialHourlyDetails || getHourlyDetails(item) : undefined, [item, initialHourlyDetails]);
   const activityDetails = item.world === "activities" ? getActivityDetails(item) : undefined;
-  const bundledGalleryImages = useMemo(() => [...new Set(item.images?.length ? item.images : item.image ? [item.image] : [])], [item.image, item.images]);
+  const hourlyGalleryImages = hourlyDetails?.galleryImages;
+  const bundledGalleryImages = useMemo(() => hourlyGalleryImages?.length ? hourlyGalleryImages : [...new Set(item.images?.length ? item.images : item.image ? [item.image] : [])], [hourlyGalleryImages, item.image, item.images]);
   const [galleryImages, setGalleryImages] = useState(bundledGalleryImages);
   useEffect(() => {
     setGalleryImages(bundledGalleryImages);
+    if (item.world === "hourly") return;
     const controller = new AbortController();
     void fetch("/api/vii/card-galleries", {
       method: "POST",
@@ -403,7 +408,10 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
       if (!response.ok) return;
       const payload = await response.json() as { galleries?: Record<string, string[]> };
       const current = payload.galleries?.[`${item.world}:${item.id}`];
-      if (current?.length) setGalleryImages([...new Set(current)]);
+      if (current?.length) {
+        const uniqueImages = [...new Set(current)];
+        if (uniqueImages.length >= bundledGalleryImages.length) setGalleryImages(uniqueImages);
+      }
     }).catch(error => {
       if (error instanceof DOMException && error.name === "AbortError") return;
     });
@@ -415,7 +423,7 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
       { href: "#spa-about", label: "על המקום" },
       { href: "#spa-packages", label: spaDetails.packages?.length ? "חבילות" : "הזמנה" },
       ...(spaDetails.treatments?.length ? [{ href: "#spa-treatments" as const, label: "טיפולים" }] : []),
-      ...(spaDetails.facilities.length ? [{ href: "#spa-facilities" as const, label: "מתקנים" }] : []),
+      ...(spaDetails.facilities.length || spaDetails.optionalFacilities?.length ? [{ href: "#spa-facilities" as const, label: "מתקנים" }] : []),
       ...(spaDetails.hours?.length ? [{ href: "#spa-info" as const, label: "שעות ופרטים" }] : []),
       ...(item.lat && item.lng ? [{ href: "#location" as const, label: "מפה" }] : []),
       { href: "#reviews", label: translate("חוות דעת") },

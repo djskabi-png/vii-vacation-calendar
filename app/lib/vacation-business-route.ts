@@ -16,6 +16,8 @@ export function resolveVacationProperty(id?: string) {
       ]);
       const property = bundled ?? published;
       if (property) return { ...property, description: supplierDisplayDescription(property),
+        // The snapshot supplies mutable contact facts; bundled data supplies the editorial detail.
+        ...(published ? { contact: published.contact } : {}),
         onlineAvailability: published?.onlineAvailability ?? property.onlineAvailability,
         onlinePrices: published?.onlinePrices ?? property.onlinePrices,
       };

@@ -18,6 +18,7 @@ import { Suspense } from "react";
 import { EventRelatedSlot } from "../related-slot";
 import InactiveBusinessPage, { inactiveBusinessMetadata } from "../../../components/inactive-business-page";
 import { inactiveBusiness } from "../../../lib/inactive-business-archive.ts";
+import { eventShareCover } from "../share-cover";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; guests?: string }> };
 
@@ -50,12 +51,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const localized = localizedEventPlace(place, language, translate);
   const title = localized.name;
   const description = localized.description;
+  const shareCover = await eventShareCover(place);
   return {
     title,
     description,
     alternates: { canonical },
-    openGraph: { type: "website", url: canonical, title, description, images: [{ url: place.image, alt: title }] },
-    twitter: { card: "summary_large_image", title, description, images: [place.image] },
+    openGraph: { type: "website", url: canonical, title, description, images: shareCover ? [{ url: shareCover, alt: title }] : undefined },
+    twitter: { card: "summary_large_image", title, description, images: shareCover ? [shareCover] : undefined },
   };
 }
 

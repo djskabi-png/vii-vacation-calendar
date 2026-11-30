@@ -46,6 +46,6 @@ test('disabled and read-only date controls cannot be forced open by a CTA',()=>{
 test('actual vacation callback opens its calendar and event detail keeps one non-title calendar entry point',()=>{
  const text=read('app/business/client-page.tsx'),ast=ts.createSourceFile('business.tsx',text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let expression;
  function visit(n){if(ts.isJsxAttribute(n)&&n.name.getText(ast)==='onOnlineAction')expression=n.initializer.expression.getText(ast);ts.forEachChild(n,visit);}visit(ast);assert.ok(expression);
- let open=false;Function('canCheckVacationDates','setCalendarOpen','return '+expression)(true,value=>open=value)();assert.equal(open,true);assert.equal(Function('canCheckVacationDates','setCalendarOpen','return '+expression)(false,()=>{}),undefined);
+ let open=false;Function('canCheckVacationDates','openStayCalendar','return '+expression)(true,()=>{open=true;})();assert.equal(open,true);assert.equal(Function('canCheckVacationDates','openStayCalendar','return '+expression)(false,()=>{}),undefined);
  const events=read('app/events/place/client-page.tsx');assert.match(events,/onOnlineAction=\{openEventCalendar\}/);assert.match(events,/<ModernDateInput openRequest=\{dateOpenRequest\}/);assert.doesNotMatch(events,/onClick=\{openEventCalendar\}>\{translate\("בדיקת אירוע"\)\}/);
 });

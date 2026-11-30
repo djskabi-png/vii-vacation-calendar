@@ -28,12 +28,14 @@ test("review summary is rendered only from a real rating and a positive review c
 test("business and event pages use the same verified values as their review section", () => {
   assert.equal((business.match(/rating=\{visibleReviewSummary\.score\}/g) || []).length, 3);
   assert.equal((business.match(/reviewCount=\{visibleReviewSummary\.count\}/g) || []).length, 3);
-  assert.match(events, /rating=\{supplierDetail\?\.reviewScore \?\? place\.score\}/);
-  assert.match(events, /reviewCount=\{supplierDetail\?\.reviewCount \?\? place\.reviews\}/);
+  assert.equal((events.match(/rating=\{visibleReviewSummary\.score\}/g) || []).length, 3);
+  assert.equal((events.match(/reviewCount=\{visibleReviewSummary\.count\}/g) || []).length, 3);
+  assert.match(events, /normalizeReviewSummary\(\{ count: 0, list: supplierReviews, score: supplierDetail\?\.reviewScore \}\)/);
+  assert.match(events, /<GuestReviewStudio[^>]+supplierReviews=\{supplierReviews\}/);
 });
 
 test("mobile rating strip is placed directly after each rated gallery and stays hidden on desktop", () => {
-  assert.match(business, /<\/div>\s*<DetailReviewSummary\s+className="shell detail-mobile-review-summary"/);
+  assert.match(business, /property-gallery-wrap[\s\S]*?<DetailReviewSummary\s+className="shell detail-mobile-review-summary"/);
   assert.match(events, /<PropertyGallery[\s\S]*?onOpen=\{\(index\) => openGallery\("all", index\)\} \/>[\s\S]*?<DetailReviewSummary\s+className="shell detail-mobile-review-summary"/);
   assert.match(css, /\.detail-mobile-review-summary \{ display: none; \}/);
   assert.match(css, /@media \(max-width: 820px\)[\s\S]*?\.detail-sticky-dock__review-summary\.detail-mobile-review-summary \{[\s\S]*?display: flex;/);

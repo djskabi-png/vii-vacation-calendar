@@ -8,7 +8,7 @@ const calendar = readFileSync(new URL("../app/calendar-demo.tsx", import.meta.ur
 const css = readEffectiveWorldCss();
 
 test("destination editor uses the shared rounded dialog structure", () => {
-  assert.match(search, /className="search-popover location-list location-list--progressive" role="dialog" aria-modal="true"/);
+  assert.match(search, /className="search-popover location-list location-list--progressive"[^\n]*role=\{mobileExpanded \? "region" : "dialog"\} aria-modal=\{mobileExpanded \? undefined : true\}/);
   assert.match(search, /className="location-list__header"/);
   assert.match(search, /className="location-list__close"[^>]*onClick=\{closeLocationPicker\}/);
   assert.match(search, /className="location-list__body"/);

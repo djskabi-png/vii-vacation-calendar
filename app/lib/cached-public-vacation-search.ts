@@ -16,6 +16,7 @@ const apiUrl = 'https://vii.spaplus.co/api/catalog?world=vacations&view=search';
 // minute of the existing300s API snapshot, leaving a60s safety margin. A new
 // document can never extend an older source snapshot beyond its hard expiry.
 export const PUBLIC_SEARCH_REUSE_MIN_REMAINING_MS = 240_000;
+const regionalSnapshotCacheBudgetMs = 300;
 
 function vacationSnapshot(value: unknown): value is PublicSearchCatalogSnapshot {
   if (!value || typeof value !== 'object') return false;
@@ -48,11 +49,15 @@ export async function reusePublicVacationSearch(options: {
   try {
     // Do not promote an unvalidated R2 body in the background. In particular,
     // an older promotion must not race a newly checked source snapshot.
-    const cached = await readPublicCache(policy, options.env);
+    // Bound optional cache work for interactive regional navigation. A slow
+    // object store must not defer the authoritative D1 read.
+    const cacheStarted = performance.now();
+    const cached = await readPublicCache(policy, options.env, undefined, 200);
     if (cached) {
       const until = Number(cached.headers.get('X-VII-Cache-Until'));
-      if (until - Date.now() >= PUBLIC_SEARCH_REUSE_MIN_REMAINING_MS) {
-        const bytes = await readBoundedCacheBody(cached.body, 2 * 1024 * 1024, 500);
+      const remainingBudget = Math.floor(regionalSnapshotCacheBudgetMs - (performance.now() - cacheStarted));
+      if (until - Date.now() >= PUBLIC_SEARCH_REUSE_MIN_REMAINING_MS && remainingBudget > 0) {
+        const bytes = await readBoundedCacheBody(cached.body, 2 * 1024 * 1024, remainingBudget);
         if (bytes && until - Date.now() >= PUBLIC_SEARCH_REUSE_MIN_REMAINING_MS) {
           const snapshot: unknown = JSON.parse(new TextDecoder().decode(bytes));
           if (vacationSnapshot(snapshot)) return snapshot.entries.map(entry => entry.summary as Property);

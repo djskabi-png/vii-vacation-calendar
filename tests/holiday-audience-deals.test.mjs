@@ -194,11 +194,13 @@ test("direct holiday detection and the multi-night snapshot resolve atomically w
 
 test("a direct exact URL at a supplier holiday start is promoted to the flexible holiday search", () => {
   const holidays = [
-    { id: 116, name: "סילבסטר", from: "2026-12-31", till: "2027-01-01" },
-    { id: 140, name: "חנוכה", from: "2026-12-04", till: "2026-12-11" },
+    { id: 116, name: "סילבסטר", from: "2026-12-31", till: "2027-01-01", nights: 1 },
+    { id: 140, name: "חנוכה", from: "2026-12-04", till: "2026-12-11", nights: 2 },
   ];
   assert.equal(holidayForRequestedStay(holidays, { from: "2026-12-31", till: "2027-01-01" })?.id, 116);
   assert.equal(holidayForRequestedStay(holidays, { from: "2026-12-04", till: "2026-12-06" })?.id, 140);
+  assert.equal(holidayForRequestedStay(holidays, { from: "2026-12-04", till: "2026-12-05" }), null, "a one-night search must not be replaced with a multi-night holiday");
+  assert.equal(holidayForRequestedStay(holidays, { from: "2026-12-04", till: "2026-12-07" }), null, "a different stay length stays exact");
   assert.equal(holidayForRequestedStay(holidays, { from: "2026-12-05", till: "2026-12-06" }), null, "a normal exact search inside a holiday must remain exact");
   assert.equal(holidayForRequestedStay(holidays, { from: "2026-12-04", till: "2026-12-12" }), null, "the requested stay must stay inside the supplier holiday window");
 });

@@ -34,6 +34,6 @@ test("legacy content routes are direct redirects and none remain in the gone inv
     assert.ok(row.target, row.sourcePath);
     assert.equal(gone.has(row.sourcePath), false, row.sourcePath);
   }
-  assert.equal(redirects.redirects["/s"], "/vacations");
+  assert.equal(redirects.redirects["/s"], "/search");
   assert.equal(redirects.redirects["/events/s"], "/events");
 });

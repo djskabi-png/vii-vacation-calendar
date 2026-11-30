@@ -36,6 +36,8 @@ export function globalPublicVariant(request:Request,build:string){
  // Keep the complete cache key. This admits the explicit default party only
  // on the fixed region family; dates, duplicate fields and other guests never
  // become the same document or gain broader global-cache eligibility.
+ // Only the fixed, undated quick filters may use the shared search tier.
+ if(base==='/search'&&!rsc&&params.size===1&&['pool','spa','whole','accessible'].some(name=>params.get(name)==='1'))return true;
  return params.size===0 || regionalWarmPaths.includes(base)&&params.size===1&&params.getAll('guests').length===1&&params.get('guests')==='2';
 }
 

@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import React,{act}from'react';import{createRoot}from'react-dom/client';import{JSDOM}from'jsdom';import{createRequire}from'node:module';
+import {useRailRefreshOrder} from '../app/components/use-rail-refresh-order.ts';
 const require=createRequire(import.meta.url);
 // Run the complete production component, including its own handlers/effects.
 // External services, card rendering and the paced-count input are controlled.
@@ -14,6 +15,7 @@ async function fixture(props={},language='he'){
  page.window.HTMLElement.prototype.scrollTo=function(options){scrolls.push(this);this.scrollLeft=options.left;};
  const state={count:4},fresh=v=>Boolean(v?.availabilityStatus==='verified'&&v?.cache?.checkedAt);
  const modules={
+ './use-rail-refresh-order':{useRailRefreshOrder},
  'next/link':{default:({href,children,...p})=>React.createElement('a',{href,...p},children),__esModule:true},
  './use-paced-rail-render':{usePacedRailRender:(_key,total,_active,enabled)=>enabled?Math.min(state.count,total):total},
  './use-section-activation':{useSectionActivation:()=>true},'../lib/vii-home-deals':{homeDealPeriods:periods,homeDealDates:()=>dates},

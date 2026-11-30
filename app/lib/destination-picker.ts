@@ -3,9 +3,9 @@ import type { PublicGeographyNode } from "./geography-search.ts";
 
 export const DESTINATION_PAGE_SIZE = 8;
 export const QUICK_DESTINATIONS = ["כל הארץ", "צפון", "מרכז", "דרום", "ירושלים והרי יהודה", "אילת והערבה"];
-export type Destination = { key: string; value: string; level: PublicGeographyNode["level"] | "country"; parentKey: string | null; aliases: string[] };
+export type Destination = { key: string; value: string; level: PublicGeographyNode["level"] | "country"; aliases: string[] };
 
-/** The inventory stays complete. Limits apply only after matching or at a browse level. */
+/** The inventory stays complete. The suggestion limit applies after matching. */
 export function destinationInventory(nodes: readonly PublicGeographyNode[], fallback: readonly string[]): Destination[] {
   const result: Destination[] = [];
   const seen = new Set<string>();
@@ -15,11 +15,11 @@ export function destinationInventory(nodes: readonly PublicGeographyNode[], fall
     const identity = `${node.level}:${normalizeGeographicName(value)}`;
     if (seen.has(identity)) continue;
     seen.add(identity);
-    result.push({ key: node.key, value, level: node.level, parentKey: node.parentKey || null, aliases: [node.title, node.titleEn || "", node.slug || ""] });
+    result.push({ key: node.key, value, level: node.level, aliases: [node.title, node.titleEn || "", node.slug || ""] });
   }
   for (const value of [...QUICK_DESTINATIONS, ...fallback].map(canonicalSearchLocation)) {
     if (!value || result.some(item => item.value === value)) continue;
-    result.push({ key: `fallback:${value}`, value, level: value === "כל הארץ" ? "country" : "area", parentKey: null, aliases: [] });
+    result.push({ key: `fallback:${value}`, value, level: value === "כל הארץ" ? "country" : "area", aliases: [] });
   }
   return result;
 }
@@ -34,20 +34,6 @@ export function matchingDestinations(inventory: readonly Destination[], query: s
   return inventory.filter(item => locationMatchesQuery(item.value, query) || [item.value, ...item.aliases, translate(item.value)].some(label => normalizeGeographicName(label).includes(target)))
     .sort((a, b) => score(a) - score(b) || a.value.localeCompare(b.value, "he"))
     .slice(0, DESTINATION_PAGE_SIZE);
-}
-
-export function destinationChildren(inventory: readonly Destination[], parentKey: string | null): Destination[] {
-  const managedRoots = inventory.filter(item => item.level === "district" && item.parentKey === null);
-  return inventory.filter(item => parentKey === null
-    ? managedRoots.length > 0 ? !item.key.startsWith("fallback:") && item.parentKey === null : item.level !== "city" && item.level !== "country" && item.parentKey === null
-    : item.parentKey === parentKey)
-    .sort((a, b) => a.value.localeCompare(b.value, "he"));
-}
-
-export function destinationPage(items: readonly Destination[], page: number) {
-  const pages = Math.max(1, Math.ceil(items.length / DESTINATION_PAGE_SIZE));
-  const current = Math.min(pages - 1, Math.max(0, Number.isFinite(page) ? Math.trunc(page) : 0));
-  return { items: items.slice(current * DESTINATION_PAGE_SIZE, (current + 1) * DESTINATION_PAGE_SIZE), current, pages };
 }
 
 export function recentDestinations(raw: unknown, inventory: readonly Destination[]): string[] {

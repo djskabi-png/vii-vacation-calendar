@@ -1,5 +1,7 @@
 import inventory from "../data/legacy-redirect-inventory.json" with { type: "json" };
 import { normalizeRedirectSource, type RedirectRecord } from "./admin-redirects.ts";
+import { canonicalLocationDestination } from "./canonical-location-redirect.ts";
+import { legacyDisposition, legacyRedirectSources, normalizedLegacySource } from "./legacy-route-map.ts";
 
 export type RedirectOrigin = "legacy" | "managed";
 export type AdminRedirectRow = RedirectRecord & { origin: RedirectOrigin; bundled: boolean };
@@ -12,37 +14,40 @@ export type RedirectInventoryFilters = {
   pageSize?: number;
 };
 
-const bundledRedirects = inventory.redirects as Record<string, string>;
-const bundledGone = inventory.gone as string[];
-const normalizedBundledRedirects = new Map(Object.entries(bundledRedirects).map(([source, target]) => [normalizeRedirectSource(source), target]));
-const normalizedBundledGone = new Set(bundledGone.map(normalizeRedirectSource));
-const bundledSources = new Set([...normalizedBundledRedirects.keys(), ...normalizedBundledGone]);
+const bundledSources = new Set(legacyRedirectSources.map(normalizeRedirectSource));
 
 export function bundledRedirectRecord(sourcePath: string): RedirectRecord | null {
   const source = normalizeRedirectSource(sourcePath);
-  const target = normalizedBundledRedirects.get(source);
-  if (target) return { source_path: source, target_path: target, status: 301, active: 1, deleted: 0,
-    updated_at: inventory.generatedAt, updated_by: "legacy-inventory" };
-  if (bundledSources.has(source)) return { source_path: source, target_path: null, status: 410, active: 1, deleted: 0,
+  const disposition = legacyDisposition(source);
+  if (disposition) return { source_path: source, target_path: disposition.status === 301 ? disposition.target : null,
+    status: disposition.status, active: 1, deleted: 0,
     updated_at: inventory.generatedAt, updated_by: "legacy-inventory" };
   return null;
 }
 
+const bundledRows = [...bundledSources].flatMap((source) => {
+  const record = bundledRedirectRecord(source);
+  return record ? [{ ...record, origin: "legacy" as const, bundled: true }] : [];
+});
+
 export function mergedRedirectInventory(managedRows: RedirectRecord[], filters: RedirectInventoryFilters = {}) {
   const rows = new Map<string, AdminRedirectRow>();
-  for (const [source, target] of normalizedBundledRedirects) {
-    rows.set(source, { source_path: source, target_path: target, status: 301, active: 1, deleted: 0,
-      updated_at: inventory.generatedAt, updated_by: "legacy-inventory", origin: "legacy", bundled: true });
+  const managedBySource = new Map(managedRows.map((row) => [normalizedLegacySource(row.source_path), row]));
+  const deleted = managedRows.filter((row) => row.deleted).length;
+  for (const row of bundledRows) {
+    const key = normalizedLegacySource(row.source_path);
+    const base = normalizedLegacySource(row.source_path.split("?")[0]);
+    const managed = managedBySource.get(key) || managedBySource.get(base);
+    if (!managed) rows.set(row.source_path, row);
+    else if (!managed.deleted) {
+      rows.set(row.source_path, { ...managed, source_path: row.source_path, target_path: managedTarget(managed.target_path), origin: "managed", bundled: true });
+    }
   }
-  for (const source of normalizedBundledGone) {
-    rows.set(source, { source_path: source, target_path: null, status: 410, active: 1, deleted: 0,
-      updated_at: inventory.generatedAt, updated_by: "legacy-inventory", origin: "legacy", bundled: true });
-  }
-  let deleted = 0;
   for (const managed of managedRows) {
     const source = normalizeRedirectSource(managed.source_path);
-    if (managed.deleted) { rows.delete(source); deleted += 1; continue; }
-    rows.set(source, { ...managed, source_path: source, deleted: 0, origin: "managed", bundled: bundledSources.has(source) });
+    if (!managed.deleted && !rows.has(source)) {
+      rows.set(source, { ...managed, target_path: managedTarget(managed.target_path), source_path: source, origin: "managed", bundled: false });
+    }
   }
   const all = [...rows.values()].sort((a, b) => a.source_path.localeCompare(b.source_path, "en"));
   const query = (filters.query || "").trim().toLowerCase();
@@ -64,7 +69,7 @@ export function mergedRedirectInventory(managedRows: RedirectRecord[], filters: 
     pages,
     total: filtered.length,
     allTotal: all.length,
-    baselineTotal: inventory.stats.total,
+    baselineTotal: bundledRows.length,
     deleted,
     counts: {
       redirects: all.filter((row) => row.status === 301).length,
@@ -75,4 +80,10 @@ export function mergedRedirectInventory(managedRows: RedirectRecord[], filters: 
       managed: all.filter((row) => row.origin === "managed").length,
     },
   };
+}
+
+function managedTarget(target: string | null) {
+  if (!target) return target;
+  const canonical = canonicalLocationDestination(new URL(target, "https://vii.spaplus.co"));
+  return canonical ? canonical.pathname + canonical.search + canonical.hash : target;
 }

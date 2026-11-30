@@ -1,4 +1,5 @@
 export type VacationSearchRoom = { adults: number; children?: number; infants?: number };
+export const MAX_VACATION_BEDROOMS = 12;
 
 function safeCount(value: string | null, fallback: number, minimum: number, maximum: number) {
   if (value === null || value.trim() === "") return fallback;
@@ -6,11 +7,38 @@ function safeCount(value: string | null, fallback: number, minimum: number, maxi
   return Number.isSafeInteger(parsed) ? Math.min(maximum, Math.max(minimum, parsed)) : fallback;
 }
 
+export function minimumVacationBedrooms(params: Pick<URLSearchParams, "get">) {
+  const selectedRooms = safeCount(params.get("rooms"), 1, 1, MAX_VACATION_BEDROOMS);
+  const explicitMinimum = safeCount(params.get("bedrooms"), 0, 0, MAX_VACATION_BEDROOMS);
+  return Math.max(explicitMinimum, selectedRooms > 1 ? selectedRooms : 0);
+}
+
+export function vacationBedroomFilterUpdates(params: Pick<URLSearchParams, "get">, minimum: number) {
+  const selectedRooms = safeCount(params.get("rooms"), 1, 1, MAX_VACATION_BEDROOMS);
+  return {
+    bedrooms: minimum > 0 ? String(minimum) : null,
+    ...(selectedRooms > 1 && selectedRooms > minimum ? { rooms: null } : {}),
+  };
+}
+
+export function applyVacationBedroomSelection(params: URLSearchParams, current: URLSearchParams, selected: number) {
+  if (selected === Math.max(1, minimumVacationBedrooms(current))) {
+    // Updating the dates or destination retains both the bedroom requirement
+    // and the separate supplier inventory composition already in the URL.
+    for (const key of ["rooms", "bedrooms"]) {
+      const value = current.get(key);
+      if (value) params.set(key, value);
+    }
+  } else if (selected > 1) {
+    params.set("rooms", String(selected));
+  }
+}
+
 export function vacationRoomsFromSearchParams(params: { get(name: string): string | null }): VacationSearchRoom[] {
   const adults = safeCount(params.get("adults"), safeCount(params.get("guests"), 2, 1, 30), 1, 30);
   const children = safeCount(params.get("children"), 0, 0, 20);
   const infants = safeCount(params.get("infants"), 0, 0, 10);
-  const requestedRooms = safeCount(params.get("rooms"), 1, 1, 12);
+  const requestedRooms = safeCount(params.get("rooms"), 1, 1, MAX_VACATION_BEDROOMS);
   const roomCount = Math.min(requestedRooms, adults);
   const rooms = Array.from({ length: roomCount }, () => ({ adults: 0, children: 0, infants: 0 }));
   for (let index = 0; index < adults; index += 1) rooms[index % roomCount].adults += 1;

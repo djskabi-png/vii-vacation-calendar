@@ -41,6 +41,7 @@ export async function HourlyLanding({ initialLocation, initialFilters }: { initi
     ? completePlaceSearchResults(matchingItems, nearbySearchRecommendations(hourlyPlaces, initialLocation, [], {
       key: (place) => place.id,
       origin: { location: initialLocation, area: initialLocation },
+      expandToNearest: true,
     }), (place) => place.id)
     : matchingItems;
 

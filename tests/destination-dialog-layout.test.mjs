@@ -7,7 +7,8 @@ const searchBox = await readFile(new URL("../app/components/search-box.tsx", imp
 const styles = await readEffectiveWorldCss();
 
 test("desktop destination dialog keeps its title above the world navigation and gives content enough height", () => {
-  const dialog = searchBox.slice(searchBox.indexOf('role="dialog"'), searchBox.indexOf('<div className="location-list__body">'));
+  const dialog = searchBox.slice(searchBox.indexOf('className="search-popover location-list location-list--progressive"'), searchBox.indexOf('<div className="location-list__body">'));
+  assert.ok(dialog.includes("location-list__header"));
   assert.ok(dialog.indexOf("location-list__header") < dialog.indexOf("search-desktop-worlds"));
   assert.match(styles, /\.location-list \{[\s\S]*?width: min\(780px,[\s\S]*?max-height: min\(740px, calc\(100dvh - 48px\)\)/);
   assert.match(styles, /\.location-list__header small \{ white-space: normal;/);

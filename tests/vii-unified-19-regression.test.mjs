@@ -238,7 +238,7 @@ test("QQQAAA explains findings and exposes honest persisted progress", async () 
     read("app/lib/quality-platform.ts"),
     read("scripts/run-qqqaaa.cjs"),
   ]);
-  for (const phrase of ["השפעה", "מה עושים עכשיו", "הבדיקה שמתבצעת עכשיו", "נותרו", "זמן שעבר"]) assert.match(page, new RegExp(phrase));
+  for (const phrase of ["מה נמצא", "מה עושים", "הבדיקה שמתבצעת עכשיו", "נותרו", "זמן שעבר"]) assert.match(page, new RegExp(phrase));
   assert.match(platform, /currentCheckId/);
   assert.match(platform, /UPDATE quality_runs SET total_checks/);
   assert.match(platform, /quality_schedule_overrides/);
