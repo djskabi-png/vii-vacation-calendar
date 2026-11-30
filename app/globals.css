@@ -8631,8 +8631,7 @@ html[data-locale="fr"] :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, label, lege
   }
   .world-dock > summary strong { font-size: .72rem; line-height: 1.25; overflow-wrap: normal; white-space: nowrap; }
   .world-dock > summary .world-label-full { display: none; }
-  .world-dock > summary .world-label-compact { display: block; }
-  .world-dock > summary > span { flex: 1; }
+  .world-dock > summary .world-label-compact { display: block; overflow: hidden; text-overflow: ellipsis; }
   .world-dock > summary .world-toggle-icon { width: 12px; height: 12px; }
   .world-dock__panel {
     top: 76px;
