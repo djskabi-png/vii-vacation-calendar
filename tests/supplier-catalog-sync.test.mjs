@@ -14,6 +14,8 @@ import {proveSupplierDetail,proveSupplierMediaDetail} from '../app/lib/supplier-
 import {syncSupplierCatalogWorld} from '../app/lib/supplier-catalog-runtime.ts';
 import { runCatalogPullWithRetryPlan, runSupplierCatalogScheduleTick } from "../app/lib/supplier-catalog-retry-runner.ts";
 
+const bundledSpaIds = spaCatalog.sites.map(site => site.id).sort((a, b) => a - b);
+
 test("manual vacation and scheduled event preparation keep the old pointer until atomic activation", async () => {
   const db = await database();
   const before = [{ supplierId: 21, summary: { name: "Before" }, detail: { rooms: [{ id: 4 }] } }];
@@ -326,7 +328,7 @@ test("rejection diagnostics persist counts and IDs privately without changing th
     const payload = await response.json();
     assert.equal(response.status, 200); // Synthetic, unreviewed Spa text is never made public; the accepted release snapshot remains available.
     assert.equal(payload.source, "bundled-fallback");
-    assert.equal(payload.entries.length, 159);
+    assert.deepEqual(payload.entries.map(entry => entry.supplierId).sort((a, b) => a - b), bundledSpaIds);
     assert.doesNotMatch(JSON.stringify(payload), /diagnostics|must-not-be-stored|private-reject/);
   } finally { db.close(); }
 });
@@ -342,7 +344,7 @@ test("a rejected first generation keeps the public bundled fallback", async () =
     assert.equal(await readSupplierCatalog(db, "spa"), null);
     const payload = await (await catalogResponse(new Request("https://vii.spaplus.co/api/catalog?world=spa"), db)).json();
     assert.equal(payload.source, "bundled-fallback");
-    assert.equal(payload.entries.length, 159);
+    assert.deepEqual(payload.entries.map(entry => entry.supplierId).sort((a, b) => a - b), bundledSpaIds);
     assert.doesNotMatch(JSON.stringify(payload), /diagnostics|initial-reject/);
   } finally { db.close(); }
 });
@@ -389,7 +391,7 @@ test("spa parse failures persist private metadata without staging or changing th
     const publicPayload = await response.json();
     assert.equal(response.status, 200);
     assert.equal(publicPayload.source, "bundled-fallback");
-    assert.equal(publicPayload.entries.length, 159);
+    assert.deepEqual(publicPayload.entries.map(entry => entry.supplierId).sort((a, b) => a - b), bundledSpaIds);
     assert.doesNotMatch(JSON.stringify(publicPayload), /spaJsonFailure|diagnostics|private-body|private-contact|json-failed/);
   } finally { db.close(); }
 });
