@@ -972,7 +972,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
           <strong className="header-results-search__title">{headerTitle}</strong>
           <span className="header-results-search__summary">
             {headerDates && <bdi className="header-results-search__dates">{headerDates}</bdi>}
-            {headerDates && headerParty && <span aria-hidden="true">·</span>}
             {headerParty && <span className="header-results-search__party">{headerParty}</span>}
             {!headerDates && !headerParty && <span>{translate(defaultDateLabel(mode))}</span>}
           </span>
