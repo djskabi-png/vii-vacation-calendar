@@ -58,3 +58,35 @@ test('two reordered supplier rooms retain accepted order and receive only their 
  assert.deepEqual(item.detail.rooms.map(room=>room.images),[['/api/vii/media/current-101.jpg'],['/api/vii/media/current-102.jpg']]);
  assert.deepEqual(item.detail.features,['Accessible']);assert.equal(await validSupplierDetailProof(item.detailProof,item,new Date(start),old[0]),true);
 });
+
+test('a partial event response refreshes valid unit amenities without accepting unrelated changes', async () => {
+ const prior = {supplierId:1,summary:{name:'Accepted venue'},detail:{images:['/gallery/old.jpg'],features:['Shared'],rooms:[
+   {id:101,name:'First',features:['Old first'],featureGroups:[{title:'Previous',items:['Old first']}]},
+   {id:102,name:'Second',features:['Keep second'],featureGroups:[{title:'Previous',items:['Keep second']}]},
+ ]}};
+ const fetchImpl=async url=>{
+   const path=new URL(url).pathname;
+   if(path.endsWith('/locations')) return Response.json({cities:[{id:1,title:'City',area:2}],areas:[{id:2,title:'Area'}]});
+   if(path.endsWith('/types')) return Response.json({amenities:[{id:7,title:'Current first',categoryID:3}],amenity_categories:[{categoryID:3,categoryName:'Room'}]});
+   if(path.endsWith('/events')) return Response.json({places:[{siteID:1,siteName:'Incoming venue',active:true,location:{cityID:1},rooms:[{roomID:101},{roomID:102}],galleries:[]}]});
+   return Response.json({id:1,active:true,name:'Incoming venue',location:{city:1},api_version:1.1,created:new Date(start).toISOString(),
+     shared_amenities:[],galleries:{1:{galleryID:1,title:'Main',pictures:['/gallery/current.jpg']}},
+     rooms:[{roomID:102,roomName:'Incoming second',galleries:[],spaces:[]},{roomID:101,roomName:'Incoming first',amenities:[7],galleries:[],spaces:[]}]});
+ };
+ const now=()=>new Date(start);
+ const client=createSergeyPublicCatalogClient({apiKey:'fixture-room-amenities',fetchImpl,now,inspectionSupplierId:1,onlyInspectedDetail:true,retainUnprovedDetails:false});
+ const output=await client.fetchCandidate('events',[prior]);
+ const entry=output.entries[0];
+ assert.equal(entry.detailProof.contract,'vii-site-room-amenities-v1');
+ assert.deepEqual(entry.detailProof.refreshedAmenityRoomIds,[101]);
+ assert.deepEqual(entry.detail.rooms.map(room=>[room.id,room.name,room.features]),[[101,'First',['Current first']],[102,'Second',['Keep second']]]);
+ assert.deepEqual(entry.detail.features,['Shared']);
+ assert.deepEqual(entry.detail.images,['/gallery/old.jpg']);
+ assert.equal(entry.summary.name,'Accepted venue');
+ assert.ok(entry.detail._viiCatalog.retryAfter);
+ assert.equal(entry.detail._viiCatalog.checkedAt,undefined);
+ assert.equal(await validSupplierDetailProof(entry.detailProof,entry,now(),prior),true);
+ const tampered=structuredClone(entry);
+ tampered.detail.rooms[1].features=[];
+ assert.equal(await validSupplierDetailProof(entry.detailProof,tampered,now(),prior),false);
+});

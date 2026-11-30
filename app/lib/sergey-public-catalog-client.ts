@@ -9,7 +9,7 @@ import { publicCatalogEntryAllowed } from "./public-catalog-policy.ts";
 import { buildSergeyAmenityIndex, sergeyAmenityGroups, sergeyAmenityLabels, sergeyAmenitySearchLabels, sergeyRoomType, type SergeyAmenityIndex } from "./sergey-amenities.ts";
 import { vacationSearchFilterIdsFromText } from "./vacation-search-filter-index.ts";
 import { filterIdsFromSupplierAmenityIds } from "./supplier-amenity-filters.ts";
-import { proveSupplierDetail, proveSupplierMediaDetail, supplierEntryFingerprint, supplierDetailProofIssue } from "./supplier-detail-contract.ts";
+import { proveSupplierDetail, proveSupplierMediaDetail, recoverSupplierRoomAmenities, supplierEntryFingerprint, supplierDetailProofIssue } from "./supplier-detail-contract.ts";
 import {selectDetailRefreshIds,stampDetailRefresh} from './supplier-detail-refresh.ts';
 import { assertGallerySourceProjection, parseOrderedJson } from './supplier-gallery-contract.ts';
 
@@ -362,7 +362,15 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
               deferredDetailIds.push(id);
               detailProofIssues.push({supplierId:id,code:supplierDetailProofIssue(detail,active[index],now())||'normalized_entry_schema'});
               const prior=previous.get(id)!;
-              const priorDetail=record(prior.detail), incomingEntry=entries[index]!;
+              const incomingEntry=entries[index]!;
+              const recovered = world === "events" ? await recoverSupplierRoomAmenities(detail, active[index], incomingEntry, prior, now()) : null;
+              if (recovered?.detailProof) {
+                const stamped = stampDetailRefresh(recovered, now(), { verified: false });
+                stamped.detailProof = { ...recovered.detailProof, normalizedFingerprint: await supplierEntryFingerprint(stamped) };
+                entries[index] = stamped;
+                continue;
+              }
+              const priorDetail=record(prior.detail);
               const incomingDetail=record(incomingEntry.detail);
               const priorRooms=Array.isArray(priorDetail.rooms)?priorDetail.rooms.map(record):[];
               const nextRooms=Array.isArray(incomingDetail.rooms)?incomingDetail.rooms.map(record):[];

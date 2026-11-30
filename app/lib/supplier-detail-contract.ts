@@ -1,6 +1,7 @@
+import type { SupplierCatalogEntry } from "./supplier-catalog-store.ts";
 import {legacyGalleryFilename, isQuarantinedGalleryMedia} from './legacy-gallery-media.ts';
 
-export type SupplierDetailProof = { supplierId:number; contract:'vii-site-page-v1'|'vii-site-media-v1'; created:string; rawFingerprint:string; normalizedFingerprint:string; previousFingerprint?:string };
+export type SupplierDetailProof = { supplierId:number; contract:'vii-site-page-v1'|'vii-site-media-v1'|'vii-site-room-amenities-v1'; created:string; rawFingerprint:string; normalizedFingerprint:string; previousFingerprint?:string; refreshedAmenityRoomIds?:number[] };
 const object=(value:unknown):value is Record<string,unknown>=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value);
 function amenityIssue(value:unknown):string|null {
  if(!Array.isArray(value))return 'array';
@@ -77,8 +78,66 @@ export async function proveSupplierDetail(raw:unknown,listPlace:unknown,normaliz
  if(supplierDetailProofIssue(raw,listPlace,now)||!object(raw)||typeof raw.created!=='string'||!object(normalized))return null;
  return {supplierId:Number(raw.id),contract:'vii-site-page-v1',created:raw.created,rawFingerprint:await fingerprint(raw),normalizedFingerprint:await fingerprint(normalized)};
 }
+function comparableRoomAmenityEntry(entry: { summary: unknown; detail?: unknown }, refreshed: ReadonlySet<number>) {
+  if (!object(entry.detail) || !Array.isArray(entry.detail.rooms)) return undefined;
+  const detail = structuredClone(entry.detail);
+  delete detail._viiCatalog;
+  for (const room of detail.rooms as unknown[]) {
+    if (object(room) && refreshed.has(Number(room.id))) {
+      delete room.features;
+      delete room.featureGroups;
+    }
+  }
+  return JSON.stringify({ summary: entry.summary, detail });
+}
+
+export async function recoverSupplierRoomAmenities(
+  raw: Record<string, unknown>, list: unknown, incoming: SupplierCatalogEntry, previous: SupplierCatalogEntry, now: Date,
+): Promise<SupplierCatalogEntry | null> {
+  if (incoming.supplierId !== previous.supplierId || raw.id !== previous.supplierId || typeof raw.created !== "string" ||
+      supplierDetailProofIssue(raw, list, now) !== "room_amenities_array" || !Array.isArray(raw.rooms) ||
+      !object(incoming.detail) || !Array.isArray(incoming.detail.rooms) ||
+      !object(previous.detail) || !Array.isArray(previous.detail.rooms)) return null;
+  // Only a null/absent array is a partial response. Invalid values and all
+  // unrelated validation failures still use the existing fail-closed path.
+  const missing = raw.rooms.filter(room => object(room) && room.amenities == null);
+  if (!missing.length) return null;
+  const roomsForValidation = raw.rooms.map(room => object(room) && room.amenities == null ? { ...room, amenities: [] } : room);
+  if (supplierDetailProofIssue({ ...raw, rooms: roomsForValidation }, list, now)) return null;
+  const valid = new Set(raw.rooms.filter(room => object(room) && Array.isArray(room.amenities)).map(room => Number(room.roomID)));
+  const incomingById = new Map(incoming.detail.rooms.filter(object).map(room => [room.id, room]));
+  const refreshed = new Set<number>();
+  const rooms = previous.detail.rooms.map(room => {
+    if (!object(room) || !valid.has(Number(room.id))) return room;
+    const current = incomingById.get(room.id);
+    if (!current || !Array.isArray(current.features) || !Array.isArray(current.featureGroups)) return room;
+    refreshed.add(Number(room.id));
+    return { ...room, features: current.features, featureGroups: current.featureGroups };
+  });
+  if (!refreshed.size) return null;
+  const result = { ...previous, detail: { ...previous.detail, rooms } };
+  return {
+    ...result,
+    detailProof: {
+      contract: "vii-site-room-amenities-v1", supplierId: previous.supplierId, created: raw.created,
+      refreshedAmenityRoomIds: [...refreshed], rawFingerprint: await fingerprint(raw),
+      previousFingerprint: await supplierEntryFingerprint(previous),
+      normalizedFingerprint: await supplierEntryFingerprint(result),
+    },
+  };
+}
+
 export async function validSupplierDetailProof(proof:SupplierDetailProof|undefined,entry:{supplierId:number;summary:unknown;detail?:unknown},now:Date,previous?:{supplierId:number;summary:unknown;detail?:unknown}){
  if(proof?.contract==='vii-site-media-v1')return Boolean(previous&&proof.supplierId===entry.supplierId&&supplierNonMediaFactsMatch(entry,previous)&&proof.previousFingerprint===await supplierEntryFingerprint(previous)&&/^[a-f0-9]{64}$/.test(proof.rawFingerprint)&&/^[a-f0-9]{64}$/.test(proof.normalizedFingerprint)&&proof.normalizedFingerprint===await supplierEntryFingerprint(entry)&&(()=>{const age=now.getTime()-Date.parse(proof.created);return Number.isFinite(age)&&age>=-300000&&age<=86400000;})());
+ if(proof?.contract==='vii-site-room-amenities-v1'){
+  const refreshed=new Set(proof.refreshedAmenityRoomIds);
+  const age=now.getTime()-Date.parse(proof.created);
+  const current=comparableRoomAmenityEntry(entry,refreshed);
+  return Boolean(previous&&refreshed.size&&current&&proof.supplierId===entry.supplierId&&previous.supplierId===entry.supplierId&&
+    [...refreshed].every(id=>Number.isSafeInteger(id)&&id>0)&&current===comparableRoomAmenityEntry(previous,refreshed)&&
+    Number.isFinite(age)&&age>=-300000&&age<=86400000&&/^[a-f0-9]{64}$/.test(proof.rawFingerprint)&&
+    proof.previousFingerprint===await supplierEntryFingerprint(previous)&&proof.normalizedFingerprint===await supplierEntryFingerprint(entry));
+ }
  if(!proof||proof.contract!=='vii-site-page-v1'||proof.supplierId!==entry.supplierId||!/^[a-f0-9]{64}$/.test(proof.rawFingerprint)||!/^[a-f0-9]{64}$/.test(proof.normalizedFingerprint))return false;
  const age=now.getTime()-Date.parse(proof.created);
  return Number.isFinite(age)&&age>= -300_000&&age<=86_400_000&&proof.normalizedFingerprint===await supplierEntryFingerprint(entry);
