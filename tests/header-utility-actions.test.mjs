@@ -17,13 +17,13 @@ test("footer links stay unadorned without disabling the accessibility underline 
   assert.match(css, /\.a11y-underline-links a \{ text-decoration: underline !important;/);
 });
 
-test("desktop navigation has no duplicate more menu or gift-card text link", () => {
+test("desktop navigation keeps the gift card in the menu only", () => {
   assert.doesNotMatch(header, /primaryNavigation/);
   assert.doesNotMatch(header, /className="desktop-nav"/);
   assert.doesNotMatch(header, /className={`header-more/);
   assert.doesNotMatch(header, /<span>עוד<\/span>/);
   assert.match(header, /enabled\("gift-card"\) \? <Link href=\{localizedPath\("\/gift-card", language\)\} onClick=\{closeMenu\}/);
-  assert.match(header, /aria-label=\{translate\("גיפט קארד"\)\}/);
+  assert.match(header, /<GiftIcon \/><span>\{translate\("גיפט קארד"\)\}<\/span>/);
   assert.match(css, /\.site-header__inner \{ min-height: 74px; display: grid; grid-template-columns: minmax\(0,1fr\) max-content;/);
 });
 
