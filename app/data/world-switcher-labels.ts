@@ -42,3 +42,9 @@ export function headerWorldCompactLabel(active: string, language: SiteLanguage) 
   } as const;
   return compact[language][index < 0 ? 0 : index];
 }
+
+export function headerSearchTitle(world: string, destination: string, language: SiteLanguage) {
+  if (language !== "he") return `${world} · ${destination}`;
+  const location = destination.replace(/^ה(?=גליל|גולן|שפלה|שרון|ערבה|נגב|מרכז|צפון|דרום)/, "");
+  return `${world} ב${location}`;
+}

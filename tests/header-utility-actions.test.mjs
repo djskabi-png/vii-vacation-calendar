@@ -22,7 +22,7 @@ test("desktop navigation has no duplicate more menu or gift-card text link", () 
   assert.doesNotMatch(header, /className="desktop-nav"/);
   assert.doesNotMatch(header, /className={`header-more/);
   assert.doesNotMatch(header, /<span>עוד<\/span>/);
-  assert.match(header, /className={`icon-button header-gift/);
+  assert.match(header, /enabled\("gift-card"\) \? <Link href=\{localizedPath\("\/gift-card", language\)\} onClick=\{closeMenu\}/);
   assert.match(header, /aria-label=\{translate\("גיפט קארד"\)\}/);
   assert.match(css, /\.site-header__inner \{ min-height: 74px; display: grid; grid-template-columns: minmax\(0,1fr\) max-content;/);
 });
@@ -83,7 +83,7 @@ test("the shared header opens search and keeps the menu available", () => {
   assert.match(header, /en: "Search the site"/);
   assert.match(header, /ru: "Поиск по сайту"/);
   assert.match(header, /fr: "Rechercher sur le site"/);
-  assert.match(header, /aria-label=\{\[searchLabel, searchWorldLabel/);
+  assert.match(header, /aria-label=\{\[searchLabel, searchTitle/);
   assert.doesNotMatch(header, /<AccessibilityWidget placement="icon" \/>/);
   assert.match(header, /<AccessibilityWidget placement="menu" label=\{accessibilityLabel\} \/>[\s\S]*menu-panel__account/);
   assert.match(header, /className="menu-button"[\s\S]*?onClick=\{\(\) => setMenuOpen\(true\)\}><MenuIcon \/><\/button>/);

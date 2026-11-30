@@ -11,10 +11,9 @@ import { useEffect, useRef, useState } from "react";
 import { LanguageSwitcher, useSiteLanguage } from "./i18n/locale-provider";
 import { localizedPath, stripLanguagePrefix } from "./i18n/locale-routing";
 import { publicWorldNavigation, type WorldId } from "./data/world-navigation";
-import { headerWorldCompactLabel } from "./data/world-switcher-labels";
+import { headerSearchTitle, headerWorldCompactLabel } from "./data/world-switcher-labels";
 import { AccessibilityWidget } from "./components/accessibility-widget";
 import { useAccountAccess } from "./components/account-access";
-import { SavedViewedMenu } from "./components/saved-viewed-menu";
 import type { ManagedLink } from "./lib/content-studio";
 import { useWorldAvailability } from "./components/world-availability-provider";
 import { SearchBox } from "./components/search-box";
@@ -258,8 +257,8 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
 
         <span className="menu-panel__section-title">{translate("עוד באתר")}</span>
         <div className="menu-panel__secondary">
-          <Link className="menu-panel__mobile-link" href="/favorites?view=saved" onClick={closeMenu}><HeartIcon /><span>{translate("המקומות שאהבתי")}</span></Link>
-          <Link className="menu-panel__mobile-link" href="/favorites?view=viewed" onClick={closeMenu}><EyeIcon /><span>{translate("נצפו לאחרונה")}</span></Link>
+          <Link href="/favorites?view=saved" onClick={closeMenu}><HeartIcon /><span>{translate("המקומות שאהבתי")}</span></Link>
+          <Link href="/favorites?view=viewed" onClick={closeMenu}><EyeIcon /><span>{translate("נצפו לאחרונה")}</span></Link>
           {usingDefaultSecondary ? <>{enabled("gift-card") ? <Link href={localizedPath("/gift-card", language)} onClick={closeMenu}><GiftIcon /><span>{translate("גיפט קארד")}</span></Link> : null}<Link href="/destinations" onClick={closeMenu}><PinIcon /><span>{translate("יעדים")}</span></Link><Link href={localizedPath("/holidays", language)} onClick={closeMenu}><CalendarIcon /><span>{translate("נופש בחג")}</span></Link><Link href="/guides" onClick={closeMenu} aria-current={magazineActive ? "page" : undefined}><InfoIcon /><span>{magazineCopy.menuLabel}</span></Link><Link href="/questions" onClick={closeMenu}><InfoIcon /><span>{translate("שאלות ותשובות")}</span></Link><Link href="/accessibility" onClick={closeMenu}><AccessibilityIcon /><span>{translate("הצהרת נגישות")}</span></Link></> : <>{secondaryNav.map((item) => <Link key={item.id} href={localizedPath(item.href, language)} onClick={closeMenu} target={item.newWindow ? "_blank" : undefined} rel={item.newWindow ? "noopener noreferrer" : undefined} aria-current={item.id === "guides" && magazineActive ? "page" : undefined}><InfoIcon /><span>{translate(item.id === "guides" ? magazineCopy.menuLabel : item.label)}</span></Link>)}{secondaryNav.some((item) => item.href === "/holidays") ? null : <Link href={localizedPath("/holidays", language)} onClick={closeMenu}><CalendarIcon /><span>{translate("נופש בחג")}</span></Link>}</>}
         </div>
 
@@ -269,7 +268,8 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
   ) : null;
 
   const searchMode = activeWorld === "events" || activeWorld === "spa" || activeWorld === "hourly" ? activeWorld : "vacation";
-  const searchWorldLabel = headerWorldCompactLabel(searchMode, language);
+  const searchTitle = headerSearchTitle(headerWorldCompactLabel(searchMode, language), translate("כל הארץ"), language);
+  const searchSummary = translate(searchMode === "vacation" ? "2 אורחים" : searchMode === "hourly" ? "ללא הגבלת מחיר" : "בחרו תאריך");
   const closeSearch = () => {
     setSearchOpen(false);
     window.setTimeout(() => searchButtonRef.current?.focus(), 0);
@@ -296,15 +296,14 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
           </Link>
 
           <div className="site-header__results-search" data-vii-header-results-search />
-          <button ref={searchButtonRef} type="button" className="header-results-search header-search-fallback" data-vii-header-search onClick={() => { delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch; setSearchOpen(true); }} aria-label={[searchLabel, searchWorldLabel, translate("כל הארץ"), searchMode === "vacation" ? translate("2 אורחים") : ""].filter(Boolean).join(" · ")} aria-haspopup="dialog" aria-expanded={searchOpen}>
+          <button ref={searchButtonRef} type="button" className="header-results-search header-search-fallback" data-vii-header-search onClick={() => { delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch; setSearchOpen(true); }} aria-label={[searchLabel, searchTitle, searchSummary].join(" · ")} aria-haspopup="dialog" aria-expanded={searchOpen}>
             <SearchIcon />
-            <span className="header-results-search__world">{searchWorldLabel}</span>
-            <strong className="header-results-search__destination">{translate("כל הארץ")}</strong>
-            {searchMode === "vacation" && <span className="header-results-search__party">{translate("2 אורחים")}</span>}
+            <span className="header-results-search__copy">
+              <strong className="header-results-search__title">{searchTitle}</strong>
+              <span className="header-results-search__summary">{searchSummary}</span>
+            </span>
           </button>
           <div className="header-actions">
-            <SavedViewedMenu />
-            {enabled("gift-card") ? <Link className={`icon-button header-gift${pathname === "/gift-card" ? " active" : ""}`} href={localizedPath("/gift-card", language)} prefetch={false} aria-label={translate("גיפט קארד")} aria-current={pathname === "/gift-card" ? "page" : undefined}><GiftIcon /></Link> : null}
             <button ref={menuButtonRef} className="menu-button" type="button" aria-expanded={menuOpen} aria-haspopup="dialog" aria-label={translate("פתיחת תפריט")} onClick={() => setMenuOpen(true)}><MenuIcon /></button>
           </div>
         </div>

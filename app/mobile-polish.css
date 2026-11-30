@@ -385,7 +385,6 @@
   .results-toolbar > .results-toolbar__sort.compact-result-select { margin-inline-start: 0; }
 }
 
-.menu-panel__secondary .menu-panel__mobile-link { display: none; }
 
 /* Keep the tools visually quiet, with a full touch target around the label. */
 :is(.results-toolbar, .hourly-results__actions, .spa-results__view-actions, .world-map-results__actions, .trail-results-head__actions, .provider-results-actions) {
@@ -516,8 +515,7 @@
   }
   .results-map-control.mobile-map-fab:not(:disabled):hover { background: #0b3f4a; }
   .results-map-control.mobile-map-fab:active { transform: translateX(-50%) scale(.975); }
-  .site-header .header-actions .saved-viewed-menu { display: none; }
-  .menu-panel__secondary .menu-panel__mobile-link { display: flex; }
+
   .breadcrumbs__item:first-child a { margin-inline-start: 0; }
   .spa-results__view-actions .modern-select.compact-result-select,
   .results-toolbar > .results-toolbar__sort.compact-result-select {
@@ -575,6 +573,13 @@
 }
 
 
+.vacation-results-page > .breadcrumbs { padding-block: 2px; }
+.vacation-results-page .results-list > .results-heading { padding-block: 2px 6px; }
+.vacation-results-page .results-list > .results-toolbar {
+  justify-content: space-between;
+  margin-block: 2px 6px;
+}
+
 @media (max-width: 620px) {
   .vacation-results-page > .breadcrumbs {
     padding-block: 0;
@@ -615,10 +620,10 @@
   }
 
   .vacation-results-page .results-list > .results-toolbar {
-    justify-content: flex-start;
+    justify-content: space-between;
     min-height: 44px;
     gap: 0 6px;
-    margin-block: 2px 8px;
+    margin-block: 0 4px;
   }
 
   .vacation-results-page .results-toolbar__actions {

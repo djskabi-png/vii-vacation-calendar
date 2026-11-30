@@ -16,10 +16,10 @@ test("one shared header search exposes the worlds inside its editor", () => {
 
 test("search summarizes the world and selection in one accessible button", () => {
   const searchBox = readFileSync(new URL("../app/components/search-box.tsx", import.meta.url), "utf8");
-  assert.match(searchBox, /header-results-search__world/);
-  assert.match(searchBox, /header-results-search__destination/);
+  assert.match(searchBox, /header-results-search__title/);
+  assert.match(searchBox, /header-results-search__dates/);
   assert.match(searchBox, /header-results-search__party/);
-  assert.match(styles, /\.header-results-search \{[^}]*min-height: 44px/);
+  assert.match(styles, /\.header-results-search \{[^}]*min-height: 48px/);
   assert.match(styles, /\.header-search-fallback \{ display: none; \}/);
   assert.match(styles, /\.search-box-shell--header-editor \.search-mobile-worlds \{[^}]*display: block/);
 });

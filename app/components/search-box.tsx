@@ -41,7 +41,7 @@ import { fetchPublishedSearchCatalog } from "../lib/published-catalog-client-cac
 import { trackSearchSubmitted } from "../lib/analytics";
 import type { PlaceSearchResult } from "../data/search-place-inventory";
 import { useManagedGeography } from "./use-managed-geography";
-import { headerWorldCompactLabel } from "../data/world-switcher-labels";
+import { headerSearchTitle, headerWorldCompactLabel } from "../data/world-switcher-labels";
 import { destinationInventory, matchingDestinations, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
@@ -133,10 +133,10 @@ function defaultDateLabel(mode: SearchMode) {
   return "בחרו תאריכים";
 }
 
-function dateLabelFromSearch(searchParams: { get(name: string): string | null }, mode: SearchMode, language: SiteLanguage) {
+function dateLabelFromSearch(searchParams: { get(name: string): string | null }, mode: SearchMode, language: SiteLanguage, includeYear = true) {
   const locale = { he: "he-IL", en: "en-GB", ru: "ru-RU", fr: "fr-FR" }[language];
   const separator = { he: "עד", en: "to", ru: "по", fr: "au" }[language];
-  const formatter = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" });
+  const formatter = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: includeYear ? "numeric" : undefined });
   const parse = (value: string) => new Date(`${value}T12:00:00`);
   if (mode === "spa") {
     const date = searchParams.get("date");
@@ -778,6 +778,25 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const hourlyPrice = maximumPrice ? `₪ ${maximumPrice}` : "ללא הגבלת מחיר";
   const worldLabel = headerWorldCompactLabel(activeWorld, language);
   const searchParty = mode === "vacation" ? translate(`${vacationGuestCount} אורחים`) : mode === "events" && !guests ? "" : peopleValue;
+  const headerTitle = nearbySelection
+    ? translate(displayedLocation)
+    : headerSearchTitle(worldLabel, translate(displayedLocation), language);
+  const committedDates = new URLSearchParams();
+  if (mode === "vacation" && vacationDateRange.from && vacationDateRange.till) {
+    committedDates.set("from", vacationDateRange.from);
+    committedDates.set("till", vacationDateRange.till);
+  } else if (mode === "events" && eventDateRange.from) {
+    committedDates.set("from", eventDateRange.from);
+    if (eventDateRange.to) committedDates.set("to", eventDateRange.to);
+  } else if (mode === "spa" && spaDate.date) {
+    committedDates.set("date", spaDate.date);
+  }
+  const headerDates = committedDates.size
+    ? dateLabelFromSearch(committedDates, mode, dateDisplayLanguage, false)
+    : mode === "vacation" && vacationFlexibleSearch ? visibleDates : "";
+  const headerParty = isHourly
+    ? (maximumPrice > 0 ? <CurrencyText text={hourlyPrice} /> : translate("ללא הגבלת מחיר"))
+    : searchParty;
   const mobileSummary = [translate(displayedLocation), ...(isHourly ? [translate(hourlyPrice)] : [visibleDates, peopleValue])].join(" · ");
   const mobileSheetTitle = "עריכת חיפוש";
   const openSearchEditor = () => {
@@ -947,11 +966,17 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     <>
       {showWorlds && !shouldCollapse && !mobileExpanded && <SearchWorldTabs active={activeWorld} location={locationValue} />}
       {!inHeader && showWorlds && shouldCollapse && (guestOpen || priceOpen) && <div className="search-context-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
-      {inHeader && headerTarget ? createPortal(<button ref={headerTriggerRef} type="button" className="header-results-search" onClick={openSearchEditor} aria-haspopup="dialog" aria-expanded={mobileExpanded} aria-label={`${translate("שינוי חיפוש")}. ${worldLabel} · ${mobileSummary}`}>
+      {inHeader && headerTarget ? createPortal(<button ref={headerTriggerRef} type="button" className="header-results-search" onClick={openSearchEditor} aria-haspopup="dialog" aria-expanded={mobileExpanded} aria-label={`${translate("שינוי חיפוש")}. ${headerTitle} · ${mobileSummary}`}>
         <SearchIcon />
-        <span className="header-results-search__world">{worldLabel}</span>
-        <strong className="header-results-search__destination">{translate(displayedLocation)}</strong>
-        {isHourly ? maximumPrice > 0 && <span className="header-results-search__party"><CurrencyText text={hourlyPrice} /></span> : searchParty && <span className="header-results-search__party">{searchParty}</span>}
+        <span className="header-results-search__copy">
+          <strong className="header-results-search__title">{headerTitle}</strong>
+          <span className="header-results-search__summary">
+            {headerDates && <bdi className="header-results-search__dates">{headerDates}</bdi>}
+            {headerDates && headerParty && <span aria-hidden="true">·</span>}
+            {headerParty && <span className="header-results-search__party">{headerParty}</span>}
+            {!headerDates && !headerParty && <span>{translate(defaultDateLabel(mode))}</span>}
+          </span>
+        </span>
       </button>, headerTarget) : null}
       {inHeader ? <span hidden data-vii-header-search-anchor /> : null}
       {mobileExpanded && typeof document !== "undefined" ? createPortal(searchSurface, document.body) : !inHeader ? searchSurface : null}
