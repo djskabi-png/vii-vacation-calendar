@@ -9,5 +9,5 @@ test("mobile menu keeps account access while removing redundant promotional copy
   assert.doesNotMatch(source, /\{accountCopy\.login\}<ArrowIcon \/>/);
   assert.doesNotMatch(source, /<span>VII<\/span>/);
   assert.doesNotMatch(source, /כל מה שכיף לעשות, בדיוק בדרך שלכם/);
-  assert.match(source, /<div className="menu-panel__footer">\s*<LanguageSwitcher compact \/>\s*<\/div>/);
+  assert.match(source, /<div className="menu-panel__language">\s*<LanguageSwitcher compact \/>\s*<\/div>/);
 });

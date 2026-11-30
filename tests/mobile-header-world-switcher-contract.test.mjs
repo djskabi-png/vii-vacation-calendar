@@ -32,8 +32,9 @@ test("the narrow header never wraps the world label and reserves room for the op
   assert.doesNotMatch(styles, /\.world-dock > summary strong \{[^}]*overflow-wrap: anywhere/);
 });
 
-test("the global language chooser remains present beside every PageShell header state", () => {
-  assert.match(header, /<LanguageSwitcher compact iconOnly \/>/);
+test("the global language chooser is available only inside the hamburger", () => {
+  assert.equal((header.match(/<LanguageSwitcher compact \/>/g) || []).length, 1);
+  assert.match(header, /className="menu-panel__language"/);
   assert.match(shell, /<SiteHeader variant=\{variant\} \/>/);
   assert.doesNotMatch(styles, /\.header-actions > \.language-switcher \{ display: none; \}/);
 });

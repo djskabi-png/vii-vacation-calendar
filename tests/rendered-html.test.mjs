@@ -927,7 +927,7 @@ test("ships a favicon, four languages and no dependency on the retired site", as
   assert.match(styles, /\.menu-panel__join \{[^}]*border: 2px solid/);
   assert.match(styles, /scroll-padding-bottom:\s*calc\(36px \+ env\(safe-area-inset-bottom/);
   assert.match(styles, /\.menu-panel \{ width: 100%; max-width: 100%;/);
-  assert.match(footer, /<LanguageSwitcher compact/);
+  assert.doesNotMatch(footer, /<LanguageSwitcher/);
   assert.match(footer, /<AccessibilityWidget placement="footer" \/>/);
   assert.doesNotMatch([header, footer, worldData].join("\n"), /https:\/\/www\.vii\.co\.il/);
   assert.doesNotMatch(data, /href[^\n]+https:\/\/www\.vii\.co\.il/);
@@ -964,7 +964,7 @@ test("keeps the footer foundation fixed while adapting discovery links to each w
   assert.match(footerContext, /סוויטות יוקרה לפי אזור/);
   assert.match(footerContext, /footerTopicForPropertyType/);
   assert.doesNotMatch(footerContext, /עולם הספא/);
-  assert.match(footer, /LanguageSwitcher/);
+  assert.doesNotMatch(footer, /LanguageSwitcher/);
   assert.match(footer, /AccessibilityWidget/);
   assert.match(shell, /<SiteFooter variant=\{variant\} topic=\{footerTopic\} \/>/);
   assert.match(search, /footerTopicForPropertyType\(selectedTypes\[0\] \|\| "הכל"\)/);

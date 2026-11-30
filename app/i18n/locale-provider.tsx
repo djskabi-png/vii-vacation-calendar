@@ -1710,7 +1710,7 @@ export function LocaleProvider({ children, initialLanguage = "he", initialAuxili
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 
-export function LanguageSwitcher({ compact = false, iconOnly = false }: { compact?: boolean; iconOnly?: boolean }) {
+export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const { language, setLanguage } = useContext(LocaleContext);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -1726,6 +1726,7 @@ export function LanguageSwitcher({ compact = false, iconOnly = false }: { compac
     };
     const closeFromEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      event.preventDefault();
       setOpen(false);
       trigger.current?.focus();
     };
@@ -1748,7 +1749,7 @@ export function LanguageSwitcher({ compact = false, iconOnly = false }: { compac
     });
   };
 
-  return <div ref={root} data-no-translate className={`language-switcher ${open ? "is-open" : ""} ${compact ? "language-switcher--compact" : ""} ${iconOnly ? "language-switcher--icon-only" : ""}`}>
+  return <div ref={root} data-no-translate className={`language-switcher ${open ? "is-open" : ""} ${compact ? "language-switcher--compact" : ""}`}>
     <button
       ref={trigger}
       className="language-trigger"

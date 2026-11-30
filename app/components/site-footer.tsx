@@ -4,7 +4,6 @@ import { publicChrome } from "../lib/public-chrome-client.ts";
 
 import Link from "next/link";
 import { CookiePreferencesButton } from "./cookie-consent";
-import { LanguageSwitcher } from "../i18n/locale-provider";
 import { AccessibilityWidget } from "./accessibility-widget";
 import type { WorldId } from "../data/world-data";
 import { footerContextFor, type FooterTopicId } from "../data/footer-context";
@@ -82,7 +81,7 @@ export function SiteFooter({ variant = "vacation", topic }: { variant?: WorldId;
         {footerGroup("worlds", "העולמות שלנו", links(worldLinks))}
         {footerGroup("service", "מידע ושירות", <>{usingDefaultServiceLinks ? <><Link href="/account">{translate("החשבון האישי שלי")}</Link><Link href="/favorites">{translate("המקומות שאהבתי")}</Link>{enabled("gift-card") ? <Link href={localizedPath("/gift-card", language)}>{translate("גיפט קארד")}</Link> : null}<Link href="/corporate">{translate("אירועי חברה ורווחה")}</Link><Link href="/booking?action=manage">{translate("ניהול הזמנה")}</Link><Link href="/questions">{translate("שאלות ותשובות")}</Link><Link href="/guides">{translate("מגזין ומדריכים")}</Link><Link href="/accessibility">{translate("הצהרת נגישות")}</Link><Link href="/legal/terms">{translate("תקנון האתר")}</Link><Link href="/legal/privacy">{translate("מדיניות פרטיות")}</Link><Link href="/legal/cancellation">{translate("ביטול ושינוי הזמנה")}</Link></> : links(serviceLinks)}<a href="https://www.spaplus.co.il/club/?src=vii" target="_blank" rel="noopener noreferrer">{translate("הצטרפות למועדון לקוחות")}</a></>)}
       </div>
-      <div className="shell footer-bottom"><span>© וי פור ויקיישן</span><div><LanguageSwitcher compact /><AccessibilityWidget placement="footer" /><CookiePreferencesButton /><PwaInstallControl /><span>כל החופשה, במקום אחד</span></div></div>
+      <div className="shell footer-bottom"><span>© וי פור ויקיישן</span><div><AccessibilityWidget placement="footer" /><CookiePreferencesButton /><PwaInstallControl /><span>כל החופשה, במקום אחד</span></div></div>
     </footer>
   );
 }
