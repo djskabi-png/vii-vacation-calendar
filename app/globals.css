@@ -11206,8 +11206,7 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
   text-align: center;
   line-height: 1.2;
 }
-.header-results-search__title,
-.header-results-search__summary {
+.header-results-search__title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
