@@ -11,10 +11,12 @@ test("event details keep property and room feature disclosures scoped and omit r
   assert.match(source, /const eventAmenityGroups = useMemo/);
   assert.match(source, /<section id="event-features" className="event-amenity-scopes">/);
   assert.match(source, /className="event-shared-amenities"/);
-  assert.match(source, /<section className="event-space-section">\s*<h2>\{singleSpace \? spaceCopy.single : spaceCopy.spaces\}<\/h2>/);
-  assert.match(source, /!singleSpace \|\| !sharedItems.has\(featureKey\(item\)\)/);
+  assert.match(source, /<h2>\{eventAmenityGroups.length \? spaceCopy.shared : spaceCopy.spaces\}<\/h2>/);
+  assert.match(source, /<details className="event-space-list__specification">\s*<summary>\{spaceCopy.specification\}<\/summary>/);
+  assert.match(source, /localizedBusinessList\(group.items, language, translate\)/);
+  assert.doesNotMatch(source, /sharedItems.has/);
   assert.equal((source.match(/<UnifiedAmenityList/g) || []).length, 2);
-  assert.match(source, /className="supplier-room-amenities"[^>]+preserveGroupMembership/);
+  assert.match(source, /className="supplier-room-amenities"[^>]+preserveGroupMembership showAll/);
   assert.match(source, /<UnitPreviewGallery images=\{room.images\}[^\r\n]+openGallery\("units", photoIndex, unitTopic\)/);
   assert.match(source, /initialTopic=\{galleryTopic\}/);
   assert.doesNotMatch(source, /translate\("בדיקת אירוע"\)/);

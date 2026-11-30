@@ -29,7 +29,8 @@
   margin-block: 0 10px;
 }
 
-.event-space-list > article > h3 {
+.event-space-section > h3,
+.event-space-list > article > h4 {
   margin: 0 0 8px;
   font-size: 1.12rem;
 }
@@ -62,6 +63,19 @@
   aspect-ratio: 16 / 10;
   border-radius: 14px;
 }
+
+.event-space-list__specification { margin-block-start: 10px; }
+.event-space-list__specification > summary {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--teal-dark);
+  font-weight: 700;
+  cursor: pointer;
+}
+.event-space-list__specification[open] > summary { margin-block-end: 8px; }
+.event-space-list__specification > summary:focus-visible { outline: 2px solid var(--teal-dark); outline-offset: 2px; }
 
 .event-space-list__facts {
   margin: 0 0 8px;
