@@ -90,6 +90,7 @@ function RunDiagnostics({ world, runId }: { world: World; runId: string }) {
 type CandidateInspection = {
   fetchedAt: string;
   amenityInspection?: { name?: string; sharedFeatures: number; groups: Array<{ title: string; count: number }>; rooms: number };
+  sharedAmenityEvidence?: Record<"detail" | "list", { received: number | null; hidden: number; unresolved: number; features: string[] }>;
   sourceInventory?: { listedCount: number; activeCount: number; inactiveIds: number[]; inactiveIdsTruncated: boolean; unknownActivityIds: number[]; unknownActivityIdsTruncated: boolean; previousInactiveIds?: number[]; previousInactiveIdsTruncated?: boolean; previousUnknownActivityIds?: number[]; previousUnknownActivityIdsTruncated?: boolean };
   diff: { before: number; candidate: number; added: number; changed: number; removed: number[]; removedTruncated: boolean; removalWithinGuard?: boolean };
   contentIssues: Array<{ supplierId: number; path: string; reason: string }>;
@@ -136,6 +137,16 @@ function CandidateComparison({ world,onRefresh,disabled }: { world: "vacations" 
         בספק מופיע {result.amenityInspection.name || "שם שלא נמסר"} · {result.amenityInspection.sharedFeatures} מאפייני מתחם · {result.amenityInspection.rooms} יחידות
         {result.amenityInspection.groups.length ? <><br />{result.amenityInspection.groups.map(group => `${group.title} (${group.count})`).join(" · ")}</> : null}
       </p> : null}
+      {result.sharedAmenityEvidence ? <details open>
+        <summary>מאפייני המתחם לפי מקור הנתונים</summary>
+        {(["detail", "list"] as const).map(source => {
+          const evidence = result.sharedAmenityEvidence![source];
+          return <div key={source}>
+            <p><strong>{source === "detail" ? "פרטי המקום ב־API המלא" : "רשימת המקומות של הספק"}</strong> · {evidence.received === null ? "שדה המאפיינים חסר" : `התקבלו ${evidence.received} מאפיינים, מתוכם ${evidence.hidden} מוסתרים ו־${evidence.unresolved} לא ניתן לזהות`}</p>
+            {evidence.features.length ? <p>{evidence.features.join(" · ")}</p> : null}
+          </div>;
+        })}
+      </details> : null}
       {result.detailProofIssues?.length ? <details><summary>סיבת אי־אימות פרטי הספק</summary><ul>{result.detailProofIssues.map(issue=><li key={issue.supplierId}><span dir="ltr">{issue.supplierId}: {issue.code}</span></li>)}</ul></details> : null}
       {result.missingMediaEvidence?.length ? <details><summary>ראיות תמונות שהוסרו <span dir="ltr">({result.missingMediaEvidence.length}/{result.missingMediaEvidenceTotal ?? result.missingMediaEvidence.length})</span></summary><ul>{result.missingMediaEvidence.map((item) => <li key={item.supplierId}>מקום <span dir="ltr">{item.supplierId}</span>: {item.oldImageCount} לפני, {item.newImageCount} אחרי · <span dir="ltr">{item.removedTrustedFilenames.join(", ")}</span>{item.removedTrustedFilenamesTruncated ? "..." : ""}</li>)}</ul></details> : null}
     </div> : null}

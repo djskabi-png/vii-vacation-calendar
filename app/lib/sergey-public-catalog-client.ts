@@ -249,6 +249,16 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
         ? allActive.filter(place => positive(place.siteID) === options.inspectionSupplierId) : allActive;
       const ids = active === allActive ? allIds : active.map(place => positive(place.siteID));
       const entries = new Array<SupplierCatalogEntry | null>(active.length);
+      function inspectSharedAmenities(value: unknown) {
+        if (!Array.isArray(value)) return { received: null, hidden: 0, unresolved: 0, features: [] as string[] };
+        return {
+          received: value.length,
+          hidden: value.filter(amenity => record(amenity).shown === false).length,
+          unresolved: value.filter(amenity => record(amenity).shown !== false && !sergeyAmenityLabels([amenity], amenityIndex).length).length,
+          features: sergeyAmenityLabels(value, amenityIndex),
+        };
+      }
+      let sharedAmenityEvidence: { detail: ReturnType<typeof inspectSharedAmenities>; list: ReturnType<typeof inspectSharedAmenities> } | undefined;
       const excludedMediaIds: number[] = [];
       const deferredDetailIds: number[] = [];
       const detailProofIssues: Array<{supplierId:number;code:string}> = [];
@@ -304,6 +314,9 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
           const id = ids[index];
           try {
             const detail = await get(`/${world}/${id}`);
+            if (options.onlyInspectedDetail && id === options.inspectionSupplierId && detail.id === id && detail.active === true) {
+              sharedAmenityEvidence = { detail: inspectSharedAmenities(detail.shared_amenities), list: inspectSharedAmenities(active[index].shared_amenities) };
+            }
             // Seasonal starting prices belong to the list contract. Preserve
             // them in the accepted summary even when the detail response does
             // not repeat them, so future catalog syncs cannot erase the
@@ -392,6 +405,7 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
       return { fetchedAt: now().toISOString(), entries: entries.filter((entry): entry is SupplierCatalogEntry => entry !== null),
         deferredDetailIds:deferredDetailIds.slice(0,100),deferredDetailIdsTruncated:deferredDetailIds.length>100,
         detailProofIssues:detailProofIssues.slice(0,100),
+        ...(sharedAmenityEvidence ? { sharedAmenityEvidence } : {}),
         sourceInventory: { listedCount: list.places.length, activeCount: allActive.length,
           inactiveIds: inactiveIds.slice(0, 100), inactiveIdsTruncated: inactiveIds.length > 100,
           unknownActivityIds: unknownActivityIds.slice(0, 100), unknownActivityIdsTruncated: unknownActivityIds.length > 100,

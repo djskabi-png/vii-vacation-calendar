@@ -16,11 +16,11 @@ test("destination search indexes named places in every bookable world", () => {
   assert.match(searchBox, /place\.name, place\.location, place\.area/);
 });
 
-test("named place results are distinct from region and town suggestions", () => {
-  assert.match(searchBox, /translate\("מקומות מתאימים"\)/);
-  assert.match(searchBox, /translate\("אזורים ויישובים"\)/);
+test("named places and areas share the same row treatment and use distinct icons", () => {
+  assert.ok(searchBox.includes("<PinIcon /><span><strong>{translate(place.value)}"));
+  assert.ok(searchBox.includes("<PlaceIcon /><span><strong>{name}"));
   assert.match(searchBox, /const placeHref = localizedPath\(place\.href, language\)/);
-  assert.match(searchBox, /<Link key=\{`\$\{mode\}-\$\{place\.id\}`\} className="location-place-result" href=\{placeHref\} target="_blank" rel="noopener noreferrer" onClick=\{\(event\) => openPlaceInSameTabOnMobile\(event, placeHref\)\}>/);
+  assert.match(searchBox, /<Link key=\{`\$\{mode\}-\$\{place\.id\}`\} className="location-result" href=\{placeHref\} target="_blank" rel="noopener noreferrer" onClick=\{\(event\) => openPlaceInSameTabOnMobile\(event, placeHref\)\}>/);
   assert.match(searchBox, /הקלידו עיר, אזור או שם מקום/);
 });
 

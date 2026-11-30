@@ -28,7 +28,7 @@ const EventDatePicker = dynamic(() => import("./event-date-picker").then((module
 const SpaDatePicker = dynamic(() => import("./spa-date-picker").then((module) => module.SpaDatePicker), { ssr: false, loading: DatePickerLoading });
 import { type WorldId } from "../data/world-data";
 import { isWholeCountrySelection, searchLocationOptions, vacationLocationGroups, type SearchMode } from "../data/search-taxonomy";
-import { CalendarIcon, GiftIcon, PeopleIcon, PinIcon, SearchIcon } from "./site-icons";
+import { CalendarIcon, GiftIcon, PeopleIcon, PinIcon, PlaceIcon, SearchIcon } from "./site-icons";
 import { SearchWorldTabs } from "./world-switcher";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { languageFromPathname, localizedPath, type SiteLanguage } from "../i18n/locale-routing";
@@ -807,10 +807,22 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
           {locationQuery.trim() ? (
             <div className="location-search-results">
               {placeInventoryLoading ? <p role="status">{translate("מחפשים מקומות...")}</p> : null}
-              {visibleDestinations.length > 0 ? <h3>{translate("אזורים ויישובים")}</h3> : null}
-              {visibleDestinations.map((place) => <button type="button" key={place.key} className={place.value === locationValue ? "selected" : ""} onClick={() => chooseLocation(place.value)}><PinIcon /><span>{translate(place.value)}<small>{destinationKind(place.level)}</small></span></button>)}
-              {visibleNamedPlaces.length > 0 ? <h3>{translate("מקומות מתאימים")}</h3> : null}
-              {visibleNamedPlaces.map((place) => { const name = localizedBusinessText(place.name, language, translate, latinBusinessAlias(place.name) || ({ he: "מקום", en: "Place", ru: "Место", fr: "Lieu" }[language])); const kind = localizedBusinessText(place.kind, language, translate, ({ he: "מקום", en: "Place", ru: "Место", fr: "Lieu" }[language])); const location = localizedBusinessText(place.location, language, translate, latinBusinessAlias(place.location) || ({ he: "ישראל", en: "Israel", ru: "Израиль", fr: "Israël" }[language])); const placeHref = localizedPath(place.href, language); return <Link key={`${mode}-${place.id}`} className="location-place-result" href={placeHref} target="_blank" rel="noopener noreferrer" onClick={(event) => openPlaceInSameTabOnMobile(event, placeHref)}><PinIcon /><span><strong>{name}</strong><small>{kind} · {location}</small></span></Link>; })}
+              {visibleDestinations.map((place) => {
+                const selected = place.value === locationValue;
+                return <button type="button" key={place.key} className={`location-result${selected ? " selected" : ""}`} aria-pressed={selected} onClick={() => chooseLocation(place.value)}>
+                  <PinIcon /><span><strong>{translate(place.value)}</strong><small>{destinationKind(place.level)}</small></span>
+                </button>;
+              })}
+              {visibleNamedPlaces.map((place) => {
+                const placeLabel = { he: "מקום", en: "Place", ru: "Место", fr: "Lieu" }[language];
+                const name = localizedBusinessText(place.name, language, translate, latinBusinessAlias(place.name) || placeLabel);
+                const kind = localizedBusinessText(place.kind, language, translate, placeLabel);
+                const location = localizedBusinessText(place.location, language, translate, latinBusinessAlias(place.location) || ({ he: "ישראל", en: "Israel", ru: "Израиль", fr: "Israël" }[language]));
+                const placeHref = localizedPath(place.href, language);
+                return <Link key={`${mode}-${place.id}`} className="location-result" href={placeHref} target="_blank" rel="noopener noreferrer" onClick={(event) => openPlaceInSameTabOnMobile(event, placeHref)}>
+                  <PlaceIcon /><span><strong>{name}</strong><small>{kind} · {location}</small></span>
+                </Link>;
+              })}
               {placeInventoryError ? <p role="alert">{translate("לא ניתן לטעון את המקומות כרגע.")}</p> : null}
               {!placeInventoryLoading && !placeInventoryError && visibleDestinations.length === 0 && visibleNamedPlaces.length === 0 ? <p>{translate("לא מצאנו יעד או מקום מתאים.")}</p> : null}
             </div>
