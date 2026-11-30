@@ -81,7 +81,13 @@ export function useSliderRailBoundaries({ railId, railRef, controlsRef, itemSele
   const [state, setState] = useState<SliderRailState>({ previous: false, next: false });
   const boundaryFrame = useRef<number | null>(null);
   const observing = useRef(false);
-  const resolveRail = useCallback(() => railRef?.current || (railId ? document.getElementById(railId) : null), [railId, railRef]);
+  const resolveRail = useCallback(() => {
+    if (railRef?.current || !railId) return railRef?.current ?? null;
+    const section = controlsRef?.current?.closest("section");
+    // A streamed fallback can temporarily render the same IDs beside the
+    // live section. Only read the rail belonging to these controls.
+    return section ? section.querySelector<HTMLElement>(`#${CSS.escape(railId)}`) : document.getElementById(railId);
+  }, [controlsRef, railId, railRef]);
 
   const measure = useCallback(() => {
     const rail = resolveRail();
@@ -115,7 +121,7 @@ export function useSliderRailBoundaries({ railId, railRef, controlsRef, itemSele
 
   useLayoutEffect(() => {
     let rail = resolveRail();
-    const scope = rail?.parentElement ?? controlsRef?.current?.closest("section");
+    const scope = controlsRef?.current?.closest("section") ?? rail?.parentElement;
     if (!rail && !scope) return;
     observing.current = true;
 
@@ -166,7 +172,7 @@ export function useSliderRailBoundaries({ railId, railRef, controlsRef, itemSele
     moveSliderRailByCard(rail, direction, itemSelector);
   }, [itemSelector, resolveRail, state.next, state.previous]);
 
-  return { ...state, move, update };
+  return { ...state, move, update, resolveRail };
 }
 
 export function SliderRailControls({
@@ -182,7 +188,7 @@ export function SliderRailControls({
   const controlInteracted = useRef(false);
   const state = useSliderRailBoundaries({ railId, railRef, controlsRef, itemSelector, disabled });
   useLayoutEffect(() => {
-    const resolveRail = () => railRef?.current || (railId ? document.getElementById(railId) : null);
+    const { resolveRail } = state;
     if (!resolveRail() || disabled) return;
     let settleFrame = 0;
     let settleTimer = 0;
@@ -232,7 +238,7 @@ export function SliderRailControls({
       document.removeEventListener("wheel", preserveUserPosition, true);
       document.removeEventListener("keydown", preserveUserPosition, true);
     };
-  }, [disabled, language, railId, railRef, state.update]);
+  }, [disabled, language, state.resolveRail, state.update]);
   const previous = { he: "הקודם", en: "Previous", ru: "Назад", fr: "Précédent" }[language];
   const next = { he: "הבא", en: "Next", ru: "Далее", fr: "Suivant" }[language];
   const PreviousIcon = language === "he" ? ChevronRight : ChevronLeft;
