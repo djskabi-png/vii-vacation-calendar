@@ -22,7 +22,7 @@ test("property breadcrumbs retain region, subregion and town when represented", 
 
 test("region navigation uses closed-by-default native disclosure and catalog-derived links", async () => {
   const component = await readFile(new URL("../app/components/vacation-geography-nav.tsx", import.meta.url), "utf8");
-  assert.equal((component.match(/<details>/g) || []).length, 2);
+  assert.equal((component.match(/<details name=\{group\}>/g) || []).length, 2);
   assert.doesNotMatch(component, /<details open>/);
   assert.match(component, /translate\("אזורים"\)/);
   assert.doesNotMatch(component, /translate\("אזורים ויישובים"\)/);

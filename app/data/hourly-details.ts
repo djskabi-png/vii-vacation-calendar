@@ -3,10 +3,12 @@ import hourlyCatalog from "./sergey-hourly-catalog.json" with { type: "json" };
 import legacyAmenities from "./legacy-hourly-amenities.json" with { type: "json" };
 import legacyRoomOrder from "./legacy-hourly-room-order.json" with { type: "json" };
 import { hourlyEntryMode, type HourlyEntryMode } from "../lib/hourly-entry.ts";
+import { hourlyPlaceGallery } from "../lib/hourly-place-gallery.ts";
 
 export type HourlyDetails = {
   about: string[];
   galleryImages: string[];
+  galleryGroups: ReturnType<typeof hourlyPlaceGallery>["galleryGroups"];
   stayOptions: { title: string; description: string; images?: string[]; roomId?: number; amenities: string[]; amenityGroups: HourlyAmenityGroup[] }[];
   rates: { duration: string; price: string }[];
   amenities: string[];
@@ -48,9 +50,7 @@ export function verifiedHourlyPrice(itemId: string, duration: string): number | 
 
 export function getHourlyDetails(item: DiscoveryItem, suppliedPlace?: HourlyPlace): HourlyDetails {
   const place = sourcePlace(item.id, suppliedPlace);
-  const generalGallery = place?.galleryGroups?.filter(group => /^(?:כללי(?:ת)?|גלרי(?:ה|ית) כללי(?:ת)?)$/u.test(group.title.trim()))
-    .flatMap(group => group.images) || [];
-  const placeImages = place?.images?.length ? place.images : item.images?.length ? item.images : item.image ? [item.image] : [];
+  const { images, galleryGroups } = hourlyPlaceGallery(place ?? { images: item.images?.length ? item.images : item.image ? [item.image] : [] });
   const disclosure = entryDisclosure(hourlyEntryMode([
     place?.description,
     item.description,
@@ -81,7 +81,8 @@ export function getHourlyDetails(item: DiscoveryItem, suppliedPlace?: HourlyPlac
   );
   return {
     about: [item.description],
-    galleryImages: [...new Set(generalGallery.length ? generalGallery : placeImages)],
+    galleryImages: images,
+    galleryGroups,
     stayOptions: displayRooms.map((room) => ({
       title: room.name || "יחידת אירוח",
       ...(Number.isSafeInteger(room.id) && room.id > 0 ? { roomId: room.id } : {}),

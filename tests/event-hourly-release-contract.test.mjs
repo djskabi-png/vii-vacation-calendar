@@ -57,12 +57,10 @@ test("hourly feature disclosure uses one compact mobile section", () => {
   assert.match(source, /<UnifiedAmenityList items=\{details\.amenities\} groups=\{details\.amenityGroups\} \/>/);
 });
 
-test("vacation geography starts closed and supports direct touch panning", () => {
+test("vacation geography starts closed and keeps approved links in a scrollable overlay", () => {
   const component = read("app/components/vacation-geography-nav.tsx");
   const css = read("app/worlds/vacations/styles/world-owned.css");
-  assert.equal((component.match(/<details>/g) || []).length, 2);
+  assert.equal((component.match(/<details name=\{group\}>/g) || []).length, 2);
   assert.doesNotMatch(component, /<details open>/);
-  assert.match(css, /overflow-x: scroll/);
-  assert.match(css, /touch-action: pan-x/);
-  assert.match(css, /-webkit-overflow-scrolling: touch/);
+  assert.match(css, /\.vacation-geography-nav__links \{[^}]*position: absolute;[^}]*overflow: auto/);
 });

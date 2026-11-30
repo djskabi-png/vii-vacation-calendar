@@ -1222,7 +1222,6 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
         <BreadcrumbTrail items={breadcrumbItems} />
         {!hasTransactionalSearch ? <div className="shell world-popular-searches"><HomeQuickSearches /></div> : null}
         {beforeResults}
-        {!hasTransactionalSearch && vacationRegionByLabel(area) ? <div className="shell"><VacationGeographyNav region={vacationRegionByLabel(area)!} inventory={properties} /></div> : null}
         <div className={`shell results-layout airbnb-results-layout ${mapOpen ? "with-map" : ""}`}>
           <aside id="vacation-search-filters" className={`filter-panel ${filtersOpen ? "open" : ""} ${mapOpen ? "map-mode" : ""}`} aria-label="סינון תוצאות" role={filtersOpen ? "dialog" : undefined} aria-modal={filtersOpen || undefined}>
             <div className="filter-panel__scroll">
@@ -1275,7 +1274,10 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
 
           <section className={`results-list ${pendingQuickFilter ? "is-filtering" : ""}`} aria-label="תוצאות" aria-busy={pendingQuickFilter ? "true" : undefined}>
             <section className="results-heading">
-              <div><h1>{translate(landing?.title || (area === "הכל" ? "נופש ברחבי הארץ" : `נופש ב${area}`))}</h1><div className="results-heading__meta">{((!catalogLoading && !catalogError) || properties.length > 0) && !onlineCheckPending && !datedAvailabilityPending && !datedAvailabilityError && !undatedCapabilityUnavailable ? <p className="results-heading__inventory discovery-results-count" aria-live="polite">{inventorySummary}</p> : null}</div></div>
+              <div className="vacation-results-heading">
+                <div><h1>{translate(landing?.title || (area === "הכל" ? "נופש ברחבי הארץ" : `נופש ב${area}`))}</h1><div className="results-heading__meta">{((!catalogLoading && !catalogError) || properties.length > 0) && !onlineCheckPending && !datedAvailabilityPending && !datedAvailabilityError && !undatedCapabilityUnavailable ? <p className="results-heading__inventory discovery-results-count" aria-live="polite">{inventorySummary}</p> : null}</div></div>
+                {!hasTransactionalSearch && vacationRegionByLabel(area) ? <VacationGeographyNav key={area} region={vacationRegionByLabel(area)!} inventory={properties} /> : null}
+              </div>
             </section>
             <nav className="search-quick-filters" aria-label="סינון מהיר" aria-busy={pendingQuickFilter ? "true" : undefined}>
               <button type="button" className={activeFilters.length ? "primary-filter active" : "primary-filter"} data-vii-search-filters aria-controls="vacation-search-filters" aria-expanded={filtersOpen} onClick={() => openFiltersPanel()}><FilterControlIcon /><span>מסננים</span>{activeFilters.length ? <b>{activeFilters.length}</b> : null}</button>

@@ -1,17 +1,19 @@
 /* VII_FRAGMENT_BEGIN VACATIONS_001 */
-.vacation-geography-nav { min-width: 0; display: grid; gap: 10px; margin-block: 18px; direction: rtl; }
+.vacation-results-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.vacation-geography-nav { position: relative; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* VII_FRAGMENT_END VACATIONS_001 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_002 */
-.vacation-geography-nav details { min-width: 0; max-width: 100%; overflow: hidden; border: 1px solid rgba(8,92,105,.16); border-radius: 14px; background: rgba(255,255,255,.76); }
+.vacation-geography-nav details { min-width: 0; max-width: 100%; }
 /* VII_FRAGMENT_END VACATIONS_002 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_003 */
-.vacation-geography-nav summary { cursor: pointer; padding: 12px 14px; color: var(--ink); font-weight: 800; }
+.vacation-geography-nav summary { cursor: pointer; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: .8rem; font-weight: 800; }
+.vacation-geography-nav details[open] > summary { background: #e8f5f6; }
 /* VII_FRAGMENT_END VACATIONS_003 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_004 */
-.vacation-geography-nav__links { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 12px; }
+.vacation-geography-nav__links { position: absolute; z-index: 12; inset-block-start: calc(100% + 6px); inset-inline-end: 0; display: flex; flex-wrap: wrap; gap: 8px; width: min(440px, calc(100vw - 36px)); max-height: min(260px, 45dvh); overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 10px 24px rgb(11 58 67 / 13%); }
 /* VII_FRAGMENT_END VACATIONS_004 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_005 */
@@ -26,9 +28,8 @@
 .vacation-geography-nav__links small { color: #557178; font-size: .72rem; }
 
 @media (max-width: 760px) {
-  .vacation-geography-nav details[open] > summary { cursor: pointer; }
-  .vacation-geography-nav__links { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; flex-wrap: nowrap; overflow-x: scroll; overflow-y: hidden; touch-action: pan-x; -webkit-overflow-scrolling: touch; overscroll-behavior-inline: contain; scroll-snap-type: inline proximity; scrollbar-width: thin; padding-bottom: 12px; }
-  .vacation-geography-nav__links a { flex: 0 0 auto; scroll-snap-align: start; }
+  .vacation-results-heading { display: grid; gap: 8px; }
+  .vacation-geography-nav__links { inset-inline: 0 auto; max-width: 100%; }
 }
 /* VII_FRAGMENT_END VACATIONS_007 */
 

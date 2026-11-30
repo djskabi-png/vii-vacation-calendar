@@ -8,6 +8,7 @@ import { verifiedSpaMapLocation } from "../lib/spa-map-location.ts";
 import { supplierContactNumber } from "../lib/supplier-contact";
 import type { WorldId } from "./world-navigation";
 import { safeHourlyDescription } from "../lib/hourly-description";
+import { hourlyPlaceGallery } from "../lib/hourly-place-gallery.ts";
 import { publicFeatureLabels } from "../lib/public-feature-policy";
 export { worlds, publicWorldNavigation } from "./world-navigation";
 export type { WorldId, WorldDefinition } from "./world-navigation";
@@ -50,6 +51,7 @@ export const spaPlaces: DiscoveryItem[] = spaPlacesFromSites(spaPlusSites);
 
 export const hourlyPlacesFromCatalog = (places: typeof hourlyCatalog.places): DiscoveryItem[] => places.map((place) => {
   const catalogPlace = place as typeof place & { features?: string[] };
+  const { images } = hourlyPlaceGallery(place);
   const features = [...new Set([...(catalogPlace.features || []), ...place.rooms.flatMap((room) => room.features)])];
   const oneHourPrices = place.rooms.flatMap((room) => room.rates.filter((rate) => rate.duration === "שעה")
     .flatMap((rate) => [rate.weekday, rate.weekend]).filter((price): price is number => typeof price === "number" && price > 0));
@@ -62,8 +64,8 @@ export const hourlyPlacesFromCatalog = (places: typeof hourlyCatalog.places): Di
     area: place.area,
     description: safeHourlyDescription(place).replace(/ש[״"]ח/g, "₪") || "לפרטים נוספים ולתיאום שהייה, פנו למקום.",
     features: features.slice(0, 12),
-    image: place.images[0],
-    images: place.images,
+    image: images[0],
+    images,
     priceLabel: startingPrice ? `שעה החל מ ₪ ${startingPrice}` : undefined,
     phone: supplierContactNumber(place.phone),
     whatsapp: supplierContactNumber(place.whatsapp),
@@ -73,7 +75,7 @@ export const hourlyPlacesFromCatalog = (places: typeof hourlyCatalog.places): Di
     mapPrecision: "exact",
     sourceUrl: place.sourceUrl,
     sourceName: "V",
-    indexable: Boolean(place.images.length && place.rooms.length),
+    indexable: Boolean(images.length && place.rooms.length),
   };
 });
 export const hourlyPlaces: DiscoveryItem[] = hourlyPlacesFromCatalog(hourlyCatalog.places);

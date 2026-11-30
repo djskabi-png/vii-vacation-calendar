@@ -35,6 +35,7 @@ export function PreviewCardGallery({
   linkLabel,
   countLabel,
   priority = false,
+  showAllImages = false,
   onMediaUnavailable,
   children,
 }: {
@@ -48,12 +49,14 @@ export function PreviewCardGallery({
   linkLabel?: string;
   countLabel?: (count: number) => string;
   priority?: boolean;
+  showAllImages?: boolean;
   onMediaUnavailable?: () => void;
   children?: ReactNode;
 }) {
   const { language } = useSiteLanguage();
   const copy = galleryCopy[language];
-  const galleryImages = [...new Set(images.filter(Boolean))].slice(0, 10);
+  const uniqueImages = [...new Set(images.filter(Boolean))];
+  const galleryImages = showAllImages ? uniqueImages : uniqueImages.slice(0, 10);
   const { imageIndex, navigationIndex, setImageIndex, warmImages, pending, error } = usePreviewGallery(galleryImages);
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
   const touchStart = useRef<number | null>(null);

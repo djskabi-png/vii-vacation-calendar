@@ -25,18 +25,25 @@ test("every bundled hourly room keeps its own full amenity set and the place sho
   }
 });
 
-test("hourly detail keeps full supplier general albums and exact legacy shared groups", async () => {
+test("hourly detail keeps every supplier place album and exact legacy shared groups", async () => {
   const { getHourlyDetails } = createSourceLoader()("app/data/hourly-details.ts");
   const { places } = JSON.parse(await read("app/data/sergey-hourly-catalog.json"));
   const legacy = JSON.parse(await read("app/data/legacy-hourly-amenities.json"));
   assert.equal(Object.keys(legacy).length, 54);
   const client = await read("app/discover/place/client-page.tsx");
   assert.match(client, /if \(item\.world === "hourly"\) return;[\s\S]*?\/api\/vii\/card-galleries/);
-  for (const [id, count] of [["hourly-2712", 21], ["hourly-2305", 20], ["hourly-475", 25]]) {
+  assert.match(client, /fetch\(`\/api\/catalog\?world=rooms&id=/);
+  assert.match(client, /galleryGroups: activeHourlyGallery\?\.galleryGroups \?\? hourlyDetails\?\.galleryGroups/);
+  for (const id of ["hourly-2712", "hourly-2305", "hourly-475", "hourly-1514"]) {
     const place = places.find(row => row.id === id);
     const item = {id, description: place.description, features: [], images: place.images};
     const details = getHourlyDetails(item, place);
-    assert.equal(details.galleryImages.length, count, id);
+    assert.equal(details.galleryGroups[0].id, place.galleryGroups.find(group => /^(כללי|גלריה כללית)$/.test(group.title)).id, id);
+    assert.deepEqual(new Map(details.galleryGroups.map(group => [group.id, group])), new Map(place.galleryGroups.map(group => [group.id, group])), id);
+    assert.deepEqual(details.galleryImages, [...new Set(details.galleryGroups.flatMap(group => group.images))], id);
+    if (id === "hourly-2712") assert.equal(details.galleryImages.length, 21);
+    if (id === "hourly-1514") assert.equal(details.galleryGroups.length, 4);
+    if (!legacy[id]) continue;
     assert.deepEqual(details.amenityGroups, legacy[id]);
     const roomsById = new Map(place.rooms.map(room => [room.id, room]));
     assert.deepEqual(details.stayOptions.map(room => room.images || []), details.stayOptions.map(room => roomsById.get(room.roomId).images || []));
@@ -47,6 +54,19 @@ test("hourly detail keeps full supplier general albums and exact legacy shared g
   }
 });
 
+test("a room-owned album duplicate stays outside the complex even if its photos overlap", () => {
+  const { hourlyPlaceGallery } = createSourceLoader()("app/lib/hourly-place-gallery.ts");
+  const standalone = { id: "1", title: "חצר המתחם", images: ["shared", "courtyard"] };
+  const room = { id: "2", title: "סוויטה", images: ["shared", "room-only"] };
+  const general = { id: "3", title: "גלריה כללית", images: ["cover"] };
+  assert.deepEqual(hourlyPlaceGallery({
+    images: ["room-only", "shared", "cover", "courtyard"],
+    galleryGroups: [standalone, room, general],
+    rooms: [{ galleryGroups: [room] }],
+  }), { images: ["cover", "shared", "courtyard"], galleryGroups: [general, standalone] });
+  assert.deepEqual(hourlyPlaceGallery({ images: ["old", "old"] }), { images: ["old"], galleryGroups: [] });
+});
+
 test("hourly cards use one stretched place link and keep contacts separate", async () => {
   const card = await read("app/components/discovery-card.tsx");
   const styles = await readEffectiveWorldCss();
@@ -55,6 +75,7 @@ test("hourly cards use one stretched place link and keep contacts separate", asy
   assert.match(card, /target\.closest\("a,button,input,select,textarea,\[role='button'\]"\)/);
   assert.match(card, /window\.open\(detailsHref, "_blank", "noopener,noreferrer"\)/);
   assert.match(card, /<CardContactActions[^>]+world="hourly"/s);
+  assert.match(card, /showAllImages=\{item\.world === "hourly"\}/);
   assert.doesNotMatch(styles, /\.discovery-card__stretched-link::after[^}]+inset:0/s);
   const protectedControls = styles.match(/\.discovery-card :is\(([^)]*)\)[^{]*\{[^}]*z-index:2/s)?.[1] || "";
   assert.match(protectedControls, /\.preview-card-gallery/);

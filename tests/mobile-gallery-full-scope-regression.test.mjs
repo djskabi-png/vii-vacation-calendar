@@ -25,5 +25,5 @@ test("discovery detail hydrates the complete public gallery without blocking its
   assert.match(discoveryDetail, /fetch\("\/api\/vii\/card-galleries"/);
   assert.match(discoveryDetail, /items: \[\{ world: item\.world, id: item\.id \}\]/);
   assert.match(discoveryDetail, /if \(uniqueImages\.length >= bundledGalleryImages\.length\) setGalleryImages\(uniqueImages\)/);
-  assert.match(discoveryDetail, /const gallerySubject = \{ name: item\.name, images: galleryImages \}/);
+  assert.match(discoveryDetail, /const gallerySubject = \{ name: item\.name, images: galleryImages,/);
 });

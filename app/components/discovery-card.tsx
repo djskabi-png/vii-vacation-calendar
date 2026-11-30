@@ -102,7 +102,7 @@ export function DiscoveryCard({ item, mapActive = false, onActiveChange }: { ite
       window.open(detailsHref, "_blank", "noopener,noreferrer");
     }}
   >
-    <PreviewCardGallery className={`discovery-card__visual discovery-card__visual--${imageFit}`} href={detailsHref} name={localizedName} images={galleryImages} imageFit={imageFit} imagePosition={item.imagePosition} imageLabel={localizedName} linkLabel={`${details}: ${localizedName}`}>
+    <PreviewCardGallery className={`discovery-card__visual discovery-card__visual--${imageFit}`} href={detailsHref} name={localizedName} images={galleryImages} showAllImages={item.world === "hourly"} imageFit={imageFit} imagePosition={item.imagePosition} imageLabel={localizedName} linkLabel={`${details}: ${localizedName}`}>
       {!media.image ? <span className="discovery-card__missing-image">{translate("תמונה אינה זמינה")}</span> : null}
       {item.rating && <span className="rating-badge">★ {item.rating.toFixed(1)}</span>}
     </PreviewCardGallery>

@@ -25,6 +25,7 @@ import { PageShell } from "../../components/page-shell";
 import { getSpaDetails, type SpaDetails, type SpaPackage } from "../../data/spa-details";
 import { getProviderDetails, type ProviderDetails, type ProviderService } from "../../data/provider-details";
 import { getHourlyDetails, type HourlyDetails } from "../../data/hourly-details";
+import { hourlyPlaceGallery } from "../../lib/hourly-place-gallery";
 import { getActivityDetails, type ActivityDetails } from "../../data/activity-details";
 import { discoveryItems, worlds, type DiscoveryItem, type WorldId } from "../../data/world-data";
 import { PinIcon } from "../../site-header";
@@ -393,7 +394,21 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
   const activityDetails = item.world === "activities" ? getActivityDetails(item) : undefined;
   const hourlyGalleryImages = hourlyDetails?.galleryImages;
   const bundledGalleryImages = useMemo(() => hourlyGalleryImages?.length ? hourlyGalleryImages : [...new Set(item.images?.length ? item.images : item.image ? [item.image] : [])], [hourlyGalleryImages, item.image, item.images]);
-  const [galleryImages, setGalleryImages] = useState(bundledGalleryImages);
+  const [discoveryGalleryImages, setGalleryImages] = useState(bundledGalleryImages);
+  const [currentHourlyGallery, setCurrentHourlyGallery] = useState<({ id: string } & ReturnType<typeof hourlyPlaceGallery>) | null>(null);
+  useEffect(() => {
+    if (!galleryOpen || item.world !== "hourly" || !/^hourly-\d+$/.test(item.id)) return;
+    const controller = new AbortController();
+    void fetch(`/api/catalog?world=rooms&id=${item.id.slice("hourly-".length)}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const { entry } = await response.json() as { entry?: { summary?: NonNullable<Parameters<typeof hourlyPlaceGallery>[0]> & { id?: string } } };
+        if (controller.signal.aborted || entry?.summary?.id !== item.id) return;
+        const gallery = hourlyPlaceGallery(entry.summary);
+        if (gallery.images.length) setCurrentHourlyGallery({ id: item.id, ...gallery });
+      }).catch(() => { /* Keep the verified build snapshot if the request fails. */ });
+    return () => controller.abort();
+  }, [galleryOpen, item.id, item.world]);
   useEffect(() => {
     setGalleryImages(bundledGalleryImages);
     if (item.world === "hourly") return;
@@ -417,7 +432,9 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
     });
     return () => controller.abort();
   }, [bundledGalleryImages, item.id, item.world]);
-  const gallerySubject = { name: item.name, images: galleryImages };
+  const activeHourlyGallery = currentHourlyGallery?.id === item.id ? currentHourlyGallery : null;
+  const galleryImages = hourlyDetails ? activeHourlyGallery?.images ?? bundledGalleryImages : discoveryGalleryImages;
+  const gallerySubject = { name: item.name, images: galleryImages, galleryGroups: activeHourlyGallery?.galleryGroups ?? hourlyDetails?.galleryGroups };
   const sections = useMemo<DetailSectionLink[]>(() => {
     if (spaDetails) return [
       { href: "#spa-about", label: "על המקום" },
