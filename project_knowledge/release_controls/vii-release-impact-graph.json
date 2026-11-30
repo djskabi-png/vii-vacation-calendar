@@ -1240,6 +1240,7 @@
         "app/lib/admin-content-queue-filters.ts",
         "app/lib/admin-content-queue.ts",
         "app/lib/admin-redirects.ts",
+        "app/lib/redirect-path-policy.ts",
         "app/lib/redirect-admin-inventory.ts",
         "app/lib/search-editorial-checks.ts",
         "app/lib/booking-business-name.ts",
