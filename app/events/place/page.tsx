@@ -64,7 +64,8 @@ export default async function Page({ searchParams }: Props) {
   const supplierDetailUrl = supplierId ? `/api/vii/place-detail?world=events&id=${supplierId}` : undefined;
   const relatedContent = <Suspense fallback={null}><EventRelatedContent place={place} /></Suspense>;
   const { language, translate } = await serverPublicCopy();
-  const localized = localizedEventPlace(place, language, translate);
+  const publicPlace = await eventPlaceWithPublicGallery(place);
+  const localized = localizedEventPlace(publicPlace, language, translate);
   return <>
     <StructuredData data={eventVenueSchema(localized)} />
     <StructuredData data={breadcrumbSchema([
@@ -73,7 +74,7 @@ export default async function Page({ searchParams }: Props) {
       ...eventBreadcrumbsForLocation(place.area, place.location),
       { name: localized.name, path: eventPlaceHref(place) },
     ])} />
-    <EventPlacePage initialSlug={place.slug} initialPlace={await eventPlaceWithPublicGallery(place)} relatedContent={relatedContent} providerInventory={providerProfiles} supplierDetailUrl={supplierDetailUrl} />
+    <EventPlacePage initialSlug={place.slug} initialPlace={publicPlace} relatedContent={relatedContent} providerInventory={providerProfiles} supplierDetailUrl={supplierDetailUrl} />
   </>;
 }
 

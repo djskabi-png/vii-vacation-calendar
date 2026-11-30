@@ -77,7 +77,8 @@ export default async function Page({ params, searchParams }: Props) {
   // Dated event visits must recheck the event supplier, not a vacation quote.
   if (place.sourcePropertySlug && !datedEvent) redirect(eventPlaceHref(place));
   const { language, translate } = await serverPublicCopy();
-  const localized = localizedEventPlace(place, language, translate);
+  const publicPlace = await eventPlaceWithPublicGallery(place);
+  const localized = localizedEventPlace(publicPlace, language, translate);
   const relatedContent = <Suspense fallback={null}><EventRelatedSlotAsync place={place} /></Suspense>;
   return <>
     <ViewedItemBootstrap id={place.slug} world="events" name={place.name} location={`${place.location}, ${place.area}`} image={place.image} href={eventPlaceHref(place)} meta={`${place.type} · עד ${place.guests} אורחים${place.capacityScope === "unit" ? " ביחידה הגדולה" : ""}`} />
@@ -88,7 +89,7 @@ export default async function Page({ params, searchParams }: Props) {
       ...eventBreadcrumbsForLocation(place.area, place.location),
       { name: localized.name, path: eventPlaceHref(place) },
     ])} />
-    <EventPlacePage initialSlug={place.slug} initialPlace={await eventPlaceWithPublicGallery(place)} relatedContent={relatedContent} providerInventory={providerProfiles}
+    <EventPlacePage initialSlug={place.slug} initialPlace={publicPlace} relatedContent={relatedContent} providerInventory={providerProfiles}
       supplierDetailUrl={supplierId ? `/api/vii/place-detail?world=events&id=${supplierId}` : undefined} />
   </>;
 }

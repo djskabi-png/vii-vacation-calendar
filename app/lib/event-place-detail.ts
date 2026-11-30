@@ -29,6 +29,12 @@ export function eventFeatureGroups(detail: SupplierPlaceDetail): ListingFeatureG
   return [...merged].map(([title, items]) => ({ title, items }));
 }
 
+export function eventVenueAmenities(detail?: SupplierPlaceDetail | null) {
+  const featureGroups = detail ? eventFeatureGroups(detail) : [];
+  const features = [...new Set([...(detail?.features || []), ...featureGroups.flatMap(group => group.items)])];
+  return { featureGroups, features };
+}
+
 export function eventRoomOptions(detail: SupplierPlaceDetail): StayOption[] {
   return detail.rooms.map((room) => ({
     ...(room.id ? { supplierRoomID: room.id } : {}),
@@ -64,9 +70,8 @@ export function projectEventPlaceDetail(base: EventPlace, detail?: SupplierPlace
   const gallery = projectEventGallery(base, detail);
   // The compact result summary can include highlights and unit facts. Only
   // the supplier's property-scoped detail may populate the venue amenities.
-  if (!detail) return { ...gallery, features: [], featureGroups: [] };
-  const featureGroups = eventFeatureGroups(detail);
-  const supplierFeatures = [...new Set([...(detail.features || []), ...featureGroups.flatMap((group) => group.items)])];
+  const amenities = eventVenueAmenities(detail);
+  if (!detail) return { ...gallery, ...amenities };
   const roomOptions = eventRoomOptions(detail);
   return {
     ...gallery,
@@ -84,8 +89,7 @@ export function projectEventPlaceDetail(base: EventPlace, detail?: SupplierPlace
     },
     description: detail.summary || base.description,
     roomOptions: roomOptions.length ? roomOptions : base.roomOptions,
-    featureGroups,
-    features: supplierFeatures,
+    ...amenities,
     highlights: detail.highlights?.length ? detail.highlights.map((label) => ({ label, icon: "default" as const })) : base.highlights,
   };
 }
