@@ -5,7 +5,7 @@ import { publicChrome } from "./lib/public-chrome-client.ts";
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { LanguageSwitcher, useSiteLanguage } from "./i18n/locale-provider";
@@ -18,6 +18,7 @@ import type { ManagedLink } from "./lib/content-studio";
 import { useWorldAvailability } from "./components/world-availability-provider";
 import { SearchBox } from "./components/search-box";
 import { CalendarIcon, GiftIcon, PinIcon, SearchIcon } from "./components/site-icons";
+import { showsHeaderSearch } from "./lib/header-search-visibility";
 
 export { CalendarIcon, GiftIcon, PeopleIcon, PinIcon, SearchIcon } from "./components/site-icons";
 
@@ -42,6 +43,7 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const searchCloseButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = stripLanguagePrefix(usePathname());
+  const showHeaderSearch = showsHeaderSearch(pathname, useSearchParams());
   const previousSearchPath = useRef(pathname);
   const { language, translate } = useSiteLanguage();
   const { enabled, allowsWorldLink } = useWorldAvailability();
@@ -175,13 +177,13 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
     const browser = window as HeaderIntentWindow;
     const intent = browser.__viiEarlyHeaderSearch;
     delete browser.__viiEarlyHeaderSearch;
-    if (intent?.url === location.pathname + location.search && Date.now() - intent.at < 15_000) {
+    if (showHeaderSearch && intent?.url === location.pathname + location.search && Date.now() - intent.at < 15_000) {
       setSearchOpen(true);
-    } else if (previousSearchPath.current !== pathname) {
+    } else if (!showHeaderSearch || previousSearchPath.current !== pathname) {
       setSearchOpen(false);
     }
     previousSearchPath.current = pathname;
-  }, [pathname]);
+  }, [pathname, showHeaderSearch]);
 
   const closeMenu = () => {
     setMenuOpen(false);
@@ -274,7 +276,7 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
     setSearchOpen(false);
     window.setTimeout(() => searchButtonRef.current?.focus(), 0);
   };
-  const searchOverlay = searchOpen && typeof document !== "undefined" ? createPortal(
+  const searchOverlay = showHeaderSearch && searchOpen && typeof document !== "undefined" ? createPortal(
     <div className="header-search-layer" role="dialog" aria-modal="true" aria-labelledby="header-search-title" onMouseDown={(event) => event.target === event.currentTarget && closeSearch()}>
       <section className="header-search-panel">
         <header>
@@ -295,14 +297,14 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
             <img src="/vii-logo.png" alt={translate("וי פור ויקיישן")} title={translate("וי פור ויקיישן")} />
           </Link>
 
-          <div className="site-header__results-search" data-vii-header-results-search />
+          {showHeaderSearch && <><div className="site-header__results-search" data-vii-header-results-search />
           <button ref={searchButtonRef} type="button" className="header-results-search header-search-fallback" data-vii-header-search onClick={() => { delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch; setSearchOpen(true); }} aria-label={[searchLabel, searchTitle, searchSummary].join(" · ")} aria-haspopup="dialog" aria-expanded={searchOpen}>
             <SearchIcon />
             <span className="header-results-search__copy">
               <strong className="header-results-search__title">{searchTitle}</strong>
               <span className="header-results-search__summary">{searchSummary}</span>
             </span>
-          </button>
+          </button></>}
           <div className="header-actions">
             <button ref={menuButtonRef} className="menu-button" type="button" aria-expanded={menuOpen} aria-haspopup="dialog" aria-label={translate("פתיחת תפריט")} onClick={() => setMenuOpen(true)}><MenuIcon /></button>
           </div>

@@ -46,3 +46,19 @@ export function hasInPageSearchSurface(rawPathname: string) {
 
   return false;
 }
+
+const worldResultKeys = ["location", "maxPrice", "guests", "date", "from", "features", "spaFor"];
+
+export function usesHeaderSearchForResults(pathname: string, searchParams: Pick<URLSearchParams, "has">) {
+  if (isRoute(pathname, "/search") || isRoute(pathname, "/vacations")) return true;
+  if (accommodationSearchRoots.some((route) => isRoute(pathname, route))) return true;
+  if (/^\/(?:events|spas|hourly)\/.+/.test(pathname)) return true;
+  return /^\/(?:events|spas|hourly)\/?$/.test(pathname) && worldResultKeys.some(key => searchParams.has(key));
+}
+
+export function showsHeaderSearch(rawPathname: string, searchParams: Pick<URLSearchParams, "has">) {
+  const pathname = rawPathname.replace(/\/+$/, "") || "/";
+  // The events landing always presents its discovery search in the hero.
+  if (pathname === "/events") return false;
+  return !hasInPageSearchSurface(pathname) || usesHeaderSearchForResults(pathname, searchParams);
+}

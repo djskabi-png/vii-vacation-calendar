@@ -42,6 +42,7 @@ import { trackSearchSubmitted } from "../lib/analytics";
 import type { PlaceSearchResult } from "../data/search-place-inventory";
 import { useManagedGeography } from "./use-managed-geography";
 import { headerSearchTitle, headerWorldCompactLabel } from "../data/world-switcher-labels";
+import { usesHeaderSearchForResults } from "../lib/header-search-visibility";
 import { destinationInventory, matchingDestinations, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
@@ -208,12 +209,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const [searchCommitted, setSearchCommitted] = useState(() => compact || Boolean(searchParamsKey) || Boolean(initialLocation) || Boolean(initialSpaAudience) || initialSpaFeatures.length > 0);
   const shouldCollapse = forceExpanded ? false : compact || searchCommitted;
   const searchRoute = pathname.replace(/^\/(?:en|ru|fr)(?=\/|$)/, "");
-  const compactResults = shouldCollapse && (
-    /^\/(?:search|vacations|hospitality-complexes|indian-tents|luxury-suites|stone-zimmers|suite-complexes|vacation-apartments|vacation-caves|villas|wood-cabins|zimmers)(?:\/|$)/.test(searchRoute)
-    || /^\/(?:events|spas|hourly)\//.test(searchRoute)
-    || (/^\/(?:events|spas|hourly)$/.test(searchRoute)
-      && ["location", "maxPrice", "guests", "date", "from", "features", "spaFor"].some(key => searchParams.has(key)))
-  );
+  const compactResults = shouldCollapse && usesHeaderSearchForResults(searchRoute, searchParams);
   const [headerTarget, setHeaderTarget] = useState<HTMLElement | null>(null);
   const headerTriggerRef = useRef<HTMLButtonElement>(null);
   const inHeader = compactResults && headerTarget !== null;

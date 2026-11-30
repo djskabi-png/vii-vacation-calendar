@@ -11167,7 +11167,7 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
   min-height: 64px;
   grid-template-columns: minmax(112px, 1fr) minmax(0, 380px) minmax(112px, 1fr);
 }
-.site-header .header-actions { justify-self: end; }
+.site-header .header-actions { grid-column: 3; justify-self: end; }
 .site-header .menu-button {
   min-width: 44px;
   width: 44px;
