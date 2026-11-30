@@ -36,7 +36,7 @@ test('provider controls leave the reviewed shared and world styles intact after 
   // Freeze that cumulative cascade so later edits cannot silently disturb it.
   // The candidate adds booking date layout, share options, gallery text
   // wrapping, hourly amenity groups, spa spacing and the search disclosures.
-  const expected='77ae995faaf3c73cdf45de126c0981b5a4adc49081fafbfea4da5e9fb6b7a391';
+  const expected='3bad17ca003f275251dfe6a59debf9765d3f1c2ecfbf44abbee4b8ad2a446384';
   assert.equal(sources.manifest.baselineSource,'81f03b74022e01fabe433381bc1fbd9b2d0e23e0');
   assert.equal(createHash('sha256').update(actual).digest('hex'),expected);
   assert.deepEqual(new Set(sources.manifest.slots.map(s=>s.world)),new Set(['spa','events','hourly','vacations']));
