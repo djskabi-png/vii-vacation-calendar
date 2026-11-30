@@ -30,6 +30,8 @@ import { getActivityDetails, type ActivityDetails } from "../../data/activity-de
 import { discoveryItems, worlds, type DiscoveryItem, type WorldId } from "../../data/world-data";
 import { PinIcon } from "../../site-header";
 import { GalleryActionContent } from "../../components/gallery-action-content";
+import { PropertyGallery } from "../../components/property-gallery";
+import type { ListingVideo } from "../../data/site-data";
 import { DeferredDiscoveryMap } from "../../components/deferred-listing-map";
 import { MasuExperience } from "../../components/masu-experience";
 import { GalleryExperience } from "../../components/gallery-experience";
@@ -357,9 +359,9 @@ function ActivityContent({ itemId, details }: { itemId: string; details: Activit
   </>;
 }
 
-export default function DiscoveryPlacePage({ initialId, initialItem, relatedItems, searchInventory, initialSpaDetails, initialHourlyDetails }:
+export default function DiscoveryPlacePage({ initialId, initialItem, relatedItems, searchInventory, initialSpaDetails, initialHourlyDetails, videos }:
   { initialId: string; initialItem?: DiscoveryItem; relatedItems?: DiscoveryItem[]; searchInventory?: SearchDepthInventoryPlace[];
-    initialSpaDetails?: SpaDetails; initialHourlyDetails?: HourlyDetails }) {
+    initialSpaDetails?: SpaDetails; initialHourlyDetails?: HourlyDetails; videos?: ListingVideo[] }) {
   const { language, translate } = useSiteLanguage();
   const { galleryOpen, galleryStart, galleryTab, openGallery, closeGallery, updateGallerySelection } = useGalleryDeepLink();
   const item = useMemo(() => initialItem || discoveryItems.find((entry) => entry.id === initialId) || discoveryItems[0], [initialId, initialItem]);
@@ -434,7 +436,13 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
   }, [bundledGalleryImages, item.id, item.world]);
   const activeHourlyGallery = currentHourlyGallery?.id === item.id ? currentHourlyGallery : null;
   const galleryImages = hourlyDetails ? activeHourlyGallery?.images ?? bundledGalleryImages : discoveryGalleryImages;
-  const gallerySubject = { name: item.name, images: galleryImages, galleryGroups: activeHourlyGallery?.galleryGroups ?? hourlyDetails?.galleryGroups };
+  const gallerySubject = { name: item.name, images: galleryImages, galleryGroups: activeHourlyGallery?.galleryGroups ?? hourlyDetails?.galleryGroups, videos };
+  const usesHeroCarousel = item.world === "spa" || item.world === "hourly";
+  function openHeroGallery(index: number) {
+    const groupedImages = gallerySubject.galleryGroups?.flatMap(group => [...new Set(group.images)]);
+    const groupedIndex = groupedImages?.indexOf(galleryImages[index]) ?? -1;
+    openGallery("all", groupedIndex >= 0 ? groupedIndex : index);
+  }
   const sections = useMemo<DetailSectionLink[]>(() => {
     if (spaDetails) return [
       { href: "#spa-about", label: "על המקום" },
@@ -485,7 +493,13 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
             : [{ name: "ראשי", path: "/" }, worldBreadcrumb(item.world), ...(providerBreadcrumbs?.category ? [{ ...providerBreadcrumbs.category, name: translate(providerBreadcrumbs.category.name) }] : []), ...localizedBreadcrumbs(providerBreadcrumbs?.regions || [], breadcrumbPrefix.providers), { name: localizedItemName }]} />
       <section className="shell discovery-detail__hero">
         <div className="discovery-detail__copy"><span className="eyebrow">{translate(world.label)}</span><h1>{localizedItemName}</h1><p className="discovery-detail__location"><PinIcon />{localizedLocation}, {localizedArea}</p><ExpandableDescription text={localizedDescription} />{item.world !== "hourly" && <div className="discovery-card__chips">{localizedFeatures.map((feature) => <span key={feature}><FeatureIcon label={feature} className="discovery-card__chip-icon" /><span>{feature}</span></span>)}</div>}<div className="discovery-detail__actions">{spaDetails ? <a className="button primary" href="#spa-packages">{translate("לבחירת חבילה")}</a> : providerDetails ? <a className="button primary" href="#provider-services">{translate("לבחירת שירות")}</a> : hourlyDetails ? <DirectPhoneLink phone={item.phone} placeName={localizedItemName} className="button primary" tracking={{ placeId: item.id, placeName: item.name, world: "hourly", placement: "hourly_title" }} /> : activityDetails?.booking ? <a className="button primary" href="#activity-booking">{translate("איך מזמינים")}</a> : activityDetails ? <a className="button primary" href="#activity-plan">{translate("לתכנון המלא")}</a> : <Link className="button primary" href={world.href}>{translate("לכל האפשרויות")}</Link>} {item.world === "spa" ? <ShareButton title={item.name} image={item.image} /> : null}</div></div>
-        <div className={`discovery-detail__media discovery-card__placeholder--${item.world}`}><FavoriteButton id={item.id} world={item.world} name={item.name} location={`${item.location}, ${item.area}`} image={item.image} href={`/discover/place/${item.id}`} meta={item.priceLabel || item.duration} className="discovery-detail__favorite" />{item.image ? <><button className="discovery-detail__gallery-media" type="button" data-gallery-trigger onClick={() => openGallery("all", 0)} aria-label={`${translate("פתיחת הגלריה של")} ${localizedItemName}`}><img src={item.image} alt={localizedItemName} title={localizedItemName} /></button><button className="discovery-detail__gallery-launch gallery-action-button" type="button" data-gallery-trigger onClick={() => openGallery("all", 0)} aria-label={`${translate("פתיחת הגלריה של")} ${localizedItemName}`} title={translate("לגלריה")}><GalleryActionContent label={translate("לגלריה")} meta={localizedGalleryCount(galleryImages.length, language)} /></button></> : null}</div>
+        <div className={`discovery-detail__media discovery-card__placeholder--${item.world}`}>
+          <FavoriteButton id={item.id} world={item.world} name={item.name} location={`${item.location}, ${item.area}`} image={item.image} href={`/discover/place/${item.id}`} meta={item.priceLabel || item.duration} className="discovery-detail__favorite" />
+          {usesHeroCarousel
+            ? <PropertyGallery key={item.id} carousel images={galleryImages} name={localizedItemName}
+                onOpen={openHeroGallery} onOpenVideos={videos?.length ? () => openGallery("videos", 0) : undefined} />
+            : item.image ? <><button className="discovery-detail__gallery-media" type="button" data-gallery-trigger onClick={() => openGallery("all", 0)} aria-label={`${translate("פתיחת הגלריה של")} ${localizedItemName}`}><img src={item.image} alt={localizedItemName} title={localizedItemName} /></button><button className="discovery-detail__gallery-launch gallery-action-button" type="button" data-gallery-trigger onClick={() => openGallery("all", 0)} aria-label={`${translate("פתיחת הגלריה של")} ${localizedItemName}`} title={translate("לגלריה")}><GalleryActionContent label={translate("לגלריה")} meta={localizedGalleryCount(galleryImages.length, language)} /></button></> : null}
+        </div>
       </section>
       <DetailStickyDock name={localizedItemName} sections={sections} onlineHref={onlineHref} onlineLabel={onlineLabel} phone={phone} />
       {spaDetails ? <SpaContent key={spaDetails.siteId} details={spaDetails} /> : null}

@@ -1019,7 +1019,7 @@ test("ships the immersive media, review and concierge experiences", async () => 
   assert.match(home, /featuredTours.length/);
   assert.match(home, /eligibleHomeTourProperties\(properties\)\.flatMap/);
   assert.doesNotMatch(home, /nightlyPrice|role="tablist"/);
-  assert.match(styles, /story-gallery__progress/);
+  assert.doesNotMatch(styles, /story-gallery__progress/);
   assert.match(styles, /\.property-gallery \{ display: block; overflow: hidden; border-radius: 18px; background: #edf5f5; \}/);
   assert.match(styles, /\.property-gallery button\.property-gallery__image \{ display: none; width: 100%; height: auto; aspect-ratio: 3 \/ 2; \}/);
   assert.match(styles, /\.property-gallery button\.property-gallery__image\.is-active \{ display: block; \}/);

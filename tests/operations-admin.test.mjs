@@ -51,7 +51,7 @@ test("spa booking requests are durably audited before the external lead side eff
     readFile(new URL("../app/admin/operations/page.tsx", import.meta.url), "utf8"),
   ]);
   const auditIndex = leads.indexOf('status: "submission_started"');
-  const upstreamIndex = leads.indexOf("const response = await fetch(upstream");
+  const upstreamIndex = leads.indexOf("const response = await forwardLead(upstream");
   assert.ok(auditIndex >= 0 && upstreamIndex > auditIndex, "audit must precede the external request");
   assert.match(leads, /booking_audit_unavailable/);
   assert.match(leads, /lead_service_rejected/);

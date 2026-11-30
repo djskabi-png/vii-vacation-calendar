@@ -51,13 +51,18 @@ export function eventRoomOptions(detail: SupplierPlaceDetail): StayOption[] {
   }));
 }
 
-export function projectEventPlaceDetail(base: EventPlace, detail?: SupplierPlaceDetail): EventPlace {
+export function projectEventGallery(base: EventPlace, detail?: Pick<SupplierPlaceDetail, "images" | "galleryGroups"> | null): EventPlace {
   const image = eventGalleryCover(base, detail);
   const sourceGroups = detail?.galleryGroups?.length ? detail.galleryGroups : base.galleryGroups;
   const galleryGroups = sourceGroups && [...sourceGroups].sort((left, right) =>
     Number(isGeneralEventAlbum(right.title)) - Number(isGeneralEventAlbum(left.title)));
   const images = [...new Set([image, ...(galleryGroups?.flatMap(group => group.images) || []), ...(detail?.images || []), ...base.images].filter(Boolean))];
-  if (!detail) return { ...base, image, images, galleryGroups };
+  return { ...base, image, images, galleryGroups };
+}
+
+export function projectEventPlaceDetail(base: EventPlace, detail?: SupplierPlaceDetail): EventPlace {
+  const gallery = projectEventGallery(base, detail);
+  if (!detail) return gallery;
   const featureGroups = eventFeatureGroups(detail);
   const supplierFeatures = [...new Set([...(detail.features || []), ...featureGroups.flatMap((group) => group.items)])];
   // Explicit empty shared categories are authoritative. The compact legacy
@@ -65,11 +70,8 @@ export function projectEventPlaceDetail(base: EventPlace, detail?: SupplierPlace
   const hasSupplierPropertyAmenities = Array.isArray(detail.featureGroups) || Array.isArray(detail.features);
   const roomOptions = eventRoomOptions(detail);
   return {
-    ...base,
+    ...gallery,
     name: detail.name || base.name,
-    image,
-    images,
-    galleryGroups,
     location: detail.location || base.location,
     area: detail.area || base.area,
     lat: detail.lat ?? base.lat,

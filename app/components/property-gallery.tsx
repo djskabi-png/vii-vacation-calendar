@@ -6,16 +6,19 @@ import { useSiteLanguage } from "../i18n/locale-provider";
 import { ResponsiveCardImage } from "./responsive-card-image";
 import { heroImageWidths } from "../lib/responsive-media";
 import { GalleryActionContent } from "./gallery-action-content";
+import { Play } from "lucide-react";
 
 type PropertyGalleryProps = {
   images: string[];
   name: string;
   onOpen: (index: number) => void;
+  onOpenVideos?: () => void;
+  carousel?: boolean;
   className?: string;
 };
 
-export function PropertyGallery({ images, name, onOpen, className = "" }: PropertyGalleryProps) {
-  const { language } = useSiteLanguage();
+export function PropertyGallery({ images, name, onOpen, onOpenVideos, carousel = false, className = "" }: PropertyGalleryProps) {
+  const { language, translate } = useSiteLanguage();
   const copy = language === "en"
     ? { gallery: "Photo gallery of", open: "Open gallery", image: "property photo", full: "View full gallery", previous: "Previous image", next: "Next image", position: "Image" }
     : language === "ru"
@@ -24,23 +27,24 @@ export function PropertyGallery({ images, name, onOpen, className = "" }: Proper
         ? { gallery: "Galerie photo de", open: "Ouvrir la galerie", image: "photo de l’établissement", full: "Voir toute la galerie", previous: "Photo précédente", next: "Photo suivante", position: "Photo" }
         : { gallery: "גלריית תמונות של", open: "פתיחת גלריית", image: "תמונת המקום", full: "לגלריה המלאה", previous: "התמונה הקודמת", next: "התמונה הבאה", position: "תמונה" };
   const galleryImages = images.filter(Boolean);
-  const [selected, setSelected] = useState(0);
+  const [selectedIndex, setSelected] = useState(0);
   const touchStart = useRef<number | null>(null);
 
   if (!galleryImages.length) return null;
 
+  const selected = Math.min(selectedIndex, galleryImages.length - 1);
   const dotCount = Math.min(galleryImages.length, 5);
   const activeDot = galleryImages.length <= dotCount
     ? selected
     : Math.round((selected / (galleryImages.length - 1)) * (dotCount - 1));
-  const imageIndex = (index: number) => index === 0 && selected >= 5 ? selected : index;
+  const imageIndex = (index: number) => carousel || (index === 0 && selected >= 5) ? selected : index;
 
   const move = (direction: -1 | 1) => {
     setSelected((current) => boundedSliderIndex(current, direction, galleryImages.length));
   };
 
   return <section
-    className={`property-gallery${galleryImages.length === 1 ? " single" : ""}${className ? ` ${className}` : ""}`}
+    className={`property-gallery${carousel ? " property-gallery--carousel" : ""}${galleryImages.length === 1 ? " single" : ""}${className ? ` ${className}` : ""}`}
     aria-label={`${copy.gallery} ${name}`}
     onTouchStart={(event) => { touchStart.current = event.changedTouches[0].clientX; }}
     onTouchEnd={(event) => {
@@ -51,10 +55,10 @@ export function PropertyGallery({ images, name, onOpen, className = "" }: Proper
       move(distance > 0 ? -1 : 1);
     }}
   >
-    {galleryImages.slice(0, 5).map((image, index) => <button
+    {(carousel ? galleryImages.slice(0, 1) : galleryImages.slice(0, 5)).map((image, index) => <button
       key={`${image}-${index}`}
       type="button"
-      className={`property-gallery__image${selected === index || index === 0 && selected >= 5 ? " is-active" : ""}`}
+      className={`property-gallery__image${carousel || selected === index || (index === 0 && selected >= 5) ? " is-active" : ""}`}
       data-gallery-trigger
       aria-label={`${copy.open} ${name}, ${copy.position} ${imageIndex(index) + 1}`}
       onClick={() => onOpen(imageIndex(index))}
@@ -75,7 +79,8 @@ export function PropertyGallery({ images, name, onOpen, className = "" }: Proper
         </div>
         <small aria-live="polite">{selected + 1} / {galleryImages.length}</small>
       </div>
-      <button className="property-gallery__open-full gallery-action-button" type="button" onClick={() => onOpen(selected)} aria-label={copy.full} title={copy.full}><GalleryActionContent label={copy.full} /></button>
     </> : null}
+    {carousel || galleryImages.length > 1 ? <button className="property-gallery__open-full gallery-action-button" type="button" data-gallery-trigger onClick={() => onOpen(selected)} aria-label={copy.full} title={copy.full}><GalleryActionContent label={copy.full} /></button> : null}
+    {onOpenVideos ? <button className="property-gallery__open-video" type="button" data-gallery-trigger onClick={onOpenVideos} aria-label={translate("סרטונים")} title={translate("סרטונים")}><Play size={18} aria-hidden="true" /></button> : null}
   </section>;
 }

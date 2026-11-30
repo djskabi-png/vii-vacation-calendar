@@ -86,5 +86,6 @@ export function PwaInstallControl() {
     setInstallHelp(true);
   };
   const Icon = state.update ? RefreshCw : state.installed ? CircleCheck : Download;
-  return <><button type="button" className={`footer-pwa-button${state.installed && !state.update ? " is-installed" : ""}`} onClick={() => void act()} disabled={state.installed && !state.update}><Icon size={16} aria-hidden="true" />{label}</button>{installHelp ? <div className="pwa-install-help" role="dialog" aria-modal="true" aria-label={label}><p>{state.ios ? copy[language].ios : copy[language].browser}</p><button type="button" onClick={() => setInstallHelp(false)} aria-label={copy[language].close}><X size={18} aria-hidden="true" /></button></div> : null}</>;
+  const buttonStateClass = state.update ? " is-update" : state.installed ? " is-installed" : "";
+  return <><button type="button" className={`footer-pwa-button${buttonStateClass}`} onClick={() => void act()} disabled={state.installed && !state.update}><Icon size={16} aria-hidden="true" />{label}</button>{installHelp ? <div className="pwa-install-help" role="dialog" aria-modal="true" aria-label={label}><p>{state.ios ? copy[language].ios : copy[language].browser}</p><button type="button" onClick={() => setInstallHelp(false)} aria-label={copy[language].close}><X size={18} aria-hidden="true" /></button></div> : null}</>;
 }

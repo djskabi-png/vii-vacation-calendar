@@ -24,6 +24,8 @@ import { discoveryBreadcrumbsForLocation } from "../../../lib/place-breadcrumb-l
 import { providerSearchBreadcrumbs } from "../../../lib/provider-search-state";
 import InactiveBusinessPage, { inactiveBusinessMetadata } from "../../../components/inactive-business-page";
 import { inactiveBusiness } from "../../../lib/inactive-business-archive.ts";
+import { supplierVideos } from "../../../lib/supplier-videos";
+import { verifiedSupplierVideosFor } from "../../../lib/verified-supplier-videos";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -112,6 +114,10 @@ export default async function Page({ params }: Props) {
     notFound();
   }
   const { item, items, spaSite, hourlyPlace } = resolved;
+  const sourceMedia = spaSite || hourlyPlace;
+  const poster = item.image || item.images?.[0] || "";
+  const supplierMedia = supplierVideos(sourceMedia && "videos" in sourceMedia ? sourceMedia.videos : undefined, poster);
+  const videos = supplierMedia.length ? supplierMedia : verifiedSupplierVideosFor(item.id, poster);
   const indexable = item.indexable === true || (item.indexable !== false && (item.world === "spa" || item.world === "hourly" || item.world === "activities"));
   const providerBreadcrumbs = item.world === "providers" ? providerSearchBreadcrumbs(item) : null;
   const itemBreadcrumbs = item.world === "hourly"
@@ -128,6 +134,7 @@ export default async function Page({ params }: Props) {
     <StructuredData data={breadcrumbSchema(itemBreadcrumbs)} />
     <DiscoveryPlacePage initialId={item.id} initialItem={item} {...placeRecommendationPayload(item, items, crypto.randomUUID())}
       initialSpaDetails={spaSite ? getSpaDetails(item.id, spaSite) : undefined}
-      initialHourlyDetails={hourlyPlace ? getHourlyDetails(item, hourlyPlace) : undefined} />
+      initialHourlyDetails={hourlyPlace ? getHourlyDetails(item, hourlyPlace) : undefined}
+      videos={videos.length ? videos : undefined} />
   </>;
 }

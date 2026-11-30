@@ -1,7 +1,7 @@
 "use client";
 import { CurrencyText } from "./currency-text";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -168,6 +168,7 @@ function parseSpaAudience(value: string | null): SpaAudience | null {
 }
 
 const HOURLY_PRICE_OPTIONS = [0, 250, 400, 600] as const;
+type HourlyPriceWindow = Window & { __viiEarlyHourlyPrice?: { id: string; url: string; at: number; event: Event } };
 
 type ImmediateSearchOverrides = {
   location?: string;
@@ -276,7 +277,11 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const clearedSearchRef = useRef(false);
   const [guestOpen, setGuestOpen] = useState(false);
   const [priceOpen, setPriceOpen] = useState(false);
+  const [priceMenuAbove, setPriceMenuAbove] = useState(false);
+  const priceOptionsId = useId();
+  const handledPriceIntent = useRef<Event | null>(null);
   const [maximumPrice, setMaximumPrice] = useState(() => normalizeHourlyPrice(searchParams.get("maxPrice")));
+  const maximumPriceRef = useRef(maximumPrice);
   const [isSearching, setIsSearching] = useState(false);
   const isSearchingRef = useRef(false);
   const [mobileExpanded, setMobileExpanded] = useState(false);
@@ -287,6 +292,32 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const searchSurfaceRef = useRef<HTMLDivElement>(null);
   const handledEditSearchRef = useRef(false);
   const [mobileStep, setMobileStep] = useState<"overview" | "location" | "dates" | "guests">("overview");
+  const openHourlyPrice = useCallback((button: HTMLElement) => {
+    const field = button.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - field.bottom;
+    setPriceMenuAbove(spaceBelow < 240 && field.top > spaceBelow);
+    setMobileStep("overview");
+    if (!isDesktopSearchViewport()) setMobileExpanded(true);
+    setLocationOpen(false);
+    setPriceOpen(true);
+  }, []);
+  useEffect(() => {
+    if (!isHourly) return;
+    const replay = () => {
+      const browser = window as HourlyPriceWindow;
+      const intent = browser.__viiEarlyHourlyPrice;
+      if (!intent || intent.id !== priceOptionsId) return;
+      delete browser.__viiEarlyHourlyPrice;
+      const button = document.getElementById(priceOptionsId);
+      if (!button || intent.url !== location.pathname + location.search || Date.now() - intent.at >= 15_000) return;
+      handledPriceIntent.current = intent.event;
+      if (button.getAttribute("aria-expanded") === "true") setPriceOpen(false);
+      else openHourlyPrice(button);
+    };
+    window.addEventListener("vii:hourly-price-intent", replay);
+    replay();
+    return () => window.removeEventListener("vii:hourly-price-intent", replay);
+  }, [isHourly, openHourlyPrice, pathname, priceOptionsId]);
   useEffect(() => {
     if (handledEditSearchRef.current || mode !== "vacation") return;
     if (new URLSearchParams(window.location.search).get("editSearch") !== "dates") return;
@@ -355,7 +386,9 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     setSpaAudience(parseSpaAudience(committedParams.get("spaFor") || (!clear && initialSpaAudience) || null));
     setGuests(Number(committedParams.get("guests")) || (!clear && initialGuests) || defaultGuestCount(mode));
     setVacationParty(committedParty);
-    setMaximumPrice(normalizeHourlyPrice(committedParams.get("maxPrice")));
+    const committedMaximumPrice = normalizeHourlyPrice(committedParams.get("maxPrice"));
+    maximumPriceRef.current = committedMaximumPrice;
+    setMaximumPrice(committedMaximumPrice);
   }, [initialGuests, initialLocation, initialSpaAudience, language, mode, searchParamsKey]);
 
   useEffect(() => {
@@ -515,7 +548,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     const selectedSpaFeatures = clearedSearchRef.current ? [] : initialSpaFeatures;
     const fallbackPath = clearedSearchRef.current ? undefined : basePath;
     const selectedLocation = overrides.location === undefined ? locationValueRef.current : canonicalSearchLocation(overrides.location);
-    const selectedMaximumPrice = overrides.maximumPrice === undefined ? maximumPrice : overrides.maximumPrice;
+    const selectedMaximumPrice = overrides.maximumPrice === undefined ? maximumPriceRef.current : overrides.maximumPrice;
     const selectedSpaAudience = overrides.spaAudience === undefined ? spaAudience : overrides.spaAudience;
     const selectedSpaDate = overrides.spaDate || spaDateRef.current;
     const selectedEventGuests = overrides.eventGuests === undefined ? guests : overrides.eventGuests;
@@ -741,8 +774,21 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
           <button type="button" className="search-field" aria-expanded={locationOpen} aria-controls={locationOpen ? `location-options-${mode}` : undefined} onClick={() => { setMobileStep("location"); expandMobileSearch(); setLocationOpen((value) => !value); setGuestOpen(false); setPriceOpen(false); }}><PinIcon /><span><small>{mode === "events" ? "אזור או מקום" : isHourly ? "עיר או אזור" : "לאן נוסעים"}</small><strong>{translate(displayedLocation)}</strong></span></button>
         </div>
         {isHourly && <div className="search-field-wrap search-field-wrap--price">
-          <button type="button" className="search-field" aria-expanded={priceOpen} onClick={() => { setPriceOpen((value) => !value); setLocationOpen(false); }}><span><small>מחיר לשעתיים עד</small><strong><CurrencyText text={maximumPrice ? `₪ ${maximumPrice}` : "ללא הגבלת מחיר"} /></strong></span></button>
-          {priceOpen && <div className="search-popover search-price-list">{HOURLY_PRICE_OPTIONS.map((price) => <button type="button" key={price} className={price === maximumPrice ? "selected" : ""} onClick={() => { setMaximumPrice(price); setPriceOpen(false); if (isDesktopSearchViewport()) search({ maximumPrice: price }); else { setMobileStep("overview"); setMobileExpanded(true); } }}><CurrencyText text={price ? `עד ₪ ${price} לשעתיים` : "ללא הגבלת מחיר"} /></button>)}</div>}
+          <button id={priceOptionsId} data-vii-hourly-price type="button" className="search-field" aria-expanded={priceOpen} aria-controls={priceOpen ? `options-${priceOptionsId}` : undefined} onClick={(event) => {
+            if (handledPriceIntent.current === event.nativeEvent) return;
+            const browser = window as HourlyPriceWindow;
+            if (browser.__viiEarlyHourlyPrice?.event === event.nativeEvent) delete browser.__viiEarlyHourlyPrice;
+            if (priceOpen) setPriceOpen(false);
+            else openHourlyPrice(event.currentTarget);
+          }}><span><small>מחיר לשעתיים עד</small><strong><CurrencyText text={maximumPrice ? `₪ ${maximumPrice}` : "ללא הגבלת מחיר"} /></strong></span></button>
+          {priceOpen && <div id={`options-${priceOptionsId}`} className={`search-popover search-price-list${priceMenuAbove ? " search-price-list--above" : ""}`} role="group" aria-label={translate("מחיר לשעתיים עד")}>
+            {HOURLY_PRICE_OPTIONS.map((price) => <button type="button" key={price} className={price === maximumPrice ? "selected" : ""} aria-pressed={price === maximumPrice} onClick={() => {
+              maximumPriceRef.current = price;
+              setMaximumPrice(price);
+              setPriceOpen(false);
+              if (isDesktopSearchViewport()) search({ maximumPrice: price });
+            }}><CurrencyText text={price ? `עד ₪ ${price} לשעתיים` : "ללא הגבלת מחיר"} /></button>)}
+          </div>}
         </div>}
         {locationOpen && <div className="search-popover location-list location-list--progressive" id={`location-options-${mode}`} role={mobileExpanded ? "region" : "dialog"} aria-modal={mobileExpanded ? undefined : true} aria-label={mobileExpanded ? translate("חיפוש יעד") : undefined} aria-labelledby={mobileExpanded ? undefined : `location-dialog-title-${mode}`}>
           <header className="location-list__header">

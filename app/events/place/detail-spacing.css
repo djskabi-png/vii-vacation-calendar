@@ -25,7 +25,10 @@
   margin-block: 0 14px;
 }
 
-.event-amenity-scopes .event-shared-amenities > h3,
+.event-amenity-scopes h2 {
+  margin-block: 0 10px;
+}
+
 .event-space-list > article > h3 {
   margin: 0 0 8px;
   font-size: 1.12rem;
@@ -36,12 +39,15 @@
   gap: 16px;
 }
 
-.event-shared-amenities + .event-space-list {
+.event-shared-amenities + .event-space-section {
   margin-block-start: 18px;
 }
 
 .event-space-list > article {
   min-width: 0;
+}
+
+.event-space-list > article + article {
   padding-block-start: 12px;
   border-block-start: 1px solid var(--line);
 }
@@ -64,8 +70,8 @@
   .event-place-page > .event-place-layout > div > section { padding-block: 14px; }
   .event-place-page .event-feature-groups { margin-top: 12px; padding: 14px; }
   .event-space-list { gap: 12px; }
-  .event-shared-amenities + .event-space-list { margin-block-start: 14px; }
-  .event-space-list > article { padding-block-start: 10px; }
+  .event-shared-amenities + .event-space-section { margin-block-start: 16px; }
+  .event-space-list > article + article { padding-block-start: 10px; }
   .event-place-page #event-features { scroll-margin-top: 88px; }
   .event-place-page #event-booking { scroll-margin-top: 88px; }
   .event-place-page .event-gallery-wrap + .detail-mobile-review-summary { margin-top: 10px; }

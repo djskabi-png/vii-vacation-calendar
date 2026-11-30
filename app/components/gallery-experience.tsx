@@ -229,7 +229,15 @@ export function GalleryExperience({ property, open, initialIndex = 0, initialTab
     <header className="story-gallery__header">
       <div><span>{tab === "videos" ? translate(tabLabels.videos) : translate(tabLabels.all)}</span><h2 id="story-gallery-title">{topicTitle && topicTitle !== property.name ? `${topicTitle} · ${property.name}` : property.name}</h2></div>
       <div className="story-gallery__count" aria-live="polite">{tab === "videos" ? `${property.videos?.length || 0} סרטונים` : tab === "guests" && !guestPhotos.length ? "עדיין אין תמונות אורחים" : mobileViewer ? `${selected + 1} מתוך ${visibleItems.length}` : `${visibleItems.length} תמונות`}</div>
-      <button ref={closeButton} className="story-gallery__close" type="button" onClick={onClose} aria-label="סגירת הגלריה">סגירה</button>
+      <div className="story-gallery__header-actions">
+        {mobileViewer ? <button className="story-gallery__mobile-back" type="button" onClick={() => {
+          setMobileViewer(false);
+          closeButton.current?.focus();
+        }} aria-label={translate("חזרה לגלריה")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="6" height="6" rx="1" /><rect x="14.5" y="3.5" width="6" height="6" rx="1" /><rect x="3.5" y="14.5" width="6" height="6" rx="1" /><rect x="14.5" y="14.5" width="6" height="6" rx="1" /></svg>
+        </button> : null}
+        <button ref={closeButton} className="story-gallery__close" type="button" onClick={onClose} aria-label="סגירת הגלריה">סגירה</button>
+      </div>
     </header>
 
     <nav className="story-gallery__tabs" aria-label="נושאים בגלריה">
@@ -262,21 +270,16 @@ export function GalleryExperience({ property, open, initialIndex = 0, initialTab
       </div>
       <div className={`story-gallery__mobile-stage${mobileViewer ? " is-viewer" : ""}`} onPointerDown={startGesture} onPointerUp={finishGesture} onPointerCancel={() => { gestureStart.current = null; }}>
         <div className="story-gallery__mobile-media">
-          <button className="story-gallery__mobile-back" type="button" onClick={() => setMobileViewer(false)}>חזרה לגלריה</button>
-          <div className="story-gallery__progress" aria-hidden="true">{visibleItems.map((item, index) => <i key={`mobile-${galleryItemKey(item, index)}`} className={index <= selected ? "active" : ""} />)}</div>
           {current ? <img className="story-gallery__mobile-image" src={current.src} alt={current.label} title={current.label} onLoad={event => reportImage(event.currentTarget, 'ready')} onError={event => reportImage(event.currentTarget, 'error')} /> : null}
           {visibleItems.length > 1 ? <><button className="story-gallery__tap story-gallery__tap--previous" type="button" disabled={selected === 0} data-slider-boundary onClick={() => move(-1)} aria-label="התמונה הקודמת"><span className="story-gallery__tap-icon" aria-hidden="true">{language === "he" ? "›" : "‹"}</span></button>
           <button className="story-gallery__tap story-gallery__tap--next" type="button" disabled={selected >= visibleItems.length - 1} data-slider-boundary onClick={() => move(1)} aria-label="התמונה הבאה"><span className="story-gallery__tap-icon" aria-hidden="true">{language === "he" ? "‹" : "›"}</span></button></> : null}
-          <span className="story-gallery__mobile-position" aria-live="polite">{selected + 1}/{visibleItems.length}</span>
-          <div className="story-gallery__caption"><span>{current?.topic || tabLabels[current?.category || "place"]}</span><strong>{current?.label}</strong></div>
+          <span className="sr-only" aria-live="polite">{selected + 1}/{visibleItems.length}</span>
         </div>
       </div>
       <div className="story-gallery__story" onPointerDown={startGesture} onPointerUp={finishGesture} onPointerCancel={() => { gestureStart.current = null; }}>
-        <div className="story-gallery__progress" aria-hidden="true">{visibleItems.map((item, index) => <i key={galleryItemKey(item, index)} className={index <= selected ? "active" : ""} />)}</div>
         {current ? <img className="story-gallery__image" src={current.src} alt={current.label} title={current.label} onLoad={event => reportImage(event.currentTarget, 'ready')} onError={event => reportImage(event.currentTarget, 'error')} /> : null}
         {visibleItems.length > 1 ? <><button className="story-gallery__tap story-gallery__tap--previous" type="button" disabled={selected === 0} data-slider-boundary onClick={() => move(-1)} aria-label="התמונה הקודמת"><span className="story-gallery__tap-icon" aria-hidden="true">{language === "he" ? "›" : "‹"}</span></button>
         <button className="story-gallery__tap story-gallery__tap--next" type="button" disabled={selected >= visibleItems.length - 1} data-slider-boundary onClick={() => move(1)} aria-label="התמונה הבאה"><span className="story-gallery__tap-icon" aria-hidden="true">{language === "he" ? "‹" : "›"}</span></button></> : null}
-        <div className="story-gallery__caption"><span>{current?.topic || tabLabels[current?.category || "place"]}</span><strong>{current?.label}</strong></div>
       </div>
 
       <div className="story-gallery__grid" aria-label="כל התמונות בנושא">

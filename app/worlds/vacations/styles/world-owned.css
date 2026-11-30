@@ -14,11 +14,30 @@
 /* VII_FRAGMENT_END VACATIONS_003 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_004 */
-.vacation-geography-nav__links { position: absolute; z-index: 12; inset-block-start: calc(100% + 6px); inset-inline-end: 0; display: flex; flex-wrap: wrap; gap: 8px; width: min(440px, 100%); max-height: min(260px, 45dvh); overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 10px 24px rgb(11 58 67 / 13%); }
+.vacation-geography-nav__links {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-start: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
+  align-content: start;
+  gap: 8px;
+  width: min(440px, 100%);
+  max-height: min(270px, 45dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgb(11 58 67 / 13%);
+}
 /* VII_FRAGMENT_END VACATIONS_004 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_005 */
-.vacation-geography-nav__links a { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 11px; border: 1px solid rgba(8,92,105,.16); border-radius: 999px; color: var(--ink); background: #fff; text-decoration: none; }
+.vacation-geography-nav__links a { display: flex; align-items: center; justify-content: space-between; gap: 7px; min-height: 40px; min-width: 0; padding: 6px 10px; border: 1px solid rgba(8,92,105,.16); border-radius: 12px; color: var(--ink); background: #fff; text-decoration: none; overflow-wrap: anywhere; }
 /* VII_FRAGMENT_END VACATIONS_005 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_006 */
@@ -26,11 +45,7 @@
 /* VII_FRAGMENT_END VACATIONS_006 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_007 */
-.vacation-geography-nav__links small { color: #557178; font-size: .72rem; }
-
-@media (max-width: 760px) {
-  .vacation-geography-nav__links { inset-inline: 0 auto; }
-}
+.vacation-geography-nav__links small { color: #557178; font-size: .72rem; flex: none; }
 /* VII_FRAGMENT_END VACATIONS_007 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_008 */

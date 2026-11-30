@@ -15,7 +15,7 @@ import { providerProfiles } from "../../data/world-data";
 import { nearbyRecommendations } from "../../lib/nearby-recommendations";
 import { serverLocalePath, serverPublicCopy } from "../../i18n/server-public-copy";
 import { localizedEventPlace } from "../../i18n/localized-event-place";
-import { eventShareCover } from "./share-cover";
+import { eventPlaceWithPublicGallery } from "./share-cover";
 
 type Props = { searchParams: Promise<{ id?: string }> };
 
@@ -46,7 +46,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const localized = localizedEventPlace(place, language, translate);
   const title = localized.name;
   const description = localized.description;
-  const shareCover = await eventShareCover(place);
+  const shareCover = (await eventPlaceWithPublicGallery(place)).image;
   return {
     title,
     description,
@@ -73,7 +73,7 @@ export default async function Page({ searchParams }: Props) {
       ...eventBreadcrumbsForLocation(place.area, place.location),
       { name: localized.name, path: eventPlaceHref(place) },
     ])} />
-    <EventPlacePage initialSlug={place.slug} initialPlace={place} relatedContent={relatedContent} providerInventory={providerProfiles} supplierDetailUrl={supplierDetailUrl} />
+    <EventPlacePage initialSlug={place.slug} initialPlace={await eventPlaceWithPublicGallery(place)} relatedContent={relatedContent} providerInventory={providerProfiles} supplierDetailUrl={supplierDetailUrl} />
   </>;
 }
 

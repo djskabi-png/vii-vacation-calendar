@@ -80,13 +80,16 @@ test("first service-worker control never reloads an active public flow", () => {
   assert.match(experience, /if \(!refreshing\) \{ refreshing = true; location\.reload\(\); \}/);
 });
 
-test("the global footer always keeps a truthful install app entry point", () => {
+test("the global footer keeps desktop installation and hides the install offer on mobile", () => {
   const experience = source("../app/components/pwa-experience.tsx");
   const footer = source("../app/components/site-footer.tsx");
+  const css = source("../app/pwa.css");
   assert.match(footer, /<PwaInstallControl \/>/);
   assert.doesNotMatch(experience, /if \(!state\.update && !state\.installPrompt && !state\.ios\) return null/);
   assert.doesNotMatch(experience, /if \(state\.installed && !state\.update\) return null/);
   assert.match(experience, /state\.ios \? copy\[language\]\.ios : copy\[language\]\.browser/);
   assert.match(experience, /disabled=\{state\.installed && !state\.update\}/);
   assert.match(experience, /if \(state\.installPrompt\) \{ await state\.installPrompt\.prompt\(\)/);
+  assert.match(experience, /state\.update \? " is-update"/);
+  assert.match(css, /@media \(max-width: 820px\), \(hover: none\) and \(pointer: coarse\) \{\s*\.footer-pwa-button:not\(\.is-update\),\s*\.pwa-install-help \{\s*display: none;/);
 });

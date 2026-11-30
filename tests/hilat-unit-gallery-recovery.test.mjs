@@ -80,7 +80,7 @@ test("gallery React keys distinguish legitimate repeated supplier photos", async
   assert.doesNotMatch(gallery, /key=\{`mobile-\$\{item\.src\}`\}/);
   assert.doesNotMatch(gallery, /key=\{video\.src\}/);
   assert.doesNotMatch(business, /key=\{photo\.src\}/);
-  assert.equal((gallery.match(/galleryItemKey\(item, index\)/g) || []).length, 4);
+  assert.equal((gallery.match(/galleryItemKey\(item, index\)/g) || []).length, 2);
 });
 
 test("every public place gallery caller uses the shared mobile overview", async () => {

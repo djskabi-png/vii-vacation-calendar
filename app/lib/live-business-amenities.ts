@@ -4,6 +4,8 @@ import { cachedAmenityTaxonomy, cachedBusinessAmenities, cachedSharedAmenityList
 import { runtimeCatalogDatabase } from "./published-supplier-ids.ts";
 import { readSupplierCatalogEntry, readSupplierCatalogState } from "./supplier-catalog-store.ts";
 import type { D1Database } from "../../types/cloudflare-runtime";
+import type { SupplierPlaceDetail } from "../data/supplier-place-detail";
+import { isVerifiedBedroomGroup, verifiedBedroomGroupsFromRoom } from "./verified-sleeping-rooms.ts";
 
 export type LiveBusinessAmenityGroup = { title: string; items: string[] };
 export type LiveBusinessAmenities = {
@@ -13,6 +15,45 @@ export type LiveBusinessAmenities = {
 
 const legacyFacilityTopics = new Set(["מתחם חיצוני", "מתחם פנימי", "מטבח מאובזר", "חדרי הרחצה", "חדרי רחצה", "לציבור הדתי", "במיוחד לילדים", "מתחם ספא", "משחקי שולחן", "משחקי ילדים"]);
 const administrativeTopics = new Set(["מידע", "כללי", "קהל יעד"]);
+const amenityKey = (label: string) => label.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
+
+export function withWholePropertyFacilities(
+  shared: LiveBusinessAmenityGroup[],
+  property: { units?: unknown; scenario?: unknown },
+  rooms: SupplierPlaceDetail["rooms"] | undefined,
+): LiveBusinessAmenityGroup[] {
+  const room = rooms?.[0];
+  if (property.scenario !== "single" || property.units !== 1 || rooms?.length !== 1
+      || !room || !Number.isSafeInteger(room.id) || Number(room.id) <= 0 || room.quantity !== 1) return shared;
+
+  const roomGroups = room.featureGroups || [];
+  const bedrooms = new Set(verifiedBedroomGroupsFromRoom({ bedrooms: room.bedrooms, featureGroups: roomGroups }));
+  const assigned = new Set(roomGroups.flatMap(group => group.items.map(amenityKey)));
+  const flatFacilities = (room.features || []).filter(item => !assigned.has(amenityKey(item)));
+  const facilities = roomGroups.filter(group => !bedrooms.has(group) && !isVerifiedBedroomGroup(group.title))
+    .concat(flatFacilities.length ? [{ title: "מתקנים", items: flatFacilities }] : []);
+  const result = shared.map(group => ({ ...group, items: [...group.items] }));
+  const byTitle = new Map(result.map(group => [amenityKey(group.title), group]));
+  const shown = new Set(shared.flatMap(group => group.items.map(amenityKey)));
+  for (const group of facilities) {
+    const items = group.items.filter(item => {
+      const key = amenityKey(item);
+      if (!key || shown.has(key)) return false;
+      shown.add(key);
+      return true;
+    });
+    if (!items.length) continue;
+    const titleKey = amenityKey(group.title);
+    const current = byTitle.get(titleKey);
+    if (current) current.items.push(...items);
+    else {
+      const added = { title: group.title, items };
+      result.push(added);
+      byTitle.set(titleKey, added);
+    }
+  }
+  return result;
+}
 
 function hasFacilityGroups(groups: LiveBusinessAmenityGroup[]) {
   return groups.some(group => group.items.length && !administrativeTopics.has(group.title.trim()));
@@ -44,7 +85,11 @@ export async function acceptedBusinessAmenities(
       : [];
   }).filter((group) => group.items.length) : [];
   const migrated = legacyPlaceFeatureGroups(`vacation-${supplierId}`);
-  if (groups.length) return { groups: preserveVerifiedPlaceFacilities(correctLegacyPlaceFeatureText(`vacation-${supplierId}`, groups), migrated), source: "accepted-vii-place-amenities" };
+  const detail = record(entry.detail);
+  const summary = record(entry.summary);
+  const rooms = Array.isArray(detail.rooms) ? detail.rooms as SupplierPlaceDetail["rooms"] : undefined;
+  const accepted = withWholePropertyFacilities(correctLegacyPlaceFeatureText(`vacation-${supplierId}`, groups), summary, rooms);
+  if (accepted.length) return { groups: preserveVerifiedPlaceFacilities(accepted, migrated), source: "accepted-vii-place-amenities" };
   return migrated?.length ? { groups: migrated, source: "migrated-vii-place-amenities" } : null;
 }
 
@@ -53,7 +98,8 @@ export function resolvedBusinessFeatureGroups(
   acceptedGroups: LiveBusinessAmenityGroup[] | undefined,
 ): LiveBusinessAmenityGroup[] {
   const usableLiveGroups = liveGroups?.filter((group) => group.items.length) || [];
-  return usableLiveGroups.length ? usableLiveGroups : acceptedGroups?.filter((group) => group.items.length) || [];
+  const liveTitles = new Set(usableLiveGroups.map(group => amenityKey(group.title)));
+  return [...usableLiveGroups, ...(acceptedGroups || []).filter(group => group.items.length && !liveTitles.has(amenityKey(group.title)))];
 }
 
 export function propertyAmenityGroupsForDisplay(

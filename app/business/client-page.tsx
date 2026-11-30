@@ -8,7 +8,7 @@ import { Info, Play } from "lucide-react";
 import { GalleryActionContent } from "../components/gallery-action-content";
 import Link from "next/link";
 import { UnifiedAmenityList } from "../components/unified-amenity-list";
-import { resolvedBusinessFeatureGroups, propertyAmenityGroupsForDisplay, preserveVerifiedPlaceFacilities } from "../lib/live-business-amenities";
+import { resolvedBusinessFeatureGroups, propertyAmenityGroupsForDisplay, preserveVerifiedPlaceFacilities, withWholePropertyFacilities } from "../lib/live-business-amenities";
 import { BreadcrumbTrail } from "../components/breadcrumb-trail";
 import { vacationBreadcrumbForLocation, vacationBreadcrumbTrailForProperty } from "../data/vacation-landings";
 import { eventBreadcrumbsForLocation, hourlyBreadcrumbsForLocation } from "../data/world-search-landings";
@@ -372,7 +372,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
     .filter((highlight, index, items) => items.findIndex((item) => item.label === highlight.label) === index)
     .slice(0, 5);
   const featureGroups = preserveVerifiedPlaceFacilities(
-    resolvedBusinessFeatureGroups(liveFeatureGroups, property.featureGroups),
+    withWholePropertyFacilities(resolvedBusinessFeatureGroups(liveFeatureGroups, property.featureGroups), property, supplierDetail?.rooms),
     legacyPlaceFeatureGroups(property.slug),
   );
   // Place cards can carry unit previews. Before the supplier detail settles,

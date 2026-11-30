@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { eventGalleryCover, projectEventPlaceDetail } from "../app/lib/event-place-detail.ts";
+import { eventGalleryCover, projectEventGallery, projectEventPlaceDetail } from "../app/lib/event-place-detail.ts";
 
 const client = fs.readFileSync(new URL("../app/events/place/client-page.tsx", import.meta.url), "utf8");
 const projector = fs.readFileSync(new URL("../app/lib/event-place-detail.ts", import.meta.url), "utf8");
@@ -42,6 +42,7 @@ test("event 1503 shares the first general gallery photo and preserves the named 
   assert.notEqual(base.image, cover);
   assert.equal(eventGalleryCover(base, detail), cover);
   const projected = projectEventPlaceDetail(base, detail);
+  assert.equal(projectEventPlaceDetail(projectEventGallery(base, detail)).images[0], cover);
   assert.equal(projected.image, cover);
   assert.equal(projected.images[0], cover);
   assert.equal(projected.galleryGroups[0].images[0], cover);
@@ -83,7 +84,7 @@ test("vacation groups use shared topics and event features retain their existing
   assert.match(client, /title: "מתקנים נוספים", items: ungrouped/);
   assert.match(client, /completeFeatureGroups\(place\.featureGroups, place\.features\)/);
   assert.match(client, /const eventAmenityGroups = useMemo/);
-  assert.match(client, /<UnifiedAmenityList groups=\{eventAmenityGroups\} groupHeading=/);
+  assert.match(client, /<UnifiedAmenityList groups=\{eventAmenityGroups\} \/>/);
   assert.doesNotMatch(projector, /detail\.rooms\.flatMap\(\(room\) => room\.features\)/);
 });
 

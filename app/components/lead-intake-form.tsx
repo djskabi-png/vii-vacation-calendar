@@ -28,6 +28,7 @@ export function LeadIntakeForm({ purpose, selectedPackage = "", billingCycle = "
   const [state, setState] = useState<SubmitState>("idle");
   const [reference, setReference] = useState("");
   const [emailDelivered, setEmailDelivered] = useState(false);
+  const [submitProblem, setSubmitProblem] = useState<"email" | "details" | "size" | "unconfirmed">("unconfirmed");
   const [submissionId, setSubmissionId] = useState("");
   const [selectedWorld, setSelectedWorld] = useState(isJoin && selectedPackage ? "providers" : "vacation");
   const effectiveSelectedWorld = fixedWorld || selectedWorld;
@@ -88,13 +89,20 @@ export function LeadIntakeForm({ purpose, selectedPackage = "", billingCycle = "
           locale: document.documentElement.lang || "he",
         }),
       });
-      const result = (await response.json()) as { success?: boolean; reference?: string; emailDelivered?: boolean };
-      if (!response.ok || !result.success) throw new Error("submission failed");
+      const result = (await response.json()) as { success?: boolean; reference?: string; emailDelivered?: boolean; error?: string };
+      if (!response.ok || !result.success) {
+        setSubmitProblem(result.error === "valid_email_required" ? "email"
+          : result.error === "invalid_join_details" || (isJoin && result.error === "missing_required_fields") ? "details"
+          : result.error === "join_request_too_large" ? "size" : "unconfirmed");
+        setState("error");
+        return;
+      }
       setReference(result.reference || "");
       setEmailDelivered(result.emailDelivered === true);
       setState("success");
       onSuccess?.();
     } catch {
+      setSubmitProblem("unconfirmed");
       setState("error");
     }
   }
@@ -104,7 +112,7 @@ export function LeadIntakeForm({ purpose, selectedPackage = "", billingCycle = "
       <section className="lead-form-success" role="status" aria-live="polite">
         <span aria-hidden="true">✓</span>
         <h2>{isJoin ? effectiveSelectedWorld === "providers" ? "הקמת עמוד הספק התחילה" : "בקשת שיתוף הפעולה התקבלה" : isAccessibility ? "דיווח הנגישות התקבל" : "בקשת ההזמנה התקבלה"}</h2>
-        <p>{isJoin ? effectiveSelectedWorld === "providers" ? "פרטי העסק והמסלול שבחרתם נשמרו. לאחר אימות קצר תקבלו גישה להעלאת התוכן וקישור אישי לתשלום מאובטח." : "הפרטים נשמרו והועברו לנציג מומחה בתחום שבחרתם. הנציג יעבור על העסק ויחזור עם דרך שיתוף הפעולה המתאימה, לפני כל התחייבות." : isAccessibility ? "הדיווח נשמר עם פרטי העמוד והמכשיר שמסרתם כדי שנוכל לבדוק ולטפל בו." : "פרטי ההזמנה נשמרו. הזמינות, המחיר והתנאים יאושרו לפני כל חיוב או התחייבות."}</p>
+        <p>{isJoin ? effectiveSelectedWorld === "providers" ? "פרטי העסק והמסלול שבחרתם נשמרו. לאחר אימות קצר תקבלו גישה להעלאת התוכן וקישור אישי לתשלום מאובטח." : "הבקשה נשמרה במערכת של צוות הפרסום. נציג יבדוק את הפרטים ויחזור אליכם כדי להציע שיתוף פעולה מתאים." : isAccessibility ? "הדיווח נשמר עם פרטי העמוד והמכשיר שמסרתם כדי שנוכל לבדוק ולטפל בו." : "פרטי ההזמנה נשמרו. הזמינות, המחיר והתנאים יאושרו לפני כל חיוב או התחייבות."}</p>
         {isJoin && emailDelivered ? <p>אישור קבלת הבקשה נשלח לכתובת הדוא״ל שמילאתם.</p> : null}
         {reference ? <strong dir="ltr">{reference}</strong> : null}
         <Link className="button secondary" href="/">חזרה לדף הבית</Link>
@@ -161,7 +169,13 @@ export function LeadIntakeForm({ purpose, selectedPackage = "", billingCycle = "
       {isJoin && selectedPackage && effectiveSelectedWorld === "providers" ? <div className="lead-selected-package form-wide"><span>המסלול שנבחר לספק</span><strong>{selectedPackage}</strong></div> : null}
       {isJoin && selectedPackage && effectiveSelectedWorld !== "providers" ? <div className="lead-selected-package lead-selected-package--custom form-wide"><span>מסלול שיתוף פעולה מותאם</span><strong>נציג מומחה יחזור לאחר בדיקת הפרטים, ללא חיוב בשלב הזה</strong></div> : null}
       <button className="button primary form-wide" type="submit" disabled={state === "submitting"}>{state === "submitting" ? "שומרים את הפרטים..." : submitLabel || (isJoin && effectiveSelectedWorld === "providers" ? "פתיחת חשבון וקבלת גישה לניהול" : isJoin ? "רישום ראשוני והעברה לנציג מומחה" : isAccessibility ? "שליחת דיווח נגישות" : "המשך להזמנה")}</button>
-      {state === "error" ? <div className="form-error form-wide" role="alert"><strong>הפרטים עדיין לא נשמרו</strong><span>לא בוצע חיוב. כל מה שמילאתם נשאר בטופס, ואפשר לנסות שוב בעוד רגע.</span></div> : null}
+      {state === "error" ? <div className="form-error form-wide" role="alert">
+        <strong>{submitProblem === "unconfirmed" ? "לא התקבל אישור על קבלת הבקשה" : "יש לתקן את פרטי הבקשה"}</strong>
+        <span>{submitProblem === "email" ? "בדקו שכתובת הדוא״ל מלאה ונסו שוב."
+          : submitProblem === "details" ? "בדקו את שם העסק, שם איש הקשר ומספר הטלפון ונסו שוב."
+          : submitProblem === "size" ? "קצרו את התיאור או את כתובת האתר ונסו שוב."
+          : "כל מה שמילאתם נשאר בטופס. אפשר לנסות שוב בעוד רגע."}</span>
+      </div> : null}
     </form>
   );
 }

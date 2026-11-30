@@ -6,6 +6,7 @@ import { localGalleryMediaUrl } from "./legacy-gallery-media.ts";
 import { sergeyPlaceGalleryGroups, sergeyRoomImages } from "./sergey-gallery.ts";
 import { assertGallerySourceProjection, orderedObjectEntries, parseOrderedJson } from "./supplier-gallery-contract.ts";
 import { normalizeSergeyHourlyRates } from "./sergey-hourly-rates.ts";
+import { supplierVideos } from "./supplier-videos.ts";
 
 const root = "https://bizonline.co.il/api/ai/vii";
 
@@ -105,6 +106,8 @@ export function createSergeyRoomsCatalogClient(options: { apiKey: string; fetchI
               galleryGroups: sergeyPlaceGalleryGroups(room.galleries),
             };
           }) : [];
+          const images = pictures(detail.galleries);
+          const videos = supplierVideos(detail.videos ?? detail.video, images[0]);
           entries[index] = { supplierId, summary: {
             id: `hourly-${supplierId}`,
             supplierId,
@@ -115,7 +118,8 @@ export function createSergeyRoomsCatalogClient(options: { apiKey: string; fetchI
             description: plainText(record(detail.meta).description) || plainText(detail.summary),
             features: sharedFeatures,
             featureGroups: sergeyAmenityGroups(detail.shared_amenities, amenityIndex),
-            images: pictures(detail.galleries),
+            images,
+            ...(videos.length ? { videos } : {}),
             galleryGroups: sergeyPlaceGalleryGroups(detail.galleries),
             phone: typeof record(detail.contact).phone === "string" ? record(detail.contact).phone : "",
             whatsapp: typeof record(detail.contact).whatsapp === "string" ? record(detail.contact).whatsapp : "",

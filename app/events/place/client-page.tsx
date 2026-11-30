@@ -103,18 +103,19 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
   const rooms = supplierDetail?.rooms || [];
   const singleSpace = rooms.length === 1 && rooms[0].quantity === 1;
   const featureKey = (value: string) => value.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
-  const sharedFeatureKeys = new Set(featureGroups.flatMap(group => group.items.map(featureKey)));
+  const groupedFeatureKey = (title: string, item: string) => `${featureKey(title)}\0${featureKey(item)}`;
+  const sharedGroupItems = new Set(featureGroups.flatMap(group => group.items.map(item => groupedFeatureKey(group.title, item))));
   const spaceCopy = {
-    he: { combined: "מתקנים וחללי אירוח", shared: "מאפייני המקום", spaces: "חללי האירוח", single: "חלל האירוע", count: (n: number) => `${n} חללים זהים`, capacity: (n: number) => `עד ${n} משתתפים בחלל`, built: (n: number) => `שטח בנוי ${n} מ״ר`, total: (n: number) => `שטח כללי ${n} מ״ר` },
-    en: { combined: "Amenities and event spaces", shared: "Venue amenities", spaces: "Event spaces", single: "Event space", count: (n: number) => `${n} identical spaces`, capacity: (n: number) => `Up to ${n} guests per space`, built: (n: number) => `Indoor area: ${n} m²`, total: (n: number) => `Total area: ${n} m²` },
-    ru: { combined: "Удобства и пространства для мероприятий", shared: "Удобства площадки", spaces: "Пространства для мероприятий", single: "Пространство для мероприятия", count: (n: number) => `Одинаковые пространства: ${n}`, capacity: (n: number) => `До ${n} гостей в пространстве`, built: (n: number) => `Площадь помещения: ${n} м²`, total: (n: number) => `Общая площадь: ${n} м²` },
-    fr: { combined: "Équipements et espaces de réception", shared: "Équipements du lieu", spaces: "Espaces de réception", single: "Espace de réception", count: (n: number) => `${n} espaces identiques`, capacity: (n: number) => `Jusqu’à ${n} personnes par espace`, built: (n: number) => `Surface intérieure : ${n} m²`, total: (n: number) => `Surface totale : ${n} m²` },
+    he: { shared: "מאפייני המתחם", spaces: "מפרט היחידות", single: "מפרט היחידה", unit: "חלל אירוח", count: (n: number) => `${n} חללים זהים`, capacity: (n: number) => `עד ${n} משתתפים בחלל`, built: (n: number) => `שטח בנוי ${n} מ״ר`, total: (n: number) => `שטח כללי ${n} מ״ר` },
+    en: { shared: "Venue amenities", spaces: "Event space specifications", single: "Event space specification", unit: "Event space", count: (n: number) => `${n} identical spaces`, capacity: (n: number) => `Up to ${n} guests per space`, built: (n: number) => `Indoor area: ${n} m²`, total: (n: number) => `Total area: ${n} m²` },
+    ru: { shared: "Удобства площадки", spaces: "Характеристики залов", single: "Характеристики зала", unit: "Зал", count: (n: number) => `Одинаковые пространства: ${n}`, capacity: (n: number) => `До ${n} гостей в пространстве`, built: (n: number) => `Площадь помещения: ${n} м²`, total: (n: number) => `Общая площадь: ${n} м²` },
+    fr: { shared: "Équipements du lieu", spaces: "Caractéristiques des espaces", single: "Caractéristiques de l’espace", unit: "Espace de réception", count: (n: number) => `${n} espaces identiques`, capacity: (n: number) => `Jusqu’à ${n} personnes par espace`, built: (n: number) => `Surface intérieure : ${n} m²`, total: (n: number) => `Surface totale : ${n} m²` },
   }[language];
   const eventContentCopy = {
-    he: { name: "מתחם אירועים מאומת", location: "ישראל", description: (name: string, location: string) => `${name} הוא מתחם אירועים ב${location}. כאן תוכלו לראות תמונות, מתקנים, קיבולת ודרכי יצירת קשר.`, unit: "מתחם אירוח", policy: "הערות ותנאים נוספים מאושרים ישירות מול המקום." },
-    en: { name: "Verified event venue", location: "Israel", description: (name: string, location: string) => `${name} is a verified event venue in ${location}. Explore its photos, amenities, capacity and contact options.`, unit: "Event space", policy: "Additional notes and terms are confirmed directly with the venue." },
-    ru: { name: "Проверенная площадка", location: "Израиль", description: (name: string, location: string) => `${name} — проверенная площадка для мероприятий в регионе ${location}. Здесь доступны фотографии, удобства, вместимость и способы связи.`, unit: "Площадка", policy: "Дополнительные примечания и условия подтверждаются непосредственно площадкой." },
-    fr: { name: "Lieu événementiel vérifié", location: "Israël", description: (name: string, location: string) => `${name} est un lieu événementiel vérifié situé en ${location}. Consultez les photos, les équipements, la capacité et les moyens de contact.`, unit: "Espace événementiel", policy: "Les remarques et conditions complémentaires sont confirmées directement avec le lieu." },
+    he: { name: "מתחם אירועים מאומת", location: "ישראל", description: (name: string, location: string) => `${name} הוא מתחם אירועים ב${location}. כאן תוכלו לראות תמונות, מתקנים, קיבולת ודרכי יצירת קשר.`, policy: "הערות ותנאים נוספים מאושרים ישירות מול המקום." },
+    en: { name: "Verified event venue", location: "Israel", description: (name: string, location: string) => `${name} is a verified event venue in ${location}. Explore its photos, amenities, capacity and contact options.`, policy: "Additional notes and terms are confirmed directly with the venue." },
+    ru: { name: "Проверенная площадка", location: "Израиль", description: (name: string, location: string) => `${name} — проверенная площадка для мероприятий в регионе ${location}. Здесь доступны фотографии, удобства, вместимость и способы связи.`, policy: "Дополнительные примечания и условия подтверждаются непосредственно площадкой." },
+    fr: { name: "Lieu événementiel vérifié", location: "Israël", description: (name: string, location: string) => `${name} est un lieu événementiel vérifié situé en ${location}. Consultez les photos, les équipements, la capacité et les moyens de contact.`, policy: "Les remarques et conditions complémentaires sont confirmées directement avec le lieu." },
   }[language];
   const safeEventText = (value: string | undefined | null, fallback: string) => localizedBusinessText(value, language, translate, fallback);
   const localizedPlaceName = safeEventText(place.name, latinBusinessAlias(place.name) || eventContentCopy.name);
@@ -194,32 +195,34 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
             {place.description ? <section id="event-about"><h2>{translate("על המקום")}</h2><ExpandableDescription text={localizedDescription} /></section> : null}
             {eventAmenityGroups.length || rooms.length ? (
               <section id="event-features" className="event-amenity-scopes">
-                <h2>{eventAmenityGroups.length && rooms.length ? spaceCopy.combined : eventAmenityGroups.length ? spaceCopy.shared : singleSpace ? spaceCopy.single : spaceCopy.spaces}</h2>
                 {eventAmenityGroups.length ? <div className="event-shared-amenities">
-                  {rooms.length ? <h3>{spaceCopy.shared}</h3> : null}
-                  <UnifiedAmenityList groups={eventAmenityGroups} groupHeading={rooms.length ? "h4" : "h3"} />
+                  <h2>{spaceCopy.shared}</h2>
+                  <UnifiedAmenityList groups={eventAmenityGroups} />
                 </div> : null}
-                {rooms.length ? <div className="event-space-list" role="group" aria-label={singleSpace ? spaceCopy.single : spaceCopy.spaces}>
-                  {rooms.map((room, index) => {
-                    const roomGroups = completeFeatureGroups(room.featureGroups, room.features).flatMap(group => {
-                      const items = localizedBusinessList(group.items.filter(item => !singleSpace || !sharedFeatureKeys.has(featureKey(item))), language, translate);
-                      return items.length ? [{ title: localizedBusinessList([group.title], language, translate)[0] || translate("מאפיינים נוספים"), items }] : [];
-                    });
-                    const sameAsVenue = singleSpace && featureKey(room.name) === featureKey(place.name);
-                    const builtArea = room.builtArea || room.area;
-                    const facts = [
-                      room.quantity > 1 && spaceCopy.count(room.quantity),
-                      room.guests > 0 && spaceCopy.capacity(room.guests),
-                      builtArea && spaceCopy.built(builtArea),
-                      room.totalArea && spaceCopy.total(room.totalArea),
-                    ].filter(Boolean);
-                    return <article key={room.id || `${room.name}-${index}`}>
-                      {!sameAsVenue || eventAmenityGroups.length ? <h3>{sameAsVenue ? spaceCopy.single : safeEventText(room.name, singleSpace ? spaceCopy.single : `${eventContentCopy.unit} ${index + 1}`)}</h3> : null}
-                      {facts.length ? <p className="event-space-list__facts">{facts.join(" · ")}</p> : null}
-                      {roomGroups.length ? <UnifiedAmenityList groups={roomGroups} className="supplier-room-amenities" groupHeading={sameAsVenue && !eventAmenityGroups.length ? "h3" : "h4"} /> : null}
-                    </article>;
-                  })}
-                </div> : null}
+                {rooms.length ? <section className="event-space-section">
+                  <h2>{singleSpace ? spaceCopy.single : spaceCopy.spaces}</h2>
+                  <div className="event-space-list">
+                    {rooms.map((room, index) => {
+                      const roomGroups = completeFeatureGroups(room.featureGroups, room.features).flatMap(group => {
+                        const items = localizedBusinessList(group.items.filter(item => !singleSpace || !sharedGroupItems.has(groupedFeatureKey(group.title, item))), language, translate);
+                        return items.length ? [{ title: localizedBusinessList([group.title], language, translate)[0] || translate("מאפיינים נוספים"), items }] : [];
+                      });
+                      const sameAsVenue = singleSpace && featureKey(room.name) === featureKey(place.name);
+                      const builtArea = room.builtArea || room.area;
+                      const facts = [
+                        room.quantity > 1 && spaceCopy.count(room.quantity),
+                        room.guests > 0 && spaceCopy.capacity(room.guests),
+                        builtArea && spaceCopy.built(builtArea),
+                        room.totalArea && spaceCopy.total(room.totalArea),
+                      ].filter(Boolean);
+                      return <article key={room.id || `${room.name}-${index}`}>
+                        {!sameAsVenue ? <h3>{safeEventText(room.name, spaceCopy.unit)}</h3> : null}
+                        {facts.length ? <p className="event-space-list__facts">{facts.join(" · ")}</p> : null}
+                        {roomGroups.length ? <UnifiedAmenityList groups={roomGroups} className="supplier-room-amenities" groupHeading={sameAsVenue ? "h3" : "h4"} preserveGroupMembership showAll /> : null}
+                      </article>;
+                    })}
+                  </div>
+                </section> : null}
               </section>
             ) : null}
             <ListingAccessibility slug={place.slug} features={place.features} filterIds={place.searchFilterIds} featureGroups={featureGroups} />

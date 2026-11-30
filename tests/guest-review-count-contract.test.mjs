@@ -14,12 +14,12 @@ const visit=node=>{
  ts.forEachChild(node,visit);
 };visit(ast);assert.ok(aside&&contentCheck);
 const js=ts.transpileModule(`const hasPublishedReviewContent=${contentCheck.getText(ast)}; const result=${aside.getText(ast)};`,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-const copy={outOfTen:n=>String(n),published:n=>`${n} published`,archiveCount:n=>`${n} archive`,illustrativeScore:'illustrative',sourceScore:'source',newLabel:'new',voice:'voice',noApproved:'none'};
+const copy={outOfTen:n=>String(n),published:n=>`${n} published`,illustrativeScore:'illustrative',sourceScore:'source',newLabel:'new',voice:'voice',noApproved:'none'};
 const text=x=>typeof x==='string'||typeof x==='number'?String(x):Array.isArray(x)?x.map(text).join(''):x?.props?text(x.props.children):'';
 const render=(supplierReviews,publishedReviews,reviewCount=14,publishedRating=10,illustrative=false)=>text(Function('require','exports','supplierReviews','publishedReviews','reviewCount','publishedRating','illustrative','copy',js+';return result;')(()=>jsx,{},supplierReviews,publishedReviews,reviewCount,publishedRating,illustrative,copy));
 
-test('actual review score labels a source count as archive when no written content can be displayed',()=>{
- const result=render([],[]);assert.match(result,/14 archive/);assert.doesNotMatch(result,/published/);
+test('actual review score does not advertise unavailable reviews',()=>{
+ const result=render([],[]);assert.match(result,/source/);assert.doesNotMatch(result,/14|archive|published/);
  assert.match(render([],[],0),/source/);
  assert.match(render([],[],0,null),/new.*none/);
 });

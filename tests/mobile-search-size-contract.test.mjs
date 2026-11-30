@@ -29,3 +29,8 @@ test("hourly mobile search fields share one equal grid and control height", () =
   assert.match(styles, /\.search-box--hourly \.search-field,\.search-box--hourly \.search-submit \{ min-height: 52px; \}/);
   assert.match(styles, /\.world-hero__inner > \.search-box-shell \{ width: min\(100%,1040px\); \}/);
 });
+
+test("the hourly price picker escapes the desktop hero and sits inside the mobile editor", () => {
+  assert.match(styles, /\.discovery-world-hero\[data-world="hourly"\]:has\(\.search-price-list\) \{ overflow: visible; \}/);
+  assert.match(styles, /\.search-box-shell\.mobile-expanded \.search-price-list \{\s*position: static;/);
+});

@@ -6,6 +6,13 @@ import { notifyOperations } from "../../lib/operations-notifications.ts";
 
 const upstream = "https://app.spaplus.co/api/integrations/vii-leads";
 
+async function forwardLead(url: string, options: RequestInit): Promise<Response> {
+  const moduleName = "cloudflare:workers";
+  const runtime = await import(/* @vite-ignore */ moduleName).catch(() => null);
+  const binding = (runtime?.env as { VII_LEADS_UPSTREAM?: { fetch(request: Request): Promise<Response> } } | undefined)?.VII_LEADS_UPSTREAM;
+  return binding ? binding.fetch(new Request(url, options)) : fetch(url, options);
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -30,8 +37,13 @@ export async function POST(request: Request) {
   }
 
   const isJoinRequest = payload.purpose === "join";
-  if (isJoinRequest && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(payload.email || ""))) {
+  if (isJoinRequest && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(payload.email || "").trim())) {
     return json({ success: false, error: "valid_email_required" }, 400);
+  }
+  if (isJoinRequest && (String(payload.phone).replace(/[^0-9]/g, "").length < 7
+      || String(payload.name).replace(/[<>]/g, "").trim().length < 2
+      || String(payload.organization || "").replace(/[<>]/g, "").trim().length < 2)) {
+    return json({ success: false, error: "invalid_join_details" }, 400);
   }
 
   const isWhatsAppEnquiry = payload.purpose === "whatsapp_enquiry";
@@ -78,7 +90,7 @@ export async function POST(request: Request) {
   try {
     const forwardedPayload = { ...payload };
     delete forwardedPayload.notificationRequest;
-    const response = await fetch(upstream, {
+    const response = await forwardLead(upstream, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -110,6 +122,10 @@ export async function POST(request: Request) {
           destination: "vii_leads", status: "lead_service_rejected" }); } catch (auditError) { console.error("VII rejected booking audit update unavailable", auditError); }
       }
       if (isWhatsAppEnquiry) return json({ success: true, reference: localReference, upstreamDelivered: false });
+      if (isJoinRequest && (response.status === 400 || response.status === 413)) {
+        return json({ success: false, error: response.status === 413 ? "join_request_too_large" : "invalid_join_details" }, response.status);
+      }
+      if (isJoinRequest) console.warn("VII join upstream rejected", { http: response.status, responseType: response.headers.get("content-type") });
       return json({ success: false, error: "upstream_rejected" }, 502);
     }
     const reference = isWhatsAppEnquiry ? localReference : String(result.reference || payload.submissionId);
@@ -125,7 +141,8 @@ export async function POST(request: Request) {
     }
     if (payload.purpose === "booking") await notifyOperations("booking", reference);
     const upstreamEmailDelivered = result.emailDelivered === true;
-    const localReceipt = isJoinRequest && !upstreamEmailDelivered
+    const upstreamEmailUnconfirmed = result.emailDeliveryStatus === "unconfirmed";
+    const localReceipt = isJoinRequest && !upstreamEmailDelivered && !upstreamEmailUnconfirmed
       ? await deliverJoinReceipt({
           submissionId: localReference,
           email: String(payload.email || ""),
@@ -144,7 +161,7 @@ export async function POST(request: Request) {
       reference,
       upstreamDelivered: true,
       emailDelivered,
-      emailDeliveryStatus: upstreamEmailDelivered ? "upstream_confirmed" : localReceipt?.status || "not_requested",
+      emailDeliveryStatus: upstreamEmailDelivered ? "upstream_confirmed" : upstreamEmailUnconfirmed ? "unconfirmed" : localReceipt?.status || "not_requested",
     });
   } catch {
     if (isBookingRequest) {

@@ -18,7 +18,7 @@ import { Suspense } from "react";
 import { EventRelatedSlot } from "../related-slot";
 import InactiveBusinessPage, { inactiveBusinessMetadata } from "../../../components/inactive-business-page";
 import { inactiveBusiness } from "../../../lib/inactive-business-archive.ts";
-import { eventShareCover } from "../share-cover";
+import { eventPlaceWithPublicGallery } from "../share-cover";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; guests?: string }> };
 
@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const localized = localizedEventPlace(place, language, translate);
   const title = localized.name;
   const description = localized.description;
-  const shareCover = await eventShareCover(place);
+  const shareCover = (await eventPlaceWithPublicGallery(place)).image;
   return {
     title,
     description,
@@ -88,7 +88,7 @@ export default async function Page({ params, searchParams }: Props) {
       ...eventBreadcrumbsForLocation(place.area, place.location),
       { name: localized.name, path: eventPlaceHref(place) },
     ])} />
-    <EventPlacePage initialSlug={place.slug} initialPlace={place} relatedContent={relatedContent} providerInventory={providerProfiles}
+    <EventPlacePage initialSlug={place.slug} initialPlace={await eventPlaceWithPublicGallery(place)} relatedContent={relatedContent} providerInventory={providerProfiles}
       supplierDetailUrl={supplierId ? `/api/vii/place-detail?world=events&id=${supplierId}` : undefined} />
   </>;
 }

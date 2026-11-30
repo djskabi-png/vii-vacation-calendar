@@ -32,7 +32,9 @@ test("place pages share mobile gallery arrows, position dots and touch navigatio
 
 test("full-screen unit galleries expose visible mobile controls and keep grid and viewer mutually exclusive", () => {
   assert.match(galleryExperience, /story-gallery__tap-icon/);
-  assert.match(galleryExperience, /story-gallery__mobile-position/);
+  assert.match(galleryExperience, /className="story-gallery__header-actions">\s*\{mobileViewer \? <button className="story-gallery__mobile-back"/);
+  assert.match(galleryExperience, /className="sr-only" aria-live="polite">\{selected \+ 1\}\/\{visibleItems.length\}/);
+  assert.doesNotMatch(galleryExperience, /story-gallery__mobile-position|story-gallery__caption|story-gallery__progress/);
   assert.match(galleryExperience, /story-gallery__workspace\$\{mobileViewer \? " is-viewer" : ""\}/);
   assert.match(css, /\.story-gallery__mobile-stage \{\s*display: none;/);
   assert.match(css, /\.story-gallery__mobile-stage\.is-viewer \{[\s\S]*?display: grid;/);
@@ -52,7 +54,7 @@ test("supplier cover remains first while repeated unit media keeps one consisten
 });
 
 test("desktop gallery remains a five-image composition", () => {
-  assert.match(gallery, /galleryImages\.slice\(0, 5\)\.map/);
+  assert.match(gallery, /carousel \? galleryImages\.slice\(0, 1\) : galleryImages\.slice\(0, 5\)/);
   assert.match(gallery, /galleryImages\[imageIndex\(index\)\]/);
   assert.match(css, /@media \(max-width: 760px\)/);
 });

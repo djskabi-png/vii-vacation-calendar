@@ -9,6 +9,8 @@ type UnifiedAmenityListProps = {
   groups?: readonly { title: string; items: readonly string[] }[];
   className?: string;
   groupHeading?: "h3" | "h4";
+  preserveGroupMembership?: boolean;
+  showAll?: boolean;
 };
 
 const COLLAPSED_AMENITY_COUNT = 5;
@@ -17,7 +19,7 @@ function normalizedKey(value: string) {
   return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
 }
 
-export function UnifiedAmenityList({ items = [], groups = [], className = "", groupHeading: GroupHeading = "h3" }: UnifiedAmenityListProps) {
+export function UnifiedAmenityList({ items = [], groups = [], className = "", groupHeading: GroupHeading = "h3", preserveGroupMembership = false, showAll = false }: UnifiedAmenityListProps) {
   const { translate } = useSiteLanguage();
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -26,10 +28,12 @@ export function UnifiedAmenityList({ items = [], groups = [], className = "", gr
     const accepted = groups.flatMap((group) => {
       const title = group.title.trim();
       if (!title) return [];
+      const groupSeen = preserveGroupMembership ? new Set<string>() : seen;
       const acceptedItems = group.items.flatMap((item) => {
         const value = item.trim().replace(/\s+/g, " ");
         const key = normalizedKey(value);
-        if (!key || seen.has(key)) return [];
+        if (!key || groupSeen.has(key)) return [];
+        groupSeen.add(key);
         seen.add(key);
         return [value];
       });
@@ -43,9 +47,9 @@ export function UnifiedAmenityList({ items = [], groups = [], className = "", gr
       return [value];
     });
     return ungrouped.length ? [...accepted, { title: "מאפיינים נוספים", items: ungrouped }] : accepted;
-  }, [groups, items]);
+  }, [groups, items, preserveGroupMembership]);
   const uniqueItems = useMemo(() => normalizedGroups.flatMap((group) => group.items), [normalizedGroups]);
-  const canExpand = uniqueItems.length > COLLAPSED_AMENITY_COUNT;
+  const canExpand = !showAll && uniqueItems.length > COLLAPSED_AMENITY_COUNT;
   let remaining = COLLAPSED_AMENITY_COUNT;
   const previewGroups = [...normalizedGroups].sort((a, b) => {
     const summary = (title: string) => Number(["מידע", "כללי", "קהל יעד"].includes(title));

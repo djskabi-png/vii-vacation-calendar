@@ -27,7 +27,7 @@ test("feature icon resolver always renders a vector icon and protects the Hebrew
 test("every place-detail feature family consumes the shared semantic icon", () => {
   assert.match(sharedAmenities, /<FeatureIcon label=\{item\} className="unified-amenities__icon" \/>/);
   assert.match(vacation, /<UnifiedAmenityList groups=\{propertyAmenityGroups\} \/>/);
-  assert.match(events, /<UnifiedAmenityList groups=\{eventAmenityGroups\} groupHeading=/);
+  assert.match(events, /<UnifiedAmenityList groups=\{eventAmenityGroups\} \/>/);
   assert.match(discover, /id="spa-facilities"[\s\S]*?<UnifiedAmenityList groups=/);
   assert.match(discover, /<UnifiedAmenityList items=\{details\.amenities\} groups=\{details\.amenityGroups\} \/>/);
   assert.match(discover, /<FeatureIcon label=\{feature\} className="discovery-card__chip-icon" \/>/);

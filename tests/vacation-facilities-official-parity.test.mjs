@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { buildSergeyAmenityIndex, sergeyAmenityGroups } from "../app/lib/sergey-amenities.ts";
-import { acceptedBusinessAmenities, fetchLiveBusinessAmenities, preserveVerifiedPlaceFacilities, propertyAmenityGroupsForDisplay, resolvedBusinessFeatureGroups } from "../app/lib/live-business-amenities.ts";
+import { acceptedBusinessAmenities, fetchLiveBusinessAmenities, preserveVerifiedPlaceFacilities, propertyAmenityGroupsForDisplay, resolvedBusinessFeatureGroups, withWholePropertyFacilities } from "../app/lib/live-business-amenities.ts";
 import { businessAmenitiesResponse } from "../app/api/vii/business-amenities/route.ts";
 
 test("partial supplier metadata does not hide verified shared facilities or resurrect old capacity", () => {
@@ -174,7 +174,29 @@ test("empty live enrichment never erases accepted amenity groups after slider na
   assert.deepEqual(resolvedBusinessFeatureGroups([{ title: "חי", items: [] }], accepted), accepted);
 
   const live = [{ title: "מתחם חיצוני", items: ["בריכה מחוממת"] }];
-  assert.deepEqual(resolvedBusinessFeatureGroups(live, accepted), live);
+  assert.deepEqual(resolvedBusinessFeatureGroups(live, accepted), [...live, accepted[1]]);
+});
+
+test("verified whole-place rentals expose villa facilities while preserving the scope of bedroom details", () => {
+  const shared = [{ title: "מתחם חיצוני", items: ["מטבח חיצוני"] }];
+  const room = {
+    id: 4645, quantity: 1, bedrooms: 1,
+    featureGroups: [
+      { title: "מתחם חיצוני", items: ["מטבח  חיצוני", "בריכת שחייה מחוממת ומגודרת"] },
+      { title: "חדר שינה 1", items: ["מיטה זוגית"] },
+    ],
+    features: ["מיטה זוגית", "בריכת שחייה מחוממת ומגודרת", "חניה פרטית"],
+  };
+  const property = { scenario: "single", units: 1 };
+  assert.deepEqual(withWholePropertyFacilities(shared, property, [room]), [
+    { title: "מתחם חיצוני", items: ["מטבח חיצוני", "בריכת שחייה מחוממת ומגודרת"] },
+    { title: "מתקנים", items: ["חניה פרטית"] },
+  ]);
+  assert.equal(withWholePropertyFacilities(shared, { scenario: "multi", units: 2 }, [room]), shared);
+  assert.equal(withWholePropertyFacilities(shared, property, [room, { ...room, id: 4646 }]), shared);
+  assert.equal(withWholePropertyFacilities(shared, property, [{ ...room, quantity: 2 }]), shared);
+  assert.equal(withWholePropertyFacilities(shared, property, [{ ...room, id: undefined }]), shared);
+  assert.deepEqual(shared[0].items, ["מטבח חיצוני"]);
 });
 
 test("QQQAAA permanently checks official vacation amenity groups", async () => {

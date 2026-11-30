@@ -11,10 +11,10 @@ test("event details keep property and room feature disclosures scoped and omit r
   assert.match(source, /const eventAmenityGroups = useMemo/);
   assert.match(source, /<section id="event-features" className="event-amenity-scopes">/);
   assert.match(source, /className="event-shared-amenities"/);
-  assert.match(source, /className="event-space-list" role="group" aria-label=\{singleSpace \? spaceCopy.single : spaceCopy.spaces\}/);
-  assert.match(source, /!singleSpace \|\| !sharedFeatureKeys.has\(featureKey\(item\)\)/);
+  assert.match(source, /<section className="event-space-section">\s*<h2>\{singleSpace \? spaceCopy.single : spaceCopy.spaces\}<\/h2>/);
+  assert.match(source, /!singleSpace \|\| !sharedGroupItems.has\(groupedFeatureKey\(group.title, item\)\)/);
   assert.equal((source.match(/<UnifiedAmenityList/g) || []).length, 2);
-  assert.match(source, /className="supplier-room-amenities"/);
+  assert.match(source, /className="supplier-room-amenities"[^>]+preserveGroupMembership showAll/);
   assert.doesNotMatch(source, /translate\("בדיקת אירוע"\)/);
   assert.doesNotMatch(source, /CollapsibleFeatureList|mobileInitialCount/);
 });
@@ -63,4 +63,6 @@ test("vacation geography starts closed and keeps approved links in a scrollable 
   assert.equal((component.match(/<details name=\{group\}>/g) || []).length, 2);
   assert.doesNotMatch(component, /<details open>/);
   assert.match(css, /\.vacation-geography-nav__links \{[^}]*position: absolute;[^}]*overflow: auto/);
+  assert.match(css, /\.vacation-results-heading \{[^}]*position: relative/);
+  assert.match(css, /\.vacation-geography-nav__links \{[^}]*inset-inline-start: 0;[^}]*display: grid;/);
 });

@@ -3,6 +3,7 @@ import type { SupplierCatalogEntry } from "./supplier-catalog-store.ts";
 import { SupplierCatalogRedirectError, SpaCatalogJsonError } from "./supplier-catalog-diagnostics.ts";
 import { assertGallerySourceProjection, orderedObjectEntries, parseOrderedJson } from "./supplier-gallery-contract.ts";
 import { isQuarantinedGalleryMedia } from "./legacy-gallery-media.ts";
+import { supplierVideos } from "./supplier-videos.ts";
 
 type ParseNode = { nodeName: string; value?: string; childNodes?: ParseNode[] };
 
@@ -79,6 +80,8 @@ export function normalizeSpaPlusCatalog(payload: unknown): SupplierCatalogEntry[
     if (!id || Number(key) !== id || !title) throw new Error("invalid_spa_site");
     if (site.gallery !== undefined && !Array.isArray(site.gallery)) throw new Error("invalid_spa_gallery");
     const gallery = [...new Set((site.gallery || []).map((value) => safeUrl(value)).filter((url): url is string => Boolean(url)))];
+    const image = safeUrl(site.spa_picture ?? site[imageField]);
+    const videos = supplierVideos(site.videos ?? site.video, image || gallery[0]);
     const packages = orderedObjectEntries(site.packages).map(([, value]) => {
       const pack = record(value);
       const packageId = positive(pack.MainPageID);
@@ -110,8 +113,9 @@ export function normalizeSpaPlusCatalog(payload: unknown): SupplierCatalogEntry[
       shortDescription: String(site.short_desc || "").trim(),
       about: plainText(site.about),
       phone: String(site.phone || "").trim(),
-      image: safeUrl(site.spa_picture ?? site[imageField]),
+      image,
       gallery,
+      ...(videos.length ? { videos } : {}),
       opening: Array.isArray(site.opening) ? site.opening.map(String) : [],
       bookingUrl: safeUrl(site.iframeurl),
       packages,
