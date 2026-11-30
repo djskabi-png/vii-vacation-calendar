@@ -765,12 +765,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
             </div>
           ) : (
             <div className="location-discovery">
-              <button type="button" className="location-nearby" onClick={chooseNearbyLocation} disabled={locating}>
-                <span className="location-nearby__icon"><PinIcon /></span>
-                <span><strong>{translate(nearbyLabel)}</strong><small>{translate("נמצא את האזור הקרוב לפי המיקום שלכם")}</small></span>
-                <b aria-hidden="true">←</b>
-              </button>
-              {locationStatus ? <p className="location-status" role="status">{translate(locationStatus)}</p> : null}
               {visibleRecent.length > 0 && (
                 <details className="location-recent-disclosure">
                   <summary>{pickerCopy.recent}<span className="location-recent-chevron" aria-hidden="true" /></summary>
@@ -779,7 +773,19 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
                   </div>
                 </details>
               )}
-              <section className="location-group location-group--primary"><h3>{pickerCopy.quick}</h3><div>{QUICK_DESTINATIONS.map(place => <button type="button" key={place} className={place === locationValue ? "selected" : ""} aria-pressed={place === locationValue} onClick={() => chooseLocation(place)}><PinIcon /><span>{translate(place)}</span></button>)}</div></section>
+              <section className="location-group location-group--primary">
+                <h3>{pickerCopy.quick}</h3>
+                <p className="location-status" role="status">{locationStatus ? translate(locationStatus) : ""}</p>
+                <div>
+                  <button type="button" className={nearbySelection ? "selected" : ""} aria-pressed={nearbySelection} onClick={chooseNearbyLocation} disabled={locating}>
+                    <PinIcon /><span>{pickerCopy.nearby}</span>
+                  </button>
+                  {QUICK_DESTINATIONS.filter(place => place !== "כל הארץ").map(place => {
+                    const selected = !nearbySelection && place === locationValue;
+                    return <button type="button" key={place} className={selected ? "selected" : ""} aria-pressed={selected} onClick={() => chooseLocation(place)}><PinIcon /><span>{translate(place)}</span></button>;
+                  })}
+                </div>
+              </section>
             </div>
           )}
           </div>

@@ -286,10 +286,6 @@
   .search-box-shell.mobile-expanded .location-list {
     padding: 10px;
   }
-
-  .search-box-shell.mobile-expanded .location-list .location-nearby {
-    min-width: 0;
-  }
 }
 
 @media (max-width: 820px) {

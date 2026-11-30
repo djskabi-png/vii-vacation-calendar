@@ -22,7 +22,9 @@ test("destination picker offers nearby search, grouped discovery and useful filt
   assert.match(search, /requestNearbyOrigin/);
   assert.match(search, /nearbyDestination\.pathname = semanticNearbyPath\(nearbyDestination\.pathname, mode\)/);
   assert.match(search, /nearbyDestination\.searchParams\.delete\("sort"\)/);
-  assert.match(search, /className="location-nearby"/);
+  const quickChoices = search.slice(search.indexOf('<section className="location-group location-group--primary">')).split("</section>")[0];
+  assert.match(quickChoices, /<div>\s*<button[^>]*onClick=\{chooseNearbyLocation\} disabled=\{locating\}>\s*<PinIcon \/><span>\{pickerCopy\.nearby\}<\/span>/);
+  assert.doesNotMatch(search, /className="location-nearby"/);
   assert.match(search, /vacationLocationGroups\.flatMap/);
   assert.match(search, /className="location-search-results"/);
   assert.match(search, /chooseLocation\(place\)/);
@@ -30,7 +32,7 @@ test("destination picker offers nearby search, grouped discovery and useful filt
   assert.doesNotMatch(search, /pickerCopy\.browse/);
   assert.match(search, /translate\(place\)/);
   assert.match(search, /const nearbyLabel = mode in nearbyPageContent/);
-  assert.match(search, /translate\(nearbyLabel\)/);
+  assert.match(search, /const displayedLocation = nearbySelection \? nearbyLabel : locationValue/);
   assert.match(css, /\.location-group--primary > div\s*\{[^}]*repeat\(4/s);
   assert.match(css, /mobile-expanded \.location-group--primary > div\s*\{[^}]*repeat\(2/s);
   assert.match(css, /mobile-expanded \.location-group--regions > div\s*\{[^}]*repeat\(2/s);

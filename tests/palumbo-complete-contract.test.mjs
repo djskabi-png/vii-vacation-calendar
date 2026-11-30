@@ -68,7 +68,7 @@ test("vacation discovery and result controls implement Palumbo requirements", as
   assert.match(search, /totalCount=\{displayedResults\.length\}/);
   assert.match(search, /mapOpen \? displayedResults : displayedResults\.slice\(0, visibleResultCount\)/);
   assert.match(progressive, /IntersectionObserver/);
-  assert.match(box, /QUICK_DESTINATIONS\.map/);
+  assert.match(box, /QUICK_DESTINATIONS\.filter\([^\n]+\)\.map/);
   assert.match(box, /matchingDestinations\(destinations, locationQuery, translate\)/);
   assert.match(box, /visibleDestinations[\s\S]*visibleNamedPlaces/);
   assert.doesNotMatch(calendar, /<span><i className="legend-dot general" \/> כל תאריך עתידי ניתן לחיפוש<\/span>/);
