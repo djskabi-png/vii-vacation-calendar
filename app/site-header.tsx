@@ -284,6 +284,7 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
             <img src="/vii-logo.png" alt={translate("וי פור ויקיישן")} title={translate("וי פור ויקיישן")} />
           </Link>
 
+          <div className="site-header__results-search" data-vii-header-results-search />
           <div className="header-actions">
             <SavedViewedMenu />
             {!hasInPageSearch ? <button ref={searchButtonRef} type="button" className="icon-button header-search" onClick={() => setSearchOpen(true)} aria-label={searchLabel} aria-haspopup="dialog" aria-expanded={searchOpen}><SearchIcon /></button> : null}
