@@ -19,13 +19,13 @@ test("an explicitly empty venue list does not duplicate space amenities from an 
   const current = projectEventPlaceDetail(base, { ...detail, features: [], featureGroups: [] });
   assert.deepEqual(current.features, []);
   assert.deepEqual(current.roomOptions[0].features, ["בריכה"]);
-  assert.deepEqual(projectEventPlaceDetail(base, detail).features, ["בריכה"]);
+  assert.deepEqual(projectEventPlaceDetail(base, detail).features, []);
+  assert.deepEqual(projectEventPlaceDetail(base).features, []);
+  assert.deepEqual(projectEventPlaceDetail(base, { ...detail, features: ["בריכה במתחם"] }).features, ["בריכה במתחם"]);
 });
 
 test("event projection preserves supplier gallery groups, grouped facilities and room measurements", () => {
   assert.match(projector, /const sourceGroups = detail\?\.galleryGroups\?\.length \? detail\.galleryGroups : base\.galleryGroups/);
-  assert.match(projector, /featureGroups: hasSupplierPropertyAmenities \? featureGroups : base\.featureGroups/);
-  assert.match(projector, /const hasSupplierPropertyAmenities = Array.isArray\(detail.featureGroups\) \|\| Array.isArray\(detail.features\)/);
   assert.match(projector, /roomOptions: roomOptions\.length \? roomOptions : base\.roomOptions/);
   assert.match(projector, /builtArea: room\.builtArea/);
   assert.match(projector, /totalArea: room\.totalArea/);

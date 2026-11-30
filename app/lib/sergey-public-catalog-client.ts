@@ -258,6 +258,11 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
           features: sergeyAmenityLabels(value, amenityIndex),
         };
       }
+      let eventAmenityShape: {
+        keys: string[];
+        otherFields: Record<string, string>;
+        units: { id: number; labels: number; spaces: number }[];
+      } | undefined;
       let sharedAmenityEvidence: { detail: ReturnType<typeof inspectSharedAmenities>; list: ReturnType<typeof inspectSharedAmenities> } | undefined;
       const excludedMediaIds: number[] = [];
       const deferredDetailIds: number[] = [];
@@ -316,6 +321,17 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
             const detail = await get(`/${world}/${id}`);
             if (options.onlyInspectedDetail && id === options.inspectionSupplierId && detail.id === id && detail.active === true) {
               sharedAmenityEvidence = { detail: inspectSharedAmenities(detail.shared_amenities), list: inspectSharedAmenities(active[index].shared_amenities) };
+              if (world === "events") {
+                const keys = Object.keys(detail).filter(key => /^[a-z][a-z0-9_]{0,63}$/i.test(key));
+                const otherFields = Object.fromEntries(keys.filter(key => /amenit|facilit|feature|accessor|property|config/i.test(key) && key !== "shared_amenities")
+                  .map(key => [key, Array.isArray(detail[key]) ? `array (${detail[key].length})` : detail[key] === null ? "null" : typeof detail[key]]));
+                const units = (Array.isArray(detail.rooms) ? detail.rooms : []).map(record).map(room => ({
+                  id: positive(room.roomID),
+                  labels: sergeyAmenityLabels(room.amenities, amenityIndex).length,
+                  spaces: Array.isArray(room.spaces) ? room.spaces.length : 0,
+                }));
+                eventAmenityShape = { keys, otherFields, units };
+              }
             }
             // Seasonal starting prices belong to the list contract. Preserve
             // them in the accepted summary even when the detail response does
@@ -406,6 +422,7 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
         deferredDetailIds:deferredDetailIds.slice(0,100),deferredDetailIdsTruncated:deferredDetailIds.length>100,
         detailProofIssues:detailProofIssues.slice(0,100),
         ...(sharedAmenityEvidence ? { sharedAmenityEvidence } : {}),
+        ...(eventAmenityShape ? { eventAmenityShape } : {}),
         sourceInventory: { listedCount: list.places.length, activeCount: allActive.length,
           inactiveIds: inactiveIds.slice(0, 100), inactiveIdsTruncated: inactiveIds.length > 100,
           unknownActivityIds: unknownActivityIds.slice(0, 100), unknownActivityIdsTruncated: unknownActivityIds.length > 100,

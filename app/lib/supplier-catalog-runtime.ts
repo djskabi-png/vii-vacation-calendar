@@ -191,7 +191,8 @@ export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract
       removedTrustedFilenames: unique.slice(0, 10), removedTrustedFilenamesTruncated: unique.length > 10 }] : [];
   });
   return { world, fetchedAt: candidate.fetchedAt, ...(amenityInspection ? { amenityInspection } : {}),
-    ...(candidate.sharedAmenityEvidence ? { sharedAmenityEvidence: candidate.sharedAmenityEvidence } : {}), sourceInventory: candidate.sourceInventory, authoritativeDetailIds:[...authoritativeDetails],deferredDetailIds:candidate.deferredDetailIds,deferredDetailIdsTruncated:candidate.deferredDetailIdsTruncated,detailProofIssues:candidate.detailProofIssues, diff: {
+    ...(candidate.sharedAmenityEvidence ? { sharedAmenityEvidence: candidate.sharedAmenityEvidence } : {}),
+    ...(candidate.eventAmenityShape ? { eventAmenityShape: candidate.eventAmenityShape } : {}), sourceInventory: candidate.sourceInventory, authoritativeDetailIds:[...authoritativeDetails],deferredDetailIds:candidate.deferredDetailIds,deferredDetailIdsTruncated:candidate.deferredDetailIdsTruncated,detailProofIssues:candidate.detailProofIssues, diff: {
     before: diff.before, candidate: diff.after, added: diff.added, changed: diff.changed,
     removed: diff.removed.slice(0, 100), removedTruncated: diff.removed.length > 100,
     removedChildren: diff.removedChildren.slice(0, 100), removedChildrenTruncated: diff.removedChildren.length > 100,

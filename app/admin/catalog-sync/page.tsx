@@ -90,6 +90,7 @@ function RunDiagnostics({ world, runId }: { world: World; runId: string }) {
 type CandidateInspection = {
   fetchedAt: string;
   amenityInspection?: { name?: string; sharedFeatures: number; groups: Array<{ title: string; count: number }>; rooms: number };
+  eventAmenityShape?: { keys: string[]; otherFields: Record<string, string>; units: Array<{ id: number; labels: number; spaces: number }> };
   sharedAmenityEvidence?: Record<"detail" | "list", { received: number | null; hidden: number; unresolved: number; features: string[] }>;
   sourceInventory?: { listedCount: number; activeCount: number; inactiveIds: number[]; inactiveIdsTruncated: boolean; unknownActivityIds: number[]; unknownActivityIdsTruncated: boolean; previousInactiveIds?: number[]; previousInactiveIdsTruncated?: boolean; previousUnknownActivityIds?: number[]; previousUnknownActivityIdsTruncated?: boolean };
   diff: { before: number; candidate: number; added: number; changed: number; removed: number[]; removedTruncated: boolean; removalWithinGuard?: boolean };
@@ -146,6 +147,14 @@ function CandidateComparison({ world,onRefresh,disabled }: { world: "vacations" 
             {evidence.features.length ? <p>{evidence.features.join(" · ")}</p> : null}
           </div>;
         })}
+      </details> : null}
+      {result.eventAmenityShape ? <details>
+        <summary>שדות והיקף המפרט שהתקבלו ב־API המלא</summary>
+        {result.eventAmenityShape.units.length ? <ul>{result.eventAmenityShape.units.map((unit, index) => <li key={unit.id || index}>
+          יחידה <bdi>{unit.id || index + 1}</bdi> · {unit.labels} מאפייני יחידה · {unit.spaces} חללים במפרט
+        </li>)}</ul> : null}
+        {Object.keys(result.eventAmenityShape.otherFields).length ? <ul dir="ltr">{Object.entries(result.eventAmenityShape.otherFields).map(([key, value]) => <li key={key}>{key} · {value}</li>)}</ul> : null}
+        <p dir="ltr" style={{ overflowWrap: "anywhere" }}>{result.eventAmenityShape.keys.join(", ")}</p>
       </details> : null}
       {result.detailProofIssues?.length ? <details><summary>סיבת אי־אימות פרטי הספק</summary><ul>{result.detailProofIssues.map(issue=><li key={issue.supplierId}><span dir="ltr">{issue.supplierId}: {issue.code}</span></li>)}</ul></details> : null}
       {result.missingMediaEvidence?.length ? <details><summary>ראיות תמונות שהוסרו <span dir="ltr">({result.missingMediaEvidence.length}/{result.missingMediaEvidenceTotal ?? result.missingMediaEvidence.length})</span></summary><ul>{result.missingMediaEvidence.map((item) => <li key={item.supplierId}>מקום <span dir="ltr">{item.supplierId}</span>: {item.oldImageCount} לפני, {item.newImageCount} אחרי · <span dir="ltr">{item.removedTrustedFilenames.join(", ")}</span>{item.removedTrustedFilenamesTruncated ? "..." : ""}</li>)}</ul></details> : null}

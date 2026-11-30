@@ -62,12 +62,11 @@ export function projectEventGallery(base: EventPlace, detail?: Pick<SupplierPlac
 
 export function projectEventPlaceDetail(base: EventPlace, detail?: SupplierPlaceDetail): EventPlace {
   const gallery = projectEventGallery(base, detail);
-  if (!detail) return gallery;
+  // The compact result summary can include highlights and unit facts. Only
+  // the supplier's property-scoped detail may populate the venue amenities.
+  if (!detail) return { ...gallery, features: [], featureGroups: [] };
   const featureGroups = eventFeatureGroups(detail);
   const supplierFeatures = [...new Set([...(detail.features || []), ...featureGroups.flatMap((group) => group.items)])];
-  // Explicit empty shared categories are authoritative. The compact legacy
-  // summary can mix venue and space facts and is only a missing-data fallback.
-  const hasSupplierPropertyAmenities = Array.isArray(detail.featureGroups) || Array.isArray(detail.features);
   const roomOptions = eventRoomOptions(detail);
   return {
     ...gallery,
@@ -85,8 +84,8 @@ export function projectEventPlaceDetail(base: EventPlace, detail?: SupplierPlace
     },
     description: detail.summary || base.description,
     roomOptions: roomOptions.length ? roomOptions : base.roomOptions,
-    featureGroups: hasSupplierPropertyAmenities ? featureGroups : base.featureGroups,
-    features: hasSupplierPropertyAmenities ? supplierFeatures : base.features,
+    featureGroups,
+    features: supplierFeatures,
     highlights: detail.highlights?.length ? detail.highlights.map((label) => ({ label, icon: "default" as const })) : base.highlights,
   };
 }
