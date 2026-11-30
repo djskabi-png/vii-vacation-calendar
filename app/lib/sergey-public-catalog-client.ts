@@ -114,7 +114,11 @@ function normalizePlace(world: World, supplierId: number, rawValue: unknown,
   const detail = includeDetail ? {
     images,
     galleryGroups: sergeyPlaceGalleryGroups(raw.galleries),
-    features: sergeyAmenityLabels(raw.shared_amenities, amenityIndex),
+    features: visibleFeatures,
+    // An intentionally hidden or unresolved supplier entry is still an input.
+    // A legacy public snapshot may only fill an absent shared inventory.
+    ...(world === "events" && Array.isArray(raw.shared_amenities) && raw.shared_amenities.length && !visibleFeatures.length
+      ? { sharedAmenityFallbackBlocked: true } : {}),
     featureGroups: sergeyAmenityGroups(raw.shared_amenities, amenityIndex),
     summary: supplierDisplayDescription({ description: plainText(raw.summary), name, location: text(city?.title), area }),
     ...(previewText ? { previewText } : {}),

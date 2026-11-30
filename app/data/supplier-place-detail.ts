@@ -26,6 +26,7 @@ export type SupplierPlaceDetail = {
   highlights?: string[];
   features?: string[];
   featureGroups?: Array<{ title: string; items: string[] }>;
+  sharedAmenityFallbackBlocked?: true;
   images: string[];
   galleryGroups?: Array<{ id?: string; title: string; images: string[] }>;
   summary: string;
