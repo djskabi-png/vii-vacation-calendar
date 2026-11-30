@@ -744,28 +744,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
           <button type="button" className="search-field" aria-expanded={priceOpen} onClick={() => { setPriceOpen((value) => !value); setLocationOpen(false); }}><span><small>מחיר לשעתיים עד</small><strong><CurrencyText text={maximumPrice ? `₪ ${maximumPrice}` : "ללא הגבלת מחיר"} /></strong></span></button>
           {priceOpen && <div className="search-popover search-price-list">{HOURLY_PRICE_OPTIONS.map((price) => <button type="button" key={price} className={price === maximumPrice ? "selected" : ""} onClick={() => { setMaximumPrice(price); setPriceOpen(false); if (isDesktopSearchViewport()) search({ maximumPrice: price }); else { setMobileStep("overview"); setMobileExpanded(true); } }}><CurrencyText text={price ? `עד ₪ ${price} לשעתיים` : "ללא הגבלת מחיר"} /></button>)}</div>}
         </div>}
-        {!isHourly && <button type="button" className={`search-field search-step search-step--dates ${mobileStep === "dates" ? "active" : ""}`} onClick={() => { setMobileStep("dates"); expandMobileSearch(); setCalendarOpen(true); setLocationOpen(false); setGuestOpen(false); }}><CalendarIcon /><span><small>{mode === "events" ? "מתי האירוע?" : mode === "spa" ? "מתי מגיעים?" : "מתי יוצאים"}</small><strong>{visibleDates}</strong></span></button>}
-        {!isHourly && <div className={`search-field-wrap search-step search-step--guests ${mobileStep === "guests" ? "active" : ""}`}>
-          <button type="button" className="search-field" aria-expanded={guestOpen} onClick={() => { if (guestOpen) { closeGuestPicker(); return; } setMobileStep("guests"); expandMobileSearch(); setGuestOpen(true); setLocationOpen(false); }}><PeopleIcon /><span><small>{peopleLabel}</small><strong>{peopleValue}</strong></span></button>
-          {guestOpen && (mode === "spa"
-            ? <div className="search-popover spa-audience-picker"><strong>למי מזמינים?<small>לא חובה</small></strong><button type="button" className={`spa-audience-clear ${spaAudience === null ? "selected" : ""}`} aria-pressed={spaAudience === null} onClick={() => { setSpaAudience(null); setGuests(0); search({ spaAudience: null }); }}><span>ללא העדפה</span><small>הציגו את כל בתי הספא</small></button><div>{SPA_AUDIENCES.map((option) => <button type="button" key={option.id} className={spaAudience === option.id ? "selected" : ""} aria-pressed={spaAudience === option.id} onClick={() => { setSpaAudience(option.id); setGuests(option.guests); search({ spaAudience: option.id }); }}><span>{option.label}</span><small>{option.description}</small></button>)}</div></div>
-            : mode === "vacation"
-              ? <div className="search-popover vacation-party-picker" aria-label="בחירת הרכב אורחים וחדרים">
-                  <header><div><strong>מי מגיע?</strong><small>התאימו את ההרכב למקום הנכון</small></div><button type="button" onClick={closeGuestPicker} aria-label="סגירת בחירת האורחים">×</button></header>
-                  <div className="vacation-party-picker__rows">
-                    {VACATION_PARTY_ROWS.map((row) => <div className="vacation-party-row" key={row.id}>
-                      <span><strong>{row.label}</strong><small>{row.description}</small></span>
-                      <div className="vacation-party-counter" aria-label={row.label}>
-                        <button type="button" disabled={vacationParty[row.id] <= row.minimum} onClick={() => changeVacationParty(row.id, -1)} aria-label={`הפחתת ${row.label}`}>−</button>
-                        <b aria-live="polite">{vacationParty[row.id]}</b>
-                        <button type="button" disabled={vacationParty[row.id] >= row.maximum} onClick={() => changeVacationParty(row.id, 1)} aria-label={`הוספת ${row.label}`}>+</button>
-                      </div>
-                    </div>)}
-                  </div>
-                  <button type="button" className="popover-done" onClick={saveVacationParty}>שמירת ההרכב</button>
-                </div>
-              : <div className="search-popover guest-picker"><strong>משתתפים</strong><div><button type="button" disabled={guests <= 0} onClick={() => setGuests((value) => Math.max(0, value - 5))} aria-label="הפחתת משתתפים">−</button><label className="guest-picker__number"><span className="sr-only">כמות משתתפים</span><input type="number" inputMode="numeric" min="0" max="1000" step="5" value={guests || ""} placeholder="0" aria-label="כמות משתתפים" onChange={(event) => { const value = Number(event.target.value); setGuests(Number.isFinite(value) ? Math.min(1000, Math.max(0, Math.round(value))) : 0); }} /></label><button type="button" disabled={guests >= 1000} onClick={() => setGuests((value) => Math.min(1000, value + 5))} aria-label="הוספת משתתפים">+</button></div><button type="button" className="popover-done" onClick={saveEventGuests}>סיום</button></div>)}
-        </div>}
         {locationOpen && <div className="search-popover location-list location-list--progressive" id={`location-options-${mode}`} role={mobileExpanded ? "region" : "dialog"} aria-modal={mobileExpanded ? undefined : true} aria-label={mobileExpanded ? translate("חיפוש יעד") : undefined} aria-labelledby={mobileExpanded ? undefined : `location-dialog-title-${mode}`}>
           <header className="location-list__header">
             <div><h2 id={`location-dialog-title-${mode}`}>{translate("חיפוש יעד")}</h2><small>{translate("הקלידו עיר, אזור או שם מקום")}</small></div>
@@ -806,6 +784,28 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
           )}
           </div>
           </div>
+        </div>}
+        {!isHourly && <button type="button" className={`search-field search-step search-step--dates ${mobileStep === "dates" ? "active" : ""}`} onClick={() => { setMobileStep("dates"); expandMobileSearch(); setCalendarOpen(true); setLocationOpen(false); setGuestOpen(false); }}><CalendarIcon /><span><small>{mode === "events" ? "מתי האירוע?" : mode === "spa" ? "מתי מגיעים?" : "מתי יוצאים"}</small><strong>{visibleDates}</strong></span></button>}
+        {!isHourly && <div className={`search-field-wrap search-step search-step--guests ${mobileStep === "guests" ? "active" : ""}`}>
+          <button type="button" className="search-field" aria-expanded={guestOpen} onClick={() => { if (guestOpen) { closeGuestPicker(); return; } setMobileStep("guests"); expandMobileSearch(); setGuestOpen(true); setLocationOpen(false); }}><PeopleIcon /><span><small>{peopleLabel}</small><strong>{peopleValue}</strong></span></button>
+          {guestOpen && (mode === "spa"
+            ? <div className="search-popover spa-audience-picker"><strong>למי מזמינים?<small>לא חובה</small></strong><button type="button" className={`spa-audience-clear ${spaAudience === null ? "selected" : ""}`} aria-pressed={spaAudience === null} onClick={() => { setSpaAudience(null); setGuests(0); search({ spaAudience: null }); }}><span>ללא העדפה</span><small>הציגו את כל בתי הספא</small></button><div>{SPA_AUDIENCES.map((option) => <button type="button" key={option.id} className={spaAudience === option.id ? "selected" : ""} aria-pressed={spaAudience === option.id} onClick={() => { setSpaAudience(option.id); setGuests(option.guests); search({ spaAudience: option.id }); }}><span>{option.label}</span><small>{option.description}</small></button>)}</div></div>
+            : mode === "vacation"
+              ? <div className="search-popover vacation-party-picker" aria-label="בחירת הרכב אורחים וחדרים">
+                  <header><div><strong>מי מגיע?</strong><small>התאימו את ההרכב למקום הנכון</small></div><button type="button" onClick={closeGuestPicker} aria-label="סגירת בחירת האורחים">×</button></header>
+                  <div className="vacation-party-picker__rows">
+                    {VACATION_PARTY_ROWS.map((row) => <div className="vacation-party-row" key={row.id}>
+                      <span><strong>{row.label}</strong><small>{row.description}</small></span>
+                      <div className="vacation-party-counter" aria-label={row.label}>
+                        <button type="button" disabled={vacationParty[row.id] <= row.minimum} onClick={() => changeVacationParty(row.id, -1)} aria-label={`הפחתת ${row.label}`}>−</button>
+                        <b aria-live="polite">{vacationParty[row.id]}</b>
+                        <button type="button" disabled={vacationParty[row.id] >= row.maximum} onClick={() => changeVacationParty(row.id, 1)} aria-label={`הוספת ${row.label}`}>+</button>
+                      </div>
+                    </div>)}
+                  </div>
+                  <button type="button" className="popover-done" onClick={saveVacationParty}>שמירת ההרכב</button>
+                </div>
+              : <div className="search-popover guest-picker"><strong>משתתפים</strong><div><button type="button" disabled={guests <= 0} onClick={() => setGuests((value) => Math.max(0, value - 5))} aria-label="הפחתת משתתפים">−</button><label className="guest-picker__number"><span className="sr-only">כמות משתתפים</span><input type="number" inputMode="numeric" min="0" max="1000" step="5" value={guests || ""} placeholder="0" aria-label="כמות משתתפים" onChange={(event) => { const value = Number(event.target.value); setGuests(Number.isFinite(value) ? Math.min(1000, Math.max(0, Math.round(value))) : 0); }} /></label><button type="button" disabled={guests >= 1000} onClick={() => setGuests((value) => Math.min(1000, value + 5))} aria-label="הוספת משתתפים">+</button></div><button type="button" className="popover-done" onClick={saveEventGuests}>סיום</button></div>)}
         </div>}
         <div className="search-actions">
           {mobileExpanded && <button type="button" className="search-clear-all" onClick={clearMobileSearch}>{{ he: "ניקוי הכול", en: "Clear all", ru: "Сбросить всё", fr: "Tout effacer" }[language]}</button>}
