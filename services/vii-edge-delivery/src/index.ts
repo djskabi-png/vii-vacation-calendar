@@ -17,6 +17,7 @@ export type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment
   ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket;CATALOG_REVISIONS?:string;
   VII_ORIGIN_MODE?:string;VII_PRIMARY_HOST_ENABLED?:string;OWNED_APP?:{fetch:(request:Request, sharedSearchCacheChecked?:boolean)=>Promise<Response>};
   CATALOG_DB?: Pick<D1Database, "prepare">;
+  COLOCATED_APP?: boolean;
 };
 type EdgeExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 const ORIGIN = "https://vii-vacation-calendar.adir-naor-7510.chatgpt.site";
@@ -406,6 +407,17 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const discovery=publicDiscoveryCachePolicy(request, clockNow);
   const catalog=publicCatalogRead(request,url);
   const isEligible = eligible(request, url);
+  if (owned && env.COLOCATED_APP && url.pathname.endsWith(".rsc") && safePublicRead(request, url)) {
+    // The application already owns the Flight cache, including the current
+    // catalog revision. On this worker a second edge lookup only adds a
+    // serial storage read ahead of the same application.
+    const originStarted = performance.now();
+    const response = await fetchPublicRead(request, url, fetchOrigin);
+    const headers = new Headers(response.headers);
+    deliveryTiming(headers, 0, Math.round(performance.now() - originStarted));
+    headers.set("X-VII-Edge-Delivery", "APP-FLIGHT");
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
   const revisionWorld = isEligible && env.CATALOG_REVISIONS === "1" ? catalogPlaceWorld(url) : null;
   const revisionStarted = performance.now();
   const catalogRevision = revisionWorld

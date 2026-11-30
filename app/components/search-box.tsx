@@ -173,6 +173,7 @@ function parseSpaAudience(value: string | null): SpaAudience | null {
 
 const HOURLY_PRICE_OPTIONS = [0, 250, 400, 600] as const;
 type HourlyPriceWindow = Window & { __viiEarlyHourlyPrice?: { id: string; url: string; at: number; event: Event } };
+type SearchLocationWindow = Window & { __viiEarlySearchLocation?: { button: HTMLButtonElement; url: string; at: number; event: Event } };
 
 type ImmediateSearchOverrides = {
   location?: string;
@@ -253,6 +254,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   vacationPartyRef.current = vacationParty;
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
+  const locationButtonRef = useRef<HTMLButtonElement>(null);
+  const handledLocationIntent = useRef<Event | null>(null);
   const locationInputRef = useRef<HTMLInputElement>(null);
   const [locationQuery, setLocationQuery] = useState("");
   const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
@@ -308,6 +311,16 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const searchSurfaceRef = useRef<HTMLDivElement>(null);
   const handledEditSearchRef = useRef(false);
   const [mobileStep, setMobileStep] = useState<"overview" | "location" | "dates" | "guests">("overview");
+  useEffect(() => {
+    const browser = window as SearchLocationWindow;
+    const intent = browser.__viiEarlySearchLocation;
+    const button = locationButtonRef.current;
+    if (!intent || !button || intent.button !== button) return;
+    delete browser.__viiEarlySearchLocation;
+    if (intent.url !== location.pathname + location.search || Date.now() - intent.at >= 15_000) return;
+    handledLocationIntent.current = intent.event;
+    if (button.getAttribute("aria-expanded") !== "true") button.click();
+  }, [pathname]);
   const openHourlyPrice = useCallback((button: HTMLElement) => {
     const field = button.getBoundingClientRect();
     const spaceBelow = window.innerHeight - field.bottom;
@@ -832,7 +845,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
         {mobileExpanded && <div className="search-mobile-sheet-head"><strong>{translate(mobileSheetTitle)}</strong><div className="search-mobile-sheet-head__actions">{enabled("gift-card") ? <Link className="search-gift-card-link" prefetch={false} href={localizedPath("/gift-card", language)} onClick={closeMobileSearch} aria-label={translate("קנה שובר מתנה")}><GiftIcon /><span>{translate("קנה שובר מתנה")}</span></Link> : null}<button type="button" onClick={closeActiveMobileSection} aria-label={guestOpen ? "סגירת בחירת האורחים" : "סגירת אפשרויות החיפוש"}>×</button></div></div>}
         {mobileExpanded && showWorlds && <div className="search-mobile-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
         <div className={`search-field-wrap search-step search-step--location ${mobileStep === "location" ? "active" : ""}`}>
-          <button type="button" className="search-field" aria-expanded={locationOpen} aria-controls={locationOpen ? `location-options-${mode}` : undefined} onClick={() => { if (locationOpen) { closeLocationPicker(); return; } setMobileStep("location"); expandMobileSearch(); setLocationOpen(true); setGuestOpen(false); setPriceOpen(false); }}><PinIcon /><span><small>{mode === "events" ? "אזור או מקום" : isHourly ? "עיר או אזור" : "לאן נוסעים"}</small><strong>{translate(displayedLocation)}</strong></span></button>
+          <button ref={locationButtonRef} data-vii-search-location type="button" className="search-field" aria-expanded={locationOpen} aria-controls={locationOpen ? `location-options-${mode}` : undefined} onClick={(event) => { const browser = window as SearchLocationWindow; if (handledLocationIntent.current === event.nativeEvent) return; if (browser.__viiEarlySearchLocation?.event === event.nativeEvent) delete browser.__viiEarlySearchLocation; if (locationOpen) { closeLocationPicker(); return; } setMobileStep("location"); expandMobileSearch(); setLocationOpen(true); setGuestOpen(false); setPriceOpen(false); }}><PinIcon /><span><small>{mode === "events" ? "אזור או מקום" : isHourly ? "עיר או אזור" : "לאן נוסעים"}</small><strong>{translate(displayedLocation)}</strong></span></button>
         </div>
         {isHourly && <div className="search-field-wrap search-field-wrap--price">
           <button id={priceOptionsId} data-vii-hourly-price type="button" className="search-field" aria-expanded={priceOpen} aria-controls={priceOpen ? `options-${priceOptionsId}` : undefined} onClick={(event) => {

@@ -307,6 +307,32 @@ test('signed-in public RSC remains a separate anonymous routing variant',async()
  try{const r=await worker.fetch(new Request('https://vii.spaplus.co/search.rsc',{headers:{Accept:'text/x-component',RSC:'1',Cookie:'vii_customer_session=synthetic'}}),{EXPECTED_BUILD:'test-build'},h.ctx);assert.equal(r.headers.get('Content-Type'),'text/x-component');assert.equal(await r.text(),'public-flight');}finally{globalThis.fetch=old;h.restore();}
 });
 
+test('co-located browser navigation uses the app cache without a second edge catalog lookup', async () => {
+ const h = harness({ headers: headers() });
+ const received = [];
+ const env = {
+  VII_ORIGIN_MODE: 'owned', COLOCATED_APP: true, EXPECTED_BUILD: 'test-build', CATALOG_REVISIONS: '1',
+  CATALOG_DB: { prepare() { assert.fail('Flight must not read a second catalog revision at the edge'); } },
+  OWNED_APP: { async fetch(request) {
+   received.push(request);
+   return new Response('flight', { headers: { 'Content-Type': 'text/x-component', 'X-VII-Catalog-Revision': 'current' } });
+  } },
+ };
+ try {
+  const href = 'https://vii.spaplus.co/vacations/center.rsc?rooms=2&_rsc=qa';
+  const result = await worker.fetch(new Request(href, { headers: {
+   Accept: 'text/x-component', RSC: '1', Cookie: 'vii_customer_session=opaque',
+  } }), env, h.ctx);
+  assert.equal(await result.text(), 'flight');
+  assert.equal(result.headers.get('X-VII-Edge-Delivery'), 'APP-FLIGHT');
+  assert.equal(result.headers.get('X-VII-Catalog-Revision'), 'current');
+  assert.equal(received.length, 1);
+  assert.equal(received[0].url, href);
+  assert.equal(received[0].headers.get('Cookie'), null);
+  assert.equal(h.stats().writes.length, 0);
+ } finally { h.restore(); }
+});
+
 test('canonical and legacy redirects remain visible 301 responses instead of being followed inside the proxy',async()=>{
  const h=harness({headers:headers()});const old=globalThis.fetch;const target='https://vii.spaplus.co/vacations/search/karmiel?pool=1';
  globalThis.fetch=async request=>{assert.equal(request.redirect,'manual');return new Response(null,{status:301,headers:{Location:target}});};

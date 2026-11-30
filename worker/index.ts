@@ -603,6 +603,7 @@ export default {
       EXPECTED_BUILD: publicCacheBuild,
       CATALOG_REVISIONS: "1",
       CATALOG_DB: env.DB,
+      COLOCATED_APP: true,
       OWNED_APP: { fetch: (upstream, sharedSearchCacheChecked) => worker.fetch(upstream, env, ctx, false, sharedSearchCacheChecked) },
     }, ctx);
   },
