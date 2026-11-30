@@ -49,7 +49,7 @@ test("vacation accessibility uses canonical filter identity in applied and draft
 test("mobile vacation filters use a draft and apply contract", async () => {
   const source = await readFile(new URL("app/search/page.tsx", root), "utf8");
   assert.match(source, /const \[draftFilters, setDraftFilters\]/);
-  assert.match(source, /function openFiltersPanel\(section\?: "types" \| "more"\)/);
+  assert.match(source, /function openFiltersPanel\(trigger: HTMLElement, section\?: "types" \| "more"\)/);
   assert.match(source, /function closeFiltersPanel\(\)/);
   assert.match(source, /function applyFilters\(\)/);
   assert.match(source, /onClick=\{applyFilters\}/);

@@ -1267,11 +1267,11 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
               <div className="filter-head"><h2>סינון תוצאות</h2><button type="button" onClick={closeFiltersPanel} aria-label="סגירה"><CloseIcon /></button></div>
               <SelectedResultFilters filters={selectedFilterChips(shownFilters)} onClear={resetFilters} />
               {mapOpen && <div className="map-filter-status" aria-live="polite"><PinIcon /><span>האזור שמוצג במפה</span><strong>{area === "הכל" ? "כל הארץ" : area}</strong></div>}
-              <fieldset className="vacation-online-filter"><legend>דרך הזמנה</legend><label><input type="checkbox" checked={shownFilters.onlineOnly} onChange={(event) => changeOnlineFilter(event.target.checked)} /><span>ניתן להזמין אונליין</span></label><p data-no-translate>{translate(undatedSearch ? "מקומות שאפשר להזמין באתר. בחרו תאריכים לבדיקת זמינות ומחיר לשהייה שלכם." : "רק מקומות עם מחיר וזמינות לתאריכים שבחרתם, שאפשר להזמין באתר.")}</p></fieldset>
-              {supplierTypeFilterAvailable ? <fieldset className="vacation-type-options"><legend>סוגי אירוח, אפשר לבחור כמה אפשרויות</legend>{legacyAccommodationTypes.map((item) => <label key={item.label}><input type="checkbox" checked={shownFilters.selectedTypes.includes(item.label)} onChange={() => toggleType(item.label)} /> {item.label}</label>)}</fieldset> : null}
+              <fieldset className="vacation-online-filter"><legend>דרך הזמנה</legend><span className="vacation-filter-group-title" aria-hidden="true">דרך הזמנה</span><label><input type="checkbox" checked={shownFilters.onlineOnly} onChange={(event) => changeOnlineFilter(event.target.checked)} /><span>ניתן להזמין אונליין</span></label><p data-no-translate>{translate(undatedSearch ? "מקומות שאפשר להזמין באתר. בחרו תאריכים לבדיקת זמינות ומחיר לשהייה שלכם." : "רק מקומות עם מחיר וזמינות לתאריכים שבחרתם, שאפשר להזמין באתר.")}</p></fieldset>
+              {supplierTypeFilterAvailable ? <fieldset className="vacation-type-options"><legend>סוגי אירוח, אפשר לבחור כמה אפשרויות</legend><span className="vacation-filter-group-title" aria-hidden="true">סוגי אירוח, אפשר לבחור כמה אפשרויות</span>{legacyAccommodationTypes.map((item) => <label key={item.label}><input type="checkbox" checked={shownFilters.selectedTypes.includes(item.label)} onChange={() => toggleType(item.label)} /> {item.label}</label>)}</fieldset> : null}
               <div className="vacation-more-filters">
                 <fieldset className="vacation-price-filter">
-                  <legend>מחיר ללילה</legend>
+                  <legend>מחיר ללילה</legend><span className="vacation-filter-group-title" aria-hidden="true">מחיר ללילה</span>
                   <p>בחרו את המחיר הנמוך והגבוה שמתאים לכם.</p>
                   <output className="vacation-price-filter__summary" aria-live="polite"><span>מ־<bdi dir="ltr">₪&nbsp;{shownFilters.minPrice.toLocaleString("he-IL")}</bdi></span><i aria-hidden="true">עד</i><span><bdi dir="ltr">₪&nbsp;{shownFilters.maxPrice.toLocaleString("he-IL")}</bdi></span></output>
                   <div className="vacation-price-filter__inputs">
@@ -1281,7 +1281,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
                   </div>
                 </fieldset>
                 <fieldset className="vacation-bedroom-filter">
-                  <legend>מספר חדרי שינה</legend>
+                  <legend>מספר חדרי שינה</legend><span className="vacation-filter-group-title" aria-hidden="true">מספר חדרי שינה</span>
                   <p>הציגו מקומות עם מספר חדרי השינה הדרוש לכם לפחות.</p>
                   <ModernSelect label="מספר חדרי שינה" value={String(shownFilters.bedrooms)} onChange={(value) => changeBedrooms(Number(value))} options={[
                     { value: "0", label: "הכול" },
@@ -1297,7 +1297,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
                     })),
                   ]} />
                 </fieldset>
-                <div className="vacation-extra-groups">{legacyExtraFilterGroups.map((group) => <fieldset key={group.title}><legend>{group.title}</legend>{group.options.map((item) => <label key={item.id}><input type="checkbox" checked={item.id === "accessible" ? shownFilters.accessibleOnly : shownFilters.selectedExtras.includes(item.id)} onChange={() => toggleExtraFilter(item.id)} /> {item.label}</label>)}</fieldset>)}</div>
+                <div className="vacation-extra-groups">{legacyExtraFilterGroups.map((group) => <fieldset key={group.title}><legend>{group.title}</legend><span className="vacation-filter-group-title" aria-hidden="true">{group.title}</span>{group.options.map((item) => <label key={item.id}><input type="checkbox" checked={item.id === "accessible" ? shownFilters.accessibleOnly : shownFilters.selectedExtras.includes(item.id)} onChange={() => toggleExtraFilter(item.id)} /> {item.label}</label>)}</fieldset>)}</div>
               </div>
             </div>
             <div className="filter-panel__actions">
@@ -1357,7 +1357,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
               </div>
             </div>}
             {!onlineOnly && !selectedStay && !periodSearch && !catalogLoading && !catalogError && (mapOpen && mapVisibleIds ? displayedResults.length === 0 : resultSet.length === 0) && <div className="empty-state"><h2>לא נמצאה התאמה מדויקת או מקום קרוב</h2><p>אפשר לשנות אזור, להפחית את כמות האורחים או להסיר מאפיין.</p><button className="button primary" type="button" onClick={resetFilters}>ניקוי סינונים</button></div>}
-            {!mapOpen && !selectedStay && !periodSearch && !bedrooms && selectedTypes.length === 0 && !pool && !spa && !whole && !accessibleOnly && !onlineOnly && !selectedExtras.length ? <RegionalAvailability world="vacation" region={area} guests={guests} embedded /> : null}
+            {!catalogLoading && !catalogError && !mapOpen && !selectedStay && !periodSearch && !bedrooms && selectedTypes.length === 0 && !pool && !spa && !whole && !accessibleOnly && !onlineOnly && !selectedExtras.length ? <RegionalAvailability world="vacation" region={area} guests={guests} embedded /> : null}
             {landing && <>
               <section id="accommodation-guide" className="accommodation-page-guide" aria-labelledby="accommodation-page-guide-title"><h2 id="accommodation-page-guide-title">{landing.guideTitle || `איך בוחרים ${landing.breadcrumb}`}</h2><div>{(landing.guideParagraphs || [landing.description]).map((paragraph, index) => landing.guideHasLegacyHeadings && paragraph.startsWith("## ") ? <h3 key={index}>{paragraph.slice(3)}</h3> : <p key={index}>{paragraph}</p>)}</div></section>
               {landing.faqs?.length ? <section id="accommodation-faq" className="accommodation-page-faq" aria-labelledby="accommodation-page-faq-title"><h2 id="accommodation-page-faq-title">שאלות ותשובות על {landing.breadcrumb}</h2><div>{landing.faqs.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div></section> : null}
