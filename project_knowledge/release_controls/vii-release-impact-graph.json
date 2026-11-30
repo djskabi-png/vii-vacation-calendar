@@ -930,6 +930,7 @@
         "app/components/accessibility-widget.tsx",
         "app/page.tsx",
         "app/components/site-footer.tsx",
+        "app/components/breadcrumb-trail.tsx",
         "app/lib/public-chrome-client.ts",
         "app/lib/world-surface-contract.ts",
         "app/site-header.tsx",

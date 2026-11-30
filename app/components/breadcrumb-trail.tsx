@@ -20,7 +20,7 @@ export function BreadcrumbTrail({ items, className = "" }: { items: BreadcrumbTr
                   </svg>
                 </span>
               ) : null}
-              {!current && item.path ? <Link href={item.path}>{item.name}</Link> : <span aria-current={current ? "page" : undefined}>{item.name}</span>}
+              {!current && item.path ? <Link href={item.path} prefetch={false}>{item.name}</Link> : <span aria-current={current ? "page" : undefined}>{item.name}</span>}
             </li>
           );
         })}
