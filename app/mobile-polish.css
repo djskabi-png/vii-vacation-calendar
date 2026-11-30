@@ -515,6 +515,7 @@
     box-shadow: 0 8px 22px rgba(2,42,51,.24), 0 2px 7px rgba(2,42,51,.15);
   }
   .results-map-control.mobile-map-fab:not(:disabled):hover { background: #0b3f4a; }
+  .results-map-control.mobile-map-fab:active { transform: translateX(-50%) scale(.975); }
   .site-header .header-actions .saved-viewed-menu { display: none; }
   .menu-panel__secondary .menu-panel__mobile-link { display: flex; }
   .breadcrumbs__item:first-child a { margin-inline-start: 0; }
