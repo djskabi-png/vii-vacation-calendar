@@ -379,6 +379,11 @@
   .discovery-sort-control .modern-select__trigger strong { font-size: .76rem; }
 }
 
+/* Group the view, map and sort controls at the reading edge. */
+@media (min-width: 821px) {
+  .results-toolbar { justify-content: flex-start; column-gap: 12px; }
+}
+
 /* Keep the tools visually quiet, with a full touch target around the label. */
 :is(.results-toolbar, .hourly-results__actions, .spa-results__view-actions, .world-map-results__actions, .trail-results-head__actions, .provider-results-actions) {
   gap: 4px 10px;
