@@ -51,8 +51,12 @@ export function useContactVisibility(world: string, placeId: string) {
 
 export function useWorldAvailability() {
   const state = useContext(Context);
-  return {
-    state,
-    enabled: (world: string) => state ? state[world as ControllableWorld] !== false : true,
+  const enabled = (world: string) => state?.[world as ControllableWorld] !== false;
+  const allowsWorldLink = (href: string) => {
+    const path = href.replace(/^\/(en|fr|ru)(?=\/|$)/, "");
+    if (/^\/gift-card(?:[/?#]|$)/.test(path)) return enabled("gift-card");
+    if (/^\/(?:attractions|activities)(?:[/?#]|$)/.test(path)) return enabled("attractions");
+    return true;
   };
+  return { state, enabled, allowsWorldLink };
 }

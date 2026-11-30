@@ -17,6 +17,7 @@ import { nearbyTrails, trails } from "../data/trail-data";
 import { discoveryItems, spaPlacesFromSites } from "../data/world-data";
 import type { SpaPlusSite } from "../data/spaplus";
 import { managedTrails, managedDiscoveryItems } from "../lib/managed-public-content";
+import { readWorldAvailability } from "../lib/world-availability";
 import { nearbyRecommendations } from "../lib/nearby-recommendations";
 import { serverPublicCopy } from "../i18n/server-public-copy";
 import { localizedPath } from "../i18n/locale-routing";
@@ -65,11 +66,15 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 async function BusinessComplementaryContent({ property }: { property: Property }) {
-  const fallbackAttractions = discoveryItems.filter((item) => item.world === "activities");
+  const attractionsInventory = readWorldAvailability().then(({ attractions }) => {
+    if (!attractions) return [];
+    const fallback = discoveryItems.filter((item) => item.world === "activities");
+    return managedDiscoveryItems(fallback, "attractions").catch(() => fallback);
+  });
   const [trailInventory, spaSites, attractions] = await Promise.all([
     managedTrails(trails).catch(() => trails),
     bundledPublicCatalogSummaries<SpaPlusSite>("spa").catch(() => [] as SpaPlusSite[]),
-    managedDiscoveryItems(fallbackAttractions, "attractions").catch(() => fallbackAttractions),
+    attractionsInventory,
   ]);
   const complementaryInventory = nearbyRecommendations([...spaPlacesFromSites(spaSites), ...attractions], property, { key: (item) => `${item.world}:${item.id}`, limit: 6 }).items;
   const localTrails = nearbyTrails(property.area, property.location, 6, { inventory: trailInventory, lat: property.lat, lng: property.lng });

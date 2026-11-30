@@ -1,5 +1,5 @@
 "use client";
-import { useContactVisibility } from "../components/world-availability-provider";
+import { useContactVisibility, useWorldAvailability } from "../components/world-availability-provider";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -665,7 +665,9 @@ export function BusinessComplementarySections({ property, trailInventory = [], c
 }) {
   const { language, translate } = useSiteLanguage();
   const localizedPropertyName = localizedBusinessText(property.name, language, translate, latinBusinessAlias(property.name) || { he: "מקום אירוח מאומת", en: "Verified stay", ru: "Проверенное размещение", fr: "Hébergement vérifié" }[language]);
-  const complementSelection = nearbyRecommendations(complementaryInventory.filter((item) => item.world === "spa" || item.world === "activities"), property, { key: (item) => `${item.world}:${item.id}` });
+  const { enabled } = useWorldAvailability();
+  const attractionsEnabled = enabled("attractions");
+  const complementSelection = nearbyRecommendations(complementaryInventory.filter((item) => item.world === "spa" || (attractionsEnabled && item.world === "activities")), property, { key: (item) => `${item.world}:${item.id}` });
   const complements = complementSelection.items;
   const localTrails = nearbyTrails(property.area, property.location, 6, { inventory: trailInventory, lat: property.lat, lng: property.lng });
   const nearbyCopy = nearbyRecommendationCopy[language];
@@ -677,7 +679,7 @@ export function BusinessComplementarySections({ property, trailInventory = [], c
             <div className="property-complements__intro">
               <div className="section-head">
                 <div><h2>{`${translate("מה יש בסביבה של")} ${localizedPropertyName}?`}</h2></div>
-                <span className="section-head__links property-complements__nav"><Link href="/trails"><b aria-hidden="true">↗</b> מסלולי טיול</Link><Link href="/attractions"><b aria-hidden="true">✦</b> אטרקציות</Link></span>
+                <span className="section-head__links property-complements__nav"><Link href="/trails"><b aria-hidden="true">↗</b> מסלולי טיול</Link>{attractionsEnabled ? <Link href="/attractions" prefetch={false}><b aria-hidden="true">✦</b> אטרקציות</Link> : null}</span>
               </div>
               <p className="property-complements__note">{complementSelection.expanded ? `${nearbyCopy.expanded} ` : ""}{complementSelection.regionalOnly ? nearbyCopy.regional : nearbyCopy.places}</p>
             </div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { FavoriteButton } from "../components/favorite-button";
+import { useWorldAvailability } from "../components/world-availability-provider";
 import { PageShell } from "../components/page-shell";
 import { eventPlaceHref, eventPlaces, properties } from "../data/site-data";
 import { trails } from "../data/trail-data";
@@ -80,6 +81,8 @@ function migrateLegacyFavorites() {
 
 export default function FavoritesPage() {
   const { language, translate } = useSiteLanguage();
+  const { enabled, allowsWorldLink } = useWorldAvailability();
+  const attractionsEnabled = enabled("attractions");
   const [mode, setMode] = useState<LibraryMode>("saved");
   const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
   const [viewedItems, setViewedItems] = useState<ViewedItem[]>([]);
@@ -91,7 +94,10 @@ export default function FavoritesPage() {
   const [cardGalleries, setCardGalleries] = useState<Record<string, string[]>>({});
   const copy = copyByLanguage[language];
   const labels = worldLabels[language];
-  const items: LibraryItem[] = mode === "viewed" ? viewedItems : savedItems;
+  const items = useMemo<LibraryItem[]>(() => {
+    const selected = mode === "viewed" ? viewedItems : savedItems;
+    return attractionsEnabled ? selected : selected.filter(item => item.world !== "activities");
+  }, [attractionsEnabled, mode, viewedItems, savedItems]);
 
   useEffect(() => {
     const readMode = () => setMode(new URLSearchParams(window.location.search).get("view") === "viewed" ? "viewed" : "saved");
@@ -256,7 +262,7 @@ export default function FavoritesPage() {
         </> : <div className="favorites-empty">
           <div><span aria-hidden="true">{mode === "viewed" ? <EyeTabIcon /> : "♡"}</span><h2>{mode === "viewed" ? copy.emptyViewedTitle : copy.emptySavedTitle}</h2><p>{mode === "viewed" ? copy.emptyViewedText : copy.emptySavedText}</p></div>
           <div className="favorites-empty__links">
-            {[["/search", labels.vacation], ["/events/search", labels.events], ["/spas", labels.spa], ["/providers", labels.providers], ["/hourly", labels.hourly], ["/attractions", labels.activities], ["/trails", labels.trails]].map(([href, label]) => <Link key={href} href={href}><span>{label}</span><span className="favorites-empty__link-arrow" aria-hidden="true">{language === "he" ? "\u2190" : "\u2192"}</span></Link>)}
+            {[["/search", labels.vacation], ["/events/search", labels.events], ["/spas", labels.spa], ["/providers", labels.providers], ["/hourly", labels.hourly], ["/attractions", labels.activities], ["/trails", labels.trails]].filter(([href]) => allowsWorldLink(href)).map(([href, label]) => <Link key={href} href={href}><span>{label}</span><span className="favorites-empty__link-arrow" aria-hidden="true">{language === "he" ? "\u2190" : "\u2192"}</span></Link>)}
           </div>
         </div>}
       </section>

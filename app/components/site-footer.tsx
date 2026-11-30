@@ -32,18 +32,18 @@ const defaultServiceLinks: ManagedLink[] = [
 export function SiteFooter({ variant = "vacation", topic }: { variant?: WorldId; topic?: FooterTopicId }) {
   const contextual = footerContextFor(variant, topic);
   const { language, translate } = useSiteLanguage();
-  const { enabled } = useWorldAvailability();
+  const { enabled, allowsWorldLink } = useWorldAvailability();
   const chromeKey = `${language}:${contextual.label}`;
   const defaultContextualLinks: ManagedLink[] = contextual.links.map((item, index) => ({ id: `default-${index}`, ...item, group: contextual.label, order: index + 1, visible: true, newWindow: false }));
   const [managedChrome, setManagedChrome] = useState<{ key: string; contextual?: ManagedLink[] | null; worlds?: ManagedLink[] | null; service?: ManagedLink[] | null } | null>(null);
   const [openFooterGroups, setOpenFooterGroups] = useState<Set<string>>(() => new Set());
   const contextualOverride = managedChrome?.key === chromeKey ? managedChrome.contextual?.filter((item) => item.visible && item.group === contextual.label) : null;
   const contextualLinks = (contextualOverride?.length ? contextualOverride : defaultContextualLinks)
-    .filter((item) => !item.href.startsWith("/gift-card") || enabled("gift-card"));
-  const worldLinks = (managedChrome?.key === chromeKey && managedChrome.worlds ? managedChrome.worlds.filter((item) => item.visible) : defaultWorldLinks).filter((item) => enabled(item.id));
+    .filter((item) => allowsWorldLink(item.href));
+  const worldLinks = (managedChrome?.key === chromeKey && managedChrome.worlds ? managedChrome.worlds.filter((item) => item.visible) : defaultWorldLinks).filter((item) => enabled(item.id) && allowsWorldLink(item.href));
   const usingDefaultServiceLinks = !(managedChrome?.key === chromeKey && managedChrome.service);
   const serviceLinks = (usingDefaultServiceLinks ? defaultServiceLinks : managedChrome!.service!.filter((item) => item.visible))
-    .filter((item) => (item.id !== "gift-card" && !item.href.startsWith("/gift-card")) || enabled("gift-card"));
+    .filter((item) => enabled(item.id) && allowsWorldLink(item.href));
   const joinTarget = variant === "providers" ? "provider-pricing" : "expert-registration";
   useEffect(() => {
     const controller = new AbortController();
@@ -77,7 +77,7 @@ export function SiteFooter({ variant = "vacation", topic }: { variant?: WorldId;
           <p>נופש, אירועים, ספא, ספקים וחוויות, עם חיפוש אחד שמחבר את כל מה שצריך.</p>
           <Link prefetch={false} className="footer-join-link" href={`/join/${variant}#${joinTarget}`}>פרסום והצטרפות בתחום זה</Link>
         </section>
-        {footerGroup("contextual", contextual.label, links(contextualLinks))}
+        {footerGroup("contextual", contextual.label === "מסלולים ואטרקציות" && !enabled("attractions") ? "מסלולי טיולים" : contextual.label, links(contextualLinks))}
         {footerGroup("worlds", "העולמות שלנו", links(worldLinks))}
         {footerGroup("service", "מידע ושירות", <>{usingDefaultServiceLinks ? <><Link prefetch={false} href="/account">{translate("החשבון האישי שלי")}</Link><Link prefetch={false} href="/favorites">{translate("המקומות שאהבתי")}</Link>{enabled("gift-card") ? <Link prefetch={false} href={localizedPath("/gift-card", language)}>{translate("גיפט קארד")}</Link> : null}<Link prefetch={false} href="/corporate">{translate("אירועי חברה ורווחה")}</Link><Link prefetch={false} href="/booking?action=manage">{translate("ניהול הזמנה")}</Link><Link prefetch={false} href="/questions">{translate("שאלות ותשובות")}</Link><Link prefetch={false} href="/guides">{translate("מגזין ומדריכים")}</Link><Link prefetch={false} href="/accessibility">{translate("הצהרת נגישות")}</Link><Link prefetch={false} href="/legal/terms">{translate("תקנון האתר")}</Link><Link prefetch={false} href="/legal/privacy">{translate("מדיניות פרטיות")}</Link><Link prefetch={false} href="/legal/cancellation">{translate("ביטול ושינוי הזמנה")}</Link></> : links(serviceLinks)}<a href="https://www.spaplus.co.il/club/?src=vii" target="_blank" rel="noopener noreferrer">{translate("הצטרפות למועדון לקוחות")}</a></>)}
       </div>

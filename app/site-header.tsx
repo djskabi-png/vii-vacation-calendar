@@ -43,15 +43,15 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
   const searchCloseButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = stripLanguagePrefix(usePathname());
   const { language, translate } = useSiteLanguage();
-  const { enabled } = useWorldAvailability();
+  const { enabled, allowsWorldLink } = useWorldAvailability();
   const managedNav = (managedChrome?.language === language && managedChrome.primary?.length
     ? managedChrome.primary.filter((item) => item.visible).map((item) => ({ ...item, description: defaultNav.find((entry) => entry.id === item.id)?.description || item.group }))
-    : defaultNav).filter((item) => enabled(item.id === "activities" ? "attractions" : item.id));
+    : defaultNav).filter((item) => enabled(item.id === "activities" ? "attractions" : item.id) && allowsWorldLink(item.href));
   const usingDefaultSecondary = !(managedChrome?.language === language && managedChrome.secondary?.length);
   const secondaryNav = (usingDefaultSecondary
     ? defaultSecondary
     : managedChrome!.secondary!.filter((item) => item.visible))
-    .filter((item) => (item.id !== "gift-card" && !item.href.startsWith("/gift-card")) || enabled("gift-card"));
+    .filter((item) => enabled(item.id) && allowsWorldLink(item.href));
   const homeHref = localizedPath("/", language);
   const advertiseHref = localizedPath("/join#join-pricing", language);
   const homeLoadingLabel = translate("פותחים את דף הבית...");
