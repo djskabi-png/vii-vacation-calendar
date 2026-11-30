@@ -924,6 +924,8 @@
       "match": [
         "app/layout.tsx",
         "public/sw.js",
+        "app/components/pwa-experience.tsx",
+        "app/pwa.css",
         "app/components/page-shell.tsx",
         "app/components/accessibility-widget.tsx",
         "app/page.tsx",
