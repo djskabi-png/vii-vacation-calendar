@@ -11240,6 +11240,20 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
   }
 }
 
+@media (max-width: 360px) {
+  .header-results-search:has(.header-results-search__party) {
+    display: grid;
+    grid-template-columns: 16px auto minmax(0, 1fr);
+    align-content: center;
+    column-gap: 6px;
+    row-gap: 2px;
+    text-align: start;
+    line-height: 1.1;
+  }
+  .header-results-search:has(.header-results-search__party) > svg { grid-row: span 2; }
+  .header-results-search__party { grid-column: 2 / -1; font-size: .72rem; }
+}
+
 @media (max-width: 400px) {
   .site-header .header-gift { display: none; }
 }
