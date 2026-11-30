@@ -103,7 +103,7 @@ test("the combined search and worlds action cannot be disabled by a page", () =>
   assert.doesNotMatch(accountPage, /showWorldSwitcher/);
   assert.doesNotMatch(joinPage, /showWorldSwitcher/);
   assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds \/>/);
-  assert.match(pageShell, /<SiteHeader variant=\{variant\} \/>/);
+  assert.match(pageShell, /<SiteHeader variant=\{variant\} searchPlace=\{searchPlace\} \/>/);
 });
 
 test("an open mobile menu releases its lock when the viewport becomes desktop", () => {

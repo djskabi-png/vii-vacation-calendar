@@ -512,7 +512,7 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
     : `/booking?world=${item.world}&place=${encodeURIComponent(item.id)}`;
   const onlineLabel = item.world === "spa" ? "בחירת חבילת ספא" : item.world === "providers" ? "בחירת שירות" : "הזמנה אונליין";
 
-  return <PageShell variant={item.world as WorldId}>
+  return <PageShell variant={item.world as WorldId} searchPlace={{ name: localizedItemName, location: localizedLocation }}>
     <ViewedItemTracker id={item.id} world={item.world} name={item.name} location={`${item.location}, ${item.area}`} image={item.image} href={`/discover/place/${item.id}`} meta={item.priceLabel || item.duration} />
     <main id="main-content" className={`discovery-detail discovery-detail--${item.world}`}>
       <BreadcrumbTrail items={item.world === "hourly"

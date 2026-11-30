@@ -34,7 +34,9 @@ const defaultSecondary: ManagedLink[] = [
 
 type HeaderIntentWindow = Window & { __viiEarlyHeaderSearch?: { url: string; at: number } };
 
-export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
+export type HeaderSearchPlace = { name: string; location: string };
+
+export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: WorldId; searchPlace?: HeaderSearchPlace }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [managedChrome, setManagedChrome] = useState<{ language: string; primary?: ManagedLink[] | null; secondary?: ManagedLink[] | null } | null>(null);
@@ -272,8 +274,9 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
   ) : null;
 
   const searchMode = activeWorld === "events" || activeWorld === "spa" || activeWorld === "hourly" ? activeWorld : "vacation";
-  const searchTitle = headerSearchTitle(headerWorldCompactLabel(searchMode, language), translate("כל הארץ"), language);
-  const searchSummary = translate(searchMode === "vacation" ? "2 אורחים" : searchMode === "hourly" ? "ללא הגבלת מחיר" : "בחרו תאריך");
+  const searchWorld = headerWorldCompactLabel(searchPlace ? activeWorld : searchMode, language);
+  const searchTitle = searchPlace ? `${searchWorld}, ${searchPlace.name}` : headerSearchTitle(searchWorld, translate("כל הארץ"), language);
+  const searchSummary = searchPlace?.location ?? translate(searchMode === "vacation" ? "2 אורחים" : searchMode === "hourly" ? "ללא הגבלת מחיר" : "בחרו תאריך");
   const closeSearch = () => {
     setSearchOpen(false);
     window.setTimeout(() => searchButtonRef.current?.focus(), 0);
@@ -303,7 +306,7 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
           <button ref={searchButtonRef} type="button" className="header-results-search header-search-fallback" data-vii-header-search onClick={() => { delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch; setSearchOpen(true); }} aria-label={[searchLabel, searchTitle, searchSummary].join(" · ")} aria-haspopup="dialog" aria-expanded={searchOpen}>
             <SearchIcon />
             <span className="header-results-search__copy">
-              <strong className="header-results-search__title">{searchTitle}</strong>
+              <strong className="header-results-search__title" title={searchTitle}>{searchTitle}</strong>
               <span className="header-results-search__summary">{searchSummary}</span>
             </span>
           </button></>}

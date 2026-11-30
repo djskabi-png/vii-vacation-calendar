@@ -414,7 +414,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   }
 
   return (
-    <PageShell variant={activeWorld}>
+    <PageShell variant={activeWorld} searchPlace={{ name: localizedPropertyName, location: localizedLocation }}>
       <main id="main-content" className="property-page">
         <ViewedItemTracker id={property.slug} world={activeWorld} name={property.name} location={`${property.location}, ${property.area}`} image={property.image} href={`/business?id=${property.slug}${activeWorld === offerings[0].world ? "" : `&mode=${activeWorld}`}`} meta={property.guests > 0 ? `${property.type} · עד ${property.guests} אורחים${property.capacityScope === "unit" ? " ביחידה הגדולה" : ""}` : property.type} />
         <BreadcrumbTrail items={activeWorld === "events"

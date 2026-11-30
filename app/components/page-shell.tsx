@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CookieConsent } from "./cookie-consent";
 import { SiteFooter } from "./site-footer";
-import { SiteHeader } from "../site-header";
+import { SiteHeader, type HeaderSearchPlace } from "../site-header";
 import type { WorldId } from "../data/world-data";
 import { GlobalActionFeedback } from "./global-action-feedback";
 import type { FooterTopicId } from "../data/footer-context";
@@ -14,7 +14,7 @@ import { PwaExperience } from "./pwa-experience";
 import { LocalizedSkipLink } from "./localized-skip-link";
 import { worldSurfaceAttributes } from "../lib/world-surface-contract";
 
-export function PageShell({ children, variant = "vacation", footerTopic }: { children: ReactNode; variant?: WorldId; footerTopic?: FooterTopicId }) {
+export function PageShell({ children, variant = "vacation", footerTopic, searchPlace }: { children: ReactNode; variant?: WorldId; footerTopic?: FooterTopicId; searchPlace?: HeaderSearchPlace }) {
   const surface = worldSurfaceAttributes(variant);
-  return <div {...surface}><NewTabNavigation /><ResponsiveViewportGuard /><SmartNavigationWarmup /><PwaExperience /><LocalizedSkipLink /><GlobalActionFeedback /><SiteHeader variant={variant} /><CookieConsent />{children}<WorldEditorialLinks variant={variant} /><SiteFooter variant={variant} topic={footerTopic} /><BackToTop /></div>;
+  return <div {...surface}><NewTabNavigation /><ResponsiveViewportGuard /><SmartNavigationWarmup /><PwaExperience /><LocalizedSkipLink /><GlobalActionFeedback /><SiteHeader variant={variant} searchPlace={searchPlace} /><CookieConsent />{children}<WorldEditorialLinks variant={variant} /><SiteFooter variant={variant} topic={footerTopic} /><BackToTop /></div>;
 }

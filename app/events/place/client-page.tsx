@@ -164,7 +164,7 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
   }
 
   return (
-    <PageShell variant="events">
+    <PageShell variant="events" searchPlace={{ name: localizedPlaceName, location: localizedLocation }}>
       <ViewedItemTracker id={place.slug} world="events" name={place.name} location={`${place.location}, ${place.area}`} image={place.image} href={eventPlaceHref(place)} meta={`${place.type} · עד ${place.guests} אורחים ביחידה הגדולה`} />
       <main id="main-content" className="event-place-page">
         <BreadcrumbTrail items={[{ name: "ראשי", path: "/" }, { name: "אירועים", path: "/events" }, ...localizedEventBreadcrumbs, { name: localizedPlaceName }]} />

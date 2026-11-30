@@ -66,7 +66,7 @@ export default async function TrailPage({ params }: { params: Promise<{ slug: st
     { name: trail.name, path: `/trails/${trail.slug}/` },
   ];
 
-  return <PageShell variant="activities">
+  return <PageShell variant="activities" searchPlace={{ name: trail.name, location: trail.region }}>
     <ViewedItemBootstrap id={trail.slug} world="trails" name={trail.name} location={`${trail.mainArea}, ${trail.region}`} href={`/trails/${trail.slug}`} meta={`${trail.duration} · ${trail.difficulty}`} />
     <ViewedItemTracker id={trail.slug} world="trails" name={trail.name} location={`${trail.mainArea}, ${trail.region}`} href={`/trails/${trail.slug}`} meta={`${trail.duration} · ${trail.difficulty}`} />
     <main id="main-content" className="trail-detail">

@@ -27,6 +27,6 @@ test("search summarizes the world and selection in one accessible button", () =>
 test("the global language chooser is available only inside the hamburger", () => {
   assert.equal((header.match(/<LanguageSwitcher compact \/>/g) || []).length, 1);
   assert.match(header, /className="menu-panel__language"/);
-  assert.match(shell, /<SiteHeader variant=\{variant\} \/>/);
+  assert.match(shell, /<SiteHeader variant=\{variant\} searchPlace=\{searchPlace\} \/>/);
   assert.doesNotMatch(styles, /\.header-actions > \.language-switcher \{ display: none; \}/);
 });
