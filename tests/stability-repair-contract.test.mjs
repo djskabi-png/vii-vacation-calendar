@@ -25,7 +25,7 @@ test("place maps share a passive deferred loading contract", () => {
 test("event details never publish zero-capacity claims", () => {
   const source = read("app/events/place/client-page.tsx");
   assert.match(source, /place\.guests > 0 \? <article><b>קיבולת<\/b>/);
-  assert.match(source, /room\.guests > 0 \? `עד \$\{room\.guests\}/);
+  assert.match(source, /room\.guests > 0 && spaceCopy\.capacity\(room\.guests\)/);
 });
 
 test("search depth media bypasses the failing runtime optimizer path", () => {

@@ -37,6 +37,6 @@ test('actual applied handler removes both URL forms and preserves unrelated filt
 
 test('pet-party URLs are removable from the shared filter surface and reset clears their source field',()=>{
  assert.match(source,/id === "pets" && !nextExtras\.includes\("pets"\) \? \{ pets: null \}/);
- assert.match(source,/guests: null, bedrooms: null, pets: null/);
+ assert.match(source,/guests: null, bedrooms: null, rooms: null, pets: null/);
  assert.match(source,/pets: draftFilters\.selectedExtras\.includes\("pets"\) \? initialParams\.get\("pets"\) : null/);
 });

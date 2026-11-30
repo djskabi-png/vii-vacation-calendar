@@ -256,7 +256,7 @@ test("vacation search keeps a complete Airbnb-style party breakdown", async () =
   assert.match(searchBox, /params\.set\("children", String\(selectedVacationParty\.children\)\)/);
   assert.match(searchBox, /params\.set\("infants", String\(selectedVacationParty\.infants\)\)/);
   assert.match(searchBox, /params\.set\("pets", String\(selectedVacationParty\.pets\)\)/);
-  assert.match(searchBox, /params\.set\("rooms", String\(selectedVacationParty\.rooms\)\)/);
+  assert.match(searchBox, /applyVacationBedroomSelection\(params, retainedParams, selectedVacationParty\.rooms\)/);
   assert.match(searchBox, /mode === "vacation"/);
 });
 
