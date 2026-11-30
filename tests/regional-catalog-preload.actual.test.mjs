@@ -7,6 +7,7 @@ import {createRequire} from 'node:module';
 import ts from 'typescript';
 import {withServerRequestReads,readOnceInServerRequest} from '../app/lib/server-request-reads.ts';
 import {vacationRegions} from '../app/data/vacation-landings.ts';
+import {legacyPlaceCardHighlights} from '../app/data/legacy-place-feature-groups.ts';
 import { regionalVacationPreloadPath } from "../app/lib/regional-catalog-preload.ts";
 
 test("regional preload admits only canonical known vacation regions", () => {
@@ -40,6 +41,7 @@ function harness(path='/vacations/kinneret',requestHeaders={}){
   if(name.includes('sergey-public-catalog-projection'))return{projectSergeyPublicCatalogValue:v=>v};
   if(name.includes('supplier-display-text'))return{supplierDisplayDescription:v=>v.description};
   if(name.includes('accepted-bundled-catalog'))return{acceptedSergeySummaries:()=>[]};
+  if(name.includes('legacy-place-feature-groups'))return{legacyPlaceCardHighlights};
   return empty;
  });
  const regionalReader=loadActual('app/lib/cached-public-vacation-search.ts',name=>{
