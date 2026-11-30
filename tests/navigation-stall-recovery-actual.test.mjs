@@ -10,15 +10,28 @@ function visit(node){if(ts.isCallExpression(node)&&node.expression.getText(ast)=
 function fixture(){
  const tasks=new Map(),events=new Map(),values=new Map(),replaced=[];let next=0;
  const location={href:'https://vii.spaplus.co/booking?place=vacation-11',origin:'https://vii.spaplus.co',pathname:'/booking',search:'?place=vacation-11',replace:href=>replaced.push(href)};
- const ctx={pathname:'/booking',searchParams:new URLSearchParams(location.search),timer:{current:null},feedbackTimer:{current:null},pendingHref:{current:null},committedRoute:{current:'/booking?place=vacation-11'},active:false,setActive:value=>{ctx.active=value;},URL,NAVIGATION_END_EVENT,NAVIGATION_START_EVENT,NAVIGATION_RECOVERY_DELAY_MS,recoverStalledNavigation,
+ const ctx={pathname:'/booking',searchParams:new URLSearchParams(location.search),timer:{current:null},feedbackTimer:{current:null},pendingHref:{current:null},committedRoute:{current:'/booking?place=vacation-11'},active:false,setActive:value=>{ctx.active=value;},setRetryHref:value=>{ctx.retryHref=value;},URL,NAVIGATION_END_EVENT,NAVIGATION_START_EVENT,NAVIGATION_RECOVERY_DELAY_MS,recoverStalledNavigation,
  Date:{now:()=>100000},setTimeout:(callback,ms)=>{tasks.set(++next,{callback,ms});return next;},clearTimeout:id=>tasks.delete(id),window:{location,sessionStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},addEventListener:(k,v)=>events.set(k,v),removeEventListener:k=>events.delete(k)},document:{documentElement:{dataset:{}},addEventListener:(k,v)=>events.set(k,v),removeEventListener:k=>events.delete(k)}};
  const callbacks=effects.map(effect=>new Function('ctx',`with(ctx){return ${ts.transpileModule(`const effect=${effect.getText(ast)};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText.replace(/^const effect\s*=\s*/,'').replace(/;\s*$/,'')};}`)(ctx));
  const listenerIndex=effects.findIndex(effect=>effect.getText(ast).includes('window.addEventListener(NAVIGATION_START_EVENT'));
  const commitIndex=effects.findIndex(effect=>effect.getText(ast).includes('committedRoute.current = committed'));
  assert.ok(listenerIndex>=0&&commitIndex>=0,'the actual recovery/commit effects must exist');
  const cleanup=callbacks[listenerIndex]();
- return {ctx,tasks,events,values,replaced,commit:callbacks[commitIndex],cleanup,start:href=>events.get(NAVIGATION_START_EVENT)({detail:{href}}),fire:(delay=NAVIGATION_RECOVERY_DELAY_MS)=>{const [id,task]=[...tasks.entries()].find(([,candidate])=>candidate.ms===delay);tasks.delete(id);task.callback();}};
+ return {ctx,tasks,events,values,replaced,commit:callbacks[commitIndex],cleanup,start:(href,retry)=>events.get(NAVIGATION_START_EVENT)({detail:{href,retry}}),fire:(delay=NAVIGATION_RECOVERY_DELAY_MS)=>{const [id,task]=[...tasks.entries()].find(([,candidate])=>candidate.ms===delay);tasks.delete(id);task.callback();}};
 }
+test('a slow search offers retry without replaying an in-flight request and back clears it',()=>{
+ const f=fixture();
+ f.start('/vacations/center?adults=4','manual');
+ assert.ok(f.ctx.active);
+ assert.equal(f.tasks.size,1);
+ f.fire(4000);
+ assert.equal(f.ctx.retryHref,'https://vii.spaplus.co/vacations/center?adults=4');
+ assert.deepEqual(f.replaced,[]);
+ f.events.get('popstate')();
+ assert.equal(f.ctx.retryHref,null);
+ assert.equal(f.ctx.active,false);
+ f.cleanup();
+});
 test('actual router/back recovery retains exact target and is bounded to one document GET',()=>{
  const f=fixture();f.start('/?from=2026-11-05&guests=6#home-live-deals');assert.equal(f.ctx.active,true);assert.ok([...f.tasks.values()].some(task=>task.ms===8000));f.fire();
  assert.deepEqual(f.replaced,['https://vii.spaplus.co/?from=2026-11-05&guests=6#home-live-deals']);f.start('/trails?area=North');f.fire();assert.equal(f.replaced.length,1);assert.deepEqual([...f.values.keys()],['vii-navigation-recovery-at']);

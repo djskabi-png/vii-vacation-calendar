@@ -30,7 +30,18 @@ export async function VacationLandingRoute({ regionSlug, locationOverride }: { r
   const location = locationOverride || region?.label;
   if (!location) notFound();
   const path = locationOverride ? worldLocationPath("vacation", location) : `/vacations/${region!.slug}`;
-  const approved = await publicSearchContent(path);
+  const editorial = publicSearchContent(path);
+  const requestHeaders = await headers();
+  const isFlight = requestHeaders.get("rsc") === "1" || (requestHeaders.get("accept") || "").includes("text/x-component");
+  const usesClientCatalog = region && !locationOverride && isFlight && hasCatalogNavigationHint(requestHeaders);
+  // Approved editorial content is independent of the published inventory. A
+  // rich navigation must not wait for the editorial read before opening the
+  // catalog, or start a duplicate catalog task on the thin navigation path.
+  const catalog = usesClientCatalog ? null : import("../lib/cached-public-vacation-search.ts").then(module => module.publicRegionalVacationSearch());
+  // The catalog is consumed by the render boundary below. Attach a handler now
+  // so a fast failure cannot become unhandled while the editorial read settles.
+  void catalog?.catch(() => undefined);
+  const approved = await editorial;
   const title = approved?.h1 || `נופש ב${location}`;
   const description = approved?.summary || `מקומות נופש פעילים ב${location}, עם תמונות, פרטי חדרים, מתקנים ואפשרויות הזמנה.`;
   const guideTitle = `איך בוחרים מקום נופש ב${location}`;
@@ -43,9 +54,7 @@ export async function VacationLandingRoute({ regionSlug, locationOverride }: { r
     { question: "איך יודעים אם אפשר להזמין אונליין?", answer: "אפשרות הזמנה אונליין מוצגת רק כאשר קיימים גם זמינות וגם מחיר מתאימים. במקומות אחרים אפשר לפנות ישירות לבירור." },
     { question: "האם אפשר לסנן לפי סוג מקום ומאפיינים?", answer: "כן. אפשר לסנן את התוצאות לפי סוג מקום, מספר אורחים, חדרי שינה, מתקנים ומאפייני חיפוש נוספים." },
   ];
-  const requestHeaders = await headers();
-  const isFlight = requestHeaders.get("rsc") === "1" || (requestHeaders.get("accept") || "").includes("text/x-component");
-  if (region && !locationOverride && isFlight && hasCatalogNavigationHint(requestHeaders)) {
+  if (!catalog) {
     // HTML keeps its complete, authoritative server projection for first visits
     // and crawlers. Navigation already has a public catalog reader in the
     // browser, so do not serialize and fetch the same catalog again in Flight.
@@ -56,8 +65,7 @@ export async function VacationLandingRoute({ regionSlug, locationOverride }: { r
   }
   const streamShell = Boolean(region && !locationOverride && !isFlight);
   const renderCatalogContent = async () => {
-    const { publicRegionalVacationSearch } = await import("../lib/cached-public-vacation-search.ts");
-    const publishedProperties = await publicRegionalVacationSearch();
+    const publishedProperties = await catalog;
     const listings = region && !locationOverride
       ? vacationRegionListings(region, publishedProperties)
       : publishedProperties.filter((property) => matchesSearchLocation(property, location));

@@ -43,7 +43,7 @@ test("mobile intermediate choices never bypass the staged journey", () => {
   const location = source.slice(source.indexOf("function chooseLocation"), source.indexOf("async function chooseNearbyLocation"));
   assert.match(location, /if \(isDesktopSearchViewport\(\)\)[\s\S]*?search\(\{ location: selectedLocation \}\);[\s\S]*?setMobileStep\("dates"\);[\s\S]*?setCalendarOpen\(true\);/);
   const priceField = source.slice(source.indexOf('className="search-field-wrap search-field-wrap--price"'), source.indexOf('{locationOpen && <div className="search-popover location-list'));
-  assert.match(source, /setMobileStep\("overview"\);\s*if \(!isDesktopSearchViewport\(\)\) setMobileExpanded\(true\);[\s\S]*?setPriceOpen\(true\);/);
+  assert.match(source, /setMobileStep\("overview"\);\s*if \(!forceExpanded && !isDesktopSearchViewport\(\)\) setMobileExpanded\(true\);[\s\S]*?setPriceOpen\(true\);/);
   assert.match(priceField, /handledPriceIntent.current === event.nativeEvent[\s\S]*?else openHourlyPrice\(event.currentTarget\);/);
   assert.match(priceField, /setMaximumPrice\(price\);\s*setPriceOpen\(false\);\s*if \(isDesktopSearchViewport\(\)\) search\(\{ maximumPrice: price \}\);/);
   assert.match(source, /if \(isDesktopSearchViewport\(\)\) search\(\{ spaDate: selection \}\); else \{ setMobileStep\("guests"\); setGuestOpen\(true\); \}/);

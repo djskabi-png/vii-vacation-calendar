@@ -50,6 +50,7 @@ import { latinBusinessAlias, localizedBusinessText } from "../i18n/localized-bus
 import { useWorldAvailability } from "./world-availability-provider";
 import { nearbyDefaultSort, nearbyPageContent } from "../lib/nearby-page-content";
 import { semanticNearbyPath } from "../lib/homepage-search-href";
+import { NAVIGATION_END_EVENT, NAVIGATION_RECOVERY_DELAY_MS, NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
 import { applyVacationBedroomSelection, MAX_VACATION_BEDROOMS, minimumVacationBedrooms } from "../lib/vacation-party";
 
 type SpaAudience = "single" | "couple" | "group" | "day-pass";
@@ -305,6 +306,23 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const maximumPriceRef = useRef(maximumPrice);
   const [isSearching, setIsSearching] = useState(false);
   const isSearchingRef = useRef(false);
+  const searchTimeout = useRef<number | undefined>(undefined);
+  const finishSearch = useCallback(() => {
+    window.clearTimeout(searchTimeout.current);
+    searchTimeout.current = undefined;
+    isSearchingRef.current = false;
+    setIsSearching(false);
+  }, []);
+  useEffect(() => {
+    finishSearch();
+  }, [pathname, searchParamsKey, finishSearch]);
+  useEffect(() => {
+    window.addEventListener(NAVIGATION_END_EVENT, finishSearch);
+    return () => {
+      window.removeEventListener(NAVIGATION_END_EVENT, finishSearch);
+      window.clearTimeout(searchTimeout.current);
+    };
+  }, [finishSearch]);
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const insideEditor = mobileExpanded || forceExpanded;
 
@@ -686,24 +704,27 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       destination = `${nearbyDestination.pathname}${nearbyDestination.search}`;
     }
     try {
-      trackSearchSubmitted({ world: mode, location: selectedLocation, hasDate: Boolean(mode === "spa" ? selectedSpaDate.date : mode === "events" ? selectedEventDateRange.from : selectedVacationDateRange.from) });
       const target = localizedPath(destination, language);
       const current = `${window.location.pathname}${window.location.search}`;
-      if (current === target || `${current}/` === target || current === `${target}/`) {
+      const reportSearch = () => {
+        trackSearchSubmitted({ world: mode, location: selectedLocation, hasDate: Boolean(mode === "spa" ? selectedSpaDate.date : mode === "events" ? selectedEventDateRange.from : selectedVacationDateRange.from) });
         recordRecentSearch({ mode, location: selectedLocation, href: destination });
+      };
+      if (current === target || `${current}/` === target || current === `${target}/`) {
+        reportSearch();
         document.querySelector<HTMLElement>("[data-search-results], .results-heading, .search-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        window.setTimeout(() => { isSearchingRef.current = false; setIsSearching(false); }, 240);
+        searchTimeout.current = window.setTimeout(finishSearch, 240);
         return;
       }
       // Keep search transitions inside the app router. A document-level
       // navigation reloads the header, locale runtime, styles and route data,
       // which made every search feel like a cold page load.
+      searchTimeout.current = window.setTimeout(finishSearch, NAVIGATION_RECOVERY_DELAY_MS);
+      window.dispatchEvent(new CustomEvent(NAVIGATION_START_EVENT, { detail: { href: target, retry: "manual" } }));
       router.push(target);
-      recordRecentSearch({ mode, location: selectedLocation, href: destination });
-      window.setTimeout(() => { isSearchingRef.current = false; setIsSearching(false); }, 1200);
+      reportSearch();
     } catch {
-      isSearchingRef.current = false;
-      setIsSearching(false);
+      finishSearch();
     }
   }
 
