@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { SearchWorldTabs } from "./world-switcher";
+import { calendarMonthOffset, parseCalendarDate } from "../lib/modern-date-model";
 
 type EventDateMode = "exact" | "around" | "period";
 
@@ -72,12 +73,14 @@ function daysInMonth(month: Date) {
 
 export function EventDatePicker({
   open,
+  initialRange,
   onClose,
   onCancel,
   onSkip,
   onConfirm,
 }: {
   open: boolean;
+  initialRange?: Pick<EventDateResult, "from" | "to">;
   onClose: () => void;
   onCancel?: () => void;
   onSkip?: () => void;
@@ -87,8 +90,15 @@ export function EventDatePicker({
   const today = useMemo(() => startOfDay(new Date()), []);
   const firstMonth = useMemo(() => startOfMonth(today), [today]);
   const [mode, setMode] = useState<EventDateMode>("exact");
-  const [monthOffset, setMonthOffset] = useState(0);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const from = initialRange?.from;
+    return from && parseCalendarDate(from) ? from : null;
+  });
+  const [savedEnd, setSavedEnd] = useState(() => {
+    const to = initialRange?.to;
+    return selectedDate && to && to >= selectedDate && parseCalendarDate(to) ? to : null;
+  });
+  const [monthOffset, setMonthOffset] = useState(() => calendarMonthOffset(firstMonth, selectedDate));
   const [flexibility, setFlexibility] = useState(3);
   const [period, setPeriod] = useState<(typeof PERIOD_OPTIONS)[number]["id"]>("month");
   const [specificMonthOffset, setSpecificMonthOffset] = useState<number | null>(null);
@@ -122,16 +132,20 @@ export function EventDatePicker({
   if (!open) return null;
 
   const ready = mode === "period" || Boolean(selectedDate);
+  const selectedLabel = selectedDate
+    ? savedEnd && savedEnd !== selectedDate ? `${dateLabel(selectedDate)} עד ${dateLabel(savedEnd)}` : dateLabel(selectedDate)
+    : null;
 
   function switchMode(nextMode: EventDateMode) {
+    if (nextMode !== mode) setSavedEnd(null);
     setMode(nextMode);
   }
 
   function confirm() {
     if (!ready) return;
 
-    if (mode === "exact" && selectedDate) {
-      onConfirm({ mode, from: selectedDate, to: selectedDate, summary: dateLabel(selectedDate) });
+    if (mode === "exact" && selectedDate && selectedLabel) {
+      onConfirm({ mode, from: selectedDate, to: savedEnd ?? selectedDate, summary: selectedLabel });
     }
 
     if (mode === "around" && selectedDate) {
@@ -188,7 +202,7 @@ export function EventDatePicker({
           <div className="event-date-dialog__body">
             <div className="event-date-selection">
               <span>{mode === "exact" ? "התאריך שבחרתם" : "התאריך המועדף"}</span>
-              <strong>{selectedDate ? dateLabel(selectedDate) : "עדיין לא נבחר תאריך"}</strong>
+              <strong>{selectedLabel ?? "עדיין לא נבחר תאריך"}</strong>
               {mode === "around" && <small>נבדוק מקומות פנויים גם בימים הסמוכים.</small>}
             </div>
 
@@ -205,7 +219,8 @@ export function EventDatePicker({
                   if (!date) return <span className="event-calendar__empty" key={`empty-${index}`} />;
                   const key = keyOf(date);
                   const disabled = date < today;
-                  return <button type="button" key={key} disabled={disabled} aria-pressed={selectedDate === key} aria-label={dateLabel(key)} className={selectedDate === key ? "selected" : ""} onClick={() => setSelectedDate(key)}>{date.getDate()}</button>;
+                  const selected = key === selectedDate || key === savedEnd;
+                  return <button type="button" key={key} disabled={disabled} aria-pressed={selected} aria-label={dateLabel(key)} className={selected ? "selected" : ""} onClick={() => { setSelectedDate(key); setSavedEnd(null); }}>{date.getDate()}</button>;
                 })}
               </div>
             </section>
@@ -232,7 +247,7 @@ export function EventDatePicker({
         <footer className="event-date-dialog__footer">
           <div>
             <span>{mode === "exact" ? "תאריך אחד" : mode === "around" ? "חיפוש גמיש" : "חלון זמן"}</span>
-            <strong>{mode === "period" ? (specificMonthOffset !== null ? `במהלך ${monthOnlyLabel(addMonths(firstMonth, specificMonthOffset))}` : (PERIOD_OPTIONS.find((option) => option.id === period)?.label ?? "בחודש הקרוב")) : selectedDate ? dateLabel(selectedDate) : "בחרו תאריך כדי להמשיך"}</strong>
+            <strong>{mode === "period" ? (specificMonthOffset !== null ? `במהלך ${monthOnlyLabel(addMonths(firstMonth, specificMonthOffset))}` : (PERIOD_OPTIONS.find((option) => option.id === period)?.label ?? "בחודש הקרוב")) : selectedLabel ?? "בחרו תאריך כדי להמשיך"}</strong>
           </div>
           <div className="event-date-dialog__actions">{onSkip && <button type="button" className="mobile-date-skip" onClick={onSkip}>דלגו על התאריך</button>}<button type="button" className="event-date-confirm" disabled={!ready} onClick={confirm}>הצגת מקומות לאירוע</button></div>
         </footer>

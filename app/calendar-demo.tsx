@@ -6,6 +6,7 @@ import { useSiteLanguage } from "./i18n/locale-provider";
 import { CalendarIcon } from "./components/site-icons";
 import { SearchWorldTabs } from "./components/world-switcher";
 import { assessCalendarStay, stayCalendarDay, type StayCalendar } from "./lib/vii-stay-calendar.ts";
+import { calendarMonthOffset } from "./lib/modern-date-model";
 
 export type CalendarMode = "home" | "business";
 export type BusinessKind = "multi" | "single";
@@ -302,6 +303,7 @@ export function CalendarDemo({
   businessKind = "multi",
   businessName = "קסם הרימון",
   open,
+  initialSearch,
   onClose,
   onCancel,
   onSkip,
@@ -322,6 +324,11 @@ export function CalendarDemo({
   businessKind?: BusinessKind;
   businessName?: string;
   open: boolean;
+  initialSearch?: {
+    from: string | null;
+    till: string | null;
+    flexible: { stay: (typeof FLEX_STAYS)[number]["id"]; month: string; days: number } | null;
+  };
   onClose: () => void;
   onCancel?: () => void;
   onSkip?: () => void;
@@ -341,14 +348,15 @@ export function CalendarDemo({
   const { language, translate } = useSiteLanguage();
   const dateLocale = { he: "he-IL", en: "en-GB", ru: "ru-RU", fr: "fr-FR" }[language];
   const cancel = onCancel ?? onClose;
-  const [checkIn, setCheckIn] = useState<string | null>(null);
-  const [checkOut, setCheckOut] = useState<string | null>(null);
-  const [flexible, setFlexible] = useState(false);
-  const [flexStay, setFlexStay] = useState<(typeof FLEX_STAYS)[number]["id"]>("weekend");
-  const [flexMonth, setFlexMonth] = useState(0);
-  const [flexDays, setFlexDays] = useState(3);
-  const [visibleMonthIndex, setVisibleMonthIndex] = useState(0);
-  const [notice, setNotice] = useState("בחרו תאריך הגעה");
+  const [checkIn, setCheckIn] = useState(initialSearch?.from ?? null);
+  const [checkOut, setCheckOut] = useState(initialSearch?.till ?? null);
+  const [flexible, setFlexible] = useState(Boolean(initialSearch?.flexible));
+  const [flexStay, setFlexStay] = useState(initialSearch?.flexible?.stay ?? "weekend");
+  const [flexMonth, setFlexMonth] = useState(() => calendarMonthOffset(START_MONTH, initialSearch?.flexible ? `${initialSearch.flexible.month}-01` : null));
+  const [flexDays, setFlexDays] = useState(initialSearch?.flexible?.days ?? 3);
+  const firstVisibleMonth = Math.min(10, calendarMonthOffset(START_MONTH, initialSearch?.from ?? null));
+  const [visibleMonthIndex, setVisibleMonthIndex] = useState(firstVisibleMonth);
+  const [notice, setNotice] = useState(checkIn && checkOut ? "הטווח מוכן לחיפוש" : "בחרו תאריך הגעה");
   const calendarBodyRef = useRef<HTMLDivElement>(null);
 
   const visibleMonths = useMemo(() => Array.from({ length: 12 }, (_, index) => addMonths(START_MONTH, index)), []);
@@ -387,10 +395,14 @@ export function CalendarDemo({
   useEffect(() => {
     if (!open) return;
     const frame = window.requestAnimationFrame(() => {
-      if (calendarBodyRef.current) calendarBodyRef.current.scrollTop = 0;
+      const body = calendarBodyRef.current;
+      const firstMonth = body?.querySelectorAll<HTMLElement>(".demo-month")[firstVisibleMonth];
+      if (body) body.scrollTop = firstVisibleMonth && firstMonth
+        ? firstMonth.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop
+        : 0;
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open]);
+  }, [firstVisibleMonth, open]);
 
   if (!open) return null;
 

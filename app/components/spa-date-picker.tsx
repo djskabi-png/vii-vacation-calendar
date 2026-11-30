@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { SearchWorldTabs } from "./world-switcher";
+import { calendarMonthOffset, parseCalendarDate } from "../lib/modern-date-model";
 
 export type SpaDateResult = {
   date: string | null;
@@ -50,12 +51,14 @@ function daysInMonth(month: Date) {
 
 export function SpaDatePicker({
   open,
+  initialSelection,
   onClose,
   onCancel,
   onSkip,
   onConfirm,
 }: {
   open: boolean;
+  initialSelection?: Pick<SpaDateResult, "date" | "withoutDate">;
   onClose: () => void;
   onCancel?: () => void;
   onSkip?: () => void;
@@ -64,9 +67,12 @@ export function SpaDatePicker({
   const cancel = onCancel ?? onClose;
   const today = useMemo(() => startOfDay(new Date()), []);
   const firstMonth = useMemo(() => startOfMonth(today), [today]);
-  const [withoutDate, setWithoutDate] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [monthOffset, setMonthOffset] = useState(0);
+  const [withoutDate, setWithoutDate] = useState(initialSelection?.withoutDate ?? false);
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const date = initialSelection?.date;
+    return date && parseCalendarDate(date) ? date : null;
+  });
+  const [monthOffset, setMonthOffset] = useState(() => calendarMonthOffset(firstMonth, selectedDate));
   const displayedMonth = addMonths(firstMonth, monthOffset);
   const cells = useMemo(() => {
     const result: Array<Date | null> = [];
