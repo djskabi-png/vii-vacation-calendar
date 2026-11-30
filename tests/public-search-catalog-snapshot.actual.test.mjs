@@ -106,6 +106,29 @@ test("invalid complete-generation evidence falls through without a false empty s
   } finally { sqlite.close(); }
 });
 
+test("vacation cards use verified shared fallback features without adding unverified filter facts", async () => {
+  const { db, sqlite } = makeDb({ count: 4, ids: [432, 1667, 2755, 7001] });
+  try {
+    sqlite.exec("UPDATE supplier_catalog_state SET world='vacations'; UPDATE supplier_catalog_entries SET world='vacations';");
+    const update = sqlite.prepare("UPDATE supplier_catalog_entries SET summary_json=? WHERE supplier_id=?");
+    for (const row of sqlite.prepare("SELECT supplier_id,summary_json FROM supplier_catalog_entries").all()) {
+      const id = row.supplier_id;
+      const features = id === 432 ? ["מדשאות", "פינות שיזוף", "ריהוט גן חיצוני"] : [];
+      update.run(JSON.stringify({ ...JSON.parse(row.summary_json), world: "vacations", slug: `vacation-${id}`, features }), id);
+    }
+    const response = await catalogResponse(new Request("https://vii.spaplus.co/api/catalog?world=vacations&view=search"), db);
+    const { entries } = await response.json();
+    const byId = new Map(entries.map(entry => [entry.supplierId, entry.summary]));
+    assert.deepEqual(byId.get(432).features, ["מדשאות", "פינות שיזוף", "ריהוט גן חיצוני"]);
+    assert.equal(byId.get(432).highlights, undefined);
+    assert.match(byId.get(1667).highlights[0].label, /בריכת שחייה מחוממת ומקורה/);
+    assert.equal(byId.get(1667).highlights.length, 3);
+    assert.deepEqual(byId.get(2755).highlights.map(({ label }) => label), ["בריכה מחוממת ומקורה", "ג'קוזי ספא", "מדשאות"]);
+    assert.deepEqual(byId.get(2755).features, []);
+    assert.equal(byId.get(7001).highlights, undefined);
+  } finally { sqlite.close(); }
+});
+
 test("malformed summary JSON cannot become a partial runtime search response", async () => {
   const { db, sqlite } = makeDb({ malformed: true });
   try {

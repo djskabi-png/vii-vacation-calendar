@@ -31,3 +31,18 @@ export function legacyPlaceFeatureGroups(slug: string) {
   const groups = verifiedOverrides[slug] || (migrated.groups as Record<string, ListingFeatureGroup[]>)[slug];
   return groups && correctLegacyPlaceFeatureText(slug, groups.map((group) => ({ ...group, items: [...group.items] })));
 }
+
+const cardFacilityTopics = ["מתחם חיצוני", "מתחם ספא", "מתחם פנימי", "במיוחד לילדים", "משחקי שולחן", "מטבח מאובזר"];
+const verifiedCardOnlyLabels: Record<string, string[]> = {
+  // Shared facilities listed for the whole property on the former VII page.
+  "vacation-2755": ["בריכה מחוממת ומקורה", "ג'קוזי ספא", "מדשאות"],
+};
+
+export function legacyPlaceCardHighlights(slug: string) {
+  const groups = legacyPlaceFeatureGroups(slug) || [];
+  const labels = new Set(cardFacilityTopics.flatMap(title => groups
+    .filter(group => group.title === title)
+    .flatMap(group => group.items.map(item => item.split(" - ")[0].trim()).filter(Boolean))));
+  const cardLabels = labels.size > 0 ? [...labels] : verifiedCardOnlyLabels[slug] || [];
+  return cardLabels.slice(0, 3).map(label => ({ label, icon: "default" as const }));
+}

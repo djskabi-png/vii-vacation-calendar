@@ -294,9 +294,18 @@ async function publicSummaries(world: SupplierCatalogWorld, entries: unknown[]):
   const publicEntries = entries.filter(publicCatalogEntryAllowed);
   if (world === "spa") return Promise.all(publicEntries.map((site) => projectSpaViiSite(site as SpaPlusSite)));
   if (world !== "vacations" && world !== "events") return publicEntries;
-  return publicEntries.map((value) => {
-    const place = projectSergeyPublicCatalogValue(value) as { description: string; name: string; location: string; area: string };
+  const summaries = publicEntries.map((value) => {
+    const place = projectSergeyPublicCatalogValue(value) as Property | EventPlace;
     return { ...place, description: supplierDisplayDescription(place) };
+  });
+  if (world !== "vacations") return summaries;
+  const properties = summaries as Property[];
+  if (!properties.some(property => !property.highlights?.length && !property.features?.length)) return properties;
+  const { legacyPlaceCardHighlights } = await import("../data/legacy-place-feature-groups.ts");
+  return properties.map(property => {
+    if (property.highlights?.length || property.features?.length) return property;
+    const highlights = legacyPlaceCardHighlights(property.slug);
+    return highlights.length ? { ...property, highlights } : property;
   });
 }
 
