@@ -196,13 +196,14 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
   const scope = mode === "near" ? regionalAvailabilityRegion(region) : null;
   const regionLabel = scope?.label;
   const sectionId = scope ? `regional-vacation-${scope.key}` : mode === "holidays" ? "home-holiday-deals" : "home-live-deals";
-  const activated = useSectionActivation(`${sectionId}-title`, deferUntilNearViewport, "900px 0px");
+  const activated = useSectionActivation(`${sectionId}-title`, deferUntilNearViewport, "200px 0px");
   const active = !pendingSeed && activated;
   const { language, translate } = useSiteLanguage();
   const [chosenPeriod, setPeriod] = useState<HomeDealPeriod>(fixedPeriod ?? initialData?.display?.defaultPeriod ?? "tomorrow");
   const period = fixedPeriod ?? chosenPeriod;
   const [periodTabs, setPeriodTabs] = useState<HomePeriodTab[]>(() => initialData?.display?.periods ?? homeDealPeriods.map((item, index) => ({ id: item.id, label: copy[language].tabs[index] })));
   const [seedEnabled, setSeedEnabled] = useState(true);
+  const [tabsUsed, setTabsUsed] = useState(false);
   const [dealRetry, setDealRetry] = useState(0);
   const [holidayListRetry, setHolidayListRetry] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -399,7 +400,7 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
   }, [active, period, fixedPeriod, holidayId, holidayState, holidays, language, mode, dealRetry, regionLabel, guests, selectionKey, clock?.key]);
 
   useEffect(() => {
-    if (!clock || !active || mode !== "near" || fixedPeriod || state !== "ready" || !data) return;
+    if (!tabsUsed || !clock || !active || mode !== "near" || fixedPeriod || state !== "ready" || !data) return;
     const currentIndex = periodTabs.findIndex((item) => item.id === period);
     if (currentIndex < 0) return;
     const ordered = periodTabs
@@ -416,10 +417,10 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
       }
     }, backgroundPrimeDelayMs);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [active, clock?.key, data, fixedPeriod, guests, language, mode, period, periodTabs, regionLabel, state]);
+  }, [active, clock?.key, data, fixedPeriod, guests, language, mode, period, periodTabs, regionLabel, state, tabsUsed]);
 
   useEffect(() => {
-    if (!clock || !active || mode !== "holidays" || holidayState !== "ready" || holidayId === null) return;
+    if (!tabsUsed || !clock || !active || mode !== "holidays" || holidayState !== "ready" || holidayId === null) return;
     const currentIndex = holidays.findIndex((item) => item.id === holidayId);
     if (currentIndex < 0) return;
     // Warm the nearest choices first and keep concurrency at one. This makes
@@ -442,10 +443,11 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
   // Do not restart this sweep when a visitor changes tabs or when a result is
   // painted. The selected request can adopt an in-flight prime; cancelling the
   // sweep on every click was exactly what left later holiday tabs cold.
-  }, [active, clock?.key, holidayState, holidays, mode]);
+  }, [active, clock?.key, holidayState, holidays, mode, tabsUsed]);
 
   function choose(value: HomeDealPeriod) {
     if (value === period) return;
+    setTabsUsed(true);
     // A deliberate visitor choice always wins over a late homepage-settings
     // response from the initial tab. Without this boundary, the first API
     // completion could silently reset the selected tab to the CMS default.
@@ -457,6 +459,7 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
 
   function chooseHoliday(value: number) {
     if (value === holidayId) return;
+    setTabsUsed(true);
     setState("loading");
     setHolidayId(value);
   }
@@ -485,7 +488,12 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
   // replace them with a different availability set. Rails may keep their
   // compact discovery fallback, while grids use neutral skeletons until the
   // single authoritative result set is ready.
-  const fallbackPlaces = retainedData || layout === "grid" ? [] : fallbackProperties.slice(0, 3);
+  const orderedFallback = useMemo(() => orderDiscoveryRail(fallbackProperties, {
+    id: property => property.slug, seed: `${documentSeed}:${sectionId}:catalog`, rotateEligible: true,
+  }), [fallbackProperties, documentSeed, sectionId]);
+  const fallbackOrder = useRailRefreshOrder(layout === "rail" && !retainedData && !documentSeed.startsWith("0:")
+    ? `${sectionId}:catalog` : null, orderedFallback, property => property.slug);
+  const fallbackPlaces = retainedData || layout === "grid" ? [] : fallbackOrder.slice(0, 3);
   const fallbackVisible = fallbackPlaces.length > 0 && displayState !== "ready";
   // Permanent weekend pages already own an exact date range before their
   // live availability snapshot resolves. Keep that search context on the
