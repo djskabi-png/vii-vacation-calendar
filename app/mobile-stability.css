@@ -290,7 +290,9 @@
   .search-box-shell.mobile-expanded .location-list .location-nearby {
     min-width: 0;
   }
+}
 
+@media (max-width: 820px) {
   .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly):is(.mobile-step-overview, :has(> .location-list--progressive)) {
     position: fixed;
     inset: 0;
