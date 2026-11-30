@@ -103,7 +103,8 @@ test("guest gallery plus opens the accessible review and photo studio", async ()
     read("app/components/guest-review-studio.tsx"),
   ]);
   assert.match(gallery, /className="story-gallery__guest-add"[^>]*onClick=\{onAddGuestContent\}/);
-  assert.match(studio, /className="review-studio" role="dialog" aria-modal="true"/);
+  assert.match(studio, /<dialog[^>]*className="review-studio"[^>]*aria-label=/);
+  assert.match(studio, /dialog\.showModal\(\)/);
   assert.match(studio, /className="review-upload review-upload--photos"/);
 });
 

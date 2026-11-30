@@ -26,7 +26,8 @@ test("destination picker offers nearby search, grouped discovery and useful filt
   assert.match(search, /vacationLocationGroups\.flatMap/);
   assert.match(search, /className="location-search-results"/);
   assert.match(search, /chooseLocation\(place\)/);
-  assert.match(search, /pickerCopy\.browse/);
+  assert.match(search, /<details className="location-recent-disclosure">/);
+  assert.doesNotMatch(search, /pickerCopy\.browse/);
   assert.match(search, /translate\(place\)/);
   assert.match(search, /const nearbyLabel = mode in nearbyPageContent/);
   assert.match(search, /translate\(nearbyLabel\)/);

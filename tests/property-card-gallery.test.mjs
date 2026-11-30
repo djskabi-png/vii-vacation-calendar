@@ -35,7 +35,7 @@ test("live home deals and search results share the same complete card interactio
   assert.match(home, /<HomeLiveDeals deferUntilNearViewport initialData=\{initialData\} fallbackProperties=\{fallbackProperties\} pendingSeed=\{pendingSeed\} \/>/);
   assert.match(liveHome, /home-live-deals__item/);
   assert.match(liveHome, /<PropertyCard/);
-  assert.match(search, /<PropertyCard key=\{property\.slug\} property=\{property\}/);
+  assert.match(search, /<PropertyCard\b[^>]*key=\{property\.slug\} property=\{property\}/);
   assert.match(css, /\.stay-card__gallery-arrow:focus-visible/);
   assert.match(css, /@media \(hover: none\), \(max-width: 820px\)/);
 });

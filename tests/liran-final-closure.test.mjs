@@ -38,7 +38,8 @@ test("amenities preserve accepted topic groups and do not promote room facts to 
     readFile(new URL("../app/lib/event-place-detail.ts", import.meta.url), "utf8"),
   ]);
   assert.match(amenities, /unified-amenities__groups/);
-  assert.match(amenities, /<h3>\{translate\(group\.title\)\}<\/h3>/);
+  assert.match(amenities, /groupHeading: GroupHeading = "h3"/);
+  assert.match(amenities, /<GroupHeading>\{translate\(group\.title\)\}<\/GroupHeading>/);
   assert.match(business, /hasSupplierPropertyAmenities \? supplierFeatureGroups/);
   assert.match(events, /completeFeatureGroups\(room\.featureGroups, room\.features\)/);
   assert.doesNotMatch(projector, /detail\.rooms\.flatMap\(\(room\) => room\.features\)/);

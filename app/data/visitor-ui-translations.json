@@ -1,4 +1,10 @@
 {
+"ניקוי הכול": {"en":"Clear all","fr":"Tout effacer","ru":"Сбросить всё"},
+"מתקנים וחללי אירוח": {"en":"Amenities and event spaces","fr":"Équipements et espaces de réception","ru":"Удобства и пространства для мероприятий"},
+"חללי האירוח": {"en":"Event spaces","fr":"Espaces de réception","ru":"Пространства для мероприятий"},
+"חלל האירוע": {"en":"Event space","fr":"Espace de réception","ru":"Пространство для мероприятия"},
+"חללים זהים": {"en":"identical spaces","fr":"espaces identiques","ru":"одинаковые пространства"},
+"משתתפים בחלל": {"en":"guests per space","fr":"personnes par espace","ru":"гостей на одно пространство"},
 "בחרו תאריך הגעה ועזיבה כדי לבדוק זמינות.": {"en":"Choose check-in and check-out dates to check availability.","fr":"Choisissez vos dates d’arrivée et de départ pour vérifier les disponibilités.","ru":"Выберите даты заезда и выезда, чтобы проверить доступность."},
 "לא הצלחנו לאמת זמינות כרגע. אפשר לנסות שוב או לבחור תאריכים אחרים.": {"en":"We couldn’t verify availability. Try again or choose different dates.","fr":"Impossible de confirmer les disponibilités. Réessayez ou choisissez d’autres dates.","ru":"Не удалось подтвердить доступность. Попробуйте снова или выберите другие даты."},
 "היחידה פנויה בתאריכים האלה. אפשר להזמין ישירות מול המקום.": {"en":"The unit is available on these dates. Contact the property directly to book.","fr":"L’hébergement est disponible à ces dates. Contactez directement l’établissement pour réserver.","ru":"Объект доступен на эти даты. Для бронирования обратитесь напрямую в объект размещения."},
