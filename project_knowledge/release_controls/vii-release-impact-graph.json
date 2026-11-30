@@ -960,6 +960,7 @@
         "app/components/global-action-feedback.tsx",
         "app/components/unified-amenity-list.tsx",
         "app/components/guest-review-studio.tsx",
+        "app/lib/public-review-error.ts",
         "app/components/modern-date-input.tsx",
         "app/components/event-date-picker.tsx",
         "app/components/spa-date-picker.tsx",

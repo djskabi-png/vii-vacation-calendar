@@ -2,3 +2,20 @@
 .modern-date-input>label{display:block;margin-block-end:8px;font-weight:700;color:inherit}.modern-date-time-input{display:grid;gap:8px;min-width:0}
 .modern-date-input{position:relative;z-index:2}.modern-date-input__popup{position:relative;z-index:20}
 .modern-date-input__popup[dir="rtl"] .modern-date-input__nav button{transform:rotate(180deg)}
+.modern-date-input__control .modern-date-input__picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 0;
+  background: #fff;
+  color: #123d48;
+  font: inherit;
+  font-size: max(16px, 1em);
+  text-align: start;
+  cursor: pointer;
+}
+.modern-date-input__picker svg { width: 20px; height: 20px; flex: none; color: #087d89; fill: none; stroke: currentColor; stroke-width: 1.7; }

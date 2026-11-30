@@ -18,10 +18,11 @@ test("review cards keep full text available through a localized mobile toggle", 
 });
 
 test("the review form locks the page and keeps its calendar separate from the soft keyboard", () => {
-  const css = fs.readFileSync(new URL("../app/app-experience.css", import.meta.url), "utf8");
+  const css = fs.readFileSync(new URL("../app/components/modern-date-input.css", import.meta.url), "utf8");
   assert.match(source, /createPortal\(<dialog ref=\{dialogRef\}/);
   assert.match(source, /dialog\.showModal\(\)/);
   assert.match(source, /window\.scrollTo\(\{ left: scrollX, top: scrollY, behavior: "instant" \}\)/);
-  assert.match(source, /name="visitDate" inputMode="none"/);
-  assert.match(css, /\.review-studio__panel \.modern-date-input__control input\.modern-date-input__field \{\s*font-size: max\(16px, 1em\)/);
+  assert.match(source, /name="visitDate" pickerOnly/);
+  assert.match(source, /if \(!values\.get\("visitDate"\)\) \{[\s\S]*?\.focus\(\)[\s\S]*?return;/);
+  assert.match(css, /\.modern-date-input__control \.modern-date-input__picker \{[^}]*font-size: max\(16px, 1em\)/);
 });
