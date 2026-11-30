@@ -21,12 +21,12 @@ test("place pages share mobile gallery arrows, position dots and touch navigatio
   assert.match(galleryExperience, /Math\.abs\(distanceX\) <= Math\.abs\(distanceY\) \* 1\.2/);
   assert.match(gallery, /property-gallery__mobile-arrow--previous/);
   assert.match(gallery, /property-gallery__mobile-arrow--next/);
-  assert.match(gallery, /property-gallery__mobile-arrow--previous[^>]*disabled=\{selected === 0\}[^>]*>[\s\S]*?›<\/span>/);
-  assert.match(gallery, /property-gallery__mobile-arrow--next[^>]*disabled=\{selected >= galleryImages\.length - 1\}[^>]*>[\s\S]*?‹<\/span>/);
+  assert.match(gallery, /property-gallery__mobile-arrow--previous[^>]*disabled=\{selected === 0\}[^\n]*><ChevronRight aria-hidden="true" \/>/);
+  assert.match(gallery, /property-gallery__mobile-arrow--next[^>]*disabled=\{selected >= galleryImages\.length - 1\}[^\n]*><ChevronLeft aria-hidden="true" \/>/);
   assert.match(gallery, /property-gallery__mobile-dots/);
   assert.match(gallery, /aria-live="polite"/);
   assert.match(css, /\.property-gallery button\.property-gallery__mobile-arrow/);
-  assert.match(css, /\.property-gallery button\.property-gallery__mobile-arrow span \{[^}]*font-size: 1\.65rem;[^}]*line-height: \.82;/);
+  assert.match(css, /\.property-gallery button\.property-gallery__mobile-arrow \{[^}]*width: 44px;[^}]*background: rgba\(4,51,62,\.82\)/);
   assert.match(css, /\.property-gallery__mobile-dots i\.is-active/);
 });
 
@@ -66,7 +66,7 @@ test("opening a mobile gallery image uses its displayed index through the last v
     for (const selected of [0, 4, 5, count - 1]) {
       const module = { exports: {} };
       const hooks = { useState: () => [selected, () => {}], useRef: () => ({ current: null }) };
-      new Function("require", "module", "exports", compiled)((name) => name === "react" ? hooks : name === "./responsive-card-image" ? { ResponsiveCardImage: () => null } : name === "./gallery-action-content" ? { GalleryActionContent: () => null } : name === "./slider-rail-controls" ? { boundedSliderIndex: (current, direction, length) => Math.max(0, Math.min(Math.max(0, length - 1), current + direction)) } : name === "../lib/responsive-media" ? { heroImageWidths: [640, 1080, 1200, 1920] } : name === "../i18n/locale-provider" ? { useSiteLanguage: () => ({ language: "he" }) } : require(name), module, module.exports);
+      new Function("require", "module", "exports", compiled)((name) => name === "react" ? hooks : name === "./responsive-card-image" ? { ResponsiveCardImage: () => null } : name === "./gallery-action-content" ? { GalleryActionContent: () => null } : name === "./slider-rail-controls" ? { boundedSliderIndex: (current, direction, length) => Math.max(0, Math.min(Math.max(0, length - 1), current + direction)) } : name === "../lib/responsive-media" ? { cardImageWidths: [384, 640, 750, 828], heroImageWidths: [640, 1080, 1200, 1920] } : name === "../i18n/locale-provider" ? { useSiteLanguage: () => ({ language: "he" }) } : require(name), module, module.exports);
       const images = Array.from({ length: count }, (_, i) => `https://example.com/photo-${i}.jpg`);
       let opened;
       const tree = module.exports.PropertyGallery({ images, name: "מקום", onOpen: (index) => { opened = index; } });
@@ -82,8 +82,7 @@ test("opening a mobile gallery image uses its displayed index through the last v
     }
   }
 });
-test("inline and full-screen gallery glyphs are isolated from RTL mirroring", () => {
-  assert.match(css, /\.property-gallery__mobile-arrow span,\s*\.story-gallery__tap::before\s*\{\s*direction:\s*ltr;\s*unicode-bidi:\s*isolate;/);
-  // LTR layouts already mirror the literal glyph to follow the logical side.
-  assert.match(css, /\[dir="ltr"\] \.property-gallery button\.property-gallery__mobile-arrow span \{ transform: translateY\(-1px\) scaleX\(-1\); \}/);
+test("gallery controls point toward the correct side in RTL and LTR", () => {
+  assert.match(css, /\[dir="ltr"\] \.property-gallery__mobile-arrow svg \{ transform: scaleX\(-1\); \}/);
+  assert.match(css, /\.story-gallery__tap::before\s*\{\s*direction:\s*ltr;\s*unicode-bidi:\s*isolate;/);
 });

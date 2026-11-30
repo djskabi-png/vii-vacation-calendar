@@ -4,9 +4,11 @@ import { useRef, useState } from "react";
 import { boundedSliderIndex } from "./slider-rail-controls";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { ResponsiveCardImage } from "./responsive-card-image";
-import { heroImageWidths } from "../lib/responsive-media";
+import { cardImageWidths, heroImageWidths } from "../lib/responsive-media";
 import { GalleryActionContent } from "./gallery-action-content";
-import { Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play } from "lucide-react";
+
+const galleryThumbnailWidths = [...cardImageWidths, ...heroImageWidths.slice(1)];
 
 type PropertyGalleryProps = {
   images: string[];
@@ -65,14 +67,14 @@ export function PropertyGallery({ images, name, onOpen, onOpenVideos, carousel =
     >
       <ResponsiveCardImage alt={`${name}, ${copy.image} ${imageIndex(index) + 1}`} src={galleryImages[imageIndex(index)]} title={`${name}, ${copy.image} ${imageIndex(index) + 1}`} loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} decoding="async"
         quality={index === 0 ? 88 : 82}
-        imageWidths={index === 0 ? heroImageWidths : undefined}
+        imageWidths={index === 0 ? heroImageWidths : galleryThumbnailWidths}
         sizes={galleryImages.length === 1 ? "(max-width: 760px) calc(100vw - 32px), 1200px" : index === 0 ? "(max-width: 760px) calc(100vw - 32px), 600px" : "(max-width: 760px) calc(100vw - 32px), 300px"} />
       {index === 4 && <GalleryActionContent label={copy.full} />}
     </button>)}
 
     {galleryImages.length > 1 ? <>
-      <button className="property-gallery__mobile-arrow property-gallery__mobile-arrow--previous" type="button" disabled={selected === 0} data-slider-boundary onClick={() => move(-1)} aria-label={copy.previous}><span aria-hidden="true">›</span></button>
-      <button className="property-gallery__mobile-arrow property-gallery__mobile-arrow--next" type="button" disabled={selected >= galleryImages.length - 1} data-slider-boundary onClick={() => move(1)} aria-label={copy.next}><span aria-hidden="true">‹</span></button>
+      <button className="property-gallery__mobile-arrow property-gallery__mobile-arrow--previous" type="button" disabled={selected === 0} data-slider-boundary onClick={() => move(-1)} aria-label={copy.previous}><ChevronRight aria-hidden="true" /></button>
+      <button className="property-gallery__mobile-arrow property-gallery__mobile-arrow--next" type="button" disabled={selected >= galleryImages.length - 1} data-slider-boundary onClick={() => move(1)} aria-label={copy.next}><ChevronLeft aria-hidden="true" /></button>
       <div className="property-gallery__mobile-position" aria-label={`${copy.position} ${selected + 1}/${galleryImages.length}`}>
         <div className="property-gallery__mobile-dots" aria-hidden="true">
           {Array.from({ length: dotCount }, (_, index) => <i key={index} className={activeDot === index ? "is-active" : ""} />)}
