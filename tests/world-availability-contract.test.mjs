@@ -35,7 +35,7 @@ test("world launch control has one persisted source and is wired across public c
   assert.match(policy, /id: "worlds"/);
   assert.match(state, /"gift-card"/);
   assert.match(state, /path\.startsWith\("\/gift-card"\)/);
-  assert.match(page, /"gift-card": "גיפט קארד"/);
+  assert.match(await read("app/admin/contact-visibility-labels.ts"), /"gift-card": "גיפט קארד"/);
   assert.match(header, /enabled\("gift-card"\)/);
   assert.match(footer, /enabled\("gift-card"\)/);
   assert.match(home, /worldAvailability\["gift-card"\]/);

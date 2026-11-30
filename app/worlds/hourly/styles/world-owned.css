@@ -357,16 +357,33 @@
 
 /* VII_FRAGMENT_BEGIN HOURLY_086 */
 .hourly-room-card__identity h3 { margin: 0; font-size: clamp(1.17rem,2vw,1.4rem); }
-.hourly-room-card__body .unified-amenities { margin: 0; padding: 11px 13px; border-radius: 14px; background: #f7fbfb; }
-.hourly-room-card__body .unified-amenities__group { display: block; padding-block: 9px; }
+.hourly-room-card__body .unified-amenities {
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.hourly-room-card__body .unified-amenities__group { display: block; padding-block: 10px; }
 .hourly-room-card__body .unified-amenities__group:first-child { padding-block-start: 0; }
 .hourly-room-card__body .unified-amenities__group:last-child { padding-block-end: 0; }
-.hourly-room-card__body .unified-amenities__group h4 { margin: 0 0 6px; font-size: .86rem; }
-.hourly-room-card__body .unified-amenities__list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 5px 12px; }
-.hourly-room-card__body .unified-amenities__list li { gap: 6px; font-size: .83rem; }
-.hourly-room-card__body .unified-amenities__icon { width: 20px; height: 20px; flex-basis: 20px; }
-.hourly-room-card__body .unified-amenities__icon svg { width: 13px; height: 13px; }
-.hourly-room-card__body .unified-amenities__toggle { margin-top: 8px; font-size: .8rem; }
+.hourly-room-card__body .unified-amenities__group h4 { margin: 0 0 7px; font-size: .86rem; }
+.hourly-room-card__body .unified-amenities__list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 7px 14px; }
+.hourly-room-card__body .unified-amenities__list li { gap: 7px; color: var(--ink-soft); font-size: .83rem; }
+.hourly-room-card__body .unified-amenities__icon { width: 17px; height: 19px; flex-basis: 17px; background: transparent; }
+.hourly-room-card__body .unified-amenities__icon svg { width: 15px; height: 15px; }
+.hourly-room-card__body .unified-amenities__toggle {
+  margin-top: 2px;
+  padding-inline: 2px;
+  border-color: transparent;
+  color: var(--teal-dark);
+  background: transparent;
+  font-size: .8rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hourly-room-card__body .unified-amenities__toggle:hover { background: var(--mist); }
 /* VII_FRAGMENT_END HOURLY_086 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_087 */

@@ -1,6 +1,7 @@
 "use client";
 
 import { useAdminCanEdit } from "../admin-access-context.tsx";
+import { SupplierContactEditor } from "./supplier-contact-editor";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
@@ -264,6 +265,7 @@ export default function CatalogSyncPage() {
         </nav></div>
       <button type="button" onClick={() => void refresh()} disabled={loading || !!busy} title="רענון מצב" aria-label="רענון מצב"><RefreshCw size={18} aria-hidden="true" /></button>
     </header>
+    <SupplierContactEditor canEdit={canEdit} />
     {error ? <p role="alert">{error} {forbidden ? <a href="/api/auth/google?returnTo=%2Fadmin%2Fcatalog-sync">כניסה עם Google</a> : null}</p> : null}
     {notice ? <p role="status">{notice}{updatedPlacePath ? <> · <a href={updatedPlacePath}>לצפייה במקום</a></> : null}</p> : null}
     {loading && !dashboard ? <p role="status">טוענים נתונים...</p> : null}

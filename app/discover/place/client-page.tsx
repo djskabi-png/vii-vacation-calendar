@@ -1,4 +1,5 @@
 "use client";
+import { useContactVisibility } from "../../components/world-availability-provider";
 import { ExpandableDescription } from "../../components/expandable-description";
 import { CurrencyText } from "../../components/currency-text";
 import { UnifiedAmenityList } from "../../components/unified-amenity-list";
@@ -308,7 +309,8 @@ function HourlyContent({ item, details }: { item: (typeof discoveryItems)[number
     ru: { eyebrow: "Прямое согласование", title: "Проверка доступности напрямую", selected: (duration: string, price: string) => `Вы выбрали ${duration}, базовая цена ${price}. `, confirm: "Подтвердите дату, время, номер, итоговую цену и инструкции по прибытию непосредственно у объекта.", payment: "Оплата и согласование выполняются непосредственно с объектом." },
     fr: { eyebrow: "Coordination directe", title: "Vérifier la disponibilité auprès de l’établissement", selected: (duration: string, price: string) => `Vous avez choisi ${duration}, au tarif de base de ${price}. `, confirm: "Confirmez la date, l’heure, la chambre, le tarif final et les modalités d’arrivée auprès de l’établissement.", payment: "Le paiement et la coordination se font directement avec l’établissement." },
   }[language];
-  const phoneHref = item.phone ? `tel:${item.phone.replace(/[^\d+]/g, "")}` : undefined;
+  const contactVisibility = useContactVisibility("hourly", item.id);
+  const phoneHref = contactVisibility.phone && item.phone ? `tel:${item.phone.replace(/[^\d+]/g, "")}` : undefined;
   const [unitGallery, setUnitGallery] = useState<{ name: string; images: string[] } | null>(null);
 
   return <>
@@ -372,7 +374,8 @@ function HourlyContent({ item, details }: { item: (typeof discoveryItems)[number
 
 function ActivityContent({ itemId, details }: { itemId: string; details: ActivityDetails }) {
   const onlineHref = `/booking?world=activities&place=${encodeURIComponent(itemId)}&offer=activity-order`;
-  const phoneHref = details.booking?.phone ? `tel:${details.booking.phone.replace(/[^\d+]/g, "")}` : "";
+  const contactVisibility = useContactVisibility("attractions", itemId);
+  const phoneHref = contactVisibility.phone && details.booking?.phone ? `tel:${details.booking.phone.replace(/[^\d+]/g, "")}` : "";
   return <>
     <section className="section shell depth-about" id="activity-about"><div><h2>על החוויה</h2>{details.about.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</div><aside>{details.facts.map((fact) => <div key={fact.label}><small>{fact.label}</small><strong>{fact.value}</strong></div>)}</aside></section>
     <section className="section section-tint" id="activity-highlights"><div className="shell"><div className="section-head"><div><h2>מה מחכה בדרך</h2></div></div><div className="depth-card-grid">{details.highlights.map((entry) => <article key={entry}><h3>{entry}</h3></article>)}</div></div></section>
@@ -500,7 +503,8 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
     ];
   }, [activityDetails, hourlyDetails, providerDetails, spaDetails, item.lat, item.lng, translate]);
   const activityPhoneOnly = activityDetails?.booking?.mode === "phone";
-  const phone = item.world === "hourly" ? item.phone : activityPhoneOnly ? activityDetails.booking?.phone : undefined;
+  const contactVisibility = useContactVisibility(item.world, item.id);
+  const phone = contactVisibility.phone ? item.world === "hourly" ? item.phone : activityPhoneOnly ? activityDetails.booking?.phone : undefined : undefined;
   const onlineHref = item.id === "masu-home-wellness" || item.world === "hourly" || activityPhoneOnly ? undefined : item.world === "providers" && providerDetails?.bookingMode === "whatsapp"
     ? "#provider-services"
     : item.world === "spa" && spaDetails?.packages?.length

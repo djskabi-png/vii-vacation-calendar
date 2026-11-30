@@ -1,4 +1,5 @@
 "use client";
+import { useContactVisibility } from "../../components/world-availability-provider";
 import { ExpandableDescription } from "../../components/expandable-description";
 import { ModernDateInput } from "../../components/modern-date-input";
 import { localizedPlaceBreadcrumbs } from "../../lib/localized-place-breadcrumbs";
@@ -125,8 +126,9 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
   const localizedArea = safeEventText(place.area, eventContentCopy.location);
   const localizedLocation = safeEventText(place.location, localizedArea);
   const localizedDescription = safeEventText(place.description, eventContentCopy.description(localizedPlaceName, localizedLocation));
-  const ownerWhatsapp = place.contact?.whatsapp;
-  const ownerPhone = place.contact?.phone;
+  const contactVisibility = useContactVisibility("events", place.slug);
+  const ownerWhatsapp = contactVisibility.whatsapp ? place.contact?.whatsapp : undefined;
+  const ownerPhone = contactVisibility.phone ? place.contact?.phone : undefined;
   const phoneHref = ownerPhone ? `tel:${ownerPhone.replace(/[^\d+]/g, "")}` : undefined;
   const sectionLinks = useMemo<DetailSectionLink[]>(() => [
     ...(place.description ? [{ href: "#event-about" as const, label: translate("על המקום") }] : []),

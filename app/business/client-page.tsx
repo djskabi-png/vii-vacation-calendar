@@ -1,4 +1,5 @@
 "use client";
+import { useContactVisibility } from "../components/world-availability-provider";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -339,9 +340,10 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const vacationRequest = activeWorld === "vacation" && !vacationOnlineReady;
   const onlineBooking = activeWorld === "vacation" ? vacationOnlineReady : activeOffering.bookingMode !== "call-only";
   const phoneBooking = activeOffering.bookingMode === "call-only" || activeOffering.bookingMode === "online-or-call";
-  const phoneHref = property.contact?.phone ? `tel:${property.contact.phone.replace(/[^\d+]/g, "")}` : undefined;
+  const contactVisibility = useContactVisibility(activeWorld, property.slug);
+  const phoneHref = contactVisibility.phone && property.contact?.phone ? `tel:${property.contact.phone.replace(/[^\d+]/g, "")}` : undefined;
   const bookingQuery = new URLSearchParams({ world: activeWorld, place: property.slug, ...(dateRange.from ? { from: dateRange.from } : {}), ...(dateRange.till ? { till: dateRange.till } : {}), guests: String(guests), ...(initialRooms ? { rooms: initialRooms } : {}), ...(initialChildren ? { children: initialChildren } : {}), ...(initialInfants ? { infants: initialInfants } : {}), ...(resolvedSelectedPrice ? { price: resolvedSelectedPrice } : {}), ...(supplierSiteID && supplierQuote.roomIDs.length === 1 ? { roomID: String(supplierQuote.roomIDs[0]) } : {}), ...(verifiedLastMinuteDeal ? { period: initialPeriod || "last-minute", source: initialSource || "last-minute" } : {}), ...(initialIllustrative || property.demoOperations?.fictional || effectiveVacationAvailability?.illustrative ? { illustrative: "1" } : {}) }).toString();
-  const ownerWhatsapp = property.contact?.whatsapp;
+  const ownerWhatsapp = contactVisibility.whatsapp ? property.contact?.whatsapp : undefined;
   const bookingActionHref = vacationPhoneFallback ? "#booking-summary" : `/booking?${bookingQuery}`;
   const verifiedSleepingRooms = useMemo(() => verifiedSleepingRoomsFromProperty({
     rooms: property.roomOptions || [],
@@ -428,7 +430,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
           <div className="property-title__side">
             <div className="property-title__actions property-title__actions--contact">
               {property.demoOperations?.fictional && !vacationOnlineReady ? <ListingContactPreview placeName={property.name} className="listing-contact-preview--title" /> : null}
-              {phoneHref ? <DirectPhoneLink phone={property.contact?.phone} placeName={localizedPropertyName} className="property-phone-action" tracking={{ placeId: property.slug, placeName: property.name, world: activeWorld, placement: "property_detail" }} /> : null}
+              {phoneHref ? <DirectPhoneLink phone={contactVisibility.phone ? property.contact?.phone : undefined} placeName={localizedPropertyName} className="property-phone-action" tracking={{ placeId: property.slug, placeName: property.name, world: activeWorld, placement: "property_detail" }} /> : null}
               {ownerWhatsapp ? <WhatsAppLeadButton world={activeWorld} placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={activeOffering.label} includeServiceInMessage={false} initialDate={dateRange.from} initialTill={dateRange.till} initialGuests={guests} buttonClassName="property-whatsapp-action" /> : null}
               <ShareButton title={property.name} image={property.image} />
             </div>

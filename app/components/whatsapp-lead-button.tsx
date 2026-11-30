@@ -1,4 +1,5 @@
 "use client";
+import { useContactVisibility } from "./world-availability-provider";
 
 import Link from "next/link";
 import { ModernDateInput } from "../components/modern-date-input";
@@ -127,7 +128,12 @@ export type WhatsAppLeadButtonProps = {
   buttonClassName?: string;
 };
 
-export function WhatsAppLeadButton({ world, placeId, placeName, businessPhone, serviceName = "", includeServiceInMessage = true, initialDate = "", initialTill = "", initialGuests = "", buttonLabel, buttonClassName = "button primary" }: WhatsAppLeadButtonProps) {
+export function WhatsAppLeadButton(props: WhatsAppLeadButtonProps) {
+  const { whatsapp } = useContactVisibility(props.world, props.placeId);
+  return whatsapp ? <WhatsAppContactButton {...props} /> : null;
+}
+
+function WhatsAppContactButton({ world, placeId, placeName, businessPhone, serviceName = "", includeServiceInMessage = true, initialDate = "", initialTill = "", initialGuests = "", buttonLabel, buttonClassName = "button primary" }: WhatsAppLeadButtonProps) {
   const { language, translate } = useSiteLanguage();
   const labels = copy[language];
   const dialogLabels = dialogCopy[language];

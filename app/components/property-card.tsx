@@ -1,4 +1,5 @@
 "use client";
+import { useContactVisibility } from "./world-availability-provider";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -331,8 +332,9 @@ export function PropertyCard({ property, selectedStay = null, promotional = fals
   const cardRef = useRef<HTMLElement>(null);
   const didSwipe = useRef(false);
   const swipeResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const phone = property.contact?.phone?.replace(/[^\d+]/g, "");
-  const whatsapp = property.contact?.whatsapp;
+  const contactVisibility = useContactVisibility("vacation", property.slug);
+  const phone = contactVisibility.phone && property.contact?.phone?.replace(/[^\d+]/g, "");
+  const whatsapp = contactVisibility.whatsapp ? property.contact?.whatsapp : undefined;
   const ownLegacyAvailability = useLegacyAvailability(property, promotional || liveAvailabilityState ? null : selectedStay);
   const liveLegacyAvailability = liveAvailabilityState || ownLegacyAvailability;
   const quote = promotional ? null : liveLegacyAvailability.quote || (liveAvailabilityState ? null : resolveAvailabilityForStay(property, selectedStay, pathname, searchParams.get("location")));

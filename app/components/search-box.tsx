@@ -4,7 +4,7 @@ import { CurrencyText } from "./currency-text";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { History } from "lucide-react";
+import { History, Pencil } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { vacationStayFromSearch } from "../lib/vacation-date-range";
@@ -758,7 +758,15 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       : `${vacationGuestCount} אורחים · ${vacationRoomLabel}`;
   const nearbyLabel = mode in nearbyPageContent ? nearbyPageContent[mode as keyof typeof nearbyPageContent].title : "קרוב אליי";
   const displayedLocation = nearbySelection ? nearbyLabel : locationValue;
-  const mobileSummary = [displayedLocation, !isHourly ? dates : "", !isHourly ? peopleValue : ""].filter(Boolean).join(" · ");
+  const searchRoute = pathname.replace(/^\/(?:en|ru|fr)(?=\/|$)/, "");
+  const compactResults = shouldCollapse && (
+    /^\/(?:search|vacations)(?:\/|$)/.test(searchRoute)
+    || /^\/(?:events|spas|hourly)\//.test(searchRoute)
+    || (/^\/(?:events|spas|hourly)$/.test(searchRoute)
+      && ["location", "maxPrice", "guests", "date", "from", "features", "spaFor"].some(key => searchParams.has(key)))
+  );
+  const hourlyPrice = maximumPrice ? `₪ ${maximumPrice}` : "ללא הגבלת מחיר";
+  const mobileSummary = [translate(displayedLocation), ...(isHourly ? [translate(hourlyPrice)] : [visibleDates, peopleValue])].join(" · ");
   const mobileSheetTitle = "עריכת חיפוש";
   const normalizedLocationQuery = locationQuery.trim().toLocaleLowerCase();
   const catalogDestinations = useMemo(() => placeInventory.flatMap((place) => [place.area, place.location]).filter(Boolean), [placeInventory]);
@@ -772,10 +780,10 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const destinationKind = (level: string) => level === "city" ? pickerCopy.city : level === "country" ? pickerCopy.country : pickerCopy.region;
 
   const searchSurface = (
-      <div ref={searchSurfaceRef} className={`search-box-shell ${shouldCollapse ? "search-box-shell--results" : ""} ${mobileExpanded ? "mobile-expanded" : "mobile-collapsed"}`} role={mobileExpanded ? "dialog" : undefined} aria-modal={mobileExpanded ? true : undefined} aria-label={mobileExpanded ? translate(mobileSheetTitle) : undefined} data-search-surface={mobileExpanded ? "portal" : "inline"}>
+      <div ref={searchSurfaceRef} className={`search-box-shell ${shouldCollapse ? "search-box-shell--results" : ""} ${compactResults ? "search-box-shell--results-compact" : ""} ${mobileExpanded ? "mobile-expanded" : "mobile-collapsed"}`} role={mobileExpanded ? "dialog" : undefined} aria-modal={mobileExpanded ? true : undefined} aria-label={mobileExpanded ? translate(mobileSheetTitle) : undefined} data-search-surface={mobileExpanded ? "portal" : "inline"}>
         {shouldCollapse && <button type="button" className="search-mobile-summary" onClick={() => { setMobileStep("overview"); setMobileExpanded(true); setLocationOpen(false); setCalendarOpen(false); setGuestOpen(false); }} aria-expanded={mobileExpanded} aria-label={`שינוי חיפוש. ${mobileSummary}`}>
-          <span className="search-mobile-summary__copy"><strong>{translate(displayedLocation)}</strong><small>{!isHourly && <><span>{visibleDates}</span><span aria-hidden="true"> · </span><span>{peopleValue}</span></>}</small></span>
-          <span className="search-mobile-summary__action"><SearchIcon /><b>שינוי חיפוש</b></span>
+          <span className="search-mobile-summary__copy"><strong>{translate(displayedLocation)}</strong><small>{isHourly ? <CurrencyText text={hourlyPrice} /> : <><span>{visibleDates}</span><span aria-hidden="true"> · </span><span>{peopleValue}</span></>}</small></span>
+          <span className="search-mobile-summary__action">{compactResults ? <Pencil aria-hidden="true" /> : <><SearchIcon /><b>שינוי חיפוש</b></>}</span>
         </button>}
         {mobileExpanded && <button type="button" className="search-mobile-backdrop" onClick={cancelMobileSearch} aria-label="סגירת החיפוש" />}
         {!mobileExpanded && (locationOpen || guestOpen || priceOpen) && <button type="button" className="search-option-backdrop" onClick={cancelMobileSearch} aria-label="סגירת אפשרויות החיפוש" />}
@@ -792,7 +800,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
             if (browser.__viiEarlyHourlyPrice?.event === event.nativeEvent) delete browser.__viiEarlyHourlyPrice;
             if (priceOpen) setPriceOpen(false);
             else openHourlyPrice(event.currentTarget);
-          }}><span><small>מחיר לשעתיים עד</small><strong><CurrencyText text={maximumPrice ? `₪ ${maximumPrice}` : "ללא הגבלת מחיר"} /></strong></span></button>
+          }}><span><small>מחיר לשעתיים עד</small><strong><CurrencyText text={hourlyPrice} /></strong></span></button>
           {priceOpen && <div id={`options-${priceOptionsId}`} className={`search-popover search-price-list${priceMenuAbove ? " search-price-list--above" : ""}`} role="group" aria-label={translate("מחיר לשעתיים עד")}>
             {HOURLY_PRICE_OPTIONS.map((price) => <button type="button" key={price} className={price === maximumPrice ? "selected" : ""} aria-pressed={price === maximumPrice} onClick={() => {
               maximumPriceRef.current = price;

@@ -1,4 +1,5 @@
 "use client";
+import { useContactVisibility } from "../components/world-availability-provider";
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -79,6 +80,7 @@ function countStayNights(from: string, till: string) {
 
 export default function BookingPageClient(props: Props) {
   const { language, translate } = useSiteLanguage();
+  const { phone: showSupplierPhone } = useContactVisibility(props.world, props.placeId);
   const { account } = useAccountAccess();
   const interactive = useSyncExternalStore(subscribeToCheckoutReadiness, checkoutIsInteractive, checkoutIsServerRendered);
   const formRef = useRef<HTMLFormElement>(null);
@@ -413,7 +415,7 @@ export default function BookingPageClient(props: Props) {
       <span className="eyebrow">הזמנה בטלפון</span>
       <h1 id="booking-phone-title">{supplierPhoneOnly ? "התאריכים פנויים, ההזמנה בטלפון" : supplierSiteID || liveSourceEnabled ? "התאריכים או היחידה כבר אינם זמינים להזמנה מהירה" : "חסר תאריך או מחיר להזמנה מקוונת"}</h1>
       <p>{supplierPhoneOnly ? <CurrencyText text={`המחיר שנבדק כעת הוא ₪ ${supplierQuote.quote!.nightlyPrice!.toLocaleString("he-IL")} ללילה. המקום אינו מקבל הזמנות אונליין; התקשרו כדי להשלים את ההזמנה.`} /> : supplierSiteID || liveSourceEnabled ? "לא ניתן להמשיך עם ההצעה הזו. אפשר לחזור למקום, לבחור תאריך אחר או לפנות אליו ישירות." : "לתיאום ההזמנה ולאישור המחיר והזמינות, פנו ישירות למקום."}</p>
-      {supplierPhoneLink(props.phone) ? <DirectPhoneLink phone={props.phone} placeName={props.placeName} className="phone-reveal phone-reveal--visible" tracking={{ placeId: props.placeId, placeName: props.placeName, world: props.world, placement: "booking_phone_fallback" }} /> : <p role="status">{translate("מספר טלפון אינו זמין כרגע")}</p>}
+      {showSupplierPhone && supplierPhoneLink(props.phone) ? <DirectPhoneLink phone={props.phone} placeName={props.placeName} className="phone-reveal phone-reveal--visible" tracking={{ placeId: props.placeId, placeName: props.placeName, world: props.world, placement: "booking_phone_fallback" }} /> : <p role="status">{translate("מספר טלפון אינו זמין כרגע")}</p>}
       <span data-keep-same-tab="true"><Link className="button secondary" href={businessReturnUrl}>{returnCopy.business}</Link></span>
     </section>
   </main>;
@@ -509,7 +511,7 @@ export default function BookingPageClient(props: Props) {
           {editableSupplierStay && !onlineReady ? <div className="booking-form__hint form-wide" role="status">
             <p>{translate(!supplierDatesComplete ? "בחרו תאריך הגעה ועזיבה כדי לבדוק זמינות." : supplierQuote.status === "loading" ? "בודקים זמינות ומחיר עדכניים" : supplierCheckUnavailable ? "לא הצלחנו לאמת זמינות כרגע. אפשר לנסות שוב או לבחור תאריכים אחרים." : supplierPhoneOnly ? "היחידה פנויה בתאריכים האלה. אפשר להזמין ישירות מול המקום." : (supplierQuote.quote?.minimumNights || 0) > countStayNights(arrival, departure) ? `בתאריכים האלה נדרשים לפחות ${supplierQuote.quote?.minimumNights} לילות. אפשר לשנות את התאריכים בלוח.` : "היחידה אינה זמינה להזמנה מהירה בתאריכים האלה. אפשר לשנות את התאריכים בלוח.")}</p>
             {supplierCheckUnavailable && supplierDatesComplete ? <button className="button secondary" type="button" onClick={supplierQuote.retry}>{translate("לנסות שוב")}</button> : null}
-            {supplierPhoneOnly && supplierPhoneLink(props.phone) ? <DirectPhoneLink phone={props.phone} placeName={props.placeName} className="phone-reveal phone-reveal--visible" /> : null}
+            {supplierPhoneOnly && showSupplierPhone && supplierPhoneLink(props.phone) ? <DirectPhoneLink phone={props.phone} placeName={props.placeName} className="phone-reveal phone-reveal--visible" /> : null}
           </div> : null}
           <div className="booking-form__actions form-wide"><button className="button primary" type="button" disabled={!interactive || (editableSupplierStay && !onlineReady)} onClick={() => nextStep(1)}>{interactive ? "המשך לפרטי המזמין" : translate("טוענים את טופס ההזמנה…")}</button></div>
           {!isManage && props.world === "spa" && !spaAppointmentReady ? <p className="booking-form__hint form-wide" role="status">בחרו הרכב, תאריך ושעה כדי להמשיך.</p> : null}

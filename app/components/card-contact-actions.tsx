@@ -4,6 +4,7 @@ import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
 import { supplierContactNumber, supplierPhoneLink } from "../lib/supplier-contact";
 import { WhatsAppLeadButton } from "./whatsapp-lead-button";
 import { DirectPhoneLink } from "./direct-phone-link";
+import { useContactVisibility } from "./world-availability-provider";
 
 const copy: Record<SiteLanguage, { whatsapp: string }> = {
   he: { whatsapp: "פנייה בוואטסאפ" },
@@ -24,12 +25,13 @@ export type CardContactActionsProps = {
 
 export function CardContactActions({ world, placeId, placeName, phone, whatsapp, serviceName, initialDate, initialGuests }: CardContactActionsProps) {
   const { language } = useSiteLanguage();
+  const visibility = useContactVisibility(world, placeId);
   const labels = copy[language];
   const contact = supplierPhoneLink(phone);
   const publicPhone = contact?.display;
-  const callablePhone = contact?.href;
+  const callablePhone = visibility.phone && contact?.href;
   const whatsappNumber = supplierContactNumber(whatsapp);
-  const hasWhatsApp = Boolean(whatsappNumber && whatsappNumber.replace(/\D/g, "").length >= 7);
+  const hasWhatsApp = visibility.whatsapp && Boolean(whatsappNumber && whatsappNumber.replace(/\D/g, "").length >= 7);
   if (!callablePhone && !hasWhatsApp) return null;
 
   return <div className="preview-card-contact-row">

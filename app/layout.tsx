@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { AccountAccessProvider } from "./components/account-access";
 import { WorldAvailabilityProvider } from "./components/world-availability-provider";
 import { readWorldAvailability, worldForPath } from "./lib/world-availability";
+import { readContactVisibility } from "./lib/contact-visibility-store";
 import { hasCatalogNavigationHint } from "../shared/public-catalog-navigation.ts";
 import { preloadRegionalVacationCatalog } from "./lib/regional-catalog-preload";
 import { redirect } from "next/navigation";
@@ -152,7 +153,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const isAdmin = normalizedPathname === "/admin" || normalizedPathname.startsWith("/admin/");
   const isFlight = requestHeaders.get('rsc') === '1' || (requestHeaders.get('accept') || '').includes('text/x-component');
   preloadRegionalVacationCatalog(normalizedPathname, isAdmin, hasCatalogNavigationHint(requestHeaders));
-  const worldAvailability = await readWorldAvailability();
+  const [worldAvailability, contactVisibility] = await Promise.all([readWorldAvailability(), readContactVisibility()]);
   const requestedWorld = isAdmin ? null : worldForPath(normalizedPathname);
   if (requestedWorld && !worldAvailability[requestedWorld]) {
     const fallback = ([["vacation", "/"], ["events", "/events"], ["corporate", "/corporate"], ["spa", "/spas"], ["hourly", "/hourly"], ["providers", "/providers"], ["trails", "/trails"], ["attractions", "/attractions"], ["gift-card", "/gift-card"]] as const)
@@ -171,7 +172,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     ? '(function(){document.addEventListener("click",function(event){var target=event.target;var trigger=target instanceof Element && target.closest("[data-vii-calendar-launch]");if(trigger&&!trigger.disabled)window.__viiEarlyCalendarIntent={url:location.pathname+location.search,at:Date.now()}},true)})();'
     : null;
   const cookieChoiceBootstrap = `(function(){try{var c=localStorage.getItem('vii-cookie-choice');if(c==='all'||c==='essential')document.documentElement.dataset.viiCookieChoice='saved';}catch(_){}})();`;
-  const worldTree = <WorldAvailabilityProvider initial={worldAvailability}>{children}</WorldAvailabilityProvider>;
+  const worldTree = <WorldAvailabilityProvider initial={worldAvailability} initialContacts={contactVisibility}>{children}</WorldAvailabilityProvider>;
   return <html lang={locale} dir={direction} data-locale-pending={locale === "he" ? undefined : ""} suppressHydrationWarning><head><PublicStyleResources initialPath={pathname} isFlight={isFlight} />{!isAdmin ? <><style id="vii-navigation-progress-critical">{navigationProgressCriticalCss}</style>{locale === "he" ? <link rel="preload" href="/fonts/rubik/rubik-hebrew-v31.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /> : null}{locale === "ru" ? <link rel="preload" href="/fonts/rubik/rubik-cyrillic-v31.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /> : null}<link rel="preload" href="/fonts/rubik/rubik-latin-v31.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /></> : null}<link rel="preconnect" href="https://www.vii.co.il" /><link rel="preload" href="/vii-logo.png" as="image" type="image/png" fetchPriority="high" />{isAdmin ? <><link rel="preload" href="/fonts/heebo/heebo-hebrew-v28.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /><link rel="preload" href="/fonts/heebo/heebo-latin-v28.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /><style id="vii-admin-font-critical" dangerouslySetInnerHTML={{ __html: adminFontCriticalCss }} /></> : null}<script dangerouslySetInnerHTML={{ __html: localeBootstrap }} /><script dangerouslySetInnerHTML={{ __html: cookieChoiceBootstrap }} /><script dangerouslySetInnerHTML={{ __html: apiHydrationGate }} />{calendarIntentBootstrap ? <script dangerouslySetInnerHTML={{ __html: calendarIntentBootstrap }} /> : null}{searchFilterIntentBootstrap ? <script dangerouslySetInnerHTML={{ __html: searchFilterIntentBootstrap }} /> : null}</head><body data-vii-surface={isAdmin ? "admin" : "public"}>
     <GoogleTagManager enabled={!isAdmin} />
     {isAdmin ? null : <><StructuredData data={organizationSchema()} /><StructuredData data={websiteSchema()} /></>}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { WhatsAppLeadButton } from "./whatsapp-lead-button";
 import { DirectPhoneLink } from "./direct-phone-link";
 import { ShoppingBag } from "lucide-react";
+import { useContactVisibility } from "./world-availability-provider";
 
 type Props = {
   world: "vacation" | "events" | "hourly" | "providers" | "spa" | "activities";
@@ -21,6 +22,7 @@ type Props = {
 
 export function FloatingContactActions({ world, placeId, placeName, phone, whatsapp, serviceName, from, till, guests, onlineHref, onlineLabel = "הזמנה אונליין" }: Props) {
   const [visible, setVisible] = useState(false);
+  const contacts = useContactVisibility(world, placeId);
   useEffect(() => {
     // Keep the dock available once the equivalent inline action leaves view.
     // Do not treat a sticky booking card as a blocker: on desktop it can stay
@@ -45,12 +47,13 @@ export function FloatingContactActions({ world, placeId, placeName, phone, whats
     window.addEventListener("resize", update, { passive: true });
     return () => { observer.disconnect(); window.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
   }, [onlineHref]);
-  const callable = phone?.replace(/[^\d+]/g, "");
-  if ((!callable && !whatsapp && !onlineHref) || !visible) return null;
+  const callable = contacts.phone && phone?.replace(/[^\d+]/g, "");
+  const canWhatsApp = contacts.whatsapp && whatsapp;
+  if ((!callable && !canWhatsApp && !onlineHref) || !visible) return null;
 
   return <div className="floating-contact-actions" role="group" aria-label={`יצירת קשר עם ${placeName}`}>
     {callable ? <DirectPhoneLink phone={phone} placeName={placeName} tracking={{ placeId, placeName, world, placement: "floating_detail" }} /> : null}
-    {whatsapp ? <WhatsAppLeadButton world={world} placeId={placeId} placeName={placeName} businessPhone={whatsapp} serviceName={serviceName} initialDate={from} initialTill={till} initialGuests={guests} buttonClassName="floating-contact-actions__whatsapp" /> : null}
+    {canWhatsApp ? <WhatsAppLeadButton world={world} placeId={placeId} placeName={placeName} businessPhone={canWhatsApp} serviceName={serviceName} initialDate={from} initialTill={till} initialGuests={guests} buttonClassName="floating-contact-actions__whatsapp" /> : null}
     {onlineHref ? <a className="floating-contact-actions__online" href={onlineHref}><ShoppingBag aria-hidden="true" />{onlineLabel}</a> : null}
   </div>;
 }

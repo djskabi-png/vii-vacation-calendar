@@ -2,16 +2,22 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { ControllableWorld, WorldAvailability } from "../lib/world-availability";
+import { emptyContactVisibility, isContactVisible, type ContactVisibility } from "../lib/contact-visibility";
 
 const Context = createContext<WorldAvailability | null>(null);
+const ContactsContext = createContext<ContactVisibility>(emptyContactVisibility);
 
-export function WorldAvailabilityProvider({ initial, children }: { initial: WorldAvailability; children: React.ReactNode }) {
+export function WorldAvailabilityProvider({ initial, initialContacts = emptyContactVisibility, children }: { initial: WorldAvailability; initialContacts?: ContactVisibility; children: React.ReactNode }) {
   const [state, setState] = useState(initial);
+  const [contacts, setContacts] = useState(initialContacts);
   const refresh = useCallback(async () => {
-    const response = await fetch("/api/content/world-availability", { cache: "no-store", credentials: "same-origin" });
-    if (!response.ok) return;
-    const next = (await response.json() as { worlds?: WorldAvailability }).worlds;
-    if (next) setState(next);
+    try {
+      const response = await fetch("/api/content/world-availability", { cache: "no-store", credentials: "same-origin" });
+      if (!response.ok) return;
+      const next = await response.json() as { worlds?: WorldAvailability; contacts?: ContactVisibility };
+      if (next.worlds) setState(next.worlds);
+      if (next.contacts) setContacts(next.contacts);
+    } catch { /* Keep the current settings on an interrupted network read. */ }
   }, []);
   useEffect(() => {
     const update = (event: Event) => {
@@ -32,7 +38,15 @@ export function WorldAvailabilityProvider({ initial, children }: { initial: Worl
       window.removeEventListener("focus", focus);
     };
   }, [refresh]);
-  return <Context.Provider value={state}>{children}</Context.Provider>;
+  return <Context.Provider value={state}><ContactsContext.Provider value={contacts}>{children}</ContactsContext.Provider></Context.Provider>;
+}
+
+export function useContactVisibility(world: string, placeId: string) {
+  const policy = useContext(ContactsContext);
+  return {
+    phone: isContactVisible(policy, world, placeId, "phone"),
+    whatsapp: isContactVisible(policy, world, placeId, "whatsapp"),
+  };
 }
 
 export function useWorldAvailability() {

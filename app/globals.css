@@ -11051,3 +11051,86 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
   .account-profile-form__actions { flex-direction: column; }
   .account-profile-form__actions .button { width: 100%; }
 }
+
+/* The results bar stays compact independently of the full search editor. */
+@media (min-width: 821px) {
+  .search-box-shell--results-compact.mobile-collapsed > .search-box {
+    max-width: min(100%, 740px);
+    min-height: 0;
+    margin-inline: 0 auto;
+    padding: 4px;
+    border-radius: 15px;
+    box-shadow: 0 4px 14px rgba(13, 47, 57, .08);
+  }
+
+  .search-box-shell--results-compact.mobile-collapsed > .search-box--hourly {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  }
+
+  .search-box-shell--results-compact.mobile-collapsed .search-field {
+    min-height: 44px;
+    padding: 5px 12px;
+    gap: 7px;
+    border-radius: 10px;
+  }
+
+  .search-box-shell--results-compact.mobile-collapsed .search-field small {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .search-box-shell--results-compact.mobile-collapsed .search-field svg {
+    width: 17px;
+    height: 17px;
+    padding: 0;
+    background: none;
+  }
+
+  .search-box-shell--results-compact.mobile-collapsed .search-submit {
+    min-width: 44px;
+    width: 44px;
+    min-height: 44px;
+    height: 44px;
+    border-radius: 11px;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .search-box-shell--results-compact.mobile-collapsed .search-mobile-summary {
+    min-height: 46px;
+    padding: 3px 10px;
+    gap: 7px;
+    border-radius: 13px;
+    box-shadow: 0 4px 12px rgba(13, 47, 57, .07);
+  }
+
+  .search-box-shell--results-compact .search-mobile-summary__copy {
+    display: block;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .search-box-shell--results-compact .search-mobile-summary__copy strong {
+    font-size: .84rem;
+  }
+
+  .search-box-shell--results-compact .search-mobile-summary__copy small::before {
+    content: " · ";
+  }
+
+  .search-box-shell--results-compact .search-mobile-summary__action {
+    min-width: 33px;
+    min-height: 33px;
+    padding: 0;
+    border-radius: 8px;
+    color: var(--teal-dark);
+    background: #ebf6f6;
+  }
+}
