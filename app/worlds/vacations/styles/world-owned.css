@@ -9,8 +9,9 @@
 /* VII_FRAGMENT_END VACATIONS_002 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_003 */
-.vacation-geography-nav summary { cursor: pointer; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: .8rem; font-weight: 800; }
-.vacation-geography-nav details[open] > summary { background: #e8f5f6; }
+.vacation-geography-nav summary { list-style: none; }
+.vacation-geography-nav summary::-webkit-details-marker { display: none; }
+.vacation-geography-nav details[open] > summary .modern-select__chevron { transform: rotate(225deg) translate(-2px,-1px); }
 /* VII_FRAGMENT_END VACATIONS_003 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_004 */

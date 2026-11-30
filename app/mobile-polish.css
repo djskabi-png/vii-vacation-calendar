@@ -431,7 +431,7 @@
   z-index: 60;
   min-width: min(10rem, 85vw);
 }
-.results-map-control, .results-filter-trigger {
+.results-map-control, .results-filter-trigger, .vacation-geography-nav summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -449,9 +449,11 @@
 }
 .results-map-control:disabled { opacity: .55; cursor: default; }
 .results-map-control svg { width: 17px; height: 17px; }
+.vacation-geography-nav summary { gap: 8px; }
 .results-map-control__mobile { display: none; }
 .compact-result-select.modern-select--compact .modern-select__trigger:hover,
-.results-map-control:not(:disabled):hover, .results-filter-trigger:hover { background: #eaf4f4; }
+.results-map-control:not(:disabled):hover, .results-filter-trigger:hover,
+.vacation-geography-nav summary:hover, .vacation-geography-nav details[open] > summary { background: #eaf4f4; }
 .results-filter-trigger b { padding: 1px 5px; border-radius: 20px; background: #e5f3f4; }
 .selected-result-filters {
   grid-column: 1 / -1;
@@ -489,7 +491,8 @@
   cursor: pointer;
 }
 .selected-result-filters button:focus-visible, .results-map-control:focus-visible,
-.results-filter-trigger:focus-visible, .compact-result-select .modern-select__trigger:focus-visible {
+.results-filter-trigger:focus-visible, .compact-result-select .modern-select__trigger:focus-visible,
+.vacation-geography-nav summary:focus-visible {
   outline: 2px solid #087986;
   outline-offset: 2px;
 }

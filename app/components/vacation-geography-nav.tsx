@@ -30,13 +30,13 @@ export function VacationGeographyNav({ region, inventory }: { region: VacationRe
     open.querySelector("summary")?.focus();
   }}>
     {hierarchy.subregions.length ? <details name={group}>
-      <summary>{translate("אזורים")} · {translate(region.label)}</summary>
+      <summary><span>{translate("אזורים")} · {translate(region.label)}</span><span className="modern-select__chevron" aria-hidden="true" /></summary>
       <div className="vacation-geography-nav__links">
         {hierarchy.subregions.map((item) => <Link key={`area-${item.label}`} href={item.path}><span>{translate(item.label)}</span><small>{item.count}</small></Link>)}
       </div>
     </details> : null}
     {hierarchy.towns.length ? <details name={group}>
-      <summary>{translate("יישובים באזור")}</summary>
+      <summary><span>{translate("יישובים באזור")}</span><span className="modern-select__chevron" aria-hidden="true" /></summary>
       <div className="vacation-geography-nav__links">
         {hierarchy.towns.map((item) => <Link key={`town-${item.label}`} href={item.path}><span>{translate(item.label)}</span><small>{item.count}</small></Link>)}
       </div>
