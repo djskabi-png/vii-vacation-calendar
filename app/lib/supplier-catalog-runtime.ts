@@ -143,6 +143,32 @@ export async function syncSupplierCatalogWorld(db: D1Database, world: SupplierCa
 }
 
 /** Read-only provider comparison. It deliberately never stages or accepts a candidate. */
+export async function inspectSupplierCatalogSummary(db: D1Database, world: "rooms" | "spa", supplierId: number) {
+  const accepted = await readSupplierCatalogEntry(db, world, supplierId);
+  if (!accepted) throw new Error("invalid_supplier_inspection");
+  const candidate = world === "spa"
+    ? await createSpaPlusCatalogClient({ apiKey: await secret("SPAPLUS_VII_API_KEY") }).fetchCandidate()
+    : await createSergeyRoomsCatalogClient({ apiKey: await secret("SERGEY_VII_API_TOKEN") }).fetchCandidate(supplierId);
+  const source = candidate.entries.find(entry => entry.supplierId === supplierId);
+  if (!source) return { world, supplierId, fetchedAt: candidate.fetchedAt, presentAtSource: false };
+  function fields(summary: unknown) {
+    const row = summary as Record<string, unknown>;
+    const media = world === "spa" ? row.gallery : row.images;
+    const rooms = Array.isArray(row.rooms) ? row.rooms : [];
+    return {
+      galleryCount: Array.isArray(media) ? media.length : 0,
+      sharedFeatures: Array.isArray(row.features) ? row.features.length : 0,
+      facilityIds: Array.isArray(row.facilityIds) ? row.facilityIds.length : 0,
+      units: rooms.map(room => ({ id: room.id, features: room.features?.length ?? 0, photos: room.images?.length ?? 0, rates: room.rates?.length ?? 0 })),
+      packages: Array.isArray(row.packages) ? row.packages.map(pack => ({ id: pack.id, price: pack.price })) : [],
+      opening: Array.isArray(row.opening) ? row.opening : [],
+    };
+  }
+  return { world, supplierId, fetchedAt: candidate.fetchedAt, presentAtSource: true,
+    source: fields(source.summary), accepted: fields(accepted.summary),
+    ...("inspectedAmenityShape" in candidate ? { sourceAmenityShape: candidate.inspectedAmenityShape } : {}) };
+}
+
 export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract<SupplierCatalogWorld, "vacations" | "events">,
   options?: { fetchImpl?: typeof fetch; now?: () => Date; apiKey?: string; supplierId?:number }) {
   const supplierId = options?.supplierId;

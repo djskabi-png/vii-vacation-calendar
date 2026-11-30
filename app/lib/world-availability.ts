@@ -6,6 +6,7 @@ export type ControllableWorld = typeof controllableWorlds[number];
 export type WorldAvailability = Record<ControllableWorld, boolean>;
 
 export const defaultWorldAvailability = Object.fromEntries(controllableWorlds.map((id) => [id, true])) as WorldAvailability;
+const unavailableWorldAvailability: WorldAvailability = { ...defaultWorldAvailability, attractions: false, "gift-card": false };
 
 let initialized: Promise<Awaited<ReturnType<typeof requiredRuntimeDatabase>>> | null = null;
 let cached: { until: number; value: WorldAvailability } | null = null;
@@ -44,13 +45,13 @@ export async function readWorldAvailability(): Promise<WorldAvailability> {
         (await runtimeDatabase()).prepare("SELECT world, enabled FROM vii_world_availability").all<{ world: string; enabled: number }>(),
         new Promise<null>(resolve => { deadline = setTimeout(() => resolve(null), publicReadTimeoutMs); }),
       ]).finally(() => { if (deadline) clearTimeout(deadline); });
-      if (!rows) return { ...defaultWorldAvailability };
+      if (!rows) return { ...(cached?.value ?? unavailableWorldAvailability), attractions: false, "gift-card": false };
       const state = { ...defaultWorldAvailability };
       for (const row of rows.results) if (controllableWorlds.includes(row.world as ControllableWorld)) state[row.world as ControllableWorld] = row.enabled === 1;
       cached = { until: Date.now() + publicCacheTtlMs, value: state };
       return { ...state };
     } catch {
-      return { ...defaultWorldAvailability };
+      return { ...(cached?.value ?? unavailableWorldAvailability), attractions: false, "gift-card": false };
     }
   }) };
 }

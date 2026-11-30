@@ -1,6 +1,6 @@
 import { authorizedAdminSession } from "../../../lib/admin-session.ts";
 import { isCatalogWorld } from "../../../lib/supplier-catalog-runtime.ts";
-import { inspectSupplierCatalogWorld } from "../../../lib/supplier-catalog-runtime.ts";
+import { inspectSupplierCatalogSummary, inspectSupplierCatalogWorld } from "../../../lib/supplier-catalog-runtime.ts";
 import { syncSupplierCatalogWorld } from "../../../lib/supplier-catalog-runtime.ts";
 import { runCatalogPullWithRetryPlan } from "../../../lib/supplier-catalog-retry-runner.ts";
 import { readCatalogRetryJobs } from "../../../lib/supplier-catalog-retry.ts";
@@ -64,10 +64,17 @@ export async function GET(request: Request) {
   const runId = url.searchParams.get("runId");
   const worldParam = url.searchParams.get("world");
   if (url.searchParams.get("candidate") === "1") {
-    if (worldParam !== "vacations" && worldParam !== "events") return Response.json({ error: "invalid_world" }, { status: 400, headers });
+    if (!isCatalogWorld(worldParam)) return Response.json({ error: "invalid_world" }, { status: 400, headers });
     const target=url.searchParams.get('supplierId');
+    if ((worldParam === "rooms" || worldParam === "spa") && target === null) return Response.json({ error: "invalid_supplier_inspection" }, { status: 400, headers });
     if(target!==null&&(!/^[1-9]\d{0,9}$/.test(target)||!Number.isSafeInteger(Number(target))))return Response.json({error:'invalid_supplier_inspection'},{status:400,headers});
-    try { return Response.json(await inspectSupplierCatalogWorld(await database(), worldParam,{supplierId:target===null?undefined:Number(target)}), { headers }); }
+    try {
+      const db = await database();
+      const result = worldParam === "rooms" || worldParam === "spa"
+        ? await inspectSupplierCatalogSummary(db, worldParam, Number(target))
+        : await inspectSupplierCatalogWorld(db, worldParam, { supplierId: target === null ? undefined : Number(target) });
+      return Response.json(result, { headers });
+    }
     catch (error) { if(error instanceof Error&&error.message==='invalid_supplier_inspection')return Response.json({error:'invalid_supplier_inspection'},{status:404,headers});console.error("VII catalog candidate inspection unavailable", error); return Response.json({ error: "catalog_candidate_unavailable" }, { status: 503, headers }); }
   }
   if (runId !== null || worldParam !== null) {

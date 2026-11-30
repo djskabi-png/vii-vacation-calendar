@@ -56,12 +56,15 @@ export function createSergeyRoomsCatalogClient(options: { apiKey: string; fetchI
   }
 
   return {
-    async fetchCandidate() {
+    async fetchCandidate(inspectSupplierId?: number) {
       const [listing, locations, types] = await Promise.all([get("/rooms"), get("/rooms/locations"), get("/rooms/types")]);
       if (!Array.isArray(listing.places) || !Array.isArray(locations.cities) || !Array.isArray(locations.areas)) {
         throw new Error("invalid_rooms_catalog");
       }
-      const active = listing.places.map(record).filter((place) => place.active === true);
+      const active = listing.places.map(record).filter((place) =>
+        place.active === true && (inspectSupplierId === undefined || positive(place.siteID) === inspectSupplierId));
+      if (inspectSupplierId !== undefined && !active.length) throw new Error("invalid_supplier_inspection");
+      let inspectedAmenityShape: { shared: unknown; unitCount: number } | undefined;
       const ids = active.map((place) => positive(place.siteID));
       if (!active.length || ids.some((id) => id === null) || new Set(ids).size !== ids.length) {
         throw new Error("invalid_rooms_catalog");
@@ -78,6 +81,11 @@ export function createSergeyRoomsCatalogClient(options: { apiKey: string; fetchI
           const detail = await get(`/rooms/${supplierId}`);
           const name = typeof detail.name === "string" ? detail.name.trim() : "";
           if (detail.id !== supplierId || detail.active !== true || !name) throw new Error("invalid_room_identity");
+          if (inspectSupplierId !== undefined) inspectedAmenityShape = {
+            shared: Array.isArray(detail.shared_amenities) ? detail.shared_amenities.length
+              : Object.keys(record(detail.shared_amenities)).length,
+            unitCount: Array.isArray(detail.rooms) ? detail.rooms.length : 0,
+          };
           const city = cities.get(record(detail.location).city);
           const sharedFeatures = sergeyAmenityLabels(detail.shared_amenities, amenityIndex);
           const rooms = Array.isArray(detail.rooms) ? detail.rooms.map((value) => {
@@ -134,7 +142,7 @@ export function createSergeyRoomsCatalogClient(options: { apiKey: string; fetchI
       }
       await Promise.all(Array.from({ length: Math.min(6, active.length) }, worker));
       if (entries.some((entry) => !entry)) throw new Error("invalid_rooms_catalog");
-      return { fetchedAt: new Date().toISOString(), entries };
+      return { fetchedAt: new Date().toISOString(), entries, inspectedAmenityShape };
     },
   };
 }

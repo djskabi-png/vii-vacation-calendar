@@ -548,9 +548,50 @@ const worker = {
 
 export { worker as originWorker };
 
+async function worldShutdown(request: Request, env: Env) {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const url = new URL(request.url);
+  let pathname: string;
+  try { pathname = decodeURIComponent(url.pathname); } catch { return null; }
+  const localized = pathname.match(/^\/(en|fr|ru)(?=\/|$|\.rsc$)/)?.[0] ?? "";
+  const flight = pathname.endsWith(".rsc");
+  const path = pathname.slice(localized.length).replace(/\.rsc$/, "");
+  const placeId = /^\/discover\/place\/([a-z0-9-]+)\/?$/i.exec(path)?.[1];
+  let world: "gift-card" | "attractions" | undefined;
+  if (/^\/gift-card(?:\/|$)/.test(path)) world = "gift-card";
+  else if (/^\/(?:attractions|activities)(?:\/|$)/.test(path)
+    || (path === "/booking" && ["attractions", "activities"].includes(url.searchParams.get("world") ?? ""))) world = "attractions";
+  else if (placeId && !/^(?:spa|hourly)-\d+$/.test(placeId)) {
+    const { discoveryItems } = await import("../app/data/world-data");
+    if (discoveryItems.some(item => item.id === placeId && item.world === "activities")) world = "attractions";
+  }
+  if (!world) return null;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const db = cloudflareDatabaseForEnv(env);
+    if (db) {
+      const result = await Promise.race([
+        db.prepare("SELECT enabled FROM vii_world_availability WHERE world = ?").bind(world).first<{ enabled: number }>(),
+        new Promise<undefined>(resolve => { timer = setTimeout(() => resolve(undefined), 650); }),
+      ]);
+      if (result === null || result?.enabled === 1) return null;
+    }
+  } catch { /* An unavailable flag read cannot reopen a disabled world. */ }
+  finally { if (timer !== undefined) clearTimeout(timer); }
+
+  const destination = world === "attractions" && /^\/activities(?:\/|$)/.test(path) ? "/trails" : "/";
+  const target = new URL(localized + (flight ? destination === "/" && localized ? ".rsc" : destination + ".rsc" : destination), url);
+  return new Response(null, { status: 307, headers: {
+    Location: target.href, "Cache-Control": "no-store", "X-VII-App-Build": publicCacheBuild,
+  } });
+}
+
 export default {
   scheduled: worker.scheduled,
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    const closedWorld = await worldShutdown(request, env);
+    if (closedWorld) return closedWorld;
     if (env?.VII_COLOCATED_EDGE !== "1" || new URL(request.url).origin !== temporaryOrigin) {
       return worker.fetch(request, env, ctx);
     }

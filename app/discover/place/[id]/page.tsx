@@ -12,7 +12,7 @@ import { getProviderDetails } from "../../../data/provider-details";
 import { getHourlyDetails } from "../../../data/hourly-details";
 import { getActivityDetails } from "../../../data/activity-details";
 import spaLegacyAliases from "../../../data/spaplus-legacy-aliases.json";
-import { bundledPublicCatalogSelectedSummaries, publicCatalogSelectedSummaries } from "../../../lib/public-catalog-read.ts";
+import { publicCatalogSelectedSummaries } from "../../../lib/public-catalog-read.ts";
 import { spaPlusSiteById, type SpaPlusSite } from "../../../data/spaplus";
 import { spaEditorialDescription, spaEditorialTitle } from "../../../data/spa-editorial";
 import hourlyCatalog from "../../../data/sergey-hourly-catalog.json";
@@ -45,21 +45,18 @@ const resolveItem = cache(async (id: string) => {
     spaSite = acceptedSite;
   } else if (/^hourly-\d+$/.test(id)) {
     const supplierId = Number(id.slice("hourly-".length));
-    let [acceptedPlace] = await bundledPublicCatalogSelectedSummaries<(typeof hourlyCatalog.places)[number]>("rooms", [supplierId]);
-    if (!acceptedPlace) [acceptedPlace] = await publicCatalogSelectedSummaries<(typeof hourlyCatalog.places)[number]>("rooms", [supplierId]);
-    const selectedItem = acceptedPlace ? hourlyPlacesFromCatalog([acceptedPlace])[0] : undefined;
-    // Keep the selected accepted snapshot without a cold runtime catalog read.
-    items = discoveryItems.filter((entry) => entry.world === "hourly")
-      .map((entry) => selectedItem?.id === entry.id ? selectedItem : entry);
-    if (selectedItem && !items.some((entry) => entry.id === selectedItem.id)) items.unshift(selectedItem);
+    const [acceptedPlace] = await publicCatalogSelectedSummaries<(typeof hourlyCatalog.places)[number]>("rooms", [supplierId]);
+    if (!acceptedPlace) return null;
+    const [selectedItem] = hourlyPlacesFromCatalog([acceptedPlace]);
+    items = [selectedItem, ...discoveryItems.filter((entry) => entry.world === "hourly" && entry.id !== id)];
     hourlyPlace = acceptedPlace;
   } else {
-    const [providers, attractions] = await Promise.all([
-      managedDiscoveryItems(discoveryItems.filter((entry) => entry.world === "providers"), "providers"),
-      managedDiscoveryItems(discoveryItems.filter((entry) => entry.world === "activities"), "attractions"),
-    ]);
-    const managed = new Map([...providers, ...attractions].map((entry) => [entry.id, entry]));
-    items = discoveryItems.map((entry) => managed.get(entry.id) || entry);
+    const baseItem = discoveryItems.find((entry) => entry.id === id);
+    if (!baseItem || (baseItem.world !== "providers" && baseItem.world !== "activities")) return null;
+    items = await managedDiscoveryItems(
+      discoveryItems.filter((entry) => entry.world === baseItem.world),
+      baseItem.world === "activities" ? "attractions" : "providers",
+    );
   }
   const item = items.find((entry) => entry.id === id);
   if (!item) return null;

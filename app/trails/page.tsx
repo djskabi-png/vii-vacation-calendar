@@ -10,6 +10,7 @@ import { StructuredData } from "../components/structured-data";
 import { breadcrumbSchema, collectionSchema } from "../lib/seo";
 import { SpecialWorldSearch } from "../components/special-world-search";
 import { managedTrails } from "../lib/managed-public-content";
+import { readWorldAvailability } from "../lib/world-availability";
 import { DiscoveryWorldHero } from "../components/discovery-world-hero";
 import { readWorldLandingPresentation } from "../lib/world-landing-presentation";
 import { BreadcrumbTrail } from "../components/breadcrumb-trail";
@@ -27,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function TrailsPage({ topic, nearbyLanding = false }: { topic?: WorldDepthTopic; nearbyLanding?: boolean } = {}) {
-  const publishedTrails = await managedTrails(trails);
+  const [publishedTrails, worldAvailability] = await Promise.all([managedTrails(trails), readWorldAvailability()]);
   const topicItems = topic ? publishedTrails.filter((trail) => {
     const searchable = `${trail.name} ${trail.mainArea} ${trail.region} ${trail.areaTags.join(" ")} ${trail.nature.join(" ")}`;
     return (topic.params.area ? trail.mainArea === topic.params.area : true)
@@ -46,7 +47,7 @@ export default async function TrailsPage({ topic, nearbyLanding = false }: { top
       <DiscoveryWorldHero className="trails-hero" showBreadcrumbs={false} type="trails" presentation={topicCopy ? { ...presentation, ...topicCopy } : presentation} breadcrumbs={[]} count={topicItems.length} countLabel="מסלולים עצמאיים" targetId="trail-search" />
       {nearbyLanding && <NearbyRouteActivation regionalOnly />}
       <section id="trail-search" className="section shell trail-explorer"><TrailsExplorer items={publishedTrails} initialFilters={topic?.params} /></section>
-      <section className="trail-trust"><div className="shell"><strong>מידע אחראי לפני שיוצאים</strong><p>התוכן כאן הוא תכנון מערכת של וי פור ויקיישן על בסיס מקורות רשמיים. תנאי שטח, סגירות, מזג אוויר, שעות ותשלום יכולים להשתנות. נכנסים למקור הרשמי ביום הטיול ופועלים לפי השילוט בשטח.</p><Link href="/attractions">גם אטרקציות בתשלום</Link></div></section>
+      <section className="trail-trust"><div className="shell"><strong>מידע אחראי לפני שיוצאים</strong><p>התוכן כאן הוא תכנון מערכת של וי פור ויקיישן על בסיס מקורות רשמיים. תנאי שטח, סגירות, מזג אוויר, שעות ותשלום יכולים להשתנות. נכנסים למקור הרשמי ביום הטיול ופועלים לפי השילוט בשטח.</p>{worldAvailability.attractions ? <Link href="/attractions" prefetch={false}>גם אטרקציות בתשלום</Link> : null}</div></section>
       {nearbyLanding && <><StructuredData data={faqSchema(nearbyPageFaq("trails"))} /><section className="section shell managed-search-faq"><h2>שאלות נפוצות</h2><p>{nearbyPageContent.trails.body}</p>{nearbyPageFaq("trails").map(item=><details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section></>}
       <SearchAfterResults world="trails" discoveryOnly baseParams={topic?.params} inventory={publishedTrails.map((trail) => ({ location: trail.region, area: trail.mainArea, nature: trail.nature, difficulty: trail.difficulty }))} />
     </main>
