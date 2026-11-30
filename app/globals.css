@@ -9037,6 +9037,7 @@ html[data-locale="fr"] :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, label, lege
 }
 .search-quick-filters::-webkit-scrollbar { display: none; }
 .search-quick-filters button {
+  position: relative;
   flex: 0 0 auto;
   min-height: 44px;
   display: inline-flex;
@@ -9055,7 +9056,17 @@ html[data-locale="fr"] :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, label, lege
   transition: border-color .16s ease, background .16s ease, box-shadow .16s ease, transform .16s ease;
 }
 .search-quick-filters button:hover { border-color: #648b92; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(4,55,64,.09); }
-.search-quick-filters button.active { border-color: #093f48; color: #fff; background: #093f48; }
+.search-quick-filters button.active::after {
+  content: "";
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: 4px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--teal-dark);
+  pointer-events: none;
+}
+.search-quick-filters button.active b { background: #eaf4f4; }
 .search-quick-filters button:disabled { cursor: progress; }
 .search-quick-filters button:disabled:not(.is-pending) { opacity: .72; }
 .search-quick-filters button.is-pending { box-shadow: 0 0 0 4px rgba(9,145,157,.12), 0 6px 18px rgba(4,55,64,.1); }
