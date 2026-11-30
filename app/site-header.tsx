@@ -32,6 +32,8 @@ const defaultSecondary: ManagedLink[] = [
   { id: "accessibility", label: "הצהרת נגישות", href: "/accessibility", group: "עוד באתר", order: 6, visible: true, newWindow: false },
 ];
 
+type HeaderIntentWindow = Window & { __viiEarlyHeaderSearch?: { url: string; at: number } };
+
 export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -41,6 +43,7 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const searchCloseButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = stripLanguagePrefix(usePathname());
+  const previousSearchPath = useRef(pathname);
   const { language, translate } = useSiteLanguage();
   const { enabled, allowsWorldLink } = useWorldAvailability();
   const managedNav = (managedChrome?.language === language && managedChrome.primary?.length
@@ -170,8 +173,15 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
   }, [searchOpen]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearchOpen(false), 0);
-    return () => window.clearTimeout(timer);
+    const browser = window as HeaderIntentWindow;
+    const intent = browser.__viiEarlyHeaderSearch;
+    delete browser.__viiEarlyHeaderSearch;
+    if (intent?.url === location.pathname + location.search && Date.now() - intent.at < 15_000) {
+      setSearchOpen(true);
+    } else if (previousSearchPath.current !== pathname) {
+      setSearchOpen(false);
+    }
+    previousSearchPath.current = pathname;
   }, [pathname]);
 
   const closeMenu = () => {
@@ -286,7 +296,7 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
           </Link>
 
           <div className="site-header__results-search" data-vii-header-results-search />
-          <button ref={searchButtonRef} type="button" className="header-results-search header-search-fallback" onClick={() => setSearchOpen(true)} aria-label={searchLabel} aria-haspopup="dialog" aria-expanded={searchOpen}>
+          <button ref={searchButtonRef} type="button" className="header-results-search header-search-fallback" data-vii-header-search onClick={() => { delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch; setSearchOpen(true); }} aria-label={[searchLabel, searchWorldLabel, translate("כל הארץ"), searchMode === "vacation" ? translate("2 אורחים") : ""].filter(Boolean).join(" · ")} aria-haspopup="dialog" aria-expanded={searchOpen}>
             <SearchIcon />
             <span className="header-results-search__world">{searchWorldLabel}</span>
             <strong className="header-results-search__destination">{translate("כל הארץ")}</strong>

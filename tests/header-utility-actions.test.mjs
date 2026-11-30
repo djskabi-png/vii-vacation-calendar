@@ -83,7 +83,7 @@ test("the shared header opens search and keeps the menu available", () => {
   assert.match(header, /en: "Search the site"/);
   assert.match(header, /ru: "Поиск по сайту"/);
   assert.match(header, /fr: "Rechercher sur le site"/);
-  assert.match(header, /aria-label=\{searchLabel\}/);
+  assert.match(header, /aria-label=\{\[searchLabel, searchWorldLabel/);
   assert.doesNotMatch(header, /<AccessibilityWidget placement="icon" \/>/);
   assert.match(header, /<AccessibilityWidget placement="menu" label=\{accessibilityLabel\} \/>[\s\S]*menu-panel__account/);
   assert.match(header, /className="menu-button"[\s\S]*?onClick=\{\(\) => setMenuOpen\(true\)\}><MenuIcon \/><\/button>/);

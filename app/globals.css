@@ -7246,7 +7246,8 @@ input[type="checkbox"],input[type="radio"] { min-width:24px; min-height:24px; }
   body:has(.map-results-experience) .smart-concierge,
   body:has(.cookie-card) .mobile-map-fab,
   body:has(.search-popover) .mobile-map-fab,
-  body:has(.filter-backdrop) .mobile-map-fab { display: none; }
+  body:has(.filter-backdrop) .mobile-map-fab,
+  body:has(.header-search-layer) .mobile-map-fab { display: none; }
 }
 
 @media (max-width: 760px) and (hover: hover) and (pointer: fine) {
