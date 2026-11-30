@@ -494,7 +494,7 @@ export function CalendarDemo({
                   : "בחרו תאריכים לבדיקת היחידות שמתאימות לכם.")}
             </p>
           </div>
-          <button type="button" className="dialog-close calendar-dialog-close" onClick={cancel} aria-label="סגירת חלון התאריכים">×</button>
+          <button type="button" className="dialog-close calendar-dialog-close" onClick={cancel} aria-label="סגירת חלון התאריכים" autoFocus={mode === "home"}>×</button>
         </header>
 
         {mode === "home" && <div className="search-dialog-worlds"><SearchWorldTabs active="vacation" onNavigate={cancel} /></div>}

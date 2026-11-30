@@ -119,7 +119,7 @@ export function SpaDatePicker({
             <h2 id="spa-date-title">מתי תרצו להגיע?</h2>
             <p>בוחרים יום אחד, או ממשיכים בלי תאריך ומחליטים בהמשך.</p>
           </div>
-          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לספא" onClick={cancel}>×</button>
+          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לספא" onClick={cancel} autoFocus>×</button>
         </header>
 
         <div className="search-dialog-worlds"><SearchWorldTabs active="spa" onNavigate={cancel} /></div>

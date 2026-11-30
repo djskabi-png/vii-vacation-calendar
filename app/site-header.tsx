@@ -152,13 +152,15 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
     document.body.style.overflow = "hidden";
     searchCloseButtonRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
+      const panel = document.querySelector<HTMLElement>(".header-search-panel");
+      if (panel && getComputedStyle(panel).visibility === "hidden") return;
       if (event.key === "Escape") {
+        if (panel?.querySelector('.search-field[aria-expanded="true"]')) return;
         setSearchOpen(false);
         window.setTimeout(() => searchButtonRef.current?.focus(), 0);
         return;
       }
       if (event.key !== "Tab") return;
-      const panel = document.querySelector<HTMLElement>(".header-search-panel");
       const focusable = panel?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
       if (!focusable?.length) return;
       const first = focusable[0];

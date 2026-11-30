@@ -187,7 +187,7 @@ export function EventDatePicker({
             <h2 id="event-date-title">מתי תרצו לקיים את האירוע?</h2>
             <p>אפשר לבחור יום מסוים, לחפש סביב תאריך מועדף או להגדיר תקופה.</p>
           </div>
-          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לאירוע" onClick={cancel}>×</button>
+          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לאירוע" onClick={cancel} autoFocus>×</button>
         </header>
 
         <div className="search-dialog-worlds"><SearchWorldTabs active="events" onNavigate={cancel} /></div>

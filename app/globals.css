@@ -10158,10 +10158,10 @@ html[data-locale="fr"] :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, label, lege
 .event-date-dialog__actions,.spa-date-dialog__actions { display: flex; align-items: center; gap: 9px; }
 
 @media (min-width: 821px) {
-  html:has(.location-list),
-  body:has(.location-list) { overflow: hidden; }
-  .search-box-shell:has(.location-list) { z-index: 1500; }
-  .search-box-shell:has(.location-list) .search-option-backdrop {
+  html:has(.location-list:not(.location-list--inline)),
+  body:has(.location-list:not(.location-list--inline)) { overflow: hidden; }
+  .search-box-shell:has(.location-list:not(.location-list--inline)) { z-index: 1500; }
+  .search-box-shell:has(.location-list:not(.location-list--inline)) .search-option-backdrop {
     position: fixed;
     z-index: 4;
     inset: 0;
@@ -11279,9 +11279,13 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
 
   .search-box-shell--header-editor > .search-box {
     width: min(100%, 760px);
+    max-height: calc(100dvh - min(13dvh, 96px) - 24px);
     margin: 0 auto;
     padding: 12px;
     border-radius: 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    align-items: start;
   }
 
   .search-box-shell--header-editor > .search-box--hourly {
@@ -11327,4 +11331,34 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
     text-decoration: underline;
     cursor: pointer;
   }
+
+  .search-box-shell--header-editor .location-list--inline { grid-row: 4; }
+  .header-search-panel .location-list--inline { grid-row: 2; }
+}
+
+.search-box > .location-list.location-list--inline {
+  position: static;
+  grid-column: 1 / -1;
+  transform: none;
+  width: 100%;
+  min-width: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.search-box > .location-list--inline > .location-list__body { padding: 12px 4px 4px; }
+:is(.search-box-shell--header-editor, .header-search-panel) :is(.search-price-list, .search-step--guests .search-popover) {
+  position: static;
+  min-width: 0;
+  max-width: 100%;
+  margin-block-start: 8px;
+  box-shadow: none;
+}
+.search-box:has(.search-world-tabs__more[open]) { min-height: min(360px, 80dvh); }
+body:has(> .calendar-overlay :is(.calendar-dialog.mode-home, .spa-date-dialog, .event-date-dialog)) > :is(.search-box-shell.mobile-expanded, .header-search-layer) {
+  visibility: hidden;
 }
