@@ -3,7 +3,6 @@ import fs from "node:fs";
 import test from "node:test";
 import catalog from "../app/data/sergey-hourly-catalog.json" with { type: "json" };
 import { getHourlyDetails } from "../app/data/hourly-details.ts";
-import { eventLegacyVenueAmenities, projectEventPlaceDetail } from "../app/lib/event-place-detail.ts";
 
 const read = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -70,23 +69,4 @@ test("vacation geography starts closed and keeps approved links in a scrollable 
   assert.match(css, /\.vacation-geography-nav__links \{[^}]*position: absolute;[^}]*overflow: auto/);
   assert.match(css, /\.vacation-results-heading \{[^}]*position: relative/);
   assert.match(css, /\.vacation-geography-nav__links \{[^}]*inset-inline-start: 0;[^}]*display: grid;/);
-});
-
-test("venue recovery validates source identity, respects supplier suppression and preserves unit facts", () => {
-  const sourceUrl = "https://www.vii.co.il/events/Ilul_resort";
-  const base = { slug: "event-1503", image: "/venue.jpg", images: ["/venue.jpg"], features: ["Old summary"], contact: {} };
-  const units = [{ id: 231, name: "Verified room", features: ["Unit feature"], images: ["/unit.jpg"] }];
-  const detail = { sourceUrl, features: [], featureGroups: [], rooms: units };
-  const fallback = eventLegacyVenueAmenities(base.slug, detail);
-  assert.ok(fallback.groups.some(group => group.items.includes("בריכת שחייה מחוממת ומקורה")));
-  const projected = projectEventPlaceDetail(base, detail);
-  assert.equal(projected.featureGroups.length, 9);
-  assert.ok(projected.features.includes("בריכת שחייה מחוממת ומקורה"));
-  assert.ok(!projected.features.includes("Unit feature"));
-  assert.deepEqual(projected.roomOptions[0].features, units[0].features);
-  assert.deepEqual(projected.roomOptions[0].images, units[0].images);
-  assert.deepEqual(projectEventPlaceDetail(base, { ...detail, features: ["Supplier fact"] }).features, ["Supplier fact"]);
-  assert.deepEqual(projectEventPlaceDetail(base, { ...detail, sharedAmenityFallbackBlocked: true }).features, []);
-  assert.equal(eventLegacyVenueAmenities("event-464", detail), undefined);
-  assert.equal(eventLegacyVenueAmenities(base.slug, { ...detail, sourceUrl: "https://www.vii.co.il/events/changed" }), undefined);
 });

@@ -1,6 +1,4 @@
 import type { D1Database, R2Bucket } from "../../types/cloudflare-runtime";
-import { eventLegacyVenueAmenities } from "./event-place-detail.ts";
-import type { SupplierPlaceDetail } from "../data/supplier-place-detail.ts";
 import { createSergeyPublicCatalogClient } from "./sergey-public-catalog-client.ts";
 import { createSergeyRoomsCatalogClient } from "./sergey-rooms-catalog-client.ts";
 import { createSpaPlusCatalogClient } from "./spaplus-catalog-client.ts";
@@ -179,14 +177,6 @@ export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract
       groups: (detail.featureGroups || []).map(group => ({ title: group.title, count: group.items.length })),
       rooms: detail.rooms?.length ?? 0 };
   })() : undefined;
-  const acceptedEventDetail = world === "events" ? acceptedPlace?.detail as SupplierPlaceDetail | undefined : undefined;
-  const legacyVenue = supplierId !== undefined && acceptedEventDetail
-    ? eventLegacyVenueAmenities(`event-${supplierId}`, acceptedEventDetail)
-    : undefined;
-  const legacyVenueAmenities = legacyVenue ? {
-    shownCount: new Set(legacyVenue.groups.flatMap(group => group.items)).size,
-    source: legacyVenue.source,
-  } : undefined;
   const missingMediaEvidence = previous.flatMap((old) => {
     const next = nextById.get(old.supplierId);
     if (!next || !imageIssueIds.has(old.supplierId)) return [];
@@ -201,7 +191,6 @@ export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract
       removedTrustedFilenames: unique.slice(0, 10), removedTrustedFilenamesTruncated: unique.length > 10 }] : [];
   });
   return { world, fetchedAt: candidate.fetchedAt, ...(amenityInspection ? { amenityInspection } : {}),
-    ...(legacyVenueAmenities ? { legacyVenueAmenities } : {}),
     ...(candidate.sharedAmenityEvidence ? { sharedAmenityEvidence: candidate.sharedAmenityEvidence } : {}), sourceInventory: candidate.sourceInventory, authoritativeDetailIds:[...authoritativeDetails],deferredDetailIds:candidate.deferredDetailIds,deferredDetailIdsTruncated:candidate.deferredDetailIdsTruncated,detailProofIssues:candidate.detailProofIssues, diff: {
     before: diff.before, candidate: diff.after, added: diff.added, changed: diff.changed,
     removed: diff.removed.slice(0, 100), removedTruncated: diff.removed.length > 100,

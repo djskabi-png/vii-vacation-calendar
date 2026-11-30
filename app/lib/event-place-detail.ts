@@ -1,12 +1,5 @@
 import type { EventPlace, ListingFeatureGroup, StayOption } from "../data/site-data";
 import type { SupplierPlaceDetail } from "../data/supplier-place-detail";
-import legacyVenueAmenities from "../data/legacy-event-venue-amenities.json" with { type: "json" };
-
-export function eventLegacyVenueAmenities(slug: string, detail: Pick<SupplierPlaceDetail, "sourceUrl" | "features" | "featureGroups" | "sharedAmenityFallbackBlocked">) {
-  if (detail.sharedAmenityFallbackBlocked || detail.features?.length || nonEmptyGroups(detail.featureGroups).length) return undefined;
-  const entry = (legacyVenueAmenities.entries as Record<string, { source: string; groups: ListingFeatureGroup[] }>)[slug];
-  return entry?.source === detail.sourceUrl ? entry : undefined;
-}
 
 function nonEmptyGroups(groups: ListingFeatureGroup[] | undefined) {
   return (groups || []).filter((group) => group.title.trim() && group.items.length);
@@ -70,12 +63,11 @@ export function projectEventGallery(base: EventPlace, detail?: Pick<SupplierPlac
 export function projectEventPlaceDetail(base: EventPlace, detail?: SupplierPlaceDetail): EventPlace {
   const gallery = projectEventGallery(base, detail);
   if (!detail) return gallery;
-  const legacyVenue = eventLegacyVenueAmenities(base.slug, detail);
-  const featureGroups = legacyVenue?.groups || eventFeatureGroups(detail);
+  const featureGroups = eventFeatureGroups(detail);
   const supplierFeatures = [...new Set([...(detail.features || []), ...featureGroups.flatMap((group) => group.items)])];
   // Explicit empty shared categories are authoritative. The compact legacy
   // summary can mix venue and space facts and is only a missing-data fallback.
-  const hasSupplierPropertyAmenities = Boolean(legacyVenue || detail.sharedAmenityFallbackBlocked || Array.isArray(detail.featureGroups) || Array.isArray(detail.features));
+  const hasSupplierPropertyAmenities = Array.isArray(detail.featureGroups) || Array.isArray(detail.features);
   const roomOptions = eventRoomOptions(detail);
   return {
     ...gallery,
