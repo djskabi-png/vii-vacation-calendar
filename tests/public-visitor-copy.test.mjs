@@ -4,6 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { resolve, relative } from "node:path";
 import ts from "typescript";
 import { hourlyEntryMode } from "../app/lib/hourly-entry.ts";
+import { hourlyPlaceGallery } from "../app/lib/hourly-place-gallery.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const internalCopy = /\bAPI\b|מקור הנתונים|ספק[י]? (?:הסליקה|סליקה)|לאחר (?:ה)?חיבור (?:המערכת|מערכת|מערכות|פרטי העסק)|יחוברו למערכת|בקטלוג הנוכחי|מהקטלוג הפעיל|מערכת (?:ההזמנות|הספק)|החיבור למערכת|מחיר או תאריך מחובר|מול המערכת לפני|תוצאה שחזרה מהמערכת|אומת מול האתר הרשמי של מאסו|מערכת האירועים|מערכת הלידים|לאחר שיוך ואימות|event system|системе мероприятий|מול ביז|נתוני זמינות מביז|מקומות שביז|משבצת פנויה|שנמסרו מספא פלוס|מנוע ההזמנות|מחיר מחובר|מקור המידע|שיוך מאומת|התמונות אומתו|נבדקו באוגוסט/iu;
@@ -75,14 +76,15 @@ test("hourly data and localized visitor guidance preserve useful truth without i
   const catalog = JSON.parse(await readFile(resolve(root, "app/data/sergey-hourly-catalog.json"), "utf8"));
   const legacyAmenities = JSON.parse(await readFile(resolve(root, "app/data/legacy-hourly-amenities.json"), "utf8"));
   const legacyRoomOrder = JSON.parse(await readFile(resolve(root, "app/data/legacy-hourly-room-order.json"), "utf8"));
-  new Function("exports", "hourlyCatalog", "hourlyEntryMode", "legacyAmenities", "legacyRoomOrder", transpiled)(module.exports, catalog, hourlyEntryMode, legacyAmenities, legacyRoomOrder);
+  new Function("exports", "hourlyCatalog", "hourlyEntryMode", "legacyAmenities", "legacyRoomOrder", "hourlyPlaceGallery", transpiled)(module.exports, catalog, hourlyEntryMode, legacyAmenities, legacyRoomOrder, hourlyPlaceGallery);
   const realPlace = catalog.places.find((place) => place.id === "hourly-1891");
   assert.ok(realPlace);
   const details = module.exports.getHourlyDetails({ id: realPlace.id, description: "תיאור המקום", features: [] }, realPlace);
   assert.ok(details.rates.length);
   assert.equal(details.arrivalNotes.length, 1);
   assert.match(details.arrivalNotes[0], /מאשרים עם המקום/);
-  const visitorCopy = { ...details, stayOptions: details.stayOptions.map(({ images, ...option }) => option) };
+  const { galleryImages, galleryGroups, stayOptions, ...placeCopy } = details;
+  const visitorCopy = { ...placeCopy, albumTitles: galleryGroups.map(({ title }) => title), stayOptions: stayOptions.map(({ images, ...option }) => option) };
   assert.doesNotMatch(JSON.stringify(visitorCopy), internalCopy);
   const empty = module.exports.getHourlyDetails({ id: "unknown", description: "", features: [] }, { rooms: [] });
   assert.equal(empty.rates.length, 0);
