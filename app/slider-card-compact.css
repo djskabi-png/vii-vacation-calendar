@@ -102,11 +102,6 @@
 [data-horizontal-rail] .event-card .event-card__body p { margin-block: 6px; font-size: .78rem; }
 
 [data-horizontal-rail].event-rail .spa-deal-card .spa-deal-card__image { aspect-ratio: var(--place-card-media-ratio); }
-[data-horizontal-rail].event-rail .spa-deal-card .spa-deal-card__body { gap: 8px; padding: 14px; }
-[data-horizontal-rail].event-rail .spa-deal-card .spa-deal-card__body > small { min-height: 2.8em; }
-[data-horizontal-rail].event-rail .spa-deal-card h3 { font-size: 1rem; min-height: 2.8em; max-height: 2.8em; line-height: 1.4; -webkit-line-clamp: 2; }
-[data-horizontal-rail].event-rail .spa-deal-card .spa-deal-card__bottom { padding-top: 8px; gap: 8px; }
-[data-horizontal-rail].event-rail .spa-deal-card .spa-deal-card__bottom strong small { display: inline; }
 
 @media (max-width: 760px) {
   /* Equal content-sized cards rather than a percentage-height box with a void. */

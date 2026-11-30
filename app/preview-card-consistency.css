@@ -25,6 +25,7 @@
 
 /* Spa package names are supplier-authored product names, not preview excerpts.
    Keep the complete title visible even when the shared preview-card rhythm is active. */
+.spa-deal-card .spa-deal-card__body > h3,
 .spa-package-card .spa-package-card__body > h3 {
   min-block-size: 0;
   max-block-size: none;

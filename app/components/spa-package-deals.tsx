@@ -4,6 +4,7 @@ import { useSectionActivation } from "./use-section-activation";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { EventRail } from "./event-rail";
+import { HomeSliderControls } from "./home-slider-controls";
 import { PreviewCardGallery } from "./preview-card-gallery";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { spaDealCopy } from "../i18n/spa-deal-copy";
@@ -140,8 +141,16 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
  const allHref=`${allBase}?${allQuery}`;
  const allLabel = spaAllPackagesLabel(date,today,tomorrow,language,text.all);
  const formatDate=(value:string)=>new Intl.DateTimeFormat(language==="he"?"he-IL":language,{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(`${value}T12:00:00Z`));
+ const railId = `${sectionId}-rail`;
+ const hasDateSelector = fixedDateOffset === undefined && days.includes(date);
  return <section id={sectionId} className={`section shell spa-package-deals${layout==="grid"?" spa-package-deals--grid":""}`} aria-labelledby={`${sectionId}-title`} data-no-translate>
-  <div className="section-head"><h2 id={`${sectionId}-title`}>{title}</h2>{layout==="rail"?<Link href={localizedPath(allHref,language)}>{allLabel}</Link>:null}</div>
+  <div className="section-head spa-package-deals__head">
+    <h2 id={`${sectionId}-title`}>{title}</h2>
+    {layout === "rail" ? <div className="spa-package-deals__actions">
+      <Link href={localizedPath(allHref,language)}>{allLabel}</Link>
+      <HomeSliderControls key={`${date}-${audience}`} railId={railId} label={title} itemSelector=".spa-deal-card" disabled={requestPending || !visibleOffers.length} />
+    </div> : null}
+  </div>
   <div className="spa-package-deals__surface">
   <div className="spa-package-deals__controls">
    {fixedDateOffset===undefined?<div className="spa-package-deals__days" role="group" aria-label={text.days}>{days.map(day=><button type="button" key={day} aria-pressed={date===day} onClick={()=>select(day,audience)}><strong>{day===eventDealDate(0,clock!.now)?text.today:day===eventDealDate(1,clock!.now)?text.tomorrow:new Intl.DateTimeFormat(language==="he"?"he-IL":language,{weekday:"short",timeZone:"UTC"}).format(new Date(`${day}T12:00:00Z`))}</strong><small>{new Intl.DateTimeFormat(language==="he"?"he-IL":language,{day:"numeric",month:"numeric",timeZone:"UTC"}).format(new Date(`${day}T12:00:00Z`))}</small></button>)}</div>:null}
@@ -153,14 +162,14 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
    {!unsupportedDate&&status==="error"?<div role="alert" className={`event-rail-status${data?" event-rail-status--overlay":""}`}><p>{text.error}</p><button type="button" className="button secondary" onClick={()=>{followupCountRef.current=0;setResult({key:requestKey,data:null,status:"loading"});setAttempt(value=>value+1);}}>{text.retry}</button></div>:null}
    {!unsupportedDate&&status==="ready"&&!offers.length?<p className="event-rail-status">{text.empty}</p>:null}
    {expandedRegion && offers.length > 0 ? <p className="regional-availability__expansion">{regionalExpansionCopy[language]}</p> : null}
-   {visibleOffers.length?<><div className="spa-package-deals__context"><p>{`${text.requested}: ${formatDate(date)}`}</p>{layout === "grid" && data?.availabilityStatus!=="refreshing"&&!expandedRegion ? <span>{text.order}</span> : null}</div><EventRail key={`${date}-${audience}`} title={title}>{visibleOffers.map((offer,index)=>{
+   {visibleOffers.length?<><div className="spa-package-deals__context"><p className={layout === "rail" && hasDateSelector ? "sr-only" : undefined}>{`${text.requested}: ${formatDate(date)}`}</p>{layout === "grid" && data?.availabilityStatus!=="refreshing"&&!expandedRegion ? <span>{text.order}</span> : null}</div><EventRail key={`${date}-${audience}`} title={title} railId={railId} showControls={false}>{visibleOffers.map((offer,index)=>{
     const href=localizedPath(offer.href,language); const title=localizedSpaPackageTitle(offer,language,translate);
     const siteName=localizedBusinessText(offer.siteName,language,translate,latinBusinessAlias(offer.siteNameEN) || latinBusinessAlias(offer.siteName) || `Spa ${offer.siteId}`);
     const city=localizedBusinessText(offer.city,language,translate,"");
     const mediaKey=`${offer.siteId}:${offer.packageId}:${offer.image}`;
     return <article key={`${offer.siteId}-${offer.packageId}`} className="spa-deal-card" data-price={offer.price} data-site-id={offer.siteId} data-package-id={offer.packageId}>
      {unavailableMedia.has(mediaKey) ? <Link className="spa-deal-card__image spa-deal-card__image--unavailable" href={href} target="_blank" rel="noopener noreferrer" aria-label={title} onClick={(event)=>openPlaceInSameTabOnMobile(event,href)}><span>{siteName}</span></Link> : <PreviewCardGallery className="spa-deal-card__image" images={[offer.image]} href={href} name={title} priority={active && index<2} onMediaUnavailable={()=>setUnavailableMedia(previous=>new Set(previous).add(mediaKey))}/>}
-     <Link className="spa-deal-card__body" href={href} target="_blank" rel="noopener noreferrer" onClick={(event)=>openPlaceInSameTabOnMobile(event,href)}><small>{siteName}{city?` · ${city}`:""}</small><h3>{title}</h3><span className="spa-deal-card__meta">{offer.people ? spaDealPeople(offer.people,language) : text.audiences[audience]}{offer.durationMinutes?` · ${offer.durationMinutes} ${text.minutes}`:""}</span><div className="spa-deal-card__bottom"><strong><small>{text.from}</small> <bdi dir="ltr">₪&nbsp;{offer.price.toLocaleString(language==="he"?"he-IL":language)}</bdi></strong><span>{text.details} <span aria-hidden="true">{language==="he"?"←":"→"}</span></span></div></Link>
+     <Link className="spa-deal-card__body" href={href} target="_blank" rel="noopener noreferrer" onClick={(event)=>openPlaceInSameTabOnMobile(event,href)}><h3>{title}</h3><small>{siteName}{city?` · ${city}`:""}</small><span className="spa-deal-card__meta">{offer.people ? spaDealPeople(offer.people,language) : text.audiences[audience]}{offer.durationMinutes?` · ${offer.durationMinutes} ${text.minutes}`:""}</span><div className="spa-deal-card__bottom"><strong><small>{text.from}</small> <bdi dir="ltr">₪&nbsp;{offer.price.toLocaleString(language==="he"?"he-IL":language)}</bdi></strong><span>{text.details} <span aria-hidden="true">{language==="he"?"←":"→"}</span></span></div></Link>
     </article>;
    })}</EventRail></>:null}
   </div>

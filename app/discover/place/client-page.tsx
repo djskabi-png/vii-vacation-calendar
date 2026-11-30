@@ -325,12 +325,36 @@ function HourlyContent({ item, details }: { item: (typeof discoveryItems)[number
       <div className="section-head"><div><span className="eyebrow">אפשרויות האירוח</span><h2>החדרים והמחירים</h2><p>בוחרים חדר ומשך שהייה, ואז מאשרים מול המקום את השעה הפנויה והמחיר הסופי.</p></div></div>
       {details.stayOptions.length ? <div className="hourly-room-grid">{details.stayOptions.map((option, index) => {
         const roomRates = details.rates.filter((rate) => rate.duration.startsWith(`${option.title} ·`));
-        const image = option.images?.[0];
-        return <article className="hourly-room-card" key={option.roomId ?? option.title}>
-          {image ? <button className="hourly-room-card__media" type="button" onClick={() => setUnitGallery({ name: `${item.name} · ${option.title}`, images: option.images! })} aria-label={`${translate("פתיחת גלריה")} ${safeHourlyText(option.title, hourlyFallback.room)}`}><img src={image} alt={`${safeHourlyText(option.title, hourlyFallback.room)}`} title={`${safeHourlyText(option.title, hourlyFallback.room)}`} loading="lazy" decoding="async" /><span>{translate("לגלריה")} · {option.images!.length}</span></button> : null}
-          <div className="hourly-room-card__body"><h3>{safeHourlyText(option.title, latinBusinessAlias(option.title) || `${hourlyFallback.room} ${index + 1}`)}</h3><p>{safeHourlyText(option.description, hourlyFallback.roomDescription)}</p>
-            {option.amenities.length || option.amenityGroups.length ? <UnifiedAmenityList items={option.amenities} groups={option.amenityGroups} /> : null}
-            {roomRates.length ? <div className="hourly-room-card__rates" role="group" aria-label={`מחירי ${option.title}`}>{roomRates.map((rate) => <button key={rate.duration} type="button" className={selectedDuration === rate.duration ? "selected" : ""} onClick={() => setSelectedDuration(rate.duration)} aria-pressed={selectedDuration === rate.duration}><span data-no-translate>{hourlyRateLabel(rate.duration, language, translate).replace(`${translate(option.title)} · `, "")}</span><strong><CurrencyText text={rate.price} /></strong></button>)}</div> : <p className="hourly-room-card__no-rate">{translate("למחיר ולבירור זמינות, פנו למקום.")}</p>}
+        const images = option.images ?? [];
+        const roomName = safeHourlyText(option.title, latinBusinessAlias(option.title) || `${hourlyFallback.room} ${index + 1}`);
+        return <article className={`hourly-room-card${images.length ? "" : " hourly-room-card--no-media"}`} key={option.roomId ?? option.title}>
+          <header className="hourly-room-card__identity">
+            <h3>{roomName}</h3>
+            <p>{safeHourlyText(option.description, hourlyFallback.roomDescription)}</p>
+          </header>
+          {images.length ? <button
+            className="hourly-room-card__media"
+            type="button"
+            onClick={() => setUnitGallery({ name: `${item.name} · ${option.title}`, images })}
+            aria-label={`${translate("פתיחת גלריה")} ${roomName}`}
+          >
+            <img src={images[0]} alt={roomName} title={roomName} loading="lazy" decoding="async" />
+            <span>{translate("לגלריה")} · {images.length}</span>
+          </button> : null}
+          <div className="hourly-room-card__body">
+            {option.amenities.length || option.amenityGroups.length ? <UnifiedAmenityList items={option.amenities} groups={option.amenityGroups} groupHeading="h4" /> : null}
+            {roomRates.length ? <div className="hourly-room-card__rates" role="group" aria-label={`${translate("מחירים")} · ${roomName}`}>
+              {roomRates.map((rate) => <button
+                key={rate.duration}
+                type="button"
+                className={selectedDuration === rate.duration ? "selected" : ""}
+                onClick={() => setSelectedDuration(rate.duration)}
+                aria-pressed={selectedDuration === rate.duration}
+              >
+                <span data-no-translate>{hourlyRateLabel(rate.duration, language, translate).replace(`${translate(option.title)} · `, "")}</span>
+                <strong><CurrencyText text={rate.price} /></strong>
+              </button>)}
+            </div> : <p className="hourly-room-card__no-rate">{translate("למחיר ולבירור זמינות, פנו למקום.")}</p>}
           </div>
         </article>;
       })}</div> : details.rates.length ? <div className="hourly-rate-grid" role="group" aria-label="מחירי בסיס לפי חדר ומשך שהייה">{details.rates.map((rate) => <button key={rate.duration} type="button" className={selectedDuration === rate.duration ? "selected" : ""} onClick={() => setSelectedDuration(rate.duration)} aria-pressed={selectedDuration === rate.duration}><span data-no-translate>{hourlyRateLabel(rate.duration, language, translate)}</span><strong><CurrencyText text={rate.price} /></strong></button>)}</div> : <p>{translate("למחירי החדרים ולבירור זמינות, פנו למקום.")}</p>}

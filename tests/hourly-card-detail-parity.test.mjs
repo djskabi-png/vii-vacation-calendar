@@ -103,7 +103,7 @@ test("hourly detail groups rooms, verified rates and amenities into polished sec
     assert.match(styles, new RegExp(`\\.${marker}`));
   }
   assert.match(client, /<UnifiedAmenityList items=\{details\.amenities\} groups=\{details\.amenityGroups\} \/>/);
-  assert.match(client, /<UnifiedAmenityList items=\{option\.amenities\} groups=\{option\.amenityGroups\} \/>/);
+  assert.match(client, /<UnifiedAmenityList items=\{option\.amenities\} groups=\{option\.amenityGroups\} groupHeading="h4" \/>/);
   assert.match(styles, /\.unified-amenities__list/);
   assert.match(client, /details\.rates\.filter\(\(rate\) => rate\.duration\.startsWith/);
   assert.doesNotMatch(client, /מה אומרים בשיחה\?/);
