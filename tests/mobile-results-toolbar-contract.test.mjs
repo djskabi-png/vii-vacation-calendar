@@ -13,12 +13,13 @@ test("mobile vacation and event results expose compact filters and visible sorti
   sources.forEach((source) => {
     assert.match(source, /className="results-heading__meta"/);
     assert.doesNotMatch(source, /mobile-filter--compact/);
-    assert.match(source, /className="filter-panel__mobile-sort"/);
-    assert.match(source, /className="results-toolbar__sort(?: [^"]+)?"/);
+    assert.doesNotMatch(source, /className="filter-panel__mobile-sort"/);
+    assert.match(source, /className="results-toolbar__sort discovery-sort-control compact-result-select" compact/);
   });
   assert.match(css, /\.results-toolbar \{[\s\S]*min-height: 52px;[\s\S]*height: auto;[\s\S]*background: transparent;[\s\S]*box-shadow: none/);
   assert.match(css, /\.results-toolbar > \.results-toolbar__sort \{[\s\S]*display: grid;[\s\S]*width: min\(100%, 420px\);/);
-  assert.match(css, /\.filter-panel__mobile-sort \{ display: block;/);
+  const polish = await readFile(new URL("app/mobile-polish.css", root), "utf8");
+  assert.match(polish, /\.results-toolbar > \.results-toolbar__sort\.compact-result-select \{ display: block; \}/);
 });
 
 test("mobile result headings wrap inside the viewport", async () => {

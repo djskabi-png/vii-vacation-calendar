@@ -558,3 +558,64 @@
   .event-results-layout > .filter-panel.open .filter-panel__actions { display: flex; flex: none; padding: 12px 20px; }
   .event-results-layout > .filter-panel.open .filter-apply { display: inline-flex; }
 }
+
+
+@media (max-width: 620px) {
+  .vacation-results-page > .breadcrumbs {
+    padding-block: 0;
+  }
+
+  .vacation-results-page > .breadcrumbs .breadcrumbs__list {
+    padding-inline: 0;
+  }
+
+  .vacation-results-page > .breadcrumbs .breadcrumbs__item:first-child a {
+    padding-inline-start: 0;
+  }
+
+  .vacation-results-page .results-list > .results-heading {
+    margin-block: 0 4px;
+    padding: 0;
+  }
+
+  .vacation-results-page .results-heading .vacation-results-heading {
+    gap: 4px;
+  }
+
+  .vacation-results-page .vacation-geography-nav {
+    gap: 0 8px;
+  }
+
+  .vacation-results-page .vacation-geography-nav summary {
+    padding-inline: 0 6px;
+  }
+
+  .vacation-results-page .search-quick-filters {
+    gap: 6px;
+    padding-block: 4px;
+  }
+
+  .vacation-results-page .search-quick-filters > button {
+    padding-inline: 11px;
+  }
+
+  .vacation-results-page .search-quick-filters > button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .vacation-results-page .results-list > .results-toolbar {
+    justify-content: flex-start;
+    min-height: 44px;
+    gap: 0 6px;
+    margin-block: 2px 8px;
+  }
+
+  .vacation-results-page .results-toolbar__actions {
+    gap: 6px;
+  }
+
+  .vacation-results-page .results-toolbar > .compact-result-select {
+    margin-inline-start: 0;
+    max-width: min(46%, 188px);
+  }
+}

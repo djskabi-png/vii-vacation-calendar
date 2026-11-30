@@ -1251,7 +1251,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   });
 
   const content = (
-      <main id="main-content" className="results-page" style={embedded ? { minHeight: "calc(100svh - 76px)" } : undefined}><NearbySortStatus state={nearby} />
+      <main id="main-content" className="results-page vacation-results-page" style={embedded ? { minHeight: "calc(100svh - 76px)" } : undefined}><NearbySortStatus state={nearby} />
         {catalogLoading && properties.length === 0 ? <p className="shell" role="status">טוענים מקומות...</p> : null}
         {catalogError ? <p className="shell" role="alert">לא ניתן לטעון את המקומות כרגע.</p> : null}
         {(!landing || landing.clientCollectionSchema) && ((!catalogLoading && !catalogError) || properties.length > 0) ? <StructuredData data={collectionSchema(landing?.title || "מקומות נופש בישראל", landing?.description || "מקומות נופש עם תמונות, יחידות ומתקנים. התאמה להרכב האורחים נבדקת מול המקום.", landing?.path || "/search", filtered.map((property) => ({ name: property.name, path: `/business?id=${property.slug}`, image: property.image })))} /> : null}
