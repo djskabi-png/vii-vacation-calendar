@@ -1137,6 +1137,7 @@
       "match": [
         "app/hourly/",
         "app/worlds/hourly/",
+        "app/lib/hourly-place-gallery.ts",
         "app/components/hourly-results.tsx"
       ]
     },
