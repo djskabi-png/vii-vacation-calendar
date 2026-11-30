@@ -92,6 +92,10 @@
     max-width: 100%;
   }
 
+  .results-page .results-list > .results-heading {
+    border-block-end: 0;
+  }
+
   .search-quick-filters {
     position: static;
     top: auto;
