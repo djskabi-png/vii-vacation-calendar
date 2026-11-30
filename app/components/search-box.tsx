@@ -41,6 +41,7 @@ import { fetchPublishedSearchCatalog } from "../lib/published-catalog-client-cac
 import { trackSearchSubmitted } from "../lib/analytics";
 import type { PlaceSearchResult } from "../data/search-place-inventory";
 import { useManagedGeography } from "./use-managed-geography";
+import { headerWorldCompactLabel } from "../data/world-switcher-labels";
 import { destinationInventory, matchingDestinations, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
@@ -775,6 +776,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const nearbyLabel = mode in nearbyPageContent ? nearbyPageContent[mode as keyof typeof nearbyPageContent].title : "קרוב אליי";
   const displayedLocation = nearbySelection ? nearbyLabel : locationValue;
   const hourlyPrice = maximumPrice ? `₪ ${maximumPrice}` : "ללא הגבלת מחיר";
+  const worldLabel = headerWorldCompactLabel(activeWorld, language);
+  const searchParty = mode === "vacation" ? translate(`${vacationGuestCount} אורחים`) : mode === "events" && !guests ? "" : peopleValue;
   const mobileSummary = [translate(displayedLocation), ...(isHourly ? [translate(hourlyPrice)] : [visibleDates, peopleValue])].join(" · ");
   const mobileSheetTitle = "עריכת חיפוש";
   const openSearchEditor = () => {
@@ -944,10 +947,11 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     <>
       {showWorlds && !shouldCollapse && !mobileExpanded && <SearchWorldTabs active={activeWorld} location={locationValue} />}
       {!inHeader && showWorlds && shouldCollapse && (guestOpen || priceOpen) && <div className="search-context-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
-      {inHeader && headerTarget ? createPortal(<button ref={headerTriggerRef} type="button" className="header-results-search" onClick={openSearchEditor} aria-haspopup="dialog" aria-expanded={mobileExpanded} aria-label={`${translate("שינוי חיפוש")}. ${mobileSummary}`}>
+      {inHeader && headerTarget ? createPortal(<button ref={headerTriggerRef} type="button" className="header-results-search" onClick={openSearchEditor} aria-haspopup="dialog" aria-expanded={mobileExpanded} aria-label={`${translate("שינוי חיפוש")}. ${worldLabel} · ${mobileSummary}`}>
         <SearchIcon />
-        <strong>{translate(displayedLocation)}</strong>
-        <span className="header-results-search__details">{isHourly ? <CurrencyText text={hourlyPrice} /> : <>{visibleDates}<span aria-hidden="true"> · </span>{peopleValue}</>}</span>
+        <span className="header-results-search__world">{worldLabel}</span>
+        <strong className="header-results-search__destination">{translate(displayedLocation)}</strong>
+        {isHourly ? maximumPrice > 0 && <span className="header-results-search__party"><CurrencyText text={hourlyPrice} /></span> : searchParty && <span className="header-results-search__party">{searchParty}</span>}
       </button>, headerTarget) : null}
       {inHeader ? <span hidden data-vii-header-search-anchor /> : null}
       {mobileExpanded && typeof document !== "undefined" ? createPortal(searchSurface, document.body) : !inHeader ? searchSurface : null}

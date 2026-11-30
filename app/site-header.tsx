@@ -11,9 +11,8 @@ import { useEffect, useRef, useState } from "react";
 import { LanguageSwitcher, useSiteLanguage } from "./i18n/locale-provider";
 import { localizedPath, stripLanguagePrefix } from "./i18n/locale-routing";
 import { publicWorldNavigation, type WorldId } from "./data/world-navigation";
-import { hasInPageSearchSurface } from "./lib/header-search-visibility";
+import { headerWorldCompactLabel } from "./data/world-switcher-labels";
 import { AccessibilityWidget } from "./components/accessibility-widget";
-import { WorldSwitcher } from "./components/world-switcher";
 import { useAccountAccess } from "./components/account-access";
 import { SavedViewedMenu } from "./components/saved-viewed-menu";
 import type { ManagedLink } from "./lib/content-studio";
@@ -64,7 +63,6 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
       : pathname === "/attractions" || pathname.startsWith("/attractions/")
         ? "attractions"
         : variant;
-  const hasInPageSearch = hasInPageSearchSurface(pathname);
   const searchLabel = {
     he: "חיפוש באתר",
     en: "Search the site",
@@ -261,6 +259,7 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
   ) : null;
 
   const searchMode = activeWorld === "events" || activeWorld === "spa" || activeWorld === "hourly" ? activeWorld : "vacation";
+  const searchWorldLabel = headerWorldCompactLabel(searchMode, language);
   const closeSearch = () => {
     setSearchOpen(false);
     window.setTimeout(() => searchButtonRef.current?.focus(), 0);
@@ -287,11 +286,15 @@ export function SiteHeader({ variant = "vacation" }: { variant?: WorldId }) {
           </Link>
 
           <div className="site-header__results-search" data-vii-header-results-search />
+          <button ref={searchButtonRef} type="button" className="header-results-search header-search-fallback" onClick={() => setSearchOpen(true)} aria-label={searchLabel} aria-haspopup="dialog" aria-expanded={searchOpen}>
+            <SearchIcon />
+            <span className="header-results-search__world">{searchWorldLabel}</span>
+            <strong className="header-results-search__destination">{translate("כל הארץ")}</strong>
+            {searchMode === "vacation" && <span className="header-results-search__party">{translate("2 אורחים")}</span>}
+          </button>
           <div className="header-actions">
             <SavedViewedMenu />
-            {!hasInPageSearch ? <button ref={searchButtonRef} type="button" className="icon-button header-search" onClick={() => setSearchOpen(true)} aria-label={searchLabel} aria-haspopup="dialog" aria-expanded={searchOpen}><SearchIcon /></button> : null}
             {enabled("gift-card") ? <Link className={`icon-button header-gift${pathname === "/gift-card" ? " active" : ""}`} href={localizedPath("/gift-card", language)} prefetch={false} aria-label={translate("גיפט קארד")} aria-current={pathname === "/gift-card" ? "page" : undefined}><GiftIcon /></Link> : null}
-            <WorldSwitcher active={activeWorld} />
             <button ref={menuButtonRef} className="menu-button" type="button" aria-expanded={menuOpen} aria-haspopup="dialog" aria-label={translate("פתיחת תפריט")} onClick={() => setMenuOpen(true)}><MenuIcon /></button>
           </div>
         </div>

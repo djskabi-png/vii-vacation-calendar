@@ -74,10 +74,9 @@ test("header utility actions share sizing and world selection is not fixed", () 
   assert.match(css, /\.world-dock > summary \.world-toggle-icon \{ width: 16px; height: 16px;/);
 });
 
-test("the header adds a direct search shortcut only when the page has no search surface", () => {
+test("the shared header opens search and keeps the menu available", () => {
   const worldSwitcherComponent = switcher.match(/export function WorldSwitcher[\s\S]*?(?=function WorldToggleIcon)/)?.[0] ?? "";
-  assert.match(header, /const hasInPageSearch = hasInPageSearchSurface\(pathname\)/);
-  assert.match(header, /!hasInPageSearch \? <button[^>]+className="icon-button header-search"/);
+  assert.match(header, /className="header-results-search header-search-fallback"/);
   assert.match(header, /role="dialog" aria-modal="true" aria-labelledby="header-search-title"/);
   assert.match(header, /const searchLabel = \{/);
   assert.match(header, /he: "חיפוש באתר"/);
@@ -89,13 +88,13 @@ test("the header adds a direct search shortcut only when the page has no search 
   assert.match(header, /<AccessibilityWidget placement="menu" label=\{accessibilityLabel\} \/>[\s\S]*menu-panel__account/);
   assert.match(header, /className="menu-button"[\s\S]*?onClick=\{\(\) => setMenuOpen\(true\)\}><MenuIcon \/><\/button>/);
   assert.doesNotMatch(header, /<MenuIcon \/><span>/);
-  assert.match(header, /<WorldSwitcher active=\{activeWorld\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds \/>/);
   assert.match(worldSwitcherComponent, /document\.addEventListener\("click", closeOnOutsideClick\)/);
   assert.doesNotMatch(worldSwitcherComponent, /document\.addEventListener\("pointerdown"/);
   assert.doesNotMatch(switcher, /world-dock__backdrop/);
   assert.match(css, /\.header-actions \.world-dock \{[\s\S]*?inset: auto !important;[\s\S]*?display: block !important;/);
   assert.match(header, /pathname === "\/trails"[\s\S]*\? "trails"[\s\S]*pathname === "\/attractions"[\s\S]*\? "attractions"/);
-  assert.match(header, /<WorldSwitcher active=\{activeWorld\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds \/>/);
 });
 
 test("the combined search and worlds action cannot be disabled by a page", () => {
@@ -103,7 +102,7 @@ test("the combined search and worlds action cannot be disabled by a page", () =>
   assert.doesNotMatch(pageShell, /showWorldSwitcher/);
   assert.doesNotMatch(accountPage, /showWorldSwitcher/);
   assert.doesNotMatch(joinPage, /showWorldSwitcher/);
-  assert.match(header, /<WorldSwitcher active=\{activeWorld\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds \/>/);
   assert.match(pageShell, /<SiteHeader variant=\{variant\} \/>/);
 });
 

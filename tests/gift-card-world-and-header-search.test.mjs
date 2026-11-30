@@ -25,11 +25,9 @@ test("gift card is a fully controllable world with public entry points and index
   assert.match(sitemap, /path === "\/gift-card"[\s\S]*availability\["gift-card"\]/);
 });
 
-test("header search shortcut is world-aware and is suppressed on routes with a full search", async () => {
+test("header search is world-aware and offers world switching inside the editor", async () => {
   const header = await read("app/site-header.tsx");
-  assert.match(header, /const hasInPageSearch = hasInPageSearchSurface\(pathname\)/);
-  assert.match(header, /import \{ hasInPageSearchSurface \} from "\.\/lib\/header-search-visibility"/);
-  assert.match(header, /!hasInPageSearch \? <button[^>]+className="icon-button header-search"[^>]+onClick=\{\(\) => setSearchOpen\(true\)\}/);
+  assert.match(header, /className="header-results-search header-search-fallback"[^>]+onClick=\{\(\) => setSearchOpen\(true\)\}/);
   assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds \/>/);
   assert.match(header, /activeWorld === "events" \|\| activeWorld === "spa" \|\| activeWorld === "hourly"/);
 });

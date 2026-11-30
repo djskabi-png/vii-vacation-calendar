@@ -27,7 +27,7 @@ test("public navigation replaces the generic activities hub with trails and attr
 
 test("header world controls, footer and homepage expose both dedicated pages", () => {
   assert.match(header, /publicWorldNavigation\.map/);
-  assert.match(header, /<WorldSwitcher active=\{activeWorld\}/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds \/>/);
   assert.doesNotMatch(footer, /href="\/activities"/);
   assert.match(footer, /\["trails", "מסלולי טיולים", "\/trails"\]/);
   assert.match(footer, /\["attractions", "אטרקציות", "\/attractions"\]/);

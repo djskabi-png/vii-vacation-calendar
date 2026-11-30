@@ -61,12 +61,11 @@ test("detail, deal and editorial routes without an in-page search keep the short
   for (const route of standaloneRoutes) assert.equal(hasInPageSearchSurface(route), false, route);
 });
 
-test("visibility is a synchronous pathname decision with no DOM or effect fallback", async () => {
+test("the shared header exposes a fallback for routes without a result editor", async () => {
   const [header, visibility] = await Promise.all([
     readFile(new URL("../app/site-header.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/lib/header-search-visibility.ts", import.meta.url), "utf8"),
   ]);
-  assert.match(header, /const hasInPageSearch = hasInPageSearchSurface\(pathname\)/);
-  assert.match(header, /!hasInPageSearch \? <button[^>]+className="icon-button header-search"/);
+  assert.match(header, /className="header-results-search header-search-fallback"/);
   assert.doesNotMatch(visibility, /useEffect|querySelector|MutationObserver|setTimeout/);
 });
