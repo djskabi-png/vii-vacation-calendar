@@ -40,5 +40,5 @@
 .spa-date-dialog__footer > div { min-width: 0; display: grid; }
 .spa-date-dialog__footer span { color: var(--ink-soft); font-size: .69rem; }
 .spa-date-dialog__footer strong { overflow: hidden; font-size: .84rem; text-overflow: ellipsis; white-space: nowrap; }
-.spa-date-confirm { min-width: 145px; min-height: 46px; padding: 9px 16px; border: 0; border-radius: 12px; background: linear-gradient(135deg,#bd3e92,#7968d3); color: #fff; font: inherit; font-weight: 850; cursor: pointer; box-shadow: 0 9px 20px rgba(163,55,133,.18); }
+.spa-date-confirm { min-width: 145px; min-height: 46px; padding: 9px 16px; border: 0; border-radius: 12px; background: var(--action-blue); color: #fff; font: inherit; font-weight: 850; cursor: pointer; box-shadow: 0 9px 20px var(--action-blue-shadow); }
 .spa-date-confirm:disabled { background: #d1c9cf; box-shadow: none; cursor: not-allowed; }

@@ -2878,6 +2878,9 @@ a:focus-visible {
   --teal: #06727c;
   --teal-dark: #056a75;
   --blue: #2f83c5;
+  --action-blue: #155f9b;
+  --action-blue-hover: #104f83;
+  --action-blue-shadow: rgba(21,95,155,.22);
   --sky: #e9f7fa;
   --mist: #f5f9fa;
   --line: #dce9ec;
@@ -2915,7 +2918,8 @@ h2 { font-size: clamp(1.7rem, 3vw, 2.6rem); }
 h3 { font-size: 1.18rem; }
 .button { min-height: 44px; padding: 10px 19px; border: 1px solid transparent; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font-weight: 700; transition: transform .2s, background .2s, border-color .2s; }
 .button:hover { transform: translateY(-1px); }
-.button.primary { background: linear-gradient(135deg, var(--teal), var(--blue)); color: white; box-shadow: 0 8px 22px rgba(7,141,152,.2); }
+.button.primary { background: var(--action-blue); color: white; box-shadow: 0 8px 22px var(--action-blue-shadow); }
+.button.primary:where(:hover:not(:disabled)) { background: var(--action-blue-hover); }
 .button.secondary { border-color: #acd4da; color: var(--teal-dark); background: white; }
 .button.subtle { background: var(--mist); border-color: var(--line); color: var(--ink); }
 .button.light { background: white; color: var(--teal-dark); }
@@ -3079,7 +3083,8 @@ h3 { font-size: 1.18rem; }
 .search-field span { display: grid; min-width: 0; }
 .search-field small { color: var(--ink-soft); }
 .search-field strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.search-submit { min-width: 118px; border: 0; border-radius: 15px; background: linear-gradient(135deg,var(--teal),var(--blue)); color: white; display: flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer; font-weight: 700; }
+.search-submit { min-width: 118px; border: 0; border-radius: 15px; background: var(--action-blue); color: white; display: flex; align-items: center; justify-content: center; gap: 9px; cursor: pointer; font-weight: 700; }
+.search-submit:hover:not(:disabled) { background: var(--action-blue-hover); }
 
 /* Airbnb-inspired search bar: one calm, progressive decision at a time. */
 @media (min-width: 821px) {
@@ -4820,7 +4825,7 @@ body:has(.share-dialog-layer) .smart-concierge { display: none; }
   .search-mobile-summary__copy strong, .search-mobile-summary__copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .search-mobile-summary__copy strong { font-size: .93rem; }
   .search-mobile-summary__copy small { max-width: 58vw; color: var(--ink-soft); font-size: .73rem; }
-  .search-mobile-summary__action { min-width: 112px; min-height: 42px; padding-inline: 12px; border-radius: 13px; background: linear-gradient(135deg,var(--teal),var(--blue)); color: white; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+  .search-mobile-summary__action { min-width: 112px; min-height: 42px; padding-inline: 12px; border-radius: 13px; background: var(--action-blue); color: white; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
   .search-mobile-summary__action svg { width: 17px; height: 17px; }
   .search-mobile-summary__action b { font-size: .78rem; white-space: nowrap; }
   .search-box-shell--results.mobile-expanded .search-mobile-backdrop { position: fixed; z-index: 1390; inset: 0; display: block; border: 0; background: rgba(2,25,32,.56); }
@@ -7755,7 +7760,7 @@ button:not(:disabled):active,a[href]:active,[role="button"]:active,.is-action-pr
 }
 .search-submit__icon { display: grid; place-items: center; width: 24px; height: 24px; }
 .search-submit__icon > i { width: 19px; height: 19px; border: 2px solid rgba(255,255,255,.42); border-top-color: #fff; border-radius: 50%; animation: search-submit-spin .72s linear infinite; }
-.search-submit.is-searching { cursor: wait; opacity: 1; background: linear-gradient(135deg,#087e8b,#2d8fd1); box-shadow: 0 12px 28px rgba(6,119,133,.28); }
+.search-submit.is-searching { cursor: wait; opacity: 1; background: var(--action-blue-hover); box-shadow: 0 12px 28px var(--action-blue-shadow); }
 @media (min-width: 821px) {
   .search-submit.is-searching { min-width: 56px; width: 56px; height: 56px; border-radius: 50%; }
 }

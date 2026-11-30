@@ -285,9 +285,16 @@ const worker = {
     const placeWorld = catalogPlaceWorld(url);
     const revisionProbe = url.pathname === '/api/catalog/revision';
     const requestedWorld = revisionProbe ? url.searchParams.get('world') : placeWorld;
+    // The validated thin flight uses the browser's current public catalog
+    // projection and never enters a shared cache. Only rich reads need a D1
+    // revision before the application can start streaming.
+    const hintedCachePolicy = isCatalogNavigationHintCandidate(request)
+      ? await publicCachePolicy(request, url, publicCacheBuild)
+      : null;
+    const catalogNavigation = hintedCachePolicy?.kind === 'navigation';
     let catalogRevision: string | undefined;
     let revisionLookupFailed = false;
-    if (requestedWorld === 'vacations' || requestedWorld === 'events') {
+    if (!catalogNavigation && (requestedWorld === 'vacations' || requestedWorld === 'events')) {
       const db = cloudflareDatabaseForEnv(env);
       if (db) {
         try {
@@ -301,12 +308,8 @@ const worker = {
       if (requestedWorld !== 'vacations' && requestedWorld !== 'events') return Response.json({ error: 'invalid_world' }, { status: 400, headers });
       return Response.json({ revision: catalogRevision ?? null }, { status: catalogRevision ? 200 : 503, headers });
     }
-    const ordinaryCachePolicy = await publicCachePolicy(request, url, publicCacheBuild, new Date(), catalogRevision);
+    const cachePolicy = catalogNavigation || revisionLookupFailed ? null : await publicCachePolicy(request, url, publicCacheBuild, new Date(), catalogRevision);
     const policyMs = Math.round(performance.now() - policyStarted);
-    const catalogNavigation = ordinaryCachePolicy?.kind === 'navigation' && isCatalogNavigationHintCandidate(request);
-    // A thin model depends on a caller-local fresh snapshot. It can never be
-    // stored under the ordinary rich Flight cache identity.
-    const cachePolicy = catalogNavigation || revisionLookupFailed ? null : ordinaryCachePolicy;
     let cacheLookupMs = 0;
     const withRequestTiming = (output: Response) => appendServerTiming(output, [
       `vii-worker-policy;dur=${policyMs}`,
