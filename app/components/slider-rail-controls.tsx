@@ -23,6 +23,7 @@ export function sliderRailBoundaryState({ rtl, railLeft, railRight, itemRects, f
 type SliderRailTarget = {
   railId?: string;
   railRef?: RefObject<HTMLElement | null>;
+  controlsRef?: RefObject<HTMLElement | null>;
   itemSelector?: string;
   disabled?: boolean;
 };
@@ -73,7 +74,7 @@ export function scrollSliderRailToCard(rail: HTMLElement, index: number, itemSel
   scrollSliderRail(rail, anchors[targetIndex], rtl);
 }
 
-export function useSliderRailBoundaries({ railId, railRef, itemSelector = ":scope > *", disabled = false }: SliderRailTarget) {
+export function useSliderRailBoundaries({ railId, railRef, controlsRef, itemSelector = ":scope > *", disabled = false }: SliderRailTarget) {
   // SSR and a still-hydrating rail cannot handle an arrow yet. Publish enabled
   // controls only after the first actual geometry measurement, including when
   // streamed cards arrive later, rather than accepting a click that does nothing.
@@ -113,38 +114,50 @@ export function useSliderRailBoundaries({ railId, railRef, itemSelector = ":scop
   }, [measure]);
 
   useLayoutEffect(() => {
-    const rail = resolveRail();
-    if (!rail) return;
+    let rail = resolveRail();
+    const scope = rail?.parentElement ?? controlsRef?.current?.closest("section");
+    if (!rail && !scope) return;
     observing.current = true;
 
-    // Streaming sections can appear after the browser has already restored a
-    // stale logical scroll position. Normalize the new rail before observers
-    // publish button boundaries, so RTL controls never flash as if the user
-    // were already at the opposite end.
-    if (rail.scrollLeft !== 0) rail.scrollLeft = 0;
+    // Normalize the initial rail before measuring its arrows. A replacement
+    // node already owns its own position and may have received user input.
+    if (rail && rail.scrollLeft !== 0) rail.scrollLeft = 0;
     update();
     const resizeObserver = new ResizeObserver(update);
-    const observeItems = () => rail.querySelectorAll<HTMLElement>(itemSelector).forEach((item) => resizeObserver.observe(item));
-    const mutationObserver = new MutationObserver(() => {
+    const observeItems = () => rail?.querySelectorAll<HTMLElement>(itemSelector).forEach((item) => resizeObserver.observe(item));
+    const observeRail = () => {
+      if (!rail) return;
+      resizeObserver.observe(rail);
       observeItems();
+      rail.addEventListener("scroll", update, { passive: true });
+    };
+    const mutationObserver = new MutationObserver((records) => {
+      const currentRail = resolveRail();
+      if (currentRail !== rail) {
+        rail?.removeEventListener("scroll", update);
+        resizeObserver.disconnect();
+        rail = currentRail;
+        observeRail();
+      } else if (!records || records.some(record => record.target === rail)) {
+        observeItems();
+      }
       update();
     });
-    resizeObserver.observe(rail);
-    observeItems();
-    mutationObserver.observe(rail, { childList: true, subtree: false });
-    rail.addEventListener("scroll", update, { passive: true });
+    observeRail();
+    if (scope) mutationObserver.observe(scope, { childList: true, subtree: true });
+    else if (rail) mutationObserver.observe(rail, { childList: true });
     window.addEventListener("resize", update);
 
     return () => {
       observing.current = false;
       if (boundaryFrame.current !== null) window.cancelAnimationFrame(boundaryFrame.current);
       boundaryFrame.current = null;
-      rail.removeEventListener("scroll", update);
+      rail?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       resizeObserver.disconnect();
       mutationObserver.disconnect();
     };
-  }, [itemSelector, resolveRail, update]);
+  }, [controlsRef, itemSelector, resolveRail, update]);
 
   const move = useCallback((direction: -1 | 1) => {
     const allowed = direction === -1 ? state.previous : state.next;
@@ -165,8 +178,9 @@ export function SliderRailControls({
   className,
 }: SliderRailTarget & { label: string; className: string }) {
   const { language } = useSiteLanguage();
+  const controlsRef = useRef<HTMLDivElement>(null);
   const controlInteracted = useRef(false);
-  const state = useSliderRailBoundaries({ railId, railRef, itemSelector, disabled });
+  const state = useSliderRailBoundaries({ railId, railRef, controlsRef, itemSelector, disabled });
   useLayoutEffect(() => {
     const resolveRail = () => railRef?.current || (railId ? document.getElementById(railId) : null);
     if (!resolveRail() || disabled) return;
@@ -225,6 +239,7 @@ export function SliderRailControls({
   const NextIcon = language === "he" ? ChevronLeft : ChevronRight;
 
   return <div
+    ref={controlsRef}
     className={className}
     role="group"
     aria-label={label}
