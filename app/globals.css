@@ -11237,7 +11237,7 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
 @media (max-width: 820px) {
   .site-header .site-header__inner {
     gap: 5px;
-    grid-template-columns: minmax(48px, 1fr) minmax(0, 260px) minmax(48px, 1fr);
+    grid-template-columns: minmax(clamp(48px, 14vw, 60px), 1fr) minmax(0, 260px) minmax(clamp(48px, 14vw, 60px), 1fr);
   }
   .site-header .brand, .site-header .brand img { width: clamp(44px, 14vw, 60px); }
   .header-results-search {
