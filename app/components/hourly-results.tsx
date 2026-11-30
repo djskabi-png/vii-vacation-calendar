@@ -45,16 +45,35 @@ function twoHourPrice(item: DiscoveryItem) {
 }
 
 export function HourlyResults({ items, initialLocation, initialFilters }: { items: DiscoveryItem[]; initialLocation?: string; initialFilters?: Record<string, string | number | boolean> }) {
-  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const routeQuery = useSearchParams().toString();
+  const [localQuery, setLocalQuery] = useState<{ path: string; query: string; from: string } | null>(null);
+  useEffect(() => {
+    const restore = () => setLocalQuery({ path: window.location.pathname, query: window.location.search, from: routeQuery });
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [routeQuery]);
+  const searchParams = new URLSearchParams(localQuery?.path === pathname && localQuery.from === routeQuery ? localQuery.query : routeQuery);
+  function navigate(href: string) {
+    const target = new URL(href, window.location.origin);
+    if (target.pathname !== window.location.pathname) {
+      setLocalQuery(null);
+      router.push(href, { scroll: false });
+      return;
+    }
+    if (target.href !== window.location.href) window.history.pushState(window.history.state, "", href);
+    setLocalQuery({ path: target.pathname, query: target.search, from: routeQuery });
+  }
   const requestedLocation = searchParams.get("location") || String(initialFilters?.location || initialLocation || "כל הארץ");
   const requestedPrice = Number(searchParams.get("maxPrice") || initialFilters?.maxPrice || 0);
   const requestedFeatures = (searchParams.get("features") || String(initialFilters?.features || "")).split(",").filter((id) => featureFilters.some((filter) => filter.id === id));
-  const requestedSort = nearbyDefaultSort(usePathname(), searchParams.get("sort") || String(initialFilters?.sort || ""));
-  return <HourlyResultsPanel key={`${requestedLocation}-${requestedPrice}-${requestedFeatures.join(",")}-${requestedSort}`} items={items} requestedLocation={requestedLocation} requestedPrice={requestedPrice} requestedFeatures={requestedFeatures} requestedSort={requestedSort} initialFilters={initialFilters} />;
+  const requestedSort = nearbyDefaultSort(pathname, searchParams.get("sort") || String(initialFilters?.sort || ""));
+  const view = useResultsViewMode("hourly");
+  return <HourlyResultsPanel key={`${requestedLocation}-${requestedPrice}-${requestedFeatures.join(",")}-${requestedSort}`} items={items} requestedLocation={requestedLocation} requestedPrice={requestedPrice} requestedFeatures={requestedFeatures} requestedSort={requestedSort} initialFilters={initialFilters} navigate={navigate} view={view} />;
 }
 
-function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requestedFeatures, requestedSort, initialFilters }: { items: DiscoveryItem[]; requestedLocation: string; requestedPrice: number; requestedFeatures: string[]; requestedSort: string; initialFilters?: Record<string, string | number | boolean> }) {
-  const router = useRouter();
+function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requestedFeatures, requestedSort, initialFilters, navigate, view }: { items: DiscoveryItem[]; requestedLocation: string; requestedPrice: number; requestedFeatures: string[]; requestedSort: string; initialFilters?: Record<string, string | number | boolean>; navigate: (href: string) => void; view: ReturnType<typeof useResultsViewMode> }) {
   const { language, translate } = useSiteLanguage();
   const documentSeed = useDocumentSeed();
   const promotionWeight=usePublicPromotionWeights("rooms");
@@ -68,8 +87,8 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
   const sortOptions = useMemo(() => discoverySortOptions(items, sortModel, language), [items, language, sortModel]);
   const [sort, setSort] = useState<DiscoverySortKey>(sortOptions.some((option) => option.value === requestedSort) ? requestedSort as DiscoverySortKey : "recommended");
   const { mapOpen, mapInteractive, openMap, closeMap } = useMapViewState();
-  const { viewMode, setViewMode } = useResultsViewMode("hourly");
-  const { navigate: navigateFilters, sortPendingResults } = useResultsFilterNavigation(href => router.push(href, { scroll: false }));
+  const { viewMode, setViewMode } = view;
+  const { navigate: navigateFilters, sortPendingResults } = useResultsFilterNavigation(navigate);
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [mapVisibleIds, setMapVisibleIds] = useState<string[] | null>(null);
   const [visibleMapCount, setVisibleMapCount] = useState(0);
@@ -128,6 +147,8 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
 
   function updateUrl(updates: Record<string, string>) {
     const params = managedSearchParams(window.location.search, initialFilters);
+    if (viewMode === "list") params.set("view", "list");
+    else params.delete("view");
     Object.entries(updates).forEach(([key, value]) => value && value !== "כל הארץ" && value !== "0" ? params.set(key, value) : params.delete(key));
     const requestedLocation = updates.location === undefined ? location : updates.location || "כל הארץ";
     if (window.location.pathname.replace(/\/$/, "").endsWith("/near-me")) {

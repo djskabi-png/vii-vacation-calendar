@@ -528,6 +528,7 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
                 selectedStay={{ from: deal.from, till: deal.till, guests: deal.priceGuests }}
                 liveAvailabilityState={{ status: "ready", quote: dealAvailability(deal) }}
                 detailHref={href}
+                prefetchDetails={false}
                 priority={active && index < 2}
               /> : <div className="home-live-deals__deferred-card" aria-hidden="true"><div className="home-live-deals__loading-image" /><div className="home-live-deals__loading-lines"><span /><span /><span /></div></div>}
             </div>;
@@ -565,7 +566,7 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
           else { automaticRetries.current.delete(selectionKey); recoveryStartedAt.current.delete(selectionKey); setDealRetry((value) => value + 1); }
         }}>{text.retry}</button> : null}</div><div id={`${sectionId}-rail`} className={`home-live-deals__track home-live-deals__track--fallback${layout === "grid" ? " home-live-deals__track--grid" : ""}`} {...(layout === "rail" ? { "data-horizontal-rail": true } : {})}>{fallbackPlaces.map((property, index) => {
           const fallbackHref = fallbackDates ? `/business?${new URLSearchParams({ id: property.slug, from: fallbackDates.from, till: fallbackDates.till, guests: String(guests), source: "weekend-fallback", period }).toString()}` : `/business?id=${encodeURIComponent(property.slug)}`;
-          return <div className="home-live-deals__item" key={property.slug}><PropertyCard property={property} selectedStay={fallbackDates ? { from: fallbackDates.from, till: fallbackDates.till, guests } : null} liveAvailabilityState={fallbackAvailability ? { status: "ready", quote: fallbackAvailability } : undefined} detailHref={fallbackHref} priority={index < 2} /></div>;
+          return <div className="home-live-deals__item" key={property.slug}><PropertyCard property={property} selectedStay={fallbackDates ? { from: fallbackDates.from, till: fallbackDates.till, guests } : null} liveAvailabilityState={fallbackAvailability ? { status: "ready", quote: fallbackAvailability } : undefined} detailHref={fallbackHref} prefetchDetails={false} priority={index < 2} /></div>;
         })}</div></> : null}
         {displayState === "error" && !fallbackVisible ? <div className={`home-live-deals__status${data ? " home-live-deals__status--overlay" : ""}`}><p>{text.error}</p><button type="button" onClick={() => {
           if (mode === "holidays" && holidayState === "error") setHolidayListRetry((value) => value + 1);

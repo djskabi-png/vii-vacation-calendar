@@ -1,6 +1,9 @@
 import type { EventPlace } from "../data/site-data.ts";
 import { matchesSearchLocation } from "../data/search-taxonomy.ts";
 import { legacyEventVenueTypes, matchesLegacyEventArea } from "./legacy-event-type-memberships.ts";
+import { canonicalSearchLocation } from "./geographic-names.ts";
+import { completePlaceSearchResults, nearbyEventResults } from "./nearby-recommendations.ts";
+import type { PublicGeographyNode } from "./geography-search.ts";
 
 type EventSearchSource = Pick<EventPlace, "name" | "description" | "features" | "audiences" | "type" | "eventTypes">;
 type FacetDefinition = { label: string; pattern: RegExp };
@@ -23,7 +26,16 @@ export function matchesEventVenueType(place: Pick<EventPlace, "type"> & { slug?:
 }
 
 export function matchesEventSearchLocation(place: { slug?: string; supplierId?: unknown; area?: string; location?: string }, area: string) {
-  return matchesSearchLocation(place, area) || matchesLegacyEventArea(place, area);
+  const location = canonicalSearchLocation(area);
+  return matchesSearchLocation(place, location) || matchesLegacyEventArea(place, location);
+}
+
+export function eventRegionInventory(places: readonly EventPlace[], area: string, geography: readonly PublicGeographyNode[] = []) {
+  const location = canonicalSearchLocation(area);
+  const exact = places.filter(place => matchesEventSearchLocation(place, location));
+  const nearby = nearbyEventResults(places, location, exact.length, geography);
+  const count = completePlaceSearchResults(exact, nearby, place => place.slug).length;
+  return { count, includesNearby: count > new Set(exact.map(place => place.slug)).size };
 }
 
 const venueTypes: FacetDefinition[] = [

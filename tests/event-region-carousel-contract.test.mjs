@@ -13,8 +13,10 @@ test("event regions use matching public inventory for truthful imagery and count
   assert.match(page, /matchingPlaces\.find\(\(place\) => !usedImages\.has\(place\.image\)\)/);
   assert.doesNotMatch(page, /venueCount: matchingPlaces\.length/);
   assert.match(component, /usePublishedCatalog\("events", asEventPlace\)/);
-  assert.match(component, /matchesEventSearchLocation\(place, label\)/);
-  assert.match(component, /nearbyEventResults\(places, label, exact\.length, geography\)/);
+  assert.match(page, /serverPublicSearchCatalog<EventPlace>\("events"\)/);
+  assert.match(page, /initialCount: eventRegionInventory\(searchPlaces, label\)/);
+  assert.match(component, /if \(loading \|\| error\) return initialCount/);
+  assert.match(component, /eventRegionInventory\(places, label, geography\)/);
   assert.match(page, /href: localizedPath\(eventSearchHref\(label\), language\)/);
   assert.match(page, /<EventRegionCarousel items=\{regions\} \/>/);
 });

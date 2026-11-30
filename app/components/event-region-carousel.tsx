@@ -9,14 +9,14 @@ import carouselTranslations from "../data/event-region-carousel-translations.jso
 import { scrollSliderRailToCard, useSliderRailBoundaries } from "./slider-rail-controls";
 import { useManagedGeography } from "./use-managed-geography";
 import { usePublishedCatalog } from "../lib/use-published-catalog";
-import { matchesEventSearchLocation } from "../lib/event-search-taxonomy";
-import { nearbyEventResults, PLACE_SEARCH_MINIMUM_RESULTS } from "../lib/nearby-recommendations";
+import { eventRegionInventory } from "../lib/event-search-taxonomy";
 import type { EventPlace } from "../data/site-data";
 
 export type EventRegionCarouselItem = {
   label: string;
   href: string;
   image: string;
+  initialCount: { count: number; includesNearby: boolean };
 };
 
 type CarouselTranslationKey = keyof typeof carouselTranslations;
@@ -55,14 +55,9 @@ export function EventRegionCarousel({ items }: { items: EventRegionCarouselItem[
   const { language, translate } = useSiteLanguage();
   const { items: places, loading, error } = usePublishedCatalog("events", asEventPlace);
   const geography = useManagedGeography();
-  const counts = useMemo(() => items.map(({ label }) => {
-    if (loading || error) return null;
-    const exact = places.filter((place) => matchesEventSearchLocation(place, label));
-    if (exact.length < PLACE_SEARCH_MINIMUM_RESULTS && !geography.length) return null;
-    const nearby = nearbyEventResults(places, label, exact.length, geography);
-    const exactIds = new Set(exact.map((place) => place.slug));
-    const count = new Set([...exactIds, ...nearby.map((place) => place.slug)]).size;
-    return { count, includesNearby: count > exactIds.size };
+  const counts = useMemo(() => items.map(({ label, initialCount }) => {
+    if (loading || error) return initialCount;
+    return eventRegionInventory(places, label, geography);
   }), [error, geography, items, loading, places]);
   const railRef = useRef<HTMLElement>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
@@ -148,7 +143,7 @@ export function EventRegionCarousel({ items }: { items: EventRegionCarouselItem[
           <span className="event-region-carousel__content">
             <small>{copy.category}</small>
             <strong>{label}</strong>
-            <span style={{ minBlockSize: "1.25em" }}>{countLabel}</span>
+            <span className="event-region-carousel__count" style={{ minBlockSize: "1.25em" }}>{countLabel}</span>
           </span>
           <span className="event-region-carousel__action" aria-hidden="true">
             <ChevronIcon direction={isRtl ? "left" : "right"} />

@@ -37,6 +37,7 @@ import { cleanAccommodationPath } from "../data/accommodation-landings";
 import { spaSearchHref, spaSearchStateFromValues } from "../data/spa-search-landings";
 import { canonicalSearchLocation, uniqueSearchLocations } from "../lib/geographic-names.ts";
 import { eventSearchHref, hourlySearchHref, mergeSearchHref } from "../data/world-search-landings";
+import { fetchPublishedSearchCatalog } from "../lib/published-catalog-client-cache";
 import { trackSearchSubmitted } from "../lib/analytics";
 import type { PlaceSearchResult } from "../data/search-place-inventory";
 import { useManagedGeography } from "./use-managed-geography";
@@ -704,6 +705,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   }
 
   function chooseLocation(place: string, nearest = false) {
+    if (mode === "vacation" && !nearest) void fetchPublishedSearchCatalog("vacations").catch(() => undefined);
     nearbySelectionRef.current = nearest;
     setNearbySelection(nearest);
     const selectedLocation = canonicalSearchLocation(place);
