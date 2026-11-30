@@ -8,8 +8,8 @@ test("the public spa catalog contains every place and package returned by Spa Pl
   const catalog = JSON.parse(await read("app/data/spaplus-catalog.json"));
   const sites = catalog.sites;
   const packages = sites.flatMap((site) => site.packages);
-  assert.equal(sites.length, 159);
-  assert.equal(packages.length, 1005);
+  assert.equal(sites.length, 154);
+  assert.equal(packages.length, 887);
   assert.equal(new Set(sites.map((site) => site.id)).size, sites.length);
   assert.ok(sites.every((site) => site.title && site.image && site.bookingUrl && site.about.length));
   assert.ok(packages.every((pack) => pack.title && pack.price > 0 && pack.bookingUrl));
@@ -39,10 +39,12 @@ test("spa discovery and detail read only the supplier catalog", async () => {
   assert.doesNotMatch(await read("scripts/build-verified-catalog.mjs"), /spaPages|parseSpaCards|catalog\.spa/);
 });
 
-test("old spa URLs redirect only to present supplier records without retaining old listings", async () => {
+test("old spa URLs retain their canonical targets for active and archived suppliers", async () => {
   const aliases = JSON.parse(await read("app/data/spaplus-legacy-aliases.json"));
   const catalog = JSON.parse(await read("app/data/spaplus-catalog.json"));
   assert.equal(Object.keys(aliases).length, 42);
-  assert.ok(Object.values(aliases).every((id) => catalog.sites.some((site) => `spa-${site.id}` === id)));
+  const historical = JSON.parse(await read("app/data/spaplus-public-catalog.json"));
+  const targets = new Set([...catalog.sites, ...historical.sites].map((site) => `spa-${site.id}`));
+  assert.ok(Object.values(aliases).every((id) => targets.has(id)));
   assert.equal(aliases["assemblage-spa"], "spa-365");
 });

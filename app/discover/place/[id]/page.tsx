@@ -13,7 +13,7 @@ import { getHourlyDetails } from "../../../data/hourly-details";
 import { getActivityDetails } from "../../../data/activity-details";
 import spaLegacyAliases from "../../../data/spaplus-legacy-aliases.json";
 import { bundledPublicCatalogSelectedSummaries, publicCatalogSelectedSummaries } from "../../../lib/public-catalog-read.ts";
-import type { SpaPlusSite } from "../../../data/spaplus";
+import { spaPlusSiteById, type SpaPlusSite } from "../../../data/spaplus";
 import { spaEditorialDescription, spaEditorialTitle } from "../../../data/spa-editorial";
 import hourlyCatalog from "../../../data/sergey-hourly-catalog.json";
 import { managedDiscoveryItems } from "../../../lib/managed-public-content";
@@ -23,7 +23,8 @@ import { spaBreadcrumbsForLocation } from "../../../data/spa-search-landings";
 import { discoveryBreadcrumbsForLocation } from "../../../lib/place-breadcrumb-locations";
 import { providerSearchBreadcrumbs } from "../../../lib/provider-search-state";
 import InactiveBusinessPage, { inactiveBusinessMetadata } from "../../../components/inactive-business-page";
-import { inactiveBusiness } from "../../../lib/inactive-business-archive.ts";
+import { inactiveBusiness, type InactiveBusiness } from "../../../lib/inactive-business-archive.ts";
+import { localSupplierMediaUrl } from "../../../lib/supplier-media-identity.ts";
 import { supplierVideos } from "../../../lib/supplier-videos";
 import { verifiedSupplierVideosFor } from "../../../lib/verified-supplier-videos";
 
@@ -37,14 +38,10 @@ const resolveItem = cache(async (id: string) => {
   let hourlyPlace: (typeof hourlyCatalog.places)[number] | undefined;
   if (/^spa-\d+$/.test(id)) {
     const supplierId = Number(id.slice("spa-".length));
-    let [acceptedSite] = await bundledPublicCatalogSelectedSummaries<SpaPlusSite>("spa", [supplierId]);
-    if (!acceptedSite) [acceptedSite] = await publicCatalogSelectedSummaries<SpaPlusSite>("spa", [supplierId]);
-    const selectedItem = acceptedSite ? spaPlacesFromSites([acceptedSite])[0] : undefined;
-    // The first document uses the accepted build snapshot so a cold database
-    // connection cannot hold the visible place shell.
-    items = discoveryItems.filter((entry) => entry.world === "spa")
-      .map((entry) => selectedItem?.id === entry.id ? selectedItem : entry);
-    if (selectedItem && !items.some((entry) => entry.id === selectedItem.id)) items.unshift(selectedItem);
+    const [acceptedSite] = await publicCatalogSelectedSummaries<SpaPlusSite>("spa", [supplierId]);
+    if (!acceptedSite) return null;
+    const [selectedItem] = spaPlacesFromSites([acceptedSite]);
+    items = [selectedItem, ...discoveryItems.filter((entry) => entry.world === "spa" && entry.id !== id)];
     spaSite = acceptedSite;
   } else if (/^hourly-\d+$/.test(id)) {
     const supplierId = Number(id.slice("hourly-".length));
@@ -69,10 +66,33 @@ const resolveItem = cache(async (id: string) => {
   return { item: spaSite ? { ...item, description: spaSite.shortDescription || spaEditorialDescription(spaSite) } : item, items, spaSite, hourlyPlace };
 });
 
-async function inactiveDiscoveryItem(id: string) {
+async function inactiveDiscoveryItem(id: string): Promise<InactiveBusiness | null> {
   const match = /^(spa|hourly)-(\d+)$/.exec(id);
   if (!match) return null;
-  return inactiveBusiness(match[1] === "spa" ? "spa" : "rooms", Number(match[2]));
+  const supplierId = Number(match[2]);
+  const world = match[1] === "spa" ? "spa" : "rooms";
+  const archived = await inactiveBusiness(world, supplierId);
+  if (archived || world !== "spa") return archived;
+
+  // Earlier catalog imports did not write SPA archive rows. Preserve the
+  // existing destination as an information page when the supplier is retired.
+  const historical = spaPlusSiteById(id);
+  if (!historical) return null;
+  const item = spaPlacesFromSites([historical])[0];
+  const image = localSupplierMediaUrl(item.image || "") || "";
+  return {
+    id: `spa:${supplierId}`,
+    world,
+    supplierId,
+    canonicalPath: `/discover/place/${id}`,
+    legacyPaths: [],
+    name: item.name,
+    description: item.description,
+    location: item.location,
+    area: item.area,
+    image,
+    images: image ? [image] : [],
+  };
 }
 
 function itemFaq(item: DiscoveryItem, spaSite?: SpaPlusSite, hourlyPlace?: (typeof hourlyCatalog.places)[number]) {

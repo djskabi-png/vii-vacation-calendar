@@ -100,6 +100,7 @@ function publicDocumentTtl(pathname: string, url: URL) {
   const path = pathname.replace(/^\/(?:en|ru|fr)(?=\/|$)/, "") || "/";
   const hasAvailabilityContext = ["date", "from", "till", "to"].some((key) => url.searchParams.has(key));
   if (path === "/") return 900;
+  if (/^\/discover\/place\/spa-\d+\/?$/.test(path)) return 120;
   if (/^\/(?:admin|account|favorites|booking|handoff|join)(?:\/|$)/.test(path)) return null;
   if (/^\/(?:business|events\/place|discover\/place)(?:\/|$)/.test(path)
     && !url.searchParams.has("from") && !url.searchParams.has("till")) return 900;

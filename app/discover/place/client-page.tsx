@@ -412,8 +412,10 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
     return () => controller.abort();
   }, [galleryOpen, item.id, item.world]);
   useEffect(() => {
-    setGalleryImages(bundledGalleryImages);
     if (item.world === "hourly") return;
+    // Spa place pages already include the full gallery from the selected catalog entry.
+    if (item.world === "spa") return;
+    setGalleryImages(bundledGalleryImages);
     const controller = new AbortController();
     void fetch("/api/vii/card-galleries", {
       method: "POST",
@@ -435,7 +437,8 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
     return () => controller.abort();
   }, [bundledGalleryImages, item.id, item.world]);
   const activeHourlyGallery = currentHourlyGallery?.id === item.id ? currentHourlyGallery : null;
-  const galleryImages = hourlyDetails ? activeHourlyGallery?.images ?? bundledGalleryImages : discoveryGalleryImages;
+
+  const galleryImages = hourlyDetails ? activeHourlyGallery?.images ?? bundledGalleryImages : item.world === "spa" ? bundledGalleryImages : discoveryGalleryImages;
   const gallerySubject = { name: item.name, images: galleryImages, galleryGroups: activeHourlyGallery?.galleryGroups ?? hourlyDetails?.galleryGroups, videos };
   const usesHeroCarousel = item.world === "spa" || item.world === "hourly";
   function openHeroGallery(index: number) {

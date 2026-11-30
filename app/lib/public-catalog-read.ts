@@ -206,7 +206,7 @@ export async function publicCatalogSelectedSummaries<T>(world: SupplierCatalogWo
     // projection (including spa review policy), without a full-world DB read.
     return await publicSummaries(world, entries);
   })();
-  if (cacheable) selectedCatalogCache.set(cacheKey, { expiresAt: Date.now() + 5 * 60_000, items });
+  if (cacheable) selectedCatalogCache.set(cacheKey, { expiresAt: Date.now() + (world === "spa" ? 60_000 : 5 * 60_000), items });
   try {
     return await items as T[];
   } catch (error) {

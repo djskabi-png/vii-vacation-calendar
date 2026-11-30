@@ -166,13 +166,14 @@ test("home event rail uses bounded real preview facts instead of complete venue 
   assert.doesNotMatch(source, /roomOptions:\s*place\.roomOptions|galleryGroups:\s*place\.galleryGroups|dateQuotes:\s*place\.dateQuotes/);
 });
 
-test("spa and hourly place pages select one accepted build supplier without a cold runtime catalog read", async () => {
+test("spa and hourly place pages select one supplier without a full runtime catalog read", async () => {
   const source = await readFile(new URL("app/discover/place/[id]/page.tsx", root), "utf8");
   assert.match(source, /cache\(async \(id: string\)/);
-  assert.match(source, /bundledPublicCatalogSelectedSummaries<SpaPlusSite>/);
+  assert.match(source, /publicCatalogSelectedSummaries<SpaPlusSite>/);
+  assert.doesNotMatch(source, /bundledPublicCatalogSelectedSummaries<SpaPlusSite>/);
   assert.match(source, /bundledPublicCatalogSelectedSummaries<\(typeof hourlyCatalog\.places\)\[number\]>/);
   assert.match(source, /publicCatalogSelectedSummaries/);
-  assert.match(source, /discoveryItems\.filter\(\(entry\) => entry\.world === "spa"\)/);
+  assert.match(source, /discoveryItems\.filter\(\(entry\) => entry\.world === "spa" && entry\.id !== id\)/);
   assert.match(source, /discoveryItems\.filter\(\(entry\) => entry\.world === "hourly"\)/);
   assert.doesNotMatch(source, /bundledPublicCatalogSummaries/);
   assert.doesNotMatch(source, /publicCatalogSummaries</);

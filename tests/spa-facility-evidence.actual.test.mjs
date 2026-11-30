@@ -50,6 +50,8 @@ test('every reviewed evidence row preserves identity, packages and catalog inven
   for(let i=0;i<rows.length;i++){
     assert.equal(projected[i].id,rows[i].id);
     assert.deepEqual(projected[i].packages,localPackages(rows[i].packages));
-    for(const label of evidence[rows[i].id].labels||[])assert.ok(projected[i].features.includes(label));
+    for (const label of evidence[rows[i].id].labels || []) {
+      assert.equal(projected[i].features.includes(label), rows[i].id !== 404 || !label.includes("בריכה"));
+    }
   }
 });

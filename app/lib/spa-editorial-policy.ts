@@ -60,7 +60,8 @@ export async function projectSpaViiSite(site: SpaPlusSite): Promise<SpaPlusSite>
   const withFacilities = evidence
     ? { ...canonicalSite,
       facilityIds: [...new Set([...(canonicalSite.facilityIds || []), ...evidenceIds])].sort((a, b) => a - b),
-      features: [...new Set([...(canonicalSite.features || []), ...evidenceLabels])],
+      features: [...new Set([...(canonicalSite.features || []), ...evidenceLabels])]
+        .filter((label) => site.id !== 404 || !text(label).includes("בריכה")),
       optionalFeatures }
     : canonicalSite;
   let copy;
