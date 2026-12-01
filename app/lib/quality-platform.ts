@@ -4,6 +4,7 @@ import { initializeSchemaOnce } from "./schema-initializer.ts";
 import { adaptQualityChecks, qualityScopeMetadata, selectQualityScope, type QualityScopeSelection } from "./quality-check-scope.ts";
 import type { QualityJob } from "./quality-job-store.ts";
 import { DISCOVERY_READINESS_VERSION, discoveryReadinessDefinitions, discoveryReadinessProbe, discoveryEvidenceValidUntil } from "./quality-readiness.ts";
+import { renderViiEmail } from "./vii-email-layout.ts";
 
 export type QualitySeverity = "critical" | "high" | "medium" | "low";
 export type QualityStatus = "passed" | "failed" | "degraded" | "blocked";
@@ -335,20 +336,36 @@ async function deliverIncidentEmail(event: QualityIncidentEvent, env: QualityNot
   const recovered = event.eventKind === "recovered";
   const subject = recovered ? `[V QA] נפתרה תקלה: ${event.check.checkId}` : `[V QA] תקלה חדשה: ${event.check.checkId}`;
   const dashboardUrl = new URL("/admin/quality", event.origin).toString();
+  const routeUrl = new URL(event.check.route, event.origin).toString();
+  const description = recovered ? "תקלה אוטומטית נפתרה בבדיקה חוזרת." : "בדיקת איכות אוטומטית זיהתה תקלה חדשה.";
   const text = [
-    recovered ? "תקלה אוטומטית נפתרה בבדיקה חוזרת." : "בדיקת איכות אוטומטית זיהתה תקלה חדשה.",
+    description,
     `בדיקה: ${event.check.checkId}`,
     `חומרה: ${event.check.severity}`,
     `עולם: ${event.check.world}`,
-    `כתובת: ${new URL(event.check.route, event.origin).toString()}`,
+    `כתובת: ${routeUrl}`,
     `תוצאה: ${event.observed}`,
     `מערכת ניהול: ${dashboardUrl}`,
   ].join("\n");
+  const html = renderViiEmail({
+    title: recovered ? "תקלה נפתרה" : "תקלה חדשה",
+    status: recovered ? "הבדיקה החוזרת עברה" : "נדרש טיפול",
+    tone: recovered ? "success" : "issue",
+    description,
+    details: [
+      { label: "בדיקה", value: event.check.checkId, direction: "ltr" },
+      { label: "חומרה", value: event.check.severity },
+      { label: "עולם", value: event.check.world },
+      { label: "כתובת", value: routeUrl, direction: "ltr" },
+      { label: "תוצאה", value: event.observed },
+    ],
+    action: { href: dashboardUrl, label: "למערכת בקרת האיכות" },
+  });
   try {
     const response = await fetcher("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${configuration.apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `vii-quality:${event.incidentId}:${event.eventKind}${event.cycle > 1 ? `:${event.cycle}` : ""}` },
-      body: JSON.stringify({ from: configuration.from, to: configuration.recipients, subject, text }),
+      body: JSON.stringify({ from: configuration.from, to: configuration.recipients, subject, text, html }),
       signal: AbortSignal.timeout(10_000),
     });
     const payload = await response.json().catch(() => null) as { id?: unknown; message?: unknown } | null;

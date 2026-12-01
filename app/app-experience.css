@@ -141,15 +141,65 @@ select:focus {
   outline: 0;
 }
 
-/* The first-visit privacy notice participates in layout, so it never hides results.
- * The detailed preferences view remains a focused floating panel when reopened. */
 .cookie-card--notice {
-  position: relative;
-  inset: auto;
-  width: min(760px, calc(100% - 32px));
-  max-height: none;
-  margin: 16px auto 0;
-  overflow: visible;
+  --cookie-notice-size: .85rem;
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 10px max(24px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(54px, env(safe-area-inset-left));
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: #fcfdfe;
+  box-shadow: none;
+}
+.cookie-card--notice .cookie-notice__copy p { color: var(--ink); font-size: var(--cookie-notice-size); line-height: 1.5; margin: 0; }
+.cookie-notice__mobile { display: none; }
+.cookie-notice__copy a,
+.cookie-notice__actions > button:not(.primary) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; color: inherit; }
+.cookie-notice__actions { display: grid; justify-items: center; gap: 2px; }
+.cookie-card--notice .cookie-notice__actions .primary { min-height: 44px; padding-inline: 16px; white-space: nowrap; }
+.cookie-notice__actions > button:not(.primary) {
+  font: inherit;
+  font-size: var(--cookie-notice-size);
+  min-height: 32px;
+  border: 0;
+  padding-inline: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+.cookie-notice__close {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 1px;
+  left: max(3px, env(safe-area-inset-left));
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--action-blue);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.cookie-card--notice :is(a, button):focus-visible { outline: 2px solid var(--action-blue); outline-offset: 2px; }
+@media (max-width: 690px) {
+  .cookie-card--notice {
+    padding: 10px 12px max(6px, env(safe-area-inset-bottom));
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .cookie-notice__copy { padding-left: 40px; }
+  .cookie-notice__desktop { display: none; }
+  .cookie-notice__mobile { display: block; }
+}
+
+:root:not([data-vii-cookie-choice="saved"]) body:has(.cookie-card--notice) .mobile-map-fab {
+  bottom: calc(var(--vii-cookie-notice-height, 150px) + 12px);
 }
 
 /* Returning visitors are hidden before React hydration by the consent bootstrap.

@@ -1,3 +1,5 @@
+import { renderViiEmail } from "./vii-email-layout.ts";
+
 type JoinReceiptEnvironment = {
   [name: string]: string | undefined;
   VII_JOIN_EMAIL_PROVIDER?: string;
@@ -48,14 +50,30 @@ export async function deliverJoinReceipt(
   const organization = clean(input.organization);
   const world = clean(input.world);
   const reference = clean(input.reference) || clean(input.submissionId);
+  const contactNote = "הפרטים הועברו לצוות המתאים. נציג יחזור אליכם לאחר בדיקה, לפני כל התחייבות או חיוב.";
+  const home = "https://vii.spaplus.co/";
   const text = [
     `${name}, בקשת ההצטרפות שלכם ל־VII התקבלה.`,
     organization ? `שם העסק: ${organization}` : "",
     world ? `תחום: ${world}` : "",
     `מספר פנייה: ${reference}`,
-    "הפרטים הועברו לצוות המתאים. נציג יחזור אליכם לאחר בדיקה, לפני כל התחייבות או חיוב.",
+    contactNote,
     "אין צורך להשיב למייל זה.",
+    `חזרה ל־VII: ${home}`,
   ].filter(Boolean).join("\n\n");
+  const html = renderViiEmail({
+    title: clean(input.name) ? `תודה, ${name}` : "תודה על פנייתכם",
+    status: "בקשת ההצטרפות התקבלה",
+    tone: "info",
+    description: contactNote,
+    details: [
+      { label: "מספר פנייה", value: reference, direction: "ltr" },
+      ...(organization ? [{ label: "שם העסק", value: organization }] : []),
+      ...(world ? [{ label: "תחום", value: world }] : []),
+      ...(clean(input.name) ? [{ label: "איש קשר", value: name }] : []),
+    ],
+    action: { label: "חזרה ל־VII", href: home },
+  });
 
   try {
     const response = await fetcher("https://api.resend.com/emails", {
@@ -70,6 +88,7 @@ export async function deliverJoinReceipt(
         to: [email],
         subject: "בקשת ההצטרפות שלכם ל־VII התקבלה",
         text,
+        html,
       }),
       signal: AbortSignal.timeout(8_000),
     });

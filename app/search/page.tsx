@@ -89,6 +89,7 @@ export type SearchLandingContext = {
   title: string;
   description: string;
   breadcrumb: string;
+  mobileParent?: { name: string; path: string };
   type: string;
   types?: string[];
   resultNoun?: string;
@@ -1282,7 +1283,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
         {!landing ? <StructuredData data={breadcrumbSchema([{ name: "ראשי", path: "/" }, { name: "נופש", path: "/search" }])} /> : null}
         <UnavailablePlaceNotice world="vacations" />
         <div className="results-search shell"><SearchBox compact openDatesRequest={openDatesRequest} openLocationRequest={openLocationRequest} initialLocation={area === "הכל" ? "כל הארץ" : area} initialGuests={guests} basePath={selectedTypes.length <= 1 ? landing?.path : undefined} vacationType={selectedTypes.length === 1 ? selectedTypes[0] : undefined} /></div>
-        <BreadcrumbTrail items={breadcrumbItems} />
+        <BreadcrumbTrail items={breadcrumbItems} mobileParent={landing?.mobileParent} />
         {!hasTransactionalSearch ? <div className="shell world-popular-searches"><HomeQuickSearches /></div> : null}
         {beforeResults}
         <div className={`shell results-layout airbnb-results-layout ${mapOpen ? "with-map" : ""}`}>

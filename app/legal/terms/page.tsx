@@ -4,10 +4,13 @@ import { PageShell } from "../../components/page-shell";
 import { BreadcrumbTrail } from "../../components/breadcrumb-trail";
 import { StructuredData } from "../../components/structured-data";
 import { breadcrumbSchema } from "../../lib/seo";
+import { serverPublicCopy } from "../../i18n/server-public-copy";
+import { localizedPath } from "../../i18n/locale-routing";
 
 export const metadata: Metadata = { title: "תקנון האתר", description: "תנאי השימוש המלאים באתר וי פור ויקיישן.", alternates: { canonical: "/legal/terms" } };
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const { language, translate } = await serverPublicCopy();
   const crumbs = [{ name: "ראשי", path: "/" }, { name: "תקנון האתר", path: "/legal/terms" }];
   return <PageShell><main id="main-content">
     <StructuredData data={breadcrumbSchema(crumbs)} />
@@ -16,7 +19,8 @@ export default function TermsPage() {
       <span className="eyebrow">מידע משפטי</span>
       <h1>תקנון אתר וי פור ויקיישן</h1>
       <p className="lead">תקנון זה הוא הסכם משפטי מחייב בין המשתמשים באתר לבין ספא פלוס אתרים בע״מ, ח.פ. 514301837, הבעלים והמפעילה של אתר וי פור ויקיישן.</p>
-      <p>השימוש באתר מהווה הסכמה לתקנון ול<Link href="/legal/privacy">מדיניות הפרטיות</Link>. מי שאינו מסכים לתנאים מתבקש שלא להשתמש באתר. השימוש מותר לבני 18 ומעלה ולמי שכשיר לבצע פעולות משפטיות מחייבות.</p>
+      <p>השימוש באתר מהווה הסכמה לתקנון זה. מי שאינו מסכים לתנאים מתבקש שלא להשתמש באתר. השימוש מותר לבני 18 ומעלה ולמי שכשיר לבצע פעולות משפטיות מחייבות.</p>
+      <p>{translate("אפשר להמשיך להשתמש באתר עם כלים חיוניים בלבד. מידע על הבחירה בכלי מדידה ופרסום מופיע ב")}{language !== "he" && " "}<Link href={localizedPath("/legal/privacy", language)}>{translate("מדיניות הפרטיות")}</Link>.</p>
 
       <h2>1. שירותי הפלטפורמה</h2>
       <p>האתר הוא פלטפורמת פרסום ומידע המחברת בין משתמשים לבין מקומות אירוח, מתחמי אירועים, בתי ספא, חדרים לפי שעה, ספקים ונותני שירות. אלא אם צוין אחרת במפורש בתהליך מסוים, ההתקשרות, התשלום ומתן השירות הם בין המשתמש לבין נותן השירות.</p>

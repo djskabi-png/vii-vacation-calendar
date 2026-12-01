@@ -51,7 +51,8 @@ test("privacy preferences reopen through the mounted consent control", async () 
   assert.match(source, /window\.location\.hash === SETTINGS_HASH[\s\S]*?setSettings\(true\);[\s\S]*?setVisible\(true\);/);
   assert.match(source, /function closeSettings\(\)[\s\S]*?setVisible\(false\)[\s\S]*?window\.history\.replaceState/);
   assert.match(pageShell, /<SiteHeader[\s\S]*?<CookieConsent \/>[\s\S]*?\{children\}/);
-  assert.match(experienceCss, /\.cookie-card--notice \{[\s\S]*?position: relative;[\s\S]*?inset: auto;/);
+  assert.match(experienceCss, /\.cookie-card--notice \{[^}]*position: fixed;[^}]*inset: auto 0 0;/);
+  assert.match(experienceCss, /--vii-cookie-notice-height/);
 });
 
 test("provider topic rail exposes real bounded mobile continuation controls", async () => {

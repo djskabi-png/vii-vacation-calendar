@@ -5,9 +5,15 @@ export type BreadcrumbTrailItem = {
   path?: string;
 };
 
-export function BreadcrumbTrail({ items, className = "" }: { items: BreadcrumbTrailItem[]; className?: string }) {
+export function BreadcrumbTrail({ items, className = "", mobileParent }: { items: BreadcrumbTrailItem[]; className?: string; mobileParent?: BreadcrumbTrailItem & { path: string } }) {
   return (
-    <nav className={`shell breadcrumbs ${className}`.trim()} aria-label="פירורי לחם">
+    <nav className={`shell breadcrumbs ${className}`.trim()} data-mobile-parent={mobileParent ? "" : undefined} aria-label="פירורי לחם">
+      {mobileParent && <Link className="breadcrumbs__mobile-parent" href={mobileParent.path} prefetch={false}>
+        <span className="breadcrumbs__separator" aria-hidden="true">
+          <svg viewBox="0 0 12 16" focusable="false"><path d="M4 3.5 8.5 8 4 12.5" /></svg>
+        </span>
+        {mobileParent.name}
+      </Link>}
       <ol className="breadcrumbs__list">
         {items.map((item, index) => {
           const current = index === items.length - 1;

@@ -1,6 +1,7 @@
 import type { D1Database } from "../../types/cloudflare-runtime";
 import { requiredRuntimeDatabase } from "./runtime-database.ts";
 import { serverRequestContext } from "./server-request-reads.ts";
+import { renderViiEmail } from "./vii-email-layout.ts";
 
 export const notificationKinds = ["booking", "review"] as const;
 export type NotificationKind = typeof notificationKinds[number];
@@ -99,12 +100,16 @@ export async function deliverOperationsNotification(db: D1Database, kind: Notifi
   const recipients = settings.recipients[kind].filter((email) => email.toLowerCase() !== guestEmail?.toLowerCase());
   if (!recipients.length) return;
 
-  const subject = kind === "booking" ? "בקשת הזמנה חדשה ב־VII" : "חוות דעת חדשה ב־VII";
-  const safeReference = reference.replace(/[&<>"']/g, "");
+  const title = kind === "booking" ? "בקשת הזמנה חדשה" : "חוות דעת חדשה";
+  const subject = `${title} ב־VII`;
   const consoleUrl = "https://vii.spaplus.co/admin/operations";
   const link = kind === "booking" ? `${consoleUrl}?q=${encodeURIComponent(reference)}` : consoleUrl;
   const text = `${subject}\nאסמכתה ${reference}\nלפרטים במערכת הניהול: ${link}`;
-  const html = `<div dir="rtl" lang="he"><p>${subject}</p><p>אסמכתה <bdi dir="ltr">${safeReference}</bdi></p><p><a href="${link}">לפרטים במערכת הניהול</a></p></div>`;
+  const html = renderViiEmail({
+    title, status: "התראה לצוות", tone: "info",
+    details: [{ label: "אסמכתה", value: reference, direction: "ltr" }],
+    action: { href: link, label: "לפרטים במערכת הניהול" },
+  });
   return deliverNotification(db, kind, reference, recipients, { subject, text, html }, env, fetcher, binding);
 }
 
@@ -163,7 +168,17 @@ export async function deliverVacationBookingGuestReceipt(
   const arrival = receipt.from.split("-").reverse().join(".");
   const departure = receipt.till.split("-").reverse().join(".");
   const text = `${subject}\n\n${detail}\n\nאסמכתה ${receipt.reference}\nכניסה ${arrival}\nיציאה ${departure}`;
-  const html = `<div dir="rtl" lang="he"><h1>${subject}</h1><p>${detail}</p><dl><dt>אסמכתה</dt><dd><bdi dir="ltr">${receipt.reference}</bdi></dd><dt>כניסה</dt><dd><bdi dir="ltr">${arrival}</bdi></dd><dt>יציאה</dt><dd><bdi dir="ltr">${departure}</bdi></dd></dl></div>`;
+  const html = renderViiEmail({
+    title: pending ? "בקשת ההזמנה התקבלה" : "ההזמנה שלכם אושרה",
+    status: pending ? "ממתינה לאישור מקום האירוח" : "הזמנה מאושרת",
+    tone: pending ? "pending" : "success",
+    description: detail,
+    details: [
+      { label: "כניסה", value: arrival, direction: "ltr" },
+      { label: "יציאה", value: departure, direction: "ltr" },
+      { label: "אסמכתה", value: receipt.reference, direction: "ltr" },
+    ],
+  });
   return deliverNotification(db, "booking_guest", receipt.reference, [receipt.email], { subject, text, html }, env, fetcher, binding);
 }
 

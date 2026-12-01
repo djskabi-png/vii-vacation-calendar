@@ -18,6 +18,9 @@ import { canonicalLegacyVacationSearchPath, semanticVacationFeaturesFromSearchPa
 import { decodeLegacyFaq, legacyLandingEditorial, legacySocialMetadata } from "../lib/legacy-landing-editorial.ts";
 
 import { readOnceInServerRequest } from "../lib/server-request-reads.ts";
+import { vacationRegionByLabel } from "../data/vacation-landings";
+import { serverPublicCopy } from "../i18n/server-public-copy";
+import { localizedPath } from "../i18n/locale-routing";
 
 function readAccommodationLanding(categoryId: AccommodationCategoryId, regionSlug?: string | null) {
   return readOnceInServerRequest("accommodation-landing:" + categoryId + ":" + (regionSlug || ""), async () => {
@@ -84,14 +87,26 @@ export async function AccommodationLandingRoute({ categoryId, regionSlug, search
       redirect(`${locale && locale !== "he" ? `/${locale}` : ""}${canonical}`);
     }
   }
-  const editorial = (await readAccommodationEditorial(landing.path, (await headers()).get("x-vii-locale") || "he"))?.content;
+  const { language, translate } = await serverPublicCopy();
+  const editorial = (await readAccommodationEditorial(landing.path, language))?.content;
   const pageTitle = editorial?.title || landing.title;
   const pageDescription = editorial?.summary || landing.description;
+  const region = vacationRegionByLabel(landing.region?.label);
+  const regionalLabel = region && translate(region.label);
+  const mobileParent = region && regionalLabel ? {
+    name: {
+      he: `כל מקומות הנופש ב${regionalLabel}`,
+      en: `All stays in ${regionalLabel}`,
+      ru: `Все варианты отдыха в регионе ${regionalLabel}`,
+      fr: `Tous les hébergements en ${regionalLabel}`,
+    }[language],
+    path: localizedPath(`/vacations/${region.slug}`, language),
+  } : undefined;
   const breadcrumbs = [
-    { name: "ראשי", path: "/" },
-    { name: "נופש", path: "/search" },
-    ...(landing.region ? [{ name: landing.category.title, path: landing.category.path }] : []),
-    { name: pageTitle, path: landing.path },
+    { name: translate("ראשי"), path: localizedPath("/", language) },
+    { name: translate("נופש"), path: localizedPath("/search", language) },
+    ...(mobileParent ? [mobileParent] : landing.region ? [{ name: translate(landing.category.title), path: localizedPath(landing.category.path, language) }] : []),
+    { name: pageTitle, path: localizedPath(landing.path, language) },
   ];
   const featureCounts = new Map<string, number>();
   for (const property of landing.listings) {
@@ -177,6 +192,7 @@ export async function AccommodationLandingRoute({ categoryId, regionSlug, search
       title: pageTitle,
       description: pageDescription,
       breadcrumb: pageTitle,
+      mobileParent,
       type: landing.category.propertyTypes[0],
       types: landing.category.propertyTypes,
       resultNoun: landing.category.title,

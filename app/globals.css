@@ -7275,7 +7275,7 @@ input[type="checkbox"],input[type="radio"] { min-width:24px; min-height:24px; }
   body:has(.map-results-experience) .mobile-map-fab,
   body:has(.map-results-experience) .world-dock,
   body:has(.map-results-experience) .smart-concierge,
-  body:has(.cookie-card) .mobile-map-fab,
+  body:has(.cookie-card--settings) .mobile-map-fab,
   body:has(.search-popover) .mobile-map-fab,
   body:has(.filter-backdrop) .mobile-map-fab,
   body:has(.header-search-layer) .mobile-map-fab { display: none; }
@@ -11517,6 +11517,21 @@ body:has(> .calendar-overlay :is(.calendar-dialog.mode-home, .spa-date-dialog, .
 }
 
 
+.breadcrumbs__mobile-parent { display: none; }
 @media (max-width: 820px), (max-width: 1024px) and (hover: none) and (pointer: coarse) {
   nav.breadcrumbs, nav[data-archive-breadcrumbs] { display: none; }
+  nav.breadcrumbs[data-mobile-parent] { display: flex; overflow: visible; }
+  nav.breadcrumbs[data-mobile-parent] .breadcrumbs__list { display: none; }
+  .breadcrumbs__mobile-parent {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    color: var(--action-blue);
+    font-size: .81rem;
+    text-decoration: underline;
+    text-underline-offset: .18em;
+  }
+  .breadcrumbs__mobile-parent .breadcrumbs__separator { color: currentColor; }
+  .breadcrumbs__mobile-parent:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 }
