@@ -582,8 +582,18 @@
 .vacation-results-page .search-quick-filters button.active { font-weight: 650; }
 .vacation-results-page .results-toolbar :is(.results-map-control, .modern-select__trigger strong) { font-weight: 550; }
 .vacation-results-page .results-list > .results-toolbar {
-  justify-content: space-between;
+  justify-content: flex-start;
   margin-block: 2px 6px;
+}
+
+@media (min-width: 821px) {
+  .vacation-results-page .results-toolbar > .results-view-toggle {
+    margin-inline-start: 0;
+  }
+
+  .vacation-results-page .results-toolbar > .results-map-control {
+    margin-inline-start: auto;
+  }
 }
 
 @media (max-width: 620px) {
@@ -626,14 +636,9 @@
   }
 
   .vacation-results-page .results-list > .results-toolbar {
-    justify-content: space-between;
     min-height: 44px;
     gap: 0 6px;
     margin-block: 0 4px;
-  }
-
-  .vacation-results-page .results-toolbar__actions {
-    gap: 6px;
   }
 
   .vacation-results-page .results-toolbar > .compact-result-select {
