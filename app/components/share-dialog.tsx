@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsAppIcon } from "./whatsapp-icon";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -86,10 +87,6 @@ function ShareIcon() {
 
 function LinkIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2" /><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2" /></svg>;
-}
-
-function WhatsAppIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.7a8.4 8.4 0 0 1-12.4 7.4L3.5 20.5l1.4-4.4a8.4 8.4 0 1 1 15.6-4.4Z" /><path d="M8.2 7.8c.3-.5.6-.5.9-.5h.4l1.1 2.4c.1.3 0 .6-.2.8l-.7.8c.9 1.8 2.2 3.1 4 3.9l.8-.9c.2-.2.5-.3.8-.1l2.3 1.1c.3.2.4.4.3.8-.3 1.2-1.4 2-2.7 2-3.8-.1-8.5-4.3-8.7-8.1 0-.9.5-1.7 1.7-2.2Z" /></svg>;
 }
 
 function FacebookIcon() {

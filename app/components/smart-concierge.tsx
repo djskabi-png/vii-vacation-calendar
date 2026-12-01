@@ -1,5 +1,6 @@
 "use client";
 
+import { WhatsAppIcon } from "./whatsapp-icon";
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { type SiteLanguage, useSiteLanguage } from "../i18n/locale-provider";
@@ -125,10 +126,6 @@ function localizedReply(intent: Intent, language: SiteLanguage, place?: Place): 
   };
   const href = routeFor(intent, place);
   return { text: text[intent][language], action: href && intent !== "support" && intent !== "fallback" ? { href, label: routes[intent][language] } : undefined };
-}
-
-function WhatsAppIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.4L3 20.4l1.3-4.7A8.5 8.5 0 1 1 20.5 11.7Z"/><path d="M8.2 7.7c.2-.4.4-.4.7-.4h.4c.2 0 .4.1.5.4l.8 1.9c.1.3 0 .5-.2.7l-.6.7c-.2.2-.2.4-.1.6.6 1.2 1.6 2.2 2.8 2.8.2.1.4.1.6-.1l.8-1c.2-.2.4-.3.7-.2l1.8.9c.3.1.4.3.4.5 0 .3-.1 1.4-.8 2-.6.5-1.4.8-2.3.6-1.2-.2-2.8-.8-4.5-2.3-2-1.8-3.3-4.1-3.4-5.5-.1-.8.2-1.6.6-2.1.4-.4.8-.5 1-.5"/></svg>;
 }
 
 function SendIcon() {

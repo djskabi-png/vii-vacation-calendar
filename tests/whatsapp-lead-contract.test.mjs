@@ -122,7 +122,7 @@ test("the shared lead modal is clean and progressively discloses optional detail
     readEffectiveWorldCss(),
   ]);
 
-  assert.match(component, /function WhatsAppIcon\(\)/);
+  assert.match(component, /<WhatsAppIcon \/>/);
   assert.match(component, /whatsapp-lead-dialog__header/);
   assert.doesNotMatch(component, /whatsapp-lead-dialog__conversation|<AccountFormPrompt/);
   assert.match(component, /const localizedPlaceName = translate\(placeName\)/);
