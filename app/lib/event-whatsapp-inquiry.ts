@@ -1,3 +1,5 @@
+import { whatsappMessageDate } from "./whatsapp-message-date.ts";
+
 type EventInquiry = {
   submissionId: string; placeId: string; placeName: string; whatsapp?: string;
   date: string; guests: string; slot: string; eventType: string;
@@ -24,7 +26,7 @@ export function eventInquiryWhatsAppUrl(input: EventInquiry) {
   if(!['http:','https:'].includes(url.protocol))return null;
   const placeUrl = new URL(input.placePath || (input.placeId.startsWith('vacation-') ? '/business?id=' + encodeURIComponent(input.placeId) + '&mode=events' : '/events/place/' + encodeURIComponent(input.placeId)), url.origin);
   if (placeUrl.origin !== url.origin) return null;
-  const formattedDate = `${input.date.slice(8, 10)}.${input.date.slice(5, 7)}.${input.date.slice(0, 4)}`;
+  const formattedDate = whatsappMessageDate(input.date);
   const copy={
     he:{intro:`שלום ${input.placeName}, אשמח לבדוק אפשרות לאירוע.`,name:'שם:',phone:'טלפון:',date:'תאריך:',guests:'מספר משתתפים:',slot:'מועד:',type:'סוג האירוע:'},
     en:{intro:`Hello ${input.placeName}, I would like to enquire about an event.`,name:'Name:',phone:'Phone:',date:'Date:',guests:'Guests:',slot:'Time:',type:'Event type:'},

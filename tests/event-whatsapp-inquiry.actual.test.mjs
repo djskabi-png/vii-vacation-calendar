@@ -13,6 +13,7 @@ test('event inquiry uses the exact supplier WhatsApp and every chosen detail',()
   assert.equal(url.host,'wa.me');assert.equal(url.pathname,'/972501234567');
   const text=url.searchParams.get('text');
   for(const value of [input.placeName,displayedDate,input.guests,input.slot,input.eventType,input.name,input.phone,'/events/place/event-1331'])assert.ok(text.includes(value));
+  assert.ok(text.includes(`\u2066${displayedDate}\u2069`));
   assert.doesNotMatch(text,/mailto:|אימייל/);
 });
 test('invalid supplier contact or missing consent never opens or saves a request',()=>{

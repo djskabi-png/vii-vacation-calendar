@@ -10,6 +10,7 @@ import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
 import { trackWhatsAppHandoff, trackWhatsAppLeadSaved } from "../lib/analytics";
 import { useAccountAccess } from "./account-access";
 import { absoluteUrl } from "../lib/public-url";
+import { whatsappMessageDate } from "../lib/whatsapp-message-date";
 
 type Copy = {
   button: string;
@@ -235,8 +236,8 @@ function WhatsAppContactButton({ world, placeId, placeName, businessPhone, servi
       labels.messageIntro(localizedPlaceName),
       `${labels.messageName}: ${name}`,
       `${labels.messagePhone}: ${visitorPhone}`,
-      requestedDate ? `${labels.messageDate}: ${requestedDate}` : "",
-      requestedTill ? `${labels.messageCheckout}: ${requestedTill}` : "",
+      requestedDate ? `${labels.messageDate}: ${whatsappMessageDate(requestedDate)}` : "",
+      requestedTill ? `${labels.messageCheckout}: ${whatsappMessageDate(requestedTill)}` : "",
       guests ? `${labels.messageGuests}: ${guests}` : "",
       includeServiceInMessage && serviceName ? `${labels.messageService}: ${serviceName}` : "",
       placeUrl,
