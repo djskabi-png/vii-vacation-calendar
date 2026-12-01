@@ -35,19 +35,17 @@ test('a slow search offers retry without replaying an in-flight request and back
  f.cleanup();
 });
 
-test('the home arrival keeps an engaged search and discards an unused preview', () => {
- for (const engaged of [true, false]) {
-  const f=fixture();
-  f.start('/');
-  f.ctx.preview={kind:'home'};
-  f.ctx.homeSearchEngaged.current=engaged;
-  f.ctx.pathname='/';
-  f.ctx.searchParams=new URLSearchParams();
-  f.commit();
-  assert.deepEqual(f.ctx.preview,engaged?{kind:'home',committed:true}:null);
-  assert.equal(f.ctx.document.documentElement.dataset.navigationPending,undefined);
-  f.cleanup();
- }
+test('home arrival settles progress without mounting another search', () => {
+ const f=fixture();
+ f.start('/');
+ f.ctx.pathname='/';
+ f.ctx.searchParams=new URLSearchParams();
+ f.commit();
+ assert.equal(f.ctx.active,false);
+ assert.equal(f.ctx.pendingHref.current,null);
+ assert.equal(f.ctx.document.documentElement.dataset.navigationPending,undefined);
+ assert.doesNotMatch(source,/PublicNavigationPreview/);
+ f.cleanup();
 });
 test('actual router/back recovery retains exact target and is bounded to one document GET',()=>{
  const f=fixture();f.start('/?from=2026-11-05&guests=6#home-live-deals');assert.equal(f.ctx.active,true);assert.ok([...f.tasks.values()].some(task=>task.ms===8000));f.fire();

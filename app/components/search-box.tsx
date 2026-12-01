@@ -11,17 +11,21 @@ import { vacationStayFromSearch } from "../lib/vacation-date-range";
 import { openPlaceInSameTabOnMobile } from "../lib/mobile-place-navigation";
 // Date pickers are interaction-only. Keep the initial search shell small and
 // load the relevant picker when the user opens dates, without changing its API.
-const DatePickerCloseContext = createContext<() => void>(() => undefined);
+const DatePickerContext = createContext({ close: () => {}, embedded: false });
 const DatePickerLoading = ({ error, retry }: { error?: Error | null; retry?: () => void }) => {
   const { language } = useSiteLanguage();
-  const close = useContext(DatePickerCloseContext);
+  const { close, embedded } = useContext(DatePickerContext);
   const copy = {
     he: { loading: "טוענים את לוח התאריכים…", error: "לא הצלחנו לפתוח את לוח התאריכים.", retry: "ניסיון חוזר", close: "סגירה" },
     en: { loading: "Loading dates…", error: "We couldn't open the calendar.", retry: "Try again", close: "Close" },
     ru: { loading: "Загрузка календаря…", error: "Не удалось открыть календарь.", retry: "Повторить", close: "Закрыть" },
     fr: { loading: "Chargement du calendrier…", error: "Le calendrier n’a pas pu être ouvert.", retry: "Réessayer", close: "Fermer" },
   }[language];
-  return <div className="search-popover" role={error ? "alert" : "status"} aria-live="polite"><span>{error ? copy.error : copy.loading}</span>{error && retry ? <button type="button" onClick={retry}>{copy.retry}</button> : null}<button type="button" onClick={close}>{copy.close}</button></div>;
+  return <div className="search-popover search-calendar-status" role={error ? "alert" : "status"} aria-live="polite">
+    <span>{error ? copy.error : copy.loading}</span>
+    {error && retry && <button className="popover-done" type="button" onClick={retry}>{copy.retry}</button>}
+    {!embedded && <button className="popover-done" type="button" onClick={close}>{copy.close}</button>}
+  </div>;
 };
 const loadVacationDates = () => import("../calendar-demo");
 const loadEventDates = () => import("./event-date-picker");
@@ -29,7 +33,7 @@ const loadSpaDates = () => import("./spa-date-picker");
 const CalendarDemo = dynamic(() => loadVacationDates().then((module) => module.CalendarDemo), { ssr: false, loading: DatePickerLoading });
 const EventDatePicker = dynamic(() => loadEventDates().then((module) => module.EventDatePicker), { ssr: false, loading: DatePickerLoading });
 const SpaDatePicker = dynamic(() => loadSpaDates().then((module) => module.SpaDatePicker), { ssr: false, loading: DatePickerLoading });
-const desktopCalendarLoaders = { vacation: loadVacationDates, events: loadEventDates, spa: loadSpaDates };
+const calendarLoaders = { vacation: loadVacationDates, events: loadEventDates, spa: loadSpaDates };
 import { type WorldId } from "../data/world-data";
 import { isWholeCountrySelection, searchLocationOptions, vacationLocationGroups, type SearchMode } from "../data/search-taxonomy";
 import { CalendarIcon, GiftIcon, PeopleIcon, PinIcon, PlaceIcon, SearchIcon } from "./site-icons";
@@ -143,33 +147,32 @@ function dateLabelFromSearch(searchParams: { get(name: string): string | null },
   const locale = { he: "he-IL", en: "en-GB", ru: "ru-RU", fr: "fr-FR" }[language];
   const separator = { he: "עד", en: "to", ru: "по", fr: "au" }[language];
   const formatter = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: includeYear ? "numeric" : undefined });
-  const parse = (value: string) => new Date(`${value}T12:00:00`);
+  const format = (value: string | null) => {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+    const date = new Date(`${value}T12:00:00`);
+    return Number.isNaN(date.valueOf()) ? "" : formatter.format(date);
+  };
   if (mode === "spa") {
-    const date = searchParams.get("date");
-    return date ? formatter.format(parse(date)) : defaultDateLabel(mode);
+    return format(searchParams.get("date")) || defaultDateLabel(mode);
   }
   if (mode === "events") {
     const from = searchParams.get("from");
     const till = searchParams.get("to") || from;
-    if (!from || !till) return defaultDateLabel(mode);
-    return from === till ? formatter.format(parse(from)) : `${formatter.format(parse(from))} ${separator} ${formatter.format(parse(till))}`;
+    const start = format(from);
+    const end = format(till);
+    if (!start || !end) return defaultDateLabel(mode);
+    return from === till ? start : `${start} ${separator} ${end}`;
   }
   const flexibleSearch = flexibleSearchFromParams(searchParams);
   if (flexibleSearch) return flexibleDateLabel(flexibleSearch, language);
-  const from = searchParams.get("from");
-  const till = searchParams.get("till");
+  const from = format(searchParams.get("from"));
+  const till = format(searchParams.get("till"));
   if (!from || !till) return defaultDateLabel(mode);
-  return `${formatter.format(parse(from))} ${separator} ${formatter.format(parse(till))}`;
+  return `${from} ${separator} ${till}`;
 }
 
 function activeRouteLanguage(fallback: SiteLanguage): SiteLanguage {
   return typeof window === "undefined" ? fallback : languageFromPathname(window.location.pathname);
-}
-
-function defaultGuestCount(mode: SearchMode) {
-  if (mode === "events") return 0;
-  if (mode === "spa") return 0;
-  return 2;
 }
 
 function parseSpaAudience(value: string | null): SpaAudience | null {
@@ -195,12 +198,14 @@ function normalizeHourlyPrice(value: string | null) {
   return HOURLY_PRICE_OPTIONS.includes(price as typeof HOURLY_PRICE_OPTIONS[number]) ? price : 0;
 }
 
-export function SearchBox({ mode = "vacation", compact = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0, onEditorClose }: { mode?: SearchMode; compact?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number; onEditorClose?: () => void }) {
+export function SearchBox({ mode: routeMode = "vacation", compact = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0, onEditorClose }: { mode?: SearchMode; compact?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number; onEditorClose?: () => void }) {
   const router = useRouter();
   const { enabled } = useWorldAvailability();
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const searchParamsKey = searchParams.toString();
+  const [draftMode, setDraftMode] = useState<SearchMode | null>(null);
+  const mode = draftMode ?? routeMode;
   const [nearbySelection, setNearbySelection] = useState(nearbyDefaultSort(pathname, searchParams.get("sort")) === "nearest");
   const nearbySelectionRef = useRef(nearbySelection);
   const { language, translate } = useSiteLanguage();
@@ -225,19 +230,16 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       ? (isWholeCountrySelection(requestedLocation) ? "כל הארץ" : requestedLocation)
       : initialLocation || "כל הארץ";
   });
-  // Keep the initial client render identical to the server, then localize from
-  // the actual route in the synchronization effect below.
-  const [dates, setDates] = useState(() => dateLabelFromSearch(searchParams, mode, language));
   const [vacationDateRange, setVacationDateRange] = useState<{ from: string | null; till: string | null }>(() => {
-    const selectedStay = vacationStayFromSearch(searchParams, language);
+    const selectedStay = routeMode === "vacation" ? vacationStayFromSearch(searchParams, language) : null;
     return { from: selectedStay?.from || null, till: selectedStay?.till || null };
   });
-  const [vacationFlexibleSearch, setVacationFlexibleSearch] = useState<VacationFlexibleSearch | null>(() => flexibleSearchFromParams(searchParams));
-  const [eventDateRange, setEventDateRange] = useState<{ from: string | null; to: string | null }>(() => ({ from: searchParams.get("from"), to: searchParams.get("to") }));
-  const [spaDate, setSpaDate] = useState<{ date: string | null; withoutDate: boolean }>(() => ({ date: searchParams.get("date"), withoutDate: searchParams.get("withoutDate") === "1" }));
+  const [vacationFlexibleSearch, setVacationFlexibleSearch] = useState<VacationFlexibleSearch | null>(() => routeMode === "vacation" ? flexibleSearchFromParams(searchParams) : null);
+  const [eventDateRange, setEventDateRange] = useState<{ from: string | null; to: string | null }>(() => ({ from: routeMode === "events" ? searchParams.get("from") : null, to: routeMode === "events" ? searchParams.get("to") : null }));
+  const [spaDate, setSpaDate] = useState<{ date: string | null; withoutDate: boolean }>(() => ({ date: routeMode === "spa" ? searchParams.get("date") : null, withoutDate: routeMode === "spa" && searchParams.get("withoutDate") === "1" }));
   const [spaAudience, setSpaAudience] = useState<SpaAudience | null>(() => parseSpaAudience(searchParams.get("spaFor") || initialSpaAudience || null));
-  const [guests, setGuests] = useState(() => Number(searchParams.get("guests")) || initialGuests || defaultGuestCount(mode));
-  const [vacationParty, setVacationParty] = useState<VacationParty>(() => initialVacationParty(searchParams, Number(searchParams.get("guests")) || initialGuests || 2));
+  const [guests, setGuests] = useState(() => routeMode === "events" ? Number(searchParams.get("guests")) || initialGuests || 0 : 0);
+  const [vacationParty, setVacationParty] = useState<VacationParty>(() => routeMode === "vacation" ? initialVacationParty(searchParams, Number(searchParams.get("guests")) || initialGuests || 2) : initialVacationParty(new URLSearchParams(), 2));
   const locationValueRef = useRef(locationValue);
   const vacationDateRangeRef = useRef(vacationDateRange);
   const vacationFlexibleSearchRef = useRef(vacationFlexibleSearch);
@@ -261,10 +263,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const pickerCopy = destinationPickerCopy[language];
   useEffect(() => {
     if (!locationOpen) return;
-    if (isDesktopSearchViewport()) {
-      locationInputRef.current?.focus({ preventScroll: true });
-      if (mode !== "hourly") void desktopCalendarLoaders[mode]().catch(() => undefined);
-    }
+    if (isDesktopSearchViewport()) locationInputRef.current?.focus({ preventScroll: true });
+    if (mode !== "hourly") void calendarLoaders[mode]().catch(() => undefined);
     try { setRecentSearches(readRecentSearches(localStorage)); } catch { /* Private browsing may block access to storage. */ }
     if (mode === "vacation") void fetchPublishedSearchCatalog("vacations").catch(() => undefined);
   }, [locationOpen, mode]);
@@ -303,7 +303,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const [priceMenuAbove, setPriceMenuAbove] = useState(false);
   const priceOptionsId = useId();
   const handledPriceIntent = useRef<Event | null>(null);
-  const [maximumPrice, setMaximumPrice] = useState(() => normalizeHourlyPrice(searchParams.get("maxPrice")));
+  const [maximumPrice, setMaximumPrice] = useState(() => routeMode === "hourly" ? normalizeHourlyPrice(searchParams.get("maxPrice")) : 0);
   const maximumPriceRef = useRef(maximumPrice);
   const [isSearching, setIsSearching] = useState(false);
   const isSearchingRef = useRef(false);
@@ -341,8 +341,24 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     const viewport = searchStepRef.current;
     if (!viewport) return;
     const step = viewport.querySelector(".search-editor-step");
-    viewport.scrollTop = !desktopSearch && step && (calendarOpen || guestOpen || priceOpen)
-      ? step.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop : 0;
+    if (desktopSearch || !step || !(calendarOpen || guestOpen || priceOpen)) {
+      viewport.scrollTop = 0;
+      return;
+    }
+    const showStep = () => {
+      viewport.scrollTop += step.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    };
+    showStep();
+    // A lazy calendar can grow after the first layout clamp. Reveal the newly
+    // mounted step once instead of dragging the visitor back on later scrolls.
+    if (!calendarOpen || step.querySelector('.calendar-dialog, .event-date-dialog, .spa-date-dialog') || typeof ResizeObserver === "undefined") return;
+    const calendarObserver = new ResizeObserver(() => {
+      if (!step.querySelector('.calendar-dialog, .event-date-dialog, .spa-date-dialog')) return;
+      calendarObserver.disconnect();
+      showStep();
+    });
+    calendarObserver.observe(step);
+    return () => calendarObserver.disconnect();
   }, [mobileExpanded, desktopSearch, locationOpen, calendarOpen, guestOpen, priceOpen]);
 
   useEffect(() => {
@@ -475,13 +491,18 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     });
     return () => window.cancelAnimationFrame(frame);
   }, [openLocationRequest]);
-  const visibleDates = mode === "vacation" && vacationDateRange.from && vacationDateRange.till
-    // Render with the provider language so the server and the first client render
-    // stay identical. LocaleProvider synchronizes the route language after hydration.
-    ? dateLabelFromSearch({ get: (name) => name === "from" ? vacationDateRange.from : name === "till" ? vacationDateRange.till : null }, mode, dateDisplayLanguage)
-    : mode === "vacation" && vacationFlexibleSearch
-      ? flexibleDateLabel(vacationFlexibleSearch, dateDisplayLanguage)
-      : dates;
+  const visibleDates = mode === "vacation" && vacationFlexibleSearch
+    ? flexibleDateLabel(vacationFlexibleSearch, dateDisplayLanguage)
+    : mode === "spa" && spaDate.withoutDate
+      ? "בלי תאריך כרגע"
+      : dateLabelFromSearch({
+        get: (name) => mode === "spa" && name === "date" ? spaDate.date
+          : mode === "events" && name === "from" ? eventDateRange.from
+          : mode === "events" && name === "to" ? eventDateRange.to
+          : mode === "vacation" && name === "from" ? vacationDateRange.from
+          : mode === "vacation" && name === "till" ? vacationDateRange.till
+          : null,
+      }, mode, dateDisplayLanguage);
 
   const restoreCommittedSearchState = useCallback((clear = false) => {
     clearedSearchRef.current = clear;
@@ -490,12 +511,12 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     const committedLocation = requestedLocation
       ? (isWholeCountrySelection(requestedLocation) ? "כל הארץ" : requestedLocation)
       : (!clear && initialLocation) || "כל הארץ";
-    const committedStay = vacationStayFromSearch(committedParams, activeRouteLanguage(language));
+    const committedStay = routeMode === "vacation" ? vacationStayFromSearch(committedParams, activeRouteLanguage(language)) : null;
     const committedVacationRange = { from: committedStay?.from || null, till: committedStay?.till || null };
-    const committedFlexibleSearch = flexibleSearchFromParams(committedParams);
-    const committedEventRange = { from: committedParams.get("from"), to: committedParams.get("to") };
-    const committedSpaDate = { date: committedParams.get("date"), withoutDate: committedParams.get("withoutDate") === "1" };
-    const committedParty = initialVacationParty(committedParams, Number(committedParams.get("guests")) || (!clear && initialGuests) || 2);
+    const committedFlexibleSearch = routeMode === "vacation" ? flexibleSearchFromParams(committedParams) : null;
+    const committedEventRange = { from: routeMode === "events" ? committedParams.get("from") : null, to: routeMode === "events" ? committedParams.get("to") : null };
+    const committedSpaDate = { date: routeMode === "spa" ? committedParams.get("date") : null, withoutDate: routeMode === "spa" && committedParams.get("withoutDate") === "1" };
+    const committedParty = routeMode === "vacation" ? initialVacationParty(committedParams, Number(committedParams.get("guests")) || (!clear && initialGuests) || 2) : initialVacationParty(new URLSearchParams(), 2);
     nearbySelectionRef.current = !clear && nearbyDefaultSort(pathname, committedParams.get("sort")) === "nearest";
     setNearbySelection(nearbySelectionRef.current);
     locationValueRef.current = committedLocation;
@@ -505,21 +526,21 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     spaDateRef.current = committedSpaDate;
     vacationPartyRef.current = committedParty;
     setLocationValue(committedLocation);
-    setDates(dateLabelFromSearch(committedParams, mode, activeRouteLanguage(language)));
     setVacationDateRange(committedVacationRange);
     setVacationFlexibleSearch(committedFlexibleSearch);
     setEventDateRange(committedEventRange);
     setSpaDate(committedSpaDate);
     setSpaAudience(parseSpaAudience(committedParams.get("spaFor") || (!clear && initialSpaAudience) || null));
-    setGuests(Number(committedParams.get("guests")) || (!clear && initialGuests) || defaultGuestCount(mode));
+    setGuests(routeMode === "events" ? Number(committedParams.get("guests")) || (!clear && initialGuests) || 0 : 0);
     setVacationParty(committedParty);
-    const committedMaximumPrice = normalizeHourlyPrice(committedParams.get("maxPrice"));
+    const committedMaximumPrice = routeMode === "hourly" ? normalizeHourlyPrice(committedParams.get("maxPrice")) : 0;
     maximumPriceRef.current = committedMaximumPrice;
     setMaximumPrice(committedMaximumPrice);
-  }, [initialGuests, initialLocation, initialSpaAudience, language, mode, searchParamsKey]);
+  }, [initialGuests, initialLocation, initialSpaAudience, language, pathname, routeMode, searchParamsKey]);
 
   useEffect(() => {
-    if (mode !== "vacation" || !searchParams.has("dates")) return;
+    if (mode !== "vacation" || !searchParams.has("dates") || window.location.pathname !== pathname
+      || new URLSearchParams(window.location.search).toString() !== searchParamsKey) return;
     const params = new URLSearchParams(searchParamsKey);
     const recoveredStay = vacationStayFromSearch(params, activeRouteLanguage(language));
     params.delete("dates");
@@ -528,11 +549,12 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       if (!params.has("till")) params.set("till", recoveredStay.till);
     }
     const query = params.toString();
-    router.replace(`${window.location.pathname}${query ? `?${query}` : ""}`, { scroll: false });
-  }, [language, mode, router, searchParams, searchParamsKey]);
+    router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
+  }, [language, mode, pathname, router, searchParams, searchParamsKey]);
 
   const closeMobileSearch = useCallback(() => {
     desktopSearchOrigin.current = null;
+    setDraftMode(null);
     setCalendarOpen(false);
     setLocationOpen(false);
     setGuestOpen(false);
@@ -566,6 +588,21 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     setGuestOpen(false);
     setPriceOpen(false);
     setMobileStep("overview");
+  }
+
+  function selectEditorWorld(world: SearchMode) {
+    if (world === mode) return;
+    nearbyRequestRef.current += 1;
+    setLocating(false);
+    setDraftMode(world === routeMode ? null : world);
+    setLocationQuery("");
+    setLocationStatus("");
+    setCalendarOpen(false);
+    setIncompleteDateDraft(false);
+    setGuestOpen(false);
+    setPriceOpen(false);
+    setMobileStep("location");
+    setLocationOpen(true);
   }
 
   const closeGuestPicker = useCallback(() => {
@@ -621,17 +658,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
 
     return () => window.clearTimeout(timer);
   }, [restoreCommittedSearchState]);
-
-  // The locale provider intentionally starts in Hebrew to keep hydration
-  // stable. Run one route-aware pass after hydration so dynamic date labels
-  // are localized even when the URL does not include the display-only
-  // `dates` parameter.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDates(dateLabelFromSearch(searchParams, mode, languageFromPathname(window.location.pathname)));
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [mode, searchParams]);
 
   useEffect(() => {
     if (!mobileExpanded) return;
@@ -696,10 +722,11 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     setIsSearching(true);
     setSearchCommitted(true);
     if (!desktopEditor) closeMobileSearch();
-    const retainedParams = new URLSearchParams(clearedSearchRef.current ? "" : searchParamsKey);
-    const selectedVacationType = clearedSearchRef.current ? undefined : vacationType;
-    const selectedSpaFeatures = clearedSearchRef.current ? [] : initialSpaFeatures;
-    const fallbackPath = clearedSearchRef.current || selectedVacationType ? undefined : basePath;
+    const keepRouteFilters = !clearedSearchRef.current && mode === routeMode;
+    const retainedParams = new URLSearchParams(keepRouteFilters ? searchParamsKey : "");
+    const selectedVacationType = keepRouteFilters ? vacationType : undefined;
+    const selectedSpaFeatures = keepRouteFilters ? initialSpaFeatures : [];
+    const fallbackPath = keepRouteFilters && !selectedVacationType ? basePath : undefined;
     const selectedLocation = locationValueRef.current;
     const selectedMaximumPrice = maximumPriceRef.current;
     const selectedSpaAudience = spaAudience;
@@ -832,7 +859,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
         [id]: Math.min(row.maximum, Math.max(row.minimum, current[id] + difference)),
       };
       vacationPartyRef.current = next;
-      setGuests(next.adults + next.children);
       return next;
     });
   }
@@ -842,9 +868,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     focusSearchSubmit();
   }
 
-  function selectSpaAudience(audience: SpaAudience | null, count: number) {
+  function selectSpaAudience(audience: SpaAudience | null) {
     setSpaAudience(audience);
-    setGuests(count);
     saveGuests();
   }
 
@@ -962,21 +987,19 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const destinationKind = (level: string) => level === "city" ? pickerCopy.city : level === "country" ? pickerCopy.country : pickerCopy.region;
 
   const datePicker = (
-    <DatePickerCloseContext.Provider value={closeDatePicker}>
+    <DatePickerContext.Provider value={{ close: closeDatePicker, embedded: mobileExpanded }}>
       <div hidden={!calendarOpen} data-date-picker-container>
         {calendarOpen && (mode === "events" ? <EventDatePicker
           open={calendarOpen} embedded={mobileExpanded} editorSelectionRef={editorDateSelection} initialRange={eventDateRange} onClose={closeDatePicker}
           onSkip={() => {
             const selection = { from: null, to: null };
             eventDateRangeRef.current = selection;
-            setDates("בחרו תאריכים");
             setEventDateRange(selection);
             advanceSearchToGuests();
           }}
-          onConfirm={({ from, to, summary }) => {
+          onConfirm={({ from, to }) => {
             const selection = { from, to };
             eventDateRangeRef.current = selection;
-            setDates(summary);
             setEventDateRange(selection);
             advanceSearchToGuests();
           }}
@@ -985,14 +1008,12 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
           onSkip={() => {
             const selection = { date: null, withoutDate: true };
             spaDateRef.current = selection;
-            setDates("בלי תאריך כרגע");
             setSpaDate(selection);
             advanceSearchToGuests();
           }}
-          onConfirm={({ date, withoutDate, summary }) => {
+          onConfirm={({ date, withoutDate }) => {
             const selection = { date, withoutDate };
             spaDateRef.current = selection;
-            setDates(summary);
             setSpaDate(selection);
             advanceSearchToGuests();
           }}
@@ -1003,7 +1024,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
             const selection = { from: null, till: null };
             vacationDateRangeRef.current = selection;
             vacationFlexibleSearchRef.current = null;
-            setDates("בחרו תאריכים");
             setVacationDateRange(selection);
             setVacationFlexibleSearch(null);
             advanceSearchToGuests();
@@ -1013,14 +1033,13 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
             const flexibleSelection = result.flexible && result.flexibleStay && result.flexibleMonth && result.flexibleDays !== null ? { stay: result.flexibleStay, month: result.flexibleMonth, days: result.flexibleDays } : null;
             vacationDateRangeRef.current = selection;
             vacationFlexibleSearchRef.current = flexibleSelection;
-            setDates(result.summary);
             setVacationDateRange(selection);
             setVacationFlexibleSearch(flexibleSelection);
             advanceSearchToGuests();
           }}
         /> : null)}
       </div>
-    </DatePickerCloseContext.Provider>
+    </DatePickerContext.Provider>
   );
 
   const locationPanel = locationOpen && <div className={`search-popover location-list location-list--progressive${insideEditor ? " location-list--inline" : ""}`} id={`location-options-${mode}`} role={insideEditor ? "region" : "dialog"} aria-modal={insideEditor ? undefined : true} aria-label={insideEditor ? translate("חיפוש יעד") : undefined} aria-labelledby={insideEditor ? undefined : `location-dialog-title-${mode}`}>
@@ -1167,7 +1186,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
         {!insideEditor && (locationOpen || guestOpen || priceOpen) && <button type="button" className="search-option-backdrop" onClick={cancelMobileSearch} aria-label="סגירת אפשרויות החיפוש" />}
         <div className={`search-box ${shouldCollapse ? "compact" : ""} ${isHourly ? "search-box--hourly" : ""} mobile-step-${mobileStep}`} role="search" aria-label={mode === "events" ? "חיפוש מקום לאירוע" : mode === "spa" ? "חיפוש מתחם ספא" : isHourly ? "חיפוש חדרים לפי שעה" : "חיפוש חופשה"}>
         {mobileExpanded && <div className="search-mobile-sheet-head"><strong>{translate(mobileSheetTitle)}</strong><div className="search-mobile-sheet-head__actions">{enabled("gift-card") ? <Link className="search-gift-card-link" prefetch={false} href={localizedPath("/gift-card", language)} onClick={closeMobileSearch} aria-label={translate("קנה שובר מתנה")}><GiftIcon /><span>{translate("קנה שובר מתנה")}</span></Link> : null}<button type="button" className="search-editor-dismiss" onClick={desktopEditor ? cancelMobileSearch : closeActiveMobileSection} aria-label={translate("סגירת אפשרויות החיפוש")}><X aria-hidden="true" /></button></div></div>}
-        {mobileExpanded && showWorlds && <div className="search-mobile-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
+        {mobileExpanded && showWorlds && <div className="search-mobile-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} onSelectWorld={selectEditorWorld} /></div>}
         {mobileExpanded ? <div className="search-editor-viewport" ref={searchStepRef} data-overlayscrollbars-initialize>
           <div className="search-editor-fields">{fields}</div>
           {editorStep ? <div className="search-editor-step" id={calendarOpen ? datePanelId : undefined}>{editorStep}</div> : null}

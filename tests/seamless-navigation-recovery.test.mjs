@@ -63,8 +63,11 @@ test('navigation feedback is immediate, localized, accessible and explicitly fin
   assert.match(progressCss, /prefers-reduced-motion:reduce/);
 });
 
-test('primary worlds are prefetched and route failures show recovery before terminal error', () => {
-  for (const route of ['"/events"', '"/spas"', '"/hourly"']) assert.ok(warmupSource.includes(route));
+test('navigation warms a specific link on intent and route failures show recovery before terminal error', () => {
+  assert.match(warmupSource, /anchor\.getAttribute\("href"\)/);
+  assert.match(warmupSource, /warmup\.warm\(destination/);
+  assert.match(warmupSource, /addEventListener\("focusin", onFocusIn/);
+  assert.match(warmupSource, /addEventListener\("pointerover", onPointerOver/);
   assert.match(warmupSource, /router\.prefetch\(destination\)/);
   assert.match(errorSource, /ErrorRecoverySurface/);
   assert.match(errorSource, /recoverRouteBoundaryOnce/);

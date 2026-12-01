@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { X } from "lucide-react";
-import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { publicWorldNavigation, worlds, type WorldId } from "../data/world-navigation";
 import { useSiteLanguage } from "../i18n/locale-provider";
@@ -14,7 +14,9 @@ import { headerWorldCompactLabel, headerWorldLabel, headerWorldOptions } from ".
 import { useWorldAvailability } from "./world-availability-provider";
 import { NAVIGATION_END_EVENT, NAVIGATION_RECOVERY_DELAY_MS, NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
 
-function searchWorldHref(world: "vacation" | "spa" | "events" | "hourly", location?: string) {
+type SearchWorld = "vacation" | "spa" | "events" | "hourly";
+
+function searchWorldHref(world: SearchWorld, location?: string) {
   if (!location || location === "כל הארץ") return worlds.find((item) => item.id === world)!.href;
   if (world === "vacation") return cleanVacationPath(location);
   if (world === "spa") return spaSearchHref(spaSearchStateFromValues(location));
@@ -63,23 +65,13 @@ export function WorldSwitcher({ active = "vacation" }: { active?: PublicWorldId 
     window.dispatchEvent(new CustomEvent(NAVIGATION_START_EVENT, { detail: { href } }));
     router.push(href);
   };
-  const navigateFromSwitcherPointer = (event: ReactPointerEvent<HTMLAnchorElement>) => {
-    if (!event.isPrimary || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const href = event.currentTarget.getAttribute("href");
-    if (!href) return;
-    event.preventDefault();
-    lastNavigationRef.current = { href, until: performance.now() + 650 };
-    closeSwitcher();
-    window.dispatchEvent(new CustomEvent(NAVIGATION_START_EVENT, { detail: { href } }));
-    router.push(href);
-  };
 
   return (
     <details ref={rootRef} className="world-dock" suppressHydrationWarning>
       <summary ref={triggerRef}><span><strong className="world-label-full">{headerWorldLabel(active, language)}</strong><strong className="world-label-compact">{headerWorldCompactLabel(active, language)}</strong></span><WorldToggleIcon /></summary>
       <nav className="world-dock__panel" aria-label={translate("חיפוש ומעבר בין עולמות")}>
         <header><span>{translate("כל מה שכיף לעשות")}</span><strong>{translate("מה תרצו לחפש?")}</strong></header>
-        {headerWorldOptions(language).filter((world) => enabled(world.id)).map((world) => { const href = localizedPath(world.href, language); const isActive = world.id === (active === "activities" ? "attractions" : active); return <Link key={world.id} className={isActive ? "active" : ""} aria-current={isActive ? "page" : undefined} href={href} prefetch={false} onPointerDown={navigateFromSwitcherPointer} onClick={navigateFromSwitcher}><span className={`world-mark world-mark--${world.id}`} aria-hidden="true" /><span><b>{world.label}</b><small>{translate(world.description)}</small></span></Link>; })}
+        {headerWorldOptions(language).filter((world) => enabled(world.id)).map((world) => { const href = localizedPath(world.href, language); const isActive = world.id === (active === "activities" ? "attractions" : active); return <Link key={world.id} className={isActive ? "active" : ""} aria-current={isActive ? "page" : undefined} href={href} prefetch={false} onClick={navigateFromSwitcher}><span className={`world-mark world-mark--${world.id}`} aria-hidden="true" /><span><b>{world.label}</b><small>{translate(world.description)}</small></span></Link>; })}
       </nav>
     </details>
   );
@@ -89,7 +81,7 @@ function WorldToggleIcon() {
   return <svg className="world-toggle-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>;
 }
 
-export function SearchWorldTabs({ active, location, onNavigate }: { active: PublicWorldId; location?: string; onNavigate?: () => void }) {
+export function SearchWorldTabs({ active, location, onNavigate, onSelectWorld }: { active: PublicWorldId; location?: string; onNavigate?: () => void; onSelectWorld?: (world: SearchWorld) => void }) {
   const router = useRouter();
   const { language, translate } = useSiteLanguage();
   const pathname = usePathname();
@@ -168,10 +160,14 @@ export function SearchWorldTabs({ active, location, onNavigate }: { active: Publ
         const destination = searchWorldHref(worldId, location || undefined);
         if (!destination) return null;
         const href = localizedPath(destination, language);
-        return <Link key={world.id} href={href} prefetch={false} scroll={false} className={world.id === active ? "active" : ""} aria-current={world.id === active ? "page" : undefined} aria-busy={href === pendingHref || undefined} onClick={navigateWithinSearch(href)}>
+        const label = <>
           <span className={`search-world-tabs__icon search-world-tabs__icon--${worldId}`} aria-hidden="true"><SearchWorldIcon world={worldId} /></span>
           <span>{translate(world.shortLabel)}</span>
-        </Link>;
+        </>;
+        const selected = world.id === active;
+        return onSelectWorld
+          ? <button key={world.id} type="button" className={`search-world-choice${selected ? " active" : ""}`} aria-pressed={selected} onClick={() => onSelectWorld(worldId)}>{label}</button>
+          : <Link key={world.id} href={href} prefetch={false} scroll={false} className={selected ? "active" : ""} aria-current={selected ? "page" : undefined} aria-busy={href === pendingHref || undefined} onClick={navigateWithinSearch(href)}>{label}</Link>;
       })}
       <details ref={moreRef} className="search-world-tabs__more" open={moreOpen}>
         <summary ref={moreSummaryRef} aria-busy={morePending || undefined} aria-label={`${translate("עוד")}, ${translate("עולמות נוספים")}`} aria-expanded={moreOpen} onClick={(event) => { event.preventDefault(); setMoreOpen((value) => !value); }}>

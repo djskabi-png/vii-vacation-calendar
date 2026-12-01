@@ -913,6 +913,20 @@
   overflow: visible;
 }
 
+.search-box-shell[data-search-surface="portal"] .search-editor-step .search-calendar-status {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-block-size: 7rem;
+  padding: 16px;
+  border: 0;
+  border-radius: inherit;
+  box-shadow: none;
+  color: var(--ink-soft);
+}
+
 .search-box-shell[data-search-surface="portal"] .search-editor-step :is(.calendar-dialog-footer, .spa-date-dialog__footer, .event-date-dialog__footer) {
   position: sticky;
   inset-block-end: 0;

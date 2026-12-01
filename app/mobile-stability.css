@@ -396,7 +396,7 @@
     padding-block: 5px 7px;
   }
 
-  .search-mobile-worlds .search-world-tabs__options > a,
+  .search-mobile-worlds .search-world-tabs__options > :is(a,.search-world-choice),
   .search-mobile-worlds .search-world-tabs__more > summary {
     min-height: 54px;
     padding-block: 4px 6px;
@@ -431,7 +431,7 @@
     padding-block: 0;
   }
   .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly):has(> .location-list--progressive) > .search-mobile-worlds { grid-area: 2 / 1; margin-bottom: 0; }
-  .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly):has(> .location-list--progressive) .search-mobile-worlds :is(.search-world-tabs__options > a, .search-world-tabs__more > summary) {
+  .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly):has(> .location-list--progressive) .search-mobile-worlds :is(.search-world-tabs__options > :is(a,.search-world-choice), .search-world-tabs__more > summary) {
     display: flex;
     justify-content: center;
     min-height: 44px;

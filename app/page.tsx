@@ -7,7 +7,6 @@ import { HomeShowcase, HomeTrails, HomeLiveSections } from "./components/home-sh
 import { HomeLiveSectionsSeeded } from "./components/home-live-sections-seeded";
 import { MasuExperience } from "./components/masu-experience";
 import { HomeSearchHero } from "./components/home-search-hero";
-import { VacationSearchPreview } from "./components/vacation-search-preview";
 import { HomeQuickSearches } from "./components/home-discovery-sections";
 import { magazineArticles } from "./data/magazine-data";
 import { managedMagazineArticles } from "./lib/managed-public-content";
@@ -50,7 +49,6 @@ export default async function HomePage() {
   return (
     <PageShell>
       <main id="main-content" className="home-page">
-        {language === "he" ? <VacationSearchPreview /> : null}
         <HomeSearchHero>
           <Suspense fallback={null}><HomeManagedSearches language={language} /></Suspense>
         </HomeSearchHero>

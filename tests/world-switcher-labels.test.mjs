@@ -24,7 +24,8 @@ test('native disclosure, close/focus behavior and localized direct navigation re
  const component=readFileSync('app/components/world-switcher.tsx','utf8');
  assert.match(component,/<summary ref=\{triggerRef\}><span><strong className="world-label-full">\{headerWorldLabel\(active, language\)\}/);
  assert.match(component,/headerWorldOptions\(language\)\.filter\(\(world\) => enabled\(world\.id\)\)\.map/);
- for(const invariant of ['localizedPath(world.href, language)','closeOnOutsideClick','closeOnEscape','triggerRef.current?.focus()','onPointerDown={navigateFromSwitcherPointer}','onClick={navigateFromSwitcher}'])assert.ok(component.includes(invariant),invariant);
+ for(const invariant of ['localizedPath(world.href, language)','closeOnOutsideClick','closeOnEscape','triggerRef.current?.focus()','onClick={navigateFromSwitcher}'])assert.ok(component.includes(invariant),invariant);
+ assert.doesNotMatch(component,/onPointerDown=\{navigateFromSwitcherPointer\}/);
  assert.match(component,/aria-current=\{isActive \? "page" : undefined\}/);
 });
 test('compact labels stay meaningful on small screens while full names remain in the menu',()=>{

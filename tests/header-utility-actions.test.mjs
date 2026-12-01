@@ -59,8 +59,7 @@ test("world links navigate on pointer activation without a full document reload 
   assert.match(switcher, /router\.push\(href\)/);
   assert.doesNotMatch(switcher, /window\.location\.assign\(href\)/);
   assert.doesNotMatch(switcher, /navigationCloseTimerRef/);
-  assert.match(switcher, /const navigateFromSwitcherPointer = \(event: ReactPointerEvent<HTMLAnchorElement>\)/);
-  assert.match(switcher, /onPointerDown=\{navigateFromSwitcherPointer\}/);
+  assert.doesNotMatch(switcher, /onPointerDown=\{navigateFromSwitcherPointer\}/);
   assert.match(switcher, /onClick=\{navigateFromSwitcher\}/);
   assert.doesNotMatch(switcher, /onClick=\{\(\) => setOpen\(false\)\}/);
 });
