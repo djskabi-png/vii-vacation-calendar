@@ -13,6 +13,10 @@ function amenityIssue(value:unknown):string|null {
  }
  return null;
 }
+function validRoomSpaces(value: unknown): boolean {
+ return Array.isArray(value) && value.every(space => object(space) && Array.isArray(space.features)
+  && space.features.every(feature => object(feature) && typeof feature.description === "string"));
+}
 async function fingerprint(value:unknown){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)));return [...new Uint8Array(bytes)].map(byte=>byte.toString(16).padStart(2,'0')).join('');}
 export function supplierEntryFingerprint(entry:{supplierId:number;summary:unknown;detail?:unknown}){return fingerprint({supplierId:entry.supplierId,summary:entry.summary,detail:entry.detail});}
 function galleries(value:unknown, arrayOnly=false, allowQuarantine=false){
@@ -48,7 +52,7 @@ export function supplierDetailProofIssue(raw:unknown,listPlace:unknown,now:Date)
  if(amenityIssue(raw.shared_amenities))return "site_amenities_schema";
  if(!Array.isArray(raw.rooms)||!Array.isArray(listPlace.rooms))return "room_set_schema";
  const roomIds=new Set<number>();
- for(const room of raw.rooms){if(!object(room)||!Number.isSafeInteger(room.roomID)||Number(room.roomID)<1||roomIds.has(Number(room.roomID)))return "room_identity_mismatch";if(!galleries(room.galleries,true))return "room_gallery_schema";const issue=amenityIssue(room.amenities);if(issue)return `room_amenities_${issue}`;if(!Array.isArray(room.spaces)||!room.spaces.every(space=>object(space)&&Array.isArray(space.features)&&space.features.every(feature=>object(feature)&&typeof feature.description==='string')))return "room_spaces_schema";roomIds.add(Number(room.roomID));}
+ for(const room of raw.rooms){if(!object(room)||!Number.isSafeInteger(room.roomID)||Number(room.roomID)<1||roomIds.has(Number(room.roomID)))return "room_identity_mismatch";if(!galleries(room.galleries,true))return "room_gallery_schema";const issue=amenityIssue(room.amenities);if(issue)return `room_amenities_${issue}`;if(!validRoomSpaces(room.spaces))return "room_spaces_schema";roomIds.add(Number(room.roomID));}
  const listIds=listPlace.rooms.map(room=>object(room)&&Number.isSafeInteger(room.roomID)?Number(room.roomID):null);
  if(new Set(listIds).size!==listIds.length||listIds.length!==roomIds.size||listIds.some(id=>id===null||!roomIds.has(id)))return "room_identity_mismatch";
  return null;
@@ -93,22 +97,48 @@ function comparableRoomAmenityEntry(entry: { summary: unknown; detail?: unknown 
 
 export async function recoverSupplierRoomAmenities(
   raw: Record<string, unknown>, list: unknown, incoming: SupplierCatalogEntry, previous: SupplierCatalogEntry, now: Date,
+  options: {
+    recoverMissingAmenityArrays: boolean;
+    projectAmenities: (amenities: unknown) => { features: string[]; featureGroups: { title: string; items: string[] }[] };
+  },
 ): Promise<SupplierCatalogEntry | null> {
+  const issue = supplierDetailProofIssue(raw, list, now);
+  const missingSpaces = issue === "room_spaces_schema";
   if (incoming.supplierId !== previous.supplierId || raw.id !== previous.supplierId || typeof raw.created !== "string" ||
-      supplierDetailProofIssue(raw, list, now) !== "room_amenities_array" || !Array.isArray(raw.rooms) ||
+      (!missingSpaces && (issue !== "room_amenities_array" || !options.recoverMissingAmenityArrays)) ||
+      !Array.isArray(raw.rooms) ||
       !object(incoming.detail) || !Array.isArray(incoming.detail.rooms) ||
       !object(previous.detail) || !Array.isArray(previous.detail.rooms)) return null;
-  // Only a null/absent array is a partial response. Invalid values and all
-  // unrelated validation failures still use the existing fail-closed path.
-  const missing = raw.rooms.filter(room => object(room) && room.amenities == null);
-  if (!missing.length) return null;
-  const roomsForValidation = raw.rooms.map(room => object(room) && room.amenities == null ? { ...room, amenities: [] } : room);
+  // Validate the rest of the response independently. Omitted amenity arrays
+  // and invalid spaces are never used as source facts.
+  if (!missingSpaces && !raw.rooms.some(room => object(room) && room.amenities == null)) return null;
+  const roomsForValidation = raw.rooms.map(room => {
+    if (!object(room)) return room;
+    return {
+      ...room,
+      ...(missingSpaces && !validRoomSpaces(room.spaces) ? { spaces: [] } : {}),
+      ...(room.amenities == null ? { amenities: [] } : {}),
+    };
+  });
   if (supplierDetailProofIssue({ ...raw, rooms: roomsForValidation }, list, now)) return null;
-  const valid = new Set(raw.rooms.filter(room => object(room) && Array.isArray(room.amenities)).map(room => Number(room.roomID)));
+  const valid = new Map(raw.rooms.filter(object).filter(room => Array.isArray(room.amenities)).map(room => [room.roomID, room]));
   const incomingById = new Map(incoming.detail.rooms.filter(object).map(room => [room.id, room]));
   const refreshed = new Set<number>();
   const rooms = previous.detail.rooms.map(room => {
-    if (!object(room) || !valid.has(Number(room.id))) return room;
+    if (!object(room)) return room;
+    const rawRoom = valid.get(room.id);
+    if (!rawRoom) return room;
+    if (missingSpaces) {
+      // Independently valid room amenities can fill an empty unit. Preserve
+      // already accepted data, which may contain verified sleeping facts.
+      if (validRoomSpaces(rawRoom.spaces) ||
+          (Array.isArray(room.features) && room.features.length) ||
+          (Array.isArray(room.featureGroups) && room.featureGroups.length)) return room;
+      const facts = options.projectAmenities(rawRoom.amenities);
+      if (!facts.features.length && !facts.featureGroups.length) return room;
+      refreshed.add(Number(room.id));
+      return { ...room, ...facts };
+    }
     const current = incomingById.get(room.id);
     if (!current || !Array.isArray(current.features) || !Array.isArray(current.featureGroups)) return room;
     refreshed.add(Number(room.id));

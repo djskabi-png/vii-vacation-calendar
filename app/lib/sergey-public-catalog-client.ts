@@ -374,7 +374,13 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
               detailProofIssues.push({supplierId:id,code:supplierDetailProofIssue(detail,active[index],now())||'normalized_entry_schema'});
               const prior=previous.get(id)!;
               const incomingEntry=entries[index]!;
-              const recovered = world === "events" ? await recoverSupplierRoomAmenities(detail, active[index], incomingEntry, prior, now()) : null;
+              const recovered = await recoverSupplierRoomAmenities(detail, active[index], incomingEntry, prior, now(), {
+                recoverMissingAmenityArrays: world === "events",
+                projectAmenities: amenities => ({
+                  features: sergeyAmenityLabels(amenities, amenityIndex),
+                  featureGroups: sergeyAmenityGroups(amenities, amenityIndex),
+                }),
+              });
               if (recovered?.detailProof) {
                 const stamped = stampDetailRefresh(recovered, now(), { verified: false });
                 stamped.detailProof = { ...recovered.detailProof, normalizedFingerprint: await supplierEntryFingerprint(stamped) };

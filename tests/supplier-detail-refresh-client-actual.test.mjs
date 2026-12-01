@@ -90,3 +90,38 @@ test('a partial event response refreshes valid unit amenities without accepting 
  tampered.detail.rooms[1].features=[];
  assert.equal(await validSupplierDetailProof(entry.detailProof,tampered,now(),prior),false);
 });
+
+test('a partial vacation response restores verified amenities to an empty unit while retaining its siblings', async () => {
+ const prior = { supplierId: 1, summary: { name: 'Accepted place' }, detail: { images: ['/gallery/old.jpg'], rooms: [
+   { id: 101, name: 'Accepted first', features: ['Verified bed'] },
+   { id: 102, name: 'Accepted second', features: [], featureGroups: [] },
+ ] } };
+ const source = { id: 1, active: true, api_version: 1.1, created: new Date(start).toISOString(),
+   name: 'Incoming place', location: { city: 1 }, shared_amenities: [],
+   galleries: { 1: { galleryID: 1, title: 'Main', pictures: ['/gallery/current.jpg'] } },
+   rooms: [
+     { roomID: 101, roomName: 'Incoming first', galleries: [], amenities: [8], spaces: null },
+     { roomID: 102, roomName: 'Incoming second', galleries: [], amenities: [7], spaces: [{ features: [{ bad: true }] }] },
+   ],
+ };
+ const fetchImpl = async url => {
+   const path = new URL(url).pathname;
+   if (path.endsWith('/locations')) return Response.json({ cities: [{ id: 1, title: 'City', area: 2 }], areas: [{ id: 2, title: 'Area' }] });
+   if (path.endsWith('/types')) return Response.json({ amenities: [{ id: 7, title: 'Patio', categoryID: 3 }, { id: 8, title: 'New sibling fact', categoryID: 3 }],
+     amenity_categories: [{ categoryID: 3, categoryName: 'Facilities' }] });
+   if (path.endsWith('/vacations')) return Response.json({ places: [{ siteID: 1, siteName: 'Incoming place', active: true,
+     location: { cityID: 1 }, rooms: [{ roomID: 101 }, { roomID: 102 }], galleries: [] }] });
+   return Response.json(source);
+ };
+ const now = () => new Date(start);
+ const client = createSergeyPublicCatalogClient({ apiKey: 'fixture-spaces', fetchImpl, now, inspectionSupplierId: 1, onlyInspectedDetail: true, retainUnprovedDetails: false });
+ const output = await client.fetchCandidate('vacations', [prior]);
+ const entry = output.entries[0];
+ assert.deepEqual(output.detailProofIssues, [{ supplierId: 1, code: 'room_spaces_schema' }]);
+ assert.deepEqual(entry.detailProof.refreshedAmenityRoomIds, [102]);
+ assert.equal(await validSupplierDetailProof(entry.detailProof, entry, now(), prior), true);
+ assert.deepEqual(entry.summary, prior.summary);
+ assert.deepEqual(entry.detail.images, prior.detail.images);
+ assert.deepEqual(entry.detail.rooms[0], prior.detail.rooms[0]);
+ assert.deepEqual(entry.detail.rooms[1], { ...prior.detail.rooms[1], features: ['Patio'], featureGroups: [{ title: 'Facilities', items: ['Patio'] }] });
+});
