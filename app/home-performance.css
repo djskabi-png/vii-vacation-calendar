@@ -7,3 +7,18 @@
   content-visibility: visible;
   contain-intrinsic-size: none;
 }
+
+.home-page:has(> .vacation-search-preview) > :not(.vacation-search-preview) { display: none; }
+html:has(.vacation-search-preview) .navigation-progress__panel:not(:has(.navigation-progress__retry)) { display: none; }
+.vacation-search-preview { min-height: 65svh; padding-block: 24px; }
+.vacation-search-preview h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.6rem); }
+.vacation-search-preview p { margin: 4px 0 18px; color: var(--ink-soft); }
+.vacation-search-preview__places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; list-style: none; padding: 0; margin: 0; }
+.vacation-search-preview__places a { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.vacation-search-preview__places img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.vacation-search-preview__places a > div { display: grid; gap: 4px; padding: 14px; }
+.vacation-search-preview__places span { color: var(--ink-soft); }
+.vacation-search-preview__places a:focus-visible { outline: 2px solid var(--action-blue); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .vacation-search-preview__places { grid-template-columns: minmax(0, 1fr); }
+}

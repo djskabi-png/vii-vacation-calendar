@@ -1,6 +1,6 @@
 import { discoveryJson, peekFreshDiscoveryJson, hasFreshDiscoveryJson } from './discovery-client-cache.ts';
 
-type CatalogEntry = { entries: Array<{ summary: unknown }> };
+type CatalogEntry = { world?: string; source?: string; entries: Array<{ summary: unknown }> };
 const pending = new Map<string, Promise<CatalogEntry>>();
 
 function valid(value: unknown): value is CatalogEntry {
