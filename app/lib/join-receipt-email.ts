@@ -64,7 +64,6 @@ export async function deliverJoinReceipt(
   const html = renderViiEmail({
     title: clean(input.name) ? `תודה, ${name}` : "תודה על פנייתכם",
     status: "בקשת ההצטרפות התקבלה",
-    tone: "info",
     description: contactNote,
     details: [
       { label: "מספר פנייה", value: reference, direction: "ltr" },

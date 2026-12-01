@@ -105,9 +105,9 @@ test("the customer receipt stays dormant by default and transmits once after cut
   ]);
   assert.equal(messages.length, 1);
   assert.equal(messages[0].to, "guest@example.com");
-  assert.match(messages[0].html, /dir="rtl" lang="he"/);
+  assert.match(messages[0].html, /<html\b(?=[^>]*\bdir="rtl")(?=[^>]*\blang="he")[^>]*>/);
   assert.match(messages[0].html, /ההזמנה תאושר סופית לאחר שבעל המתחם ייצור איתכם קשר\./);
-  assert.match(messages[0].html, /dir="ltr">01\.02\.2027</);
+  assert.match(messages[0].html, /dir="ltr"[^>]*>01\.02\.2027</);
   assert.doesNotMatch(messages[0].text, /תוך מספר שעות|\/admin\//);
   assert.equal((await db.prepare("SELECT status FROM vii_operations_email_attempts").first()).status, "accepted");
 });

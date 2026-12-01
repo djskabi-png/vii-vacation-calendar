@@ -1,19 +1,12 @@
-const font = "Arial, Helvetica, sans-serif";
+const font = "Rubik,Heebo,Arial,sans-serif";
 const brand = "וי פור ויקיישן";
 const logo = "https://vii.spaplus.co/vii-logo.png";
-const colors = { ink: "#10323b", text: "#365961", line: "#c6dfe2", hero: "#e8f6f5", page: "#edf6f6", action: "#086c76", white: "#ffffff" };
-const statusColors = {
-  pending: { background: "#fff0ca", color: "#624405" },
-  success: { background: "#dff3dc", color: "#174c2c" },
-  info: { background: "#d9eefb", color: "#104d70" },
-  issue: { background: "#fae6df", color: "#852f24" },
-};
+const home = "https://vii.spaplus.co";
 
 export type EmailDetail = { label: string; value: string; direction?: "ltr" | "rtl" | "auto" };
 type EmailContent = {
   title: string;
   status: string;
-  tone: keyof typeof statusColors;
   description?: string;
   preheader?: string;
   note?: string;
@@ -39,47 +32,39 @@ function safeActionUrl(href: string) {
 
 export function renderViiEmail(content: EmailContent) {
   const title = escapeHtml(content.title);
-  const status = statusColors[content.tone];
   const actionHref = content.action && safeActionUrl(content.action.href);
-  const rows = content.details.map(({ label, value, direction = "auto" }, index) => {
-    const border = index === 0 ? "" : `border-top:1px solid ${colors.line};`;
-    return `<tr>
-      <th scope="row" width="38%" align="right" valign="top" style="${border}padding:11px 12px;font-family:${font};font-size:14px;line-height:21px;color:${colors.text};font-weight:700;text-align:right">${escapeHtml(label)}</th>
-      <td width="62%" align="left" valign="top" style="${border}padding:11px 12px;font-family:${font};font-size:15px;line-height:22px;color:${colors.ink};font-weight:700;text-align:left;word-wrap:break-word;overflow-wrap:anywhere;word-break:break-word"><span style="unicode-bidi:isolate" dir="${direction}">${escapeHtml(value).replace(/\r?\n/g, "<br>")}</span></td>
-    </tr>`;
-  }).join("");
+  const next = content.note ?? content.description;
+  const rows = content.details.map(({ label, value, direction = "auto" }) => `<tr>
+    <th scope="row" width="34%" align="right" valign="top" style="width:34%;padding:12px 14px;border-bottom:1px solid #dcebed;color:#54727a;font-size:12px;line-height:1.5;font-weight:400;text-align:right;overflow-wrap:anywhere;">${escapeHtml(label)}</th>
+    <td align="right" valign="top" style="padding:12px 14px;border-bottom:1px solid #dcebed;color:#12343c;font-size:14px;line-height:1.55;font-weight:700;text-align:right;word-break:break-word;overflow-wrap:anywhere;">
+      <span dir="${direction}" style="unicode-bidi:isolate;">${escapeHtml(value).replace(/\r?\n/g, "<br>")}</span>
+    </td>
+  </tr>`).join("");
 
   return `<!doctype html>
-<html dir="rtl" lang="he">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<style>
-@media screen and (max-width:480px){
-  .vii-email-edge{padding:8px!important}
-  .vii-email-section{padding-right:16px!important;padding-left:16px!important}
-  .vii-email-title{font-size:25px!important;line-height:33px!important}
-  .vii-email-action{display:block!important;text-align:center!important}
-}
-</style></head>
-<body dir="rtl" style="margin:0;padding:0;background:${colors.page};font-family:${font};color:${colors.ink}">
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
+<body dir="rtl" style="margin:0;padding:0;background:#eef6f5;color:#12343c;font-family:${font};direction:rtl;text-align:right;">
 ${content.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${escapeHtml(content.preheader)}</div>` : ""}
-<table role="presentation" dir="rtl" width="100%" cellspacing="0" cellpadding="0" bgcolor="${colors.page}" style="width:100%;background:${colors.page}">
-<tr><td class="vii-email-edge" align="center" style="padding:20px 12px">
-  <!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
-  <table role="presentation" class="vii-email-card" dir="rtl" align="center" width="100%" cellspacing="0" cellpadding="0" bgcolor="${colors.white}" style="width:100%;max-width:600px;margin:0 auto;table-layout:fixed;border:1px solid ${colors.line};border-radius:18px;border-spacing:0;background:${colors.white}">
-    <tr><td class="vii-email-section" align="right" style="padding:15px 24px;font-family:${font};color:${colors.ink}">
-      <img src="${logo}" width="76" height="58" alt="For Vacation" style="display:block;width:76px;height:58px;border:0;color:${colors.ink};font-family:${font};font-size:13px">
+<table role="presentation" dir="rtl" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#eef6f5;">
+<tr><td align="center" style="padding:28px 12px;">
+  <!--[if mso]><table role="presentation" width="680" align="center"><tr><td><![endif]-->
+  <table role="presentation" class="vii-email-card" dir="rtl" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:680px;background:#ffffff;border:1px solid #d6e7e8;border-radius:24px;overflow:hidden;box-shadow:0 18px 50px rgba(12,72,82,.12);table-layout:fixed;">
+    <tr><td align="right" style="padding:20px 30px;border-bottom:1px solid #dcebed;background:#ffffff;">
+      <a href="${home}/join" style="text-decoration:none;"><img src="${logo}" width="104" alt="${brand}" style="display:block;width:104px;max-width:100%;height:auto;border:0;"></a>
     </td></tr>
-    <tr><td class="vii-email-section" align="center" bgcolor="${colors.hero}" style="padding:22px 24px;background:${colors.hero};font-family:${font};color:${colors.ink}">
-      <h1 class="vii-email-title" style="margin:0 0 12px;color:${colors.ink};font-family:${font};font-size:30px;line-height:38px;font-weight:700;word-wrap:break-word;overflow-wrap:anywhere">${title}</h1>
-      <span style="display:inline-block;padding:5px 12px;border-radius:16px;background:${status.background};color:${status.color};font-family:${font};font-size:14px;line-height:21px;font-weight:700">${escapeHtml(content.status)}</span>
-      ${content.description ? `<p style="margin:12px 0 0;color:${colors.text};font-family:${font};font-size:16px;line-height:25px;overflow-wrap:anywhere">${escapeHtml(content.description)}</p>` : ""}
+    <tr><td align="right" style="padding:38px 30px 20px;background-color:#f4fbf9;background:linear-gradient(135deg,#e9f8f5 0%,#ffffff 68%);">
+      <p style="margin:0 0 10px;color:#0b8c94;font-size:12px;line-height:1.4;font-weight:800;letter-spacing:.04em;">${escapeHtml(content.status)}</p>
+      <h1 class="vii-email-title" style="margin:0;color:#12343c;font-size:34px;line-height:1.15;letter-spacing:-.7px;word-break:break-word;overflow-wrap:anywhere;">${title}</h1>
+      ${content.note && content.description ? `<p style="margin:16px 0 0;color:#58727a;font-size:16px;line-height:1.75;overflow-wrap:anywhere;">${escapeHtml(content.description)}</p>` : ""}
     </td></tr>
-    <tr><td class="vii-email-section" align="right" style="padding:20px 24px 24px">
-      <table class="vii-email-details" dir="rtl" width="100%" cellspacing="0" cellpadding="0" style="width:100%;table-layout:fixed;border:1px solid ${colors.line};border-radius:12px;border-spacing:0">${rows}</table>
-      ${content.note ? `<p style="margin:16px 0 0;color:${colors.text};font-family:${font};font-size:14px;line-height:22px">${escapeHtml(content.note)}</p>` : ""}
-      ${actionHref && content.action ? `<p style="margin:18px 0 0"><a class="vii-email-action" href="${escapeHtml(actionHref)}" style="display:inline-block;padding:12px 20px;border-radius:9px;background:${colors.action};color:${colors.white};font-family:${font};font-size:16px;line-height:24px;font-weight:700;text-decoration:none">${escapeHtml(content.action.label)}</a></p>` : ""}
+    <tr><td align="right" style="padding:12px 30px 34px;">
+      ${next ? `<div style="margin:0 0 20px;padding:18px;border:1px solid #a9dcda;border-radius:16px;background:#eaf9f6;"><strong style="display:block;margin-bottom:7px;color:#12343c;font-size:15px;">מה קורה עכשיו?</strong><p style="margin:0;color:#58727a;font-size:14px;line-height:1.75;overflow-wrap:anywhere;">${escapeHtml(next)}</p></div>` : ""}
+      <table class="vii-email-details" dir="rtl" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #dcebed;border-radius:16px;border-collapse:separate;overflow:hidden;table-layout:fixed;">${rows}</table>
+      ${content.footerNote ? `<p style="margin:20px 2px 0;color:#58727a;font-size:13px;line-height:1.7;">${escapeHtml(content.footerNote)}</p>` : ""}
+      ${actionHref && content.action ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:26px;"><tr><td style="border-radius:12px;background:#0d8f99;"><a class="vii-email-action" href="${escapeHtml(actionHref)}" style="display:inline-block;padding:14px 24px;color:#ffffff;text-decoration:none;font-size:14px;line-height:1.2;font-weight:800;">${escapeHtml(content.action.label)}</a></td></tr></table>` : ""}
     </td></tr>
-    <tr><td class="vii-email-section" align="right" bgcolor="${colors.ink}" style="padding:16px 24px;border-radius:0 0 17px 17px;background:${colors.ink};color:${colors.white};font-family:${font};font-size:15px;line-height:22px;font-weight:700">${brand}${content.footerNote ? `<br><span style="font-size:13px;font-weight:400">${escapeHtml(content.footerNote)}</span>` : ""}</td></tr>
+    <tr><td align="right" style="padding:22px 30px;background:#12343c;color:#c8dcdf;font-size:12px;line-height:1.7;">${brand}, מקבוצת וילה פור יו<br><a href="${home}" style="color:#ffffff;text-decoration:none;">vii.spaplus.co</a></td></tr>
   </table>
   <!--[if mso]></td></tr></table><![endif]-->
 </td></tr>

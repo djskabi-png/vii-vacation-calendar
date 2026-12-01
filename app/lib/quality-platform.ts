@@ -350,8 +350,8 @@ async function deliverIncidentEmail(event: QualityIncidentEvent, env: QualityNot
   const html = renderViiEmail({
     title: recovered ? "תקלה נפתרה" : "תקלה חדשה",
     status: recovered ? "הבדיקה החוזרת עברה" : "נדרש טיפול",
-    tone: recovered ? "success" : "issue",
     description,
+    note: "תוצאת הבדיקה זמינה במערכת בקרת האיכות.",
     details: [
       { label: "בדיקה", value: event.check.checkId, direction: "ltr" },
       { label: "חומרה", value: event.check.severity },

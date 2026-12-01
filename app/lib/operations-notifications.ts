@@ -106,7 +106,8 @@ export async function deliverOperationsNotification(db: D1Database, kind: Notifi
   const link = kind === "booking" ? `${consoleUrl}?q=${encodeURIComponent(reference)}` : consoleUrl;
   const text = `${subject}\nאסמכתה ${reference}\nלפרטים במערכת הניהול: ${link}`;
   const html = renderViiEmail({
-    title, status: "התראה לצוות", tone: "info",
+    title, status: "התראה לצוות",
+    note: "אפשר לפתוח את פרטי הפנייה במערכת הניהול לפי האסמכתה.",
     details: [{ label: "אסמכתה", value: reference, direction: "ltr" }],
     action: { href: link, label: "לפרטים במערכת הניהול" },
   });
@@ -171,7 +172,6 @@ export async function deliverVacationBookingGuestReceipt(
   const html = renderViiEmail({
     title: pending ? "בקשת ההזמנה התקבלה" : "ההזמנה שלכם אושרה",
     status: pending ? "ממתינה לאישור מקום האירוח" : "הזמנה מאושרת",
-    tone: pending ? "pending" : "success",
     description: detail,
     details: [
       { label: "כניסה", value: arrival, direction: "ltr" },
