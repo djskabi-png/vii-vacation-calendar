@@ -11471,12 +11471,12 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
   max-height: none;
   margin: 0;
   padding: 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
   box-shadow: none;
 }
-.search-box > .location-list--inline > .location-list__body { padding: 12px 4px 4px; }
+.search-box > .location-list--inline > .location-list__body { padding: 12px; }
 :is(.search-box-shell--header-editor, .header-search-panel) :is(.search-price-list, .search-step--guests .search-popover) {
   position: static;
   min-width: 0;
