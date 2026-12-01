@@ -207,7 +207,9 @@ test("place detail enrichment is lazy, deduplicated and independently cacheable"
   ]);
   assert.match(hook, /resolvedDetails = new Map/);
   assert.match(hook, /pendingDetails = new Map/);
-  assert.match(hook, /cache: "force-cache"/);
+  assert.match(hook, /cache: "no-cache"/);
+  assert.match(hook, /Date\.now\(\) < resolved\.expiresAt/);
+  assert.match(hook, /resolved\.url === url/);
   assert.match(route, /publicCatalogDetail<SupplierPlaceDetail>/);
   assert.match(route, /s-maxage=3600/);
   assert.match(route, /stale-while-revalidate=86400/);
