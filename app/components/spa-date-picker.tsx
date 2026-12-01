@@ -51,6 +51,7 @@ function daysInMonth(month: Date) {
 
 export function SpaDatePicker({
   open,
+  embedded = false,
   initialSelection,
   onClose,
   onCancel,
@@ -58,6 +59,7 @@ export function SpaDatePicker({
   onConfirm,
 }: {
   open: boolean;
+  embedded?: boolean;
   initialSelection?: Pick<SpaDateResult, "date" | "withoutDate">;
   onClose: () => void;
   onCancel?: () => void;
@@ -85,7 +87,7 @@ export function SpaDatePicker({
   }, [displayedMonth]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function closeWithEscape(event: KeyboardEvent) {
@@ -96,7 +98,7 @@ export function SpaDatePicker({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", closeWithEscape);
     };
-  }, [cancel, open]);
+  }, [cancel, embedded, open]);
 
   if (!open) return null;
 
@@ -110,19 +112,18 @@ export function SpaDatePicker({
     onClose();
   }
 
-  return createPortal(
-    <div className="calendar-overlay spa-date-overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && cancel()}>
-      <section className="spa-date-dialog" role="dialog" aria-modal="true" aria-labelledby="spa-date-title">
+  const calendar = (
+      <section className="spa-date-dialog" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="spa-date-title">
         <header className="spa-date-dialog__header">
           <div>
             <span>תיאום הספא</span>
             <h2 id="spa-date-title">מתי תרצו להגיע?</h2>
             <p>בוחרים יום אחד, או ממשיכים בלי תאריך ומחליטים בהמשך.</p>
           </div>
-          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לספא" onClick={cancel} autoFocus>×</button>
+          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לספא" onClick={cancel} autoFocus={!embedded}>×</button>
         </header>
 
-        <div className="search-dialog-worlds"><SearchWorldTabs active="spa" onNavigate={cancel} /></div>
+        {!embedded && <div className="search-dialog-worlds"><SearchWorldTabs active="spa" onNavigate={cancel} /></div>}
 
         <div className="spa-date-choice" role="tablist" aria-label="בחירת מועד לספא">
           <button type="button" role="tab" aria-selected={!withoutDate} className={!withoutDate ? "active" : ""} onClick={() => setWithoutDate(false)}>בחירת תאריך</button>
@@ -155,7 +156,10 @@ export function SpaDatePicker({
           <div className="spa-date-dialog__actions">{onSkip && <button type="button" className="mobile-date-skip" onClick={onSkip}>דלגו על התאריך</button>}<button type="button" className="spa-date-confirm" disabled={!ready} onClick={confirm}>הבא</button></div>
         </footer>
       </section>
-    </div>,
+  );
+
+  return embedded ? calendar : createPortal(
+    <div className="calendar-overlay spa-date-overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && cancel()}>{calendar}</div>,
     document.body,
   );
 }

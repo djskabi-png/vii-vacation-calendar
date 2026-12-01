@@ -73,6 +73,7 @@ function daysInMonth(month: Date) {
 
 export function EventDatePicker({
   open,
+  embedded = false,
   initialRange,
   onClose,
   onCancel,
@@ -80,6 +81,7 @@ export function EventDatePicker({
   onConfirm,
 }: {
   open: boolean;
+  embedded?: boolean;
   initialRange?: Pick<EventDateResult, "from" | "to">;
   onClose: () => void;
   onCancel?: () => void;
@@ -116,7 +118,7 @@ export function EventDatePicker({
   }, [displayedMonth]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function closeWithEscape(event: KeyboardEvent) {
@@ -127,7 +129,7 @@ export function EventDatePicker({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", closeWithEscape);
     };
-  }, [cancel, open]);
+  }, [cancel, embedded, open]);
 
   if (!open) return null;
 
@@ -178,19 +180,18 @@ export function EventDatePicker({
     onClose();
   }
 
-  return createPortal(
-    <div className="calendar-overlay event-date-overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && cancel()}>
-      <section className="event-date-dialog" role="dialog" aria-modal="true" aria-labelledby="event-date-title">
+  const calendar = (
+      <section className="event-date-dialog" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="event-date-title">
         <header className="event-date-dialog__header">
           <div>
             <span>תכנון האירוע</span>
             <h2 id="event-date-title">מתי תרצו לקיים את האירוע?</h2>
             <p>אפשר לבחור יום מסוים, לחפש סביב תאריך מועדף או להגדיר תקופה.</p>
           </div>
-          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לאירוע" onClick={cancel} autoFocus>×</button>
+          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לאירוע" onClick={cancel} autoFocus={!embedded}>×</button>
         </header>
 
-        <div className="search-dialog-worlds"><SearchWorldTabs active="events" onNavigate={cancel} /></div>
+        {!embedded && <div className="search-dialog-worlds"><SearchWorldTabs active="events" onNavigate={cancel} /></div>}
 
         <div className="event-date-modes" role="tablist" aria-label="אופן בחירת מועד לאירוע">
           <button type="button" role="tab" aria-selected={mode === "exact"} className={mode === "exact" ? "active" : ""} onClick={() => switchMode("exact")}>תאריך מדויק</button>
@@ -252,7 +253,10 @@ export function EventDatePicker({
           <div className="event-date-dialog__actions">{onSkip && <button type="button" className="mobile-date-skip" onClick={onSkip}>דלגו על התאריך</button>}<button type="button" className="event-date-confirm" disabled={!ready} onClick={confirm}>הבא</button></div>
         </footer>
       </section>
-    </div>,
+  );
+
+  return embedded ? calendar : createPortal(
+    <div className="calendar-overlay event-date-overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && cancel()}>{calendar}</div>,
     document.body,
   );
 }

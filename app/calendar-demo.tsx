@@ -303,6 +303,7 @@ export function CalendarDemo({
   businessKind = "multi",
   businessName = "קסם הרימון",
   open,
+  embedded = false,
   initialSearch,
   onClose,
   onCancel,
@@ -324,6 +325,7 @@ export function CalendarDemo({
   businessKind?: BusinessKind;
   businessName?: string;
   open: boolean;
+  embedded?: boolean;
   initialSearch?: {
     from: string | null;
     till: string | null;
@@ -379,7 +381,7 @@ export function CalendarDemo({
   const effectiveResolver = availabilityResolver ?? ((date: Date) => sourceAvailability(date, mode, businessKind, liveCalendar ? stayCalendarDay(liveCalendar, keyOf(date)) : null, illustrative));
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     function onKeyDown(event: KeyboardEvent) {
@@ -390,7 +392,7 @@ export function CalendarDemo({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [cancel, open]);
+  }, [cancel, embedded, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -477,9 +479,8 @@ export function CalendarDemo({
     onClose();
   }
 
-  return createPortal(
-    <div className="calendar-overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && cancel()}>
-      <section className={`calendar-dialog mode-${mode}`} role="dialog" aria-modal="true" aria-labelledby="calendar-dialog-title">
+  const calendar = (
+      <section className={`calendar-dialog mode-${mode}`} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="calendar-dialog-title">
         <header className="calendar-dialog-header">
           <div>
             <span className="dialog-kicker">{translate(mode === "home" ? "חיפוש בכל האתר" : "זמינות במקום אחד")}</span>
@@ -494,10 +495,10 @@ export function CalendarDemo({
                   : "בחרו תאריכים לבדיקת היחידות שמתאימות לכם.")}
             </p>
           </div>
-          <button type="button" className="dialog-close calendar-dialog-close" onClick={cancel} aria-label="סגירת חלון התאריכים" autoFocus={mode === "home"}>×</button>
+          <button type="button" className="dialog-close calendar-dialog-close" onClick={cancel} aria-label="סגירת חלון התאריכים" autoFocus={mode === "home" && !embedded}>×</button>
         </header>
 
-        {mode === "home" && <div className="search-dialog-worlds"><SearchWorldTabs active="vacation" onNavigate={cancel} /></div>}
+        {mode === "home" && !embedded && <div className="search-dialog-worlds"><SearchWorldTabs active="vacation" onNavigate={cancel} /></div>}
 
         {mode === "home" && (
           <div className="date-mode-tabs" role="tablist" aria-label="אופן בחירת תאריכים">
@@ -626,7 +627,10 @@ export function CalendarDemo({
           </div>
         </footer>
       </section>
-    </div>,
+  );
+
+  return embedded ? calendar : createPortal(
+    <div className="calendar-overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && cancel()}>{calendar}</div>,
     document.body,
   );
 }

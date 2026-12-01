@@ -652,3 +652,183 @@
     max-width: min(46%, 188px);
   }
 }
+
+@media (min-width: 821px) {
+  .search-box-shell[data-desktop-search-editor] {
+    z-index: 1600;
+    padding-block-start: clamp(20px, 7dvh, 68px);
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-mobile-backdrop {
+    background: rgba(12, 36, 49, .36);
+  }
+
+  .search-box-shell[data-desktop-search-editor] > .search-box {
+    width: min(100%, 900px);
+    max-height: calc(100dvh - clamp(20px, 7dvh, 68px) - 24px);
+    padding: 18px 22px 22px;
+    column-gap: 8px;
+    row-gap: 10px;
+    border-color: var(--line);
+    border-radius: 24px;
+    box-shadow: 0 24px 64px rgba(12, 36, 49, .2);
+    overflow: clip;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .os-theme-vii {
+    --os-size: 12px;
+    --os-padding-perpendicular: 3px;
+    --os-handle-border-radius: 8px;
+    --os-handle-bg: #8faab6;
+    --os-handle-bg-hover: #4c7083;
+    --os-handle-bg-active: #245572;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .os-theme-vii:is(:hover, .os-scrollbar-interaction) {
+    opacity: 1;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-mobile-sheet-head {
+    padding: 0 0 8px;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-mobile-worlds .search-world-tabs {
+    margin-block: 0;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-field {
+    min-height: 60px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: #fff;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-field:hover {
+    border-color: var(--action-blue-border);
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-field[aria-expanded="true"] {
+    border-color: var(--action-blue);
+    background: var(--action-blue-surface);
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-field:focus-visible {
+    outline: 2px solid var(--action-blue);
+    outline-offset: 2px;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-actions {
+    min-height: 60px;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-box .search-submit {
+    min-width: 112px;
+    width: auto;
+    height: 60px;
+    padding-inline: 14px;
+    border-radius: 13px;
+    box-shadow: none;
+    transform: none;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-submit > span:last-child {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-clear-all {
+    flex: none;
+    min-height: 44px;
+    padding-inline: 4px;
+    font-size: .78rem;
+    white-space: nowrap;
+  }
+
+  .search-box-shell[data-desktop-search-editor] > .search-box {
+    --search-editor-controls-space: 200px;
+  }
+
+  .search-box-shell[data-desktop-search-editor] > .search-box:has(> .search-mobile-worlds) {
+    --search-editor-controls-space: 286px;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-editor-step {
+    position: relative;
+    grid-row: calc(var(--editor-fields-row) + 1);
+    grid-column: 1 / -1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    max-block-size: max(72px, calc(100dvh - clamp(20px, 7dvh, 68px) - var(--search-editor-controls-space)));
+    scrollbar-width: thin;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-editor-step > :is(.search-popover, .location-list--inline) {
+    position: static;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: inherit;
+    transform: none;
+    box-shadow: none;
+    background: #fff;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .vacation-party-picker__rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-editor-step :is(.calendar-dialog.mode-home, .spa-date-dialog, .event-date-dialog) {
+    width: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 16px;
+    box-shadow: none;
+    background: #fff;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .location-list--inline .location-list__body,
+  .search-box-shell[data-desktop-search-editor] .search-editor-step .calendar-dialog.mode-home .calendar-body {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-editor-step .search-popover {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    box-shadow: none;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-editor-step .calendar-dialog-header {
+    min-height: 54px;
+    padding-block: 8px;
+    background: #fff;
+  }
+
+  .search-box-shell[data-desktop-search-editor] .search-editor-step :is(.dialog-kicker, .calendar-dialog-header p, .spa-date-dialog__header p, .event-date-dialog__header p) { display: none; }
+  .search-box-shell[data-desktop-search-editor] .search-editor-step :is(.calendar-dialog-header h2, .spa-date-dialog__header h2, .event-date-dialog__header h2) { font-size: 1.12rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .search-box-shell[data-desktop-search-editor] .search-editor-step > :not(.os-scrollbar) {
+      animation: search-editor-step-in .16s ease-out;
+    }
+  }
+}
+
+@keyframes search-editor-step-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
