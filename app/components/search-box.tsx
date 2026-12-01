@@ -176,18 +176,6 @@ const HOURLY_PRICE_OPTIONS = [0, 250, 400, 600] as const;
 type HourlyPriceWindow = Window & { __viiEarlyHourlyPrice?: { id: string; url: string; at: number; event: Event } };
 type SearchLocationWindow = Window & { __viiEarlySearchLocation?: { button: HTMLButtonElement; url: string; at: number; event: Event } };
 
-type ImmediateSearchOverrides = {
-  location?: string;
-  maximumPrice?: number;
-  spaAudience?: SpaAudience | null;
-  spaDate?: { date: string | null; withoutDate: boolean };
-  eventGuests?: number;
-  eventDateRange?: { from: string | null; to: string | null };
-  vacationParty?: VacationParty;
-  vacationDateRange?: { from: string | null; till: string | null };
-  vacationFlexibleSearch?: VacationFlexibleSearch | null;
-};
-
 function isDesktopSearchViewport() {
   return window.matchMedia("(min-width: 821px)").matches;
 }
@@ -521,7 +509,12 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const closeDatePicker = useCallback(() => {
     setCalendarOpen(false);
     setMobileStep(step => step === "dates" ? "overview" : step);
-    window.requestAnimationFrame(() => searchSurfaceRef.current?.querySelector<HTMLElement>(".search-step--dates")?.focus({ preventScroll: true }));
+    window.requestAnimationFrame(() => {
+      const surface = searchSurfaceRef.current;
+      const field = surface?.querySelector<HTMLElement>('.search-step--guests > button[aria-expanded="true"]')
+        ?? surface?.querySelector<HTMLElement>(".search-step--dates");
+      field?.focus({ preventScroll: true });
+    });
   }, []);
 
   const closeLocationPicker = useCallback(() => {
@@ -631,7 +624,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     return () => desktop.removeEventListener("change", leaveMobileEditor);
   }, [closeMobileSearch]);
 
-  function search(overrides: ImmediateSearchOverrides = {}) {
+  function search() {
     if (isSearchingRef.current) return;
     isSearchingRef.current = true;
     setIsSearching(true);
@@ -641,15 +634,15 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     const selectedVacationType = clearedSearchRef.current ? undefined : vacationType;
     const selectedSpaFeatures = clearedSearchRef.current ? [] : initialSpaFeatures;
     const fallbackPath = clearedSearchRef.current ? undefined : basePath;
-    const selectedLocation = overrides.location === undefined ? locationValueRef.current : canonicalSearchLocation(overrides.location);
-    const selectedMaximumPrice = overrides.maximumPrice === undefined ? maximumPriceRef.current : overrides.maximumPrice;
-    const selectedSpaAudience = overrides.spaAudience === undefined ? spaAudience : overrides.spaAudience;
-    const selectedSpaDate = overrides.spaDate || spaDateRef.current;
-    const selectedEventGuests = overrides.eventGuests === undefined ? guests : overrides.eventGuests;
-    const selectedEventDateRange = overrides.eventDateRange || eventDateRangeRef.current;
-    const selectedVacationParty = overrides.vacationParty || vacationPartyRef.current;
-    const selectedVacationDateRange = overrides.vacationDateRange || vacationDateRangeRef.current;
-    const selectedVacationFlexibleSearch = overrides.vacationFlexibleSearch === undefined ? vacationFlexibleSearchRef.current : overrides.vacationFlexibleSearch;
+    const selectedLocation = locationValueRef.current;
+    const selectedMaximumPrice = maximumPriceRef.current;
+    const selectedSpaAudience = spaAudience;
+    const selectedSpaDate = spaDateRef.current;
+    const selectedEventGuests = guests;
+    const selectedEventDateRange = eventDateRangeRef.current;
+    const selectedVacationParty = vacationPartyRef.current;
+    const selectedVacationDateRange = vacationDateRangeRef.current;
+    const selectedVacationFlexibleSearch = vacationFlexibleSearchRef.current;
     const cleanVacationRoute = mode === "vacation" ? (selectedVacationType ? cleanAccommodationPath(selectedVacationType, selectedLocation) : cleanVacationPath(selectedLocation)) : null;
     const cleanSpaRoute = mode === "spa" ? spaSearchHref(spaSearchStateFromValues(selectedLocation, selectedSpaAudience || undefined, selectedSpaFeatures)) : null;
     const cleanEventRoute = mode === "events" ? eventSearchHref(selectedLocation) : null;
@@ -774,20 +767,25 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     });
   }
 
-  function saveVacationParty() {
-    if (isDesktopSearchViewport()) {
-      search({ vacationParty });
-      return;
-    }
+  function saveGuests() {
     closeGuestPicker();
+    focusSearchSubmit();
   }
 
-  function saveEventGuests() {
-    if (isDesktopSearchViewport()) {
-      search({ eventGuests: guests });
-      return;
-    }
-    closeGuestPicker();
+  function selectSpaAudience(audience: SpaAudience | null, count: number) {
+    setSpaAudience(audience);
+    setGuests(count);
+    saveGuests();
+  }
+
+  function advanceSearchToGuests() {
+    closeDatePicker();
+    setMobileStep("guests");
+    setGuestOpen(true);
+  }
+
+  function focusSearchSubmit() {
+    window.requestAnimationFrame(() => searchSurfaceRef.current?.querySelector<HTMLButtonElement>(".search-submit")?.focus({ preventScroll: true }));
   }
 
   function chooseLocation(place: string, nearest = false) {
@@ -799,17 +797,13 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     setLocationOpen(false);
     setLocationQuery("");
     setLocationStatus("");
-    if (isDesktopSearchViewport()) {
-      search({ location: selectedLocation });
-      return;
-    }
     if (isHourly) {
-      setMobileStep("overview");
-      if (!forceExpanded) setMobileExpanded(true);
+      const priceButton = document.getElementById(priceOptionsId);
+      if (priceButton) openHourlyPrice(priceButton);
       return;
     }
     setMobileStep("dates");
-    if (!forceExpanded) setMobileExpanded(true);
+    expandMobileSearch();
     setCalendarOpen(true);
   }
 
@@ -907,7 +901,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
               maximumPriceRef.current = price;
               setMaximumPrice(price);
               setPriceOpen(false);
-              if (isDesktopSearchViewport()) search({ maximumPrice: price });
+              focusSearchSubmit();
             }}><CurrencyText text={price ? `עד ₪ ${price} לשעתיים` : "ללא הגבלת מחיר"} /></button>)}
           </div>}
         </div>}
@@ -997,7 +991,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
         {!isHourly && <div className={`search-field-wrap search-step search-step--guests ${mobileStep === "guests" ? "active" : ""}`}>
           <button type="button" className="search-field" aria-expanded={guestOpen} onClick={() => { if (guestOpen) { closeGuestPicker(); return; } setMobileStep("guests"); expandMobileSearch(); setGuestOpen(true); setLocationOpen(false); }}><PeopleIcon /><span><small>{peopleLabel}</small><strong>{peopleValue}</strong></span></button>
           {guestOpen && (mode === "spa"
-            ? <div className="search-popover spa-audience-picker"><strong>למי מזמינים?<small>לא חובה</small></strong><button type="button" className={`spa-audience-clear ${spaAudience === null ? "selected" : ""}`} aria-pressed={spaAudience === null} onClick={() => { setSpaAudience(null); setGuests(0); search({ spaAudience: null }); }}><span>ללא העדפה</span><small>הציגו את כל בתי הספא</small></button><div>{SPA_AUDIENCES.map((option) => <button type="button" key={option.id} className={spaAudience === option.id ? "selected" : ""} aria-pressed={spaAudience === option.id} onClick={() => { setSpaAudience(option.id); setGuests(option.guests); search({ spaAudience: option.id }); }}><span>{option.label}</span><small>{option.description}</small></button>)}</div></div>
+            ? <div className="search-popover spa-audience-picker"><strong>למי מזמינים?<small>לא חובה</small></strong><button type="button" className={`spa-audience-clear ${spaAudience === null ? "selected" : ""}`} aria-pressed={spaAudience === null} onClick={() => selectSpaAudience(null, 0)}><span>ללא העדפה</span><small>הציגו את כל בתי הספא</small></button><div>{SPA_AUDIENCES.map((option) => <button type="button" key={option.id} className={spaAudience === option.id ? "selected" : ""} aria-pressed={spaAudience === option.id} onClick={() => selectSpaAudience(option.id, option.guests)}><span>{option.label}</span><small>{option.description}</small></button>)}</div></div>
             : mode === "vacation"
               ? <div className="search-popover vacation-party-picker" aria-label="בחירת הרכב אורחים וחדרים">
                   <header><div><strong>מי מגיע?</strong><small>התאימו את ההרכב למקום הנכון</small></div><button type="button" onClick={closeGuestPicker} aria-label="סגירת בחירת האורחים">×</button></header>
@@ -1011,9 +1005,9 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
                       </div>
                     </div>)}
                   </div>
-                  <button type="button" className="popover-done" onClick={saveVacationParty}>שמירת ההרכב</button>
+                  <button type="button" className="popover-done" onClick={saveGuests}>שמירת ההרכב</button>
                 </div>
-              : <div className="search-popover guest-picker"><strong>משתתפים</strong><div><button type="button" disabled={guests <= 0} onClick={() => setGuests((value) => Math.max(0, value - 5))} aria-label="הפחתת משתתפים">−</button><label className="guest-picker__number"><span className="sr-only">כמות משתתפים</span><input type="number" inputMode="numeric" min="0" max="1000" step="5" value={guests || ""} placeholder="0" aria-label="כמות משתתפים" onChange={(event) => { const value = Number(event.target.value); setGuests(Number.isFinite(value) ? Math.min(1000, Math.max(0, Math.round(value))) : 0); }} /></label><button type="button" disabled={guests >= 1000} onClick={() => setGuests((value) => Math.min(1000, value + 5))} aria-label="הוספת משתתפים">+</button></div><button type="button" className="popover-done" onClick={saveEventGuests}>סיום</button></div>)}
+              : <div className="search-popover guest-picker"><strong>משתתפים</strong><div><button type="button" disabled={guests <= 0} onClick={() => setGuests((value) => Math.max(0, value - 5))} aria-label="הפחתת משתתפים">−</button><label className="guest-picker__number"><span className="sr-only">כמות משתתפים</span><input type="number" inputMode="numeric" min="0" max="1000" step="5" value={guests || ""} placeholder="0" aria-label="כמות משתתפים" onChange={(event) => { const value = Number(event.target.value); setGuests(Number.isFinite(value) ? Math.min(1000, Math.max(0, Math.round(value))) : 0); }} /></label><button type="button" disabled={guests >= 1000} onClick={() => setGuests((value) => Math.min(1000, value + 5))} aria-label="הוספת משתתפים">+</button></div><button type="button" className="popover-done" onClick={saveGuests}>סיום</button></div>)}
         </div>}
         <div className="search-actions">
           {mobileExpanded && <button type="button" className="search-clear-all" onClick={clearMobileSearch}>{{ he: "ניקוי הכול", en: "Clear all", ru: "Сбросить всё", fr: "Tout effacer" }[language]}</button>}
@@ -1039,7 +1033,65 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
         </span>, headerTarget) : null}
       {inHeader ? <span hidden data-vii-header-search-anchor /> : null}
       {mobileExpanded && typeof document !== "undefined" ? createPortal(searchSurface, document.body) : !inHeader ? searchSurface : null}
-      <DatePickerCloseContext.Provider value={closeDatePicker}><div hidden={!calendarOpen} data-date-picker-container>{calendarOpen && (mode === "events" ? <EventDatePicker open={calendarOpen} initialRange={eventDateRange} onClose={closeDatePicker} onCancel={insideEditor ? closeDatePicker : cancelMobileSearch} onSkip={() => { const selection = { from: null, to: null }; eventDateRangeRef.current = selection; setDates("בחרו תאריכים"); setEventDateRange(selection); setCalendarOpen(false); if (isDesktopSearchViewport()) search({ eventDateRange: selection }); else { setMobileStep("guests"); setGuestOpen(true); } }} onConfirm={(result) => { const selection = { from: result.from, to: result.to }; eventDateRangeRef.current = selection; setDates(result.summary); setEventDateRange(selection); setCalendarOpen(false); if (isDesktopSearchViewport()) search({ eventDateRange: selection }); else { setMobileStep("guests"); setGuestOpen(true); } }} /> : mode === "spa" ? <SpaDatePicker open={calendarOpen} initialSelection={spaDate} onClose={closeDatePicker} onCancel={insideEditor ? closeDatePicker : cancelMobileSearch} onSkip={() => { const selection = { date: null, withoutDate: true }; spaDateRef.current = selection; setDates("בלי תאריך כרגע"); setSpaDate(selection); if (isDesktopSearchViewport()) search({ spaDate: selection }); else { setCalendarOpen(false); setMobileStep("guests"); setGuestOpen(true); } }} onConfirm={(result) => { const selection = { date: result.date, withoutDate: result.withoutDate }; spaDateRef.current = selection; setDates(result.summary); setSpaDate(selection); if (isDesktopSearchViewport()) search({ spaDate: selection }); else { setMobileStep("guests"); setGuestOpen(true); } }} /> : !isHourly ? <CalendarDemo mode="home" open={calendarOpen} initialSearch={{ ...vacationDateRange, flexible: vacationFlexibleSearch }} onClose={closeDatePicker} onCancel={insideEditor ? closeDatePicker : cancelMobileSearch} onSkip={() => { const selection = { from: null, till: null }; vacationDateRangeRef.current = selection; vacationFlexibleSearchRef.current = null; setDates("בחרו תאריכים"); setVacationDateRange(selection); setVacationFlexibleSearch(null); setCalendarOpen(false); setMobileStep("guests"); setGuestOpen(true); }} onConfirm={(result) => { const selection = { from: result.checkIn, till: result.checkOut }; const flexibleSelection = result.flexible && result.flexibleStay && result.flexibleMonth && result.flexibleDays !== null ? { stay: result.flexibleStay, month: result.flexibleMonth, days: result.flexibleDays } : null; vacationDateRangeRef.current = selection; vacationFlexibleSearchRef.current = flexibleSelection; setDates(result.summary); setVacationDateRange(selection); setVacationFlexibleSearch(flexibleSelection); setCalendarOpen(false); setMobileStep("guests"); setGuestOpen(true); }} /> : null)}</div></DatePickerCloseContext.Provider>
+      <DatePickerCloseContext.Provider value={closeDatePicker}>
+        <div hidden={!calendarOpen} data-date-picker-container>
+          {calendarOpen && (mode === "events" ? <EventDatePicker
+            open={calendarOpen} initialRange={eventDateRange} onClose={closeDatePicker}
+            onSkip={() => {
+              const selection = { from: null, to: null };
+              eventDateRangeRef.current = selection;
+              setDates("בחרו תאריכים");
+              setEventDateRange(selection);
+              advanceSearchToGuests();
+            }}
+            onConfirm={({ from, to, summary }) => {
+              const selection = { from, to };
+              eventDateRangeRef.current = selection;
+              setDates(summary);
+              setEventDateRange(selection);
+              advanceSearchToGuests();
+            }}
+          /> : mode === "spa" ? <SpaDatePicker
+            open={calendarOpen} initialSelection={spaDate} onClose={closeDatePicker}
+            onSkip={() => {
+              const selection = { date: null, withoutDate: true };
+              spaDateRef.current = selection;
+              setDates("בלי תאריך כרגע");
+              setSpaDate(selection);
+              advanceSearchToGuests();
+            }}
+            onConfirm={({ date, withoutDate, summary }) => {
+              const selection = { date, withoutDate };
+              spaDateRef.current = selection;
+              setDates(summary);
+              setSpaDate(selection);
+              advanceSearchToGuests();
+            }}
+          /> : !isHourly ? <CalendarDemo
+            mode="home" open={calendarOpen} initialSearch={{ ...vacationDateRange, flexible: vacationFlexibleSearch }}
+            onClose={closeDatePicker}
+            onSkip={() => {
+              const selection = { from: null, till: null };
+              vacationDateRangeRef.current = selection;
+              vacationFlexibleSearchRef.current = null;
+              setDates("בחרו תאריכים");
+              setVacationDateRange(selection);
+              setVacationFlexibleSearch(null);
+              advanceSearchToGuests();
+            }}
+            onConfirm={(result) => {
+              const selection = { from: result.checkIn, till: result.checkOut };
+              const flexibleSelection = result.flexible && result.flexibleStay && result.flexibleMonth && result.flexibleDays !== null ? { stay: result.flexibleStay, month: result.flexibleMonth, days: result.flexibleDays } : null;
+              vacationDateRangeRef.current = selection;
+              vacationFlexibleSearchRef.current = flexibleSelection;
+              setDates(result.summary);
+              setVacationDateRange(selection);
+              setVacationFlexibleSearch(flexibleSelection);
+              advanceSearchToGuests();
+            }}
+          /> : null)}
+        </div>
+      </DatePickerCloseContext.Provider>
     </>
   );
 }

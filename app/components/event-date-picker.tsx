@@ -249,7 +249,7 @@ export function EventDatePicker({
             <span>{mode === "exact" ? "תאריך אחד" : mode === "around" ? "חיפוש גמיש" : "חלון זמן"}</span>
             <strong>{mode === "period" ? (specificMonthOffset !== null ? `במהלך ${monthOnlyLabel(addMonths(firstMonth, specificMonthOffset))}` : (PERIOD_OPTIONS.find((option) => option.id === period)?.label ?? "בחודש הקרוב")) : selectedLabel ?? "בחרו תאריך כדי להמשיך"}</strong>
           </div>
-          <div className="event-date-dialog__actions">{onSkip && <button type="button" className="mobile-date-skip" onClick={onSkip}>דלגו על התאריך</button>}<button type="button" className="event-date-confirm" disabled={!ready} onClick={confirm}>הצגת מקומות לאירוע</button></div>
+          <div className="event-date-dialog__actions">{onSkip && <button type="button" className="mobile-date-skip" onClick={onSkip}>דלגו על התאריך</button>}<button type="button" className="event-date-confirm" disabled={!ready} onClick={confirm}>הבא</button></div>
         </footer>
       </section>
     </div>,
