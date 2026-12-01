@@ -218,6 +218,7 @@ export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract
   });
   return { world, fetchedAt: candidate.fetchedAt, ...(amenityInspection ? { amenityInspection } : {}),
     ...(candidate.sharedAmenityEvidence ? { sharedAmenityEvidence: candidate.sharedAmenityEvidence } : {}),
+    ...(candidate.unitAmenityEvidence ? { unitAmenityEvidence: candidate.unitAmenityEvidence } : {}),
     ...(candidate.eventAmenityShape ? { eventAmenityShape: candidate.eventAmenityShape } : {}), sourceInventory: candidate.sourceInventory, authoritativeDetailIds:[...authoritativeDetails],deferredDetailIds:candidate.deferredDetailIds,deferredDetailIdsTruncated:candidate.deferredDetailIdsTruncated,detailProofIssues:candidate.detailProofIssues, diff: {
     before: diff.before, candidate: diff.after, added: diff.added, changed: diff.changed,
     removed: diff.removed.slice(0, 100), removedTruncated: diff.removed.length > 100,

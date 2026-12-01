@@ -23,7 +23,7 @@ import { ListingAccessibility } from "../components/listing-accessibility";
 import { SleepingArrangements } from "../components/sleeping-arrangements";
 import { VerifiedSleepingDetails } from "../components/verified-sleeping-details";
 import { totalBedroomCountFromRooms, verifiedBedroomGroupsFromRoom, verifiedSleepingRoomsFromProperty } from "../lib/verified-sleeping-rooms";
-import { vacationUnitAmenityPreview } from "../lib/vacation-unit-amenity-preview";
+import { vacationUnitAmenityPreview } from "./vacation-unit-amenity-preview";
 import type { BusinessWorld, ListingFeatureGroup, Property } from "../data/site-data";
 import type { DiscoveryItem } from "../data/world-data";
 import { getListingOfferings } from "../lib/listing-offerings";

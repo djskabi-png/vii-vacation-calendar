@@ -265,6 +265,7 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
         units: { id: number; labels: number; spaces: number }[];
       } | undefined;
       let sharedAmenityEvidence: { detail: ReturnType<typeof inspectSharedAmenities>; list: ReturnType<typeof inspectSharedAmenities> } | undefined;
+      let unitAmenityEvidence: { id: number; amenityLabels: number; spaceLabels: number }[] | undefined;
       const excludedMediaIds: number[] = [];
       const deferredDetailIds: number[] = [];
       const detailProofIssues: Array<{supplierId:number;code:string}> = [];
@@ -322,6 +323,15 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
             const detail = await get(`/${world}/${id}`);
             if (options.onlyInspectedDetail && id === options.inspectionSupplierId && detail.id === id && detail.active === true) {
               sharedAmenityEvidence = { detail: inspectSharedAmenities(detail.shared_amenities), list: inspectSharedAmenities(active[index].shared_amenities) };
+              unitAmenityEvidence = (Array.isArray(detail.rooms) ? detail.rooms : []).map(record).flatMap(room => {
+                const roomId = positive(room.roomID);
+                if (!roomId) return [];
+                return [{
+                  id: roomId,
+                  amenityLabels: sergeyAmenityLabels(room.amenities, amenityIndex).length,
+                  spaceLabels: sergeyRoomFeatureGroups(room).reduce((total, group) => total + group.items.length, 0),
+                }];
+              });
               if (world === "events") {
                 const keys = Object.keys(detail).filter(key => /^[a-z][a-z0-9_]{0,63}$/i.test(key));
                 const otherFields = Object.fromEntries(keys.filter(key => /amenit|facilit|feature|accessor|property|config/i.test(key) && key !== "shared_amenities")
@@ -431,6 +441,7 @@ export function createSergeyPublicCatalogClient(options: { apiKey: string; fetch
         deferredDetailIds:deferredDetailIds.slice(0,100),deferredDetailIdsTruncated:deferredDetailIds.length>100,
         detailProofIssues:detailProofIssues.slice(0,100),
         ...(sharedAmenityEvidence ? { sharedAmenityEvidence } : {}),
+        ...(unitAmenityEvidence ? { unitAmenityEvidence } : {}),
         ...(eventAmenityShape ? { eventAmenityShape } : {}),
         sourceInventory: { listedCount: list.places.length, activeCount: allActive.length,
           inactiveIds: inactiveIds.slice(0, 100), inactiveIdsTruncated: inactiveIds.length > 100,

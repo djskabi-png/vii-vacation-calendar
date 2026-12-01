@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { vacationUnitAmenityPreview } from "../app/lib/vacation-unit-amenity-preview.ts";
+import { vacationUnitAmenityPreview } from "../app/business/vacation-unit-amenity-preview.ts";
 
 test("unit previews keep grouped and flat amenities, without repeating the sleeping preview", () => {
   const sleeping = { items: ["מיטה זוגית", "WiFi"] };
