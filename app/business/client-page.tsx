@@ -23,6 +23,7 @@ import { ListingAccessibility } from "../components/listing-accessibility";
 import { SleepingArrangements } from "../components/sleeping-arrangements";
 import { VerifiedSleepingDetails } from "../components/verified-sleeping-details";
 import { totalBedroomCountFromRooms, verifiedBedroomGroupsFromRoom, verifiedSleepingRoomsFromProperty } from "../lib/verified-sleeping-rooms";
+import { vacationUnitAmenityPreview } from "../lib/vacation-unit-amenity-preview";
 import type { BusinessWorld, ListingFeatureGroup, Property } from "../data/site-data";
 import type { DiscoveryItem } from "../data/world-data";
 import { getListingOfferings } from "../lib/listing-offerings";
@@ -582,6 +583,9 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
                   const sleepingPreviewGroups = roomSleepingGroups.length ? roomSleepingGroups
                     : verifiedSleepingRoomsFromProperty({ rooms: [room], scenario: "single" })
                       .filter(group => group.details.length).map(group => ({ title: group.name, items: group.details }));
+                  const amenityPreview = localizedBusinessList(
+                    vacationUnitAmenityPreview(room.featureGroups, room.features, sleepingPreviewGroups), language, translate,
+                  ).slice(0, 5);
                   const highlightedFromDeal = room.supplierRoomID === highlightedSupplierRoomID;
                   return <article className={`room-card${roomAvailable ? " room-card--available" : roomUnavailable ? " room-card--unavailable" : ""}${highlightedFromDeal ? " room-card--highlighted" : ""}${vacationAvailabilityMode === "inquiry" ? " room-card--inquiry" : ""}`} key={room.name}>
                   <div className="room-card__identity"><span>{highlightedFromDeal ? "היחידה שממנה הגעתם · כל יחידות המתחם נבדקות" : safeBusinessText(property.type, businessCopy.name)}</span><h3>{localizedRoomName}</h3></div>
@@ -589,6 +593,10 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
                   <div className="room-card__body">
                     <div className="room-card__facts"><span>{translate(`עד ${room.guests} אורחים`)}</span>{room.roomType ? <span>{translate(room.roomType)}</span> : null}{room.quantity > 1 ? <span>{room.quantity} יחידות זהות מסוג זה</span> : null}{room.bedrooms > 0 ? <span>{translate(bedroomLabel(room.bedrooms))}</span> : null}<button className="room-card__more" type="button" onClick={() => setSelectedRoomIndex(roomIndex)}><Info aria-hidden="true" size={18} />{translate("כל פרטי היחידה")}</button></div>
                     {sleepingPreviewGroups.length ? <RoomSleepingPreview roomName={localizedRoomName} groups={sleepingPreviewGroups} bedroomCount={room.bedrooms} /> : null}
+                    {amenityPreview.length ? <div className="room-card__amenities">
+                      <strong>{translate("מתקנים ושירותים")}</strong>
+                      <ul>{amenityPreview.map(feature => <li key={feature}><FeatureIcon label={feature} className="property-highlight-icon" />{feature}</li>)}</ul>
+                    </div> : null}
                     {room.builtArea || room.area || room.totalArea ? <div className="room-card__area" aria-label={translate(property.scenario === "single" ? "גודל המתחם" : "גודל היחידה")}><strong>{translate(property.scenario === "single" ? "גודל המתחם" : "גודל היחידה")}</strong><div>{room.builtArea || room.area ? <span>{translate("שטח בנוי")} <b>{room.builtArea || room.area} {translate("מ״ר")}</b></span> : null}{room.totalArea ? <span>{translate("שטח כללי")} <b>{room.totalArea} {translate("מ״ר")}</b></span> : null}</div></div> : null}
                     {activeWorld === "vacation" && (hasSelectedDates || vacationAvailabilityMode === "inquiry") ? <div className="room-card__availability" role="status"><strong>{vacationAvailabilityMode === "inquiry" ? "הזמינות ביחידה זו נבדקת בטלפון" : roomStatus}</strong>{room.quantity > 1 && availableIdenticalUnits !== undefined ? <small>{availableIdenticalUnits} מתוך {room.quantity} יחידות זהות פנויות בתאריכים שנבחרו</small> : room.quantity > 1 ? <small>{room.quantity} יחידות זהות מסוג זה</small> : null}{vacationAvailabilityMode === "live" && roomNightlyPrice ? <span><bdi dir="ltr">₪&nbsp;{roomNightlyPrice.toLocaleString(numberLocale)}</bdi> {unitCopy.perNight}{room.basisGuests ? ` ${translate("עד")} ${room.basisGuests} ${translate("אורחים")}` : ""}{roomTotalPrice ? <> · <bdi dir="ltr">₪&nbsp;{roomTotalPrice.toLocaleString(numberLocale)}</bdi> {unitCopy.total}</> : null}</span> : null}</div> : null}
                     <div className="room-card__actions">{activeWorld === "vacation"

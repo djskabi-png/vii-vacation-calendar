@@ -74,7 +74,7 @@ export async function GET(request: Request) {
       const supplier = query.get("supplierId");
       const offset = query.get("offset") ?? "0";
       const world = query.get("world") ?? "vacations";
-      if ((supplier !== null && !/^[1-9]\d{0,9}$/.test(supplier)) || !/^\d{1,5}$/.test(offset) || (world !== "vacations" && world !== "rooms")) {
+      if ((supplier !== null && !/^[1-9]\d{0,9}$/.test(supplier)) || !/^\d{1,5}$/.test(offset) || (world !== "vacations" && world !== "rooms" && world !== "events")) {
         return Response.json({ error: "invalid_unit_gap_query" }, { status: 400, headers });
       }
       return Response.json(await readVacationUnitGaps(db, supplier === null ? null : Number(supplier), Number(offset), world), { headers });

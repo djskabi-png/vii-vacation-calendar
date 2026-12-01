@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { VacationUnitGap } from "../../lib/vacation-unit-gaps.ts";
+import type { UnitGapWorld, VacationUnitGap } from "../../lib/vacation-unit-gaps.ts";
 import styles from "./quality.module.css";
 
 type Result = { rows: VacationUnitGap[]; nextOffset: number | null };
-type World = "vacations" | "rooms";
-type CatalogSelection = { supplierId: string; offset: number; world: World };
+type CatalogSelection = { supplierId: string; offset: number; world: UnitGapWorld };
+
+const worlds = { vacations: "נופש", rooms: "חדרים לפי שעה", events: "אירועים" } as const;
 
 export default function VacationUnitGaps() {
   const [draft, setDraft] = useState("");
@@ -17,7 +18,8 @@ export default function VacationUnitGaps() {
       const query = new URLSearchParams(window.location.search);
       const supplierId = query.get("supplierId") || "";
       const selection = /^[1-9]\d{0,9}$/.test(supplierId) ? supplierId : "";
-      const world = query.get("world") === "rooms" ? "rooms" : "vacations";
+      const requestedWorld = query.get("world");
+      const world = requestedWorld === "rooms" || requestedWorld === "events" ? requestedWorld : "vacations";
       setDraft(selection);
       setRequest(current => current?.supplierId === selection && current.world === world ? current : { supplierId: selection, world, offset: 0 });
     }
@@ -53,25 +55,25 @@ export default function VacationUnitGaps() {
     selectCatalog(draft.trim(), request?.world ?? "vacations");
   }
 
-  function selectCatalog(supplierId: string, world: World) {
+  function selectCatalog(supplierId: string, world: UnitGapWorld) {
     const url = new URL(window.location.href);
     if (supplierId) url.searchParams.set("supplierId", supplierId);
     else url.searchParams.delete("supplierId");
-    if (world === "rooms") url.searchParams.set("world", world);
+    if (world !== "vacations") url.searchParams.set("world", world);
     else url.searchParams.delete("world");
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
     setDraft(supplierId);
     setRequest({ supplierId, offset: 0, world });
   }
 
-  const hourly = request?.world === "rooms";
+  const world = request?.world ?? "vacations";
 
   return <section id="vacation-unit-gaps" className={`${styles.section} ${styles.unitGaps}`} aria-labelledby="vacation-unit-gaps-title">
     <h2 id="vacation-unit-gaps-title">חוסרים בקטלוג</h2>
     <p>הצוות משלים את הפרטים בכרטיס היחידה אצל הספק. אחרי שהקטלוג מסתנכרן, פריטים שהושלמו יורדים מהרשימה.</p>
     <div className={styles.gapWorlds} role="group" aria-label="קטלוג לבדיקה">
-      <button type="button" aria-pressed={!hourly} onClick={() => selectCatalog("", "vacations")}>נופש</button>
-      <button type="button" aria-pressed={hourly} onClick={() => selectCatalog("", "rooms")}>חדרים לפי שעה</button>
+      {(Object.keys(worlds) as UnitGapWorld[]).map(key =>
+        <button key={key} type="button" aria-pressed={key === world} onClick={() => selectCatalog("", key)}>{worlds[key]}</button>)}
     </div>
     <form onSubmit={search}>
       <label htmlFor="unit-gap-supplier">מספר מקום אצל הספק</label>
@@ -89,13 +91,16 @@ export default function VacationUnitGaps() {
         <ul>
           {gap.missingPhotos ? <li><strong>תמונות היחידה חסרות.</strong> לשייך גלריה לכרטיס היחידה אצל הספק.</li> : null}
           {gap.missingSleeping ? <li><strong>סידור השינה חסר.</strong> להזין בכרטיס היחידה את מספר חדרי השינה וסוגי המיטות.</li> : null}
+          {gap.missingAmenities ? <li><strong>מאפייני היחידה חסרים בקטלוג.</strong> לבדוק את כרטיס היחידה אצל הספק ואת הסנכרון שלו.</li> : null}
         </ul>
         <div className={styles.gapLinks}>
-          <a href={hourly ? `/discover/place/hourly-${gap.supplierId}?roomID=${gap.unitId}` : `/business?id=vacation-${gap.supplierId}&roomID=${gap.unitId}`}>פתיחת דף המקום באתר</a>
+          <a href={world === "rooms" ? `/discover/place/hourly-${gap.supplierId}?roomID=${gap.unitId}`
+            : world === "events" ? `/events/place/event-${gap.supplierId}`
+              : `/business?id=vacation-${gap.supplierId}&roomID=${gap.unitId}`}>פתיחת דף המקום באתר</a>
           <a href="/admin/catalog-sync">ניהול קטלוגים וספקים</a>
         </div>
       </li>)}
-    </ul> : result ? <p role="status">{request?.offset || result.nextOffset !== null ? "אין חוסרים בתוצאות בעמוד זה." : hourly ? "אין חוסרי תמונות ברשימה שבחרתם." : "אין חוסרי תמונות או פרטי שינה ברשימה שבחרתם."}</p> : null}
+    </ul> : result ? <p role="status">{request?.offset || result.nextOffset !== null ? "אין חוסרים בתוצאות בעמוד זה." : "לא נמצאו חוסרים ברשימה שבחרתם."}</p> : null}
     {result && request && (request.offset > 0 || result.nextOffset !== null) ? <div className={styles.unitGapPagination}>
       {request.offset > 0 ? <button type="button" onClick={() => setRequest({ ...request, offset: Math.max(0, request.offset - 20) })}>הקודם</button> : null}
       {result.nextOffset !== null ? <button type="button" onClick={() => setRequest({ ...request, offset: result.nextOffset! })}>הבא</button> : null}
