@@ -24,6 +24,7 @@ export function ResponsiveCardImage({
 }) {
   const [failedOptimizedSource, setFailedOptimizedSource] = useState<string | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const reportedFailure = useRef<string | null>(null);
   const optimizable = isOptimizableCardMedia(src);
   const responsive = responsiveCardMedia(src, quality, imageWidths);
   const useOriginal = failedOptimizedSource === src;
@@ -33,8 +34,14 @@ export function ResponsiveCardImage({
       setFailedOptimizedSource(src);
       return;
     }
+    // An already-broken image can be inspected again after its parent renders.
+    // Notify the parent only once for this source to avoid a render loop.
+    if (reportedFailure.current === src) return;
+    reportedFailure.current = src;
     onOriginalFailure?.();
   }, [onOriginalFailure, optimizable, src, useOriginal]);
+
+  useLayoutEffect(() => { reportedFailure.current = null; }, [src]);
 
   useLayoutEffect(() => {
     const image = imageRef.current;

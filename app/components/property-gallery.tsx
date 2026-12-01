@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type TouchEvent } from "react";
 import { boundedSliderIndex } from "./slider-rail-controls";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { ResponsiveCardImage } from "./responsive-card-image";
-import { cardImageWidths, heroImageWidths, responsiveCardMedia } from "../lib/responsive-media";
+import { cardImageWidths, galleryHeroQuality, galleryHeroSizes, heroImageWidths, responsiveCardMedia } from "../lib/responsive-media";
 import { GalleryActionContent } from "./gallery-action-content";
 import { PreviewGalleryStatus } from "./use-preview-gallery";
 import { canWarmGalleryImages, previewImageLoader } from "../lib/preview-image-loader";
@@ -15,9 +15,9 @@ const galleryImageSizes = "(max-width: 760px) calc(100vw - 32px)";
 
 function galleryImageOptions(index: number, count: number) {
   return {
-    quality: index === 0 ? 88 : 82,
+    quality: index === 0 ? galleryHeroQuality : 82,
     imageWidths: index === 0 ? heroImageWidths : galleryThumbnailWidths,
-    sizes: `${galleryImageSizes}, ${count === 1 ? 1200 : index === 0 ? 600 : 300}px`,
+    sizes: index === 0 ? galleryHeroSizes(count) : `${galleryImageSizes}, 300px`,
   };
 }
 

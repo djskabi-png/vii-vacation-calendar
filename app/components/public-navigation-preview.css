@@ -1,0 +1,17 @@
+html:has(.public-navigation-preview) .site-page > main { display: none; }
+html:has(.public-navigation-preview) .navigation-progress__panel:not(:has(.navigation-progress__retry)),
+html:has(.public-navigation-preview) .global-action-feedback { display: none; }
+.public-navigation-preview { min-height: 66svh; }
+.public-navigation-preview--home .home-hero { margin-block-start: 0; }
+[data-vii-home-search-destination],
+[data-vii-default-home-search],
+.public-navigation-preview--carried,
+.public-navigation-preview--carried > div,
+.public-navigation-preview--carried .home-hero,
+.public-navigation-preview--carried .home-hero__content { display: contents; }
+[data-vii-home-search-destination]:has(.public-navigation-preview--carried) > [data-vii-default-home-search],
+.public-navigation-preview--carried .home-hero__content > :is(h1, p) { display: none; }
+.public-navigation-preview--place { padding-block: 16px 24px; }
+.public-navigation-preview--place h1 { margin: 0 0 12px; font-size: clamp(1.6rem, 5vw, 2.4rem); }
+.public-navigation-preview--place img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; }
+.public-navigation-preview--place p { color: var(--ink-soft); margin-block-start: 8px; }

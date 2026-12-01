@@ -10,6 +10,7 @@ import { breadcrumbSchema, faqSchema, lodgingSchema } from "../lib/seo";
 import { vacationBreadcrumbTrailForProperty } from "../data/vacation-landings";
 import { eventBreadcrumbsForLocation, hourlyBreadcrumbsForLocation } from "../data/world-search-landings";
 import { spaBreadcrumbsForLocation } from "../data/spa-search-landings";
+import { galleryHeroQuality, galleryHeroSizes, heroImageWidths, responsiveCardMedia } from "../lib/responsive-media";
 import { ViewedItemBootstrap } from "../components/viewed-item-bootstrap";
 import { currentPeriodOffer } from "../data/last-minute-deals";
 import { supplierLegacySlug, unavailableLegacySearchHref } from "../data/supplier-legacy-links";
@@ -152,7 +153,10 @@ export default async function Page({ searchParams }: Props) {
       : primaryWorld === "hourly"
         ? [{ name: "ראשי", path: "/" }, { name: "חדרים לפי שעה", path: "/hourly" }, ...hourlyBreadcrumbsForLocation(property.area, property.location)]
         : [...vacationTrail, { name: property.name, path: `/business?id=${property.slug}` }];
+  const gallery = property.images.filter(Boolean);
+  const firstPhoto = gallery[0] ? responsiveCardMedia(gallery[0], galleryHeroQuality, heroImageWidths) : null;
   return <>
+    {firstPhoto ? <link rel="preload" as="image" href={firstPhoto.srcSet ? undefined : firstPhoto.src} imageSrcSet={firstPhoto.srcSet} imageSizes={firstPhoto.srcSet ? galleryHeroSizes(gallery.length) : undefined} fetchPriority="high" /> : null}
     <ViewedItemBootstrap id={property.slug} world={initialWorld} name={property.name} location={`${property.location}, ${property.area}`} image={property.image} href={`/business?id=${property.slug}${initialWorld === primaryWorld ? "" : `&mode=${initialWorld}`}`} meta={property.guests > 0 ? `${property.type} · עד ${property.guests} אורחים${property.capacityScope === "unit" ? " ביחידה הגדולה" : ""}` : property.type} />
     {!property.demoOperations?.fictional ? <StructuredData data={lodgingSchema(property)} /> : null}
     <StructuredData data={breadcrumbSchema([

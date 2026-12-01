@@ -16,5 +16,5 @@ import { worldSurfaceAttributes } from "../lib/world-surface-contract";
 
 export function PageShell({ children, variant = "vacation", footerTopic, searchPlace }: { children: ReactNode; variant?: WorldId; footerTopic?: FooterTopicId; searchPlace?: HeaderSearchPlace }) {
   const surface = worldSurfaceAttributes(variant);
-  return <div {...surface}><NewTabNavigation /><ResponsiveViewportGuard /><SmartNavigationWarmup /><PwaExperience /><LocalizedSkipLink /><GlobalActionFeedback /><SiteHeader variant={variant} searchPlace={searchPlace} /><CookieConsent />{children}<WorldEditorialLinks variant={variant} /><SiteFooter variant={variant} topic={footerTopic} /><BackToTop /></div>;
+  return <div {...surface}><NewTabNavigation /><ResponsiveViewportGuard /><SmartNavigationWarmup /><PwaExperience /><LocalizedSkipLink /><GlobalActionFeedback /><SiteHeader variant={variant} searchPlace={searchPlace} /><CookieConsent /><div data-vii-navigation-preview-slot />{children}<WorldEditorialLinks variant={variant} /><SiteFooter variant={variant} topic={footerTopic} /><BackToTop /></div>;
 }

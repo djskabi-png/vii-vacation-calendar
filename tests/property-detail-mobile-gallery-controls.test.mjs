@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+import * as responsiveMedia from "../app/lib/responsive-media.ts";
 import { createRequire } from "node:module";
 
 const gallery = await readFile(new URL("../app/components/property-gallery.tsx", import.meta.url), "utf8");
@@ -72,7 +73,7 @@ test("opening a mobile gallery image uses its displayed index through the last v
         "./gallery-action-content": { GalleryActionContent: () => null },
         "./use-preview-gallery": { PreviewGalleryStatus: () => null },
         "./slider-rail-controls": { boundedSliderIndex: (current, direction, length) => Math.max(0, Math.min(Math.max(0, length - 1), current + direction)) },
-        "../lib/responsive-media": { cardImageWidths: [384, 640, 750, 828], heroImageWidths: [640, 1080, 1200, 1920] },
+        "../lib/responsive-media": responsiveMedia,
         "../lib/preview-image-loader": {},
         "../i18n/locale-provider": { useSiteLanguage: () => ({ language: "he" }) },
       };

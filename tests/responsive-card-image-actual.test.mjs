@@ -48,6 +48,12 @@ test("an optimized image that failed before hydration recovers to the original e
     assert.equal(originalFailures, 0);
     await act(async () => image.dispatchEvent(new page.window.Event("error")));
     assert.equal(originalFailures, 1);
+    Object.defineProperty(page.window.HTMLImageElement.prototype, "naturalWidth", { configurable: true, get: () => 0 });
+    await act(async () => root.render(React.createElement(ResponsiveCardImage, {
+      src: source, alt: "סוויטת נסיה בוטיק", onOriginalFailure: () => originalFailures++,
+    })));
+    await act(async () => image.dispatchEvent(new page.window.Event("error")));
+    assert.equal(originalFailures, 1, "rerendering a failed source must not report another failure");
   } finally {
     await act(async () => root.unmount());
     page.window.close();

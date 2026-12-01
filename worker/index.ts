@@ -350,11 +350,12 @@ const worker = {
 
     if (url.pathname === "/_vinext/image") {
       const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];
-      return handleImageOptimization(request, {
+      const { cachedGalleryTransform } = await import("./gallery-transform-cache.ts");
+      return cachedGalleryTransform(request, allowedWidths, ctx, () => handleImageOptimization(request, {
         fetchAsset: async (path) => (await optimizedMediaSource(path, env.UPLOADS, env.ASSETS, env.DB))
           || env.ASSETS.fetch(new Request(new URL(path, request.url))),
         transformImage: (body, options) => transformResponsiveImage(body, options, env.IMAGES),
-      }, allowedWidths);
+      }, allowedWidths));
     }
 
     // Vinext resolves locale-prefixed routes through Next rewrites, but the

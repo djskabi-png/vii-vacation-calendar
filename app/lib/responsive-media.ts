@@ -1,6 +1,11 @@
 export const defaultCardImageSizes = "(max-width: 760px) calc(100vw - 32px), (max-width: 1180px) 50vw, 420px";
 export const cardImageWidths = [384, 640, 750, 828] as const;
 export const heroImageWidths = [640, 1080, 1200, 1920] as const;
+export const galleryHeroQuality = 88;
+
+export function galleryHeroSizes(imageCount: number) {
+  return `(max-width: 760px) calc(100vw - 32px), ${imageCount === 1 ? 1200 : 600}px`;
+}
 
 export function isOptimizableCardMedia(src: string) {
   if (!src.startsWith("/api/vii/media/") || src.includes("?") || src.includes("#")) return false;

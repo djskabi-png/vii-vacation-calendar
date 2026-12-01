@@ -6,7 +6,7 @@ import { PageShell } from "./components/page-shell";
 import { HomeShowcase, HomeTrails, HomeLiveSections } from "./components/home-showcase";
 import { HomeLiveSectionsSeeded } from "./components/home-live-sections-seeded";
 import { MasuExperience } from "./components/masu-experience";
-import { SearchBox } from "./components/search-box";
+import { HomeSearchHero } from "./components/home-search-hero";
 import { VacationSearchPreview } from "./components/vacation-search-preview";
 import { HomeQuickSearches } from "./components/home-discovery-sections";
 import { magazineArticles } from "./data/magazine-data";
@@ -34,30 +34,32 @@ async function HomeMagazineSection() {
   return <section className="section home-magazine" aria-labelledby="home-magazine-title"><div className="shell"><div className="section-head"><div><span className="eyebrow">מגזין וי</span><h2 id="home-magazine-title">רעיונות שממשיכים את החופשה</h2></div><Link href={localizedPath("/guides", locale)}>לכל הכתבות</Link></div><HomeMobileRail id="home-magazine-rail" label="רעיונות שממשיכים את החופשה" className="home-magazine__grid">{homeArticles.map((article,index) => <article key={article.slug} className={index === 0 ? "featured" : ""}><Link href={localizedPath(`/guides/${article.slug}`, locale)}><EditorialCover slug={article.slug} src={article.image} alt={article.imageAlt} title={article.imageTitle} /><span>{article.category}</span><div><small>{article.readTime} דקות קריאה</small><h3>{article.title}</h3><p>{article.excerpt}</p></div></Link></article>)}</HomeMobileRail></div></section>;
 }
 
+async function HomeManagedSearches({ language }: { language: SiteLanguage }) {
+  const presentation = await runtimeDatabase().then(db => readHomepagePresentation(db, language, "vacation"))
+    .catch(() => readHomepagePresentation(undefined, language, "vacation"));
+  return <HomeQuickSearches initialPresentation={presentation} />;
+}
+
+async function HomeOptionalWorlds() {
+  const worldAvailability = await readWorldAvailability();
+  return <>{worldAvailability["gift-card"] || worldAvailability.corporate ? <section className="section home-corporate-gift"><div className="shell">{worldAvailability["gift-card"] ? <Link className="home-corporate-gift__card home-corporate-gift__card--gift" href="/gift-card"><span className="home-corporate-gift__visual"><GiftIcon /></span><div><h2>גיפט קארד לכל העולמות של וי</h2><p>נופש, ספא, אירועים, אטרקציות ושירותים, במתנה אחת.</p><strong>יוצרים גיפט קארד</strong></div></Link> : null}{worldAvailability.corporate ? <Link className="home-corporate-gift__card home-corporate-gift__card--corporate" href="/corporate"><span className="home-corporate-gift__visual"><PeopleIcon /></span><div><span className="eyebrow">למנהלות רווחה ולעסקים</span><h2>אירועי חברה, רווחה ומתנות לעובדים</h2><p>{worldAvailability["gift-card"] ? "מקום, תוכן, ספקים וגיפט קארד במסלול אחד." : "מקום, תוכן וספקים במסלול אחד."}</p><strong>למרכז הארגוני</strong></div></Link> : null}</div></section> : null}</>;
+}
+
 export default async function HomePage() {
-  const { translate, language } = await serverPublicCopy();
-  const [worldAvailability, homePresentation] = await Promise.all([
-    readWorldAvailability(),
-    runtimeDatabase().then((db) => readHomepagePresentation(db, language, "vacation")).catch(() => readHomepagePresentation(undefined, language, "vacation")),
-  ]);
+  const { language } = await serverPublicCopy();
   return (
     <PageShell>
       <main id="main-content" className="home-page">
         {language === "he" ? <VacationSearchPreview /> : null}
-        <section className="home-hero">
-          <div className="shell home-hero__content">
-            <h1>{translate("כל מה שעושים בחופש, במקום אחד")}</h1>
-            <p>{translate("נופש, ספא, אירועים ופעילויות. מחפשים ומזמינים ישר כאן.")}</p>
-            <SearchBox showWorlds />
-            <HomeQuickSearches initialPresentation={homePresentation} />
-          </div>
-        </section>
+        <HomeSearchHero>
+          <Suspense fallback={null}><HomeManagedSearches language={language} /></Suspense>
+        </HomeSearchHero>
 
         <Suspense fallback={<HomeLiveSections pendingSeed />}><HomeLiveSectionsSeeded /></Suspense>
         <HomeShowcase properties={homeShowcaseProperties} eventPlaces={homeShowcaseEvents}
           hourlyPlaces={homeShowcaseHourly} providerPreview={homeShowcaseProvider} attractionPreview={homeShowcaseAttraction} />
 
-        {worldAvailability["gift-card"] || worldAvailability.corporate ? <section className="section home-corporate-gift"><div className="shell">{worldAvailability["gift-card"] ? <Link className="home-corporate-gift__card home-corporate-gift__card--gift" href="/gift-card"><span className="home-corporate-gift__visual"><GiftIcon /></span><div><h2>גיפט קארד לכל העולמות של וי</h2><p>נופש, ספא, אירועים, אטרקציות ושירותים, במתנה אחת.</p><strong>יוצרים גיפט קארד</strong></div></Link> : null}{worldAvailability.corporate ? <Link className="home-corporate-gift__card home-corporate-gift__card--corporate" href="/corporate"><span className="home-corporate-gift__visual"><PeopleIcon /></span><div><span className="eyebrow">למנהלות רווחה ולעסקים</span><h2>אירועי חברה, רווחה ומתנות לעובדים</h2><p>{worldAvailability["gift-card"] ? "מקום, תוכן, ספקים וגיפט קארד במסלול אחד." : "מקום, תוכן וספקים במסלול אחד."}</p><strong>למרכז הארגוני</strong></div></Link> : null}</div></section> : null}
+        <Suspense fallback={null}><HomeOptionalWorlds /></Suspense>
 
         <div className="section shell home-page-section"><MasuExperience context="stay" /></div>
 
