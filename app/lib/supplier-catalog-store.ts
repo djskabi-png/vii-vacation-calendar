@@ -798,6 +798,21 @@ export async function readSupplierCatalogRunDiagnostics(db: D1Database, world: S
     diagnosticsAvailable: diagnostics !== undefined };
 }
 
+// Older accepted generations store the property total in summary_json. Get
+// one scalar from their unit records without transferring the full details.
+export const vacationUnitBedroomsColumn = `CASE
+  WHEN json_type(e.summary_json, '$.maxUnitBedrooms') = 'integer' THEN json_extract(e.summary_json, '$.maxUnitBedrooms')
+  WHEN json_extract(e.summary_json, '$.units') = 1 THEN NULL
+  WHEN json_valid(e.detail_json) THEN (SELECT MAX(CASE WHEN r.type = 'object' THEN
+    CASE WHEN json_type(r.value, '$.bedrooms') = 'integer' THEN json_extract(r.value, '$.bedrooms') END END)
+    FROM json_each(e.detail_json, '$.rooms') r)
+  END AS maxUnitBedrooms`;
+
+export function decodeCatalogSummary(summaryJson: string, maxUnitBedrooms?: number | null): unknown {
+  const summary = JSON.parse(summaryJson);
+  return typeof maxUnitBedrooms === "number" ? { ...summary, maxUnitBedrooms } : summary;
+}
+
 export async function readSupplierCatalogSummaries(db: D1Database, world: SupplierCatalogWorld,
   selectedState?: Awaited<ReturnType<typeof readSupplierCatalogState>>) {
   if (!validWorld(world)) return null;
@@ -806,11 +821,12 @@ export async function readSupplierCatalogSummaries(db: D1Database, world: Suppli
     .bind(world).first<StateRow>() : selectedState;
   if (!state?.activeRunId) return null;
   const rows = await db.prepare(`SELECT supplier_id AS supplierId, summary_json AS summaryJson
-    FROM supplier_catalog_entries WHERE run_id = ? AND world = ? ORDER BY supplier_id`)
-    .bind(state.activeRunId, world).all<{ supplierId: number; summaryJson: string }>();
+    ${world === "vacations" ? `, ${vacationUnitBedroomsColumn}` : ""}
+    FROM supplier_catalog_entries e WHERE run_id = ? AND world = ? ORDER BY supplier_id`)
+    .bind(state.activeRunId, world).all<{ supplierId: number; summaryJson: string; maxUnitBedrooms?: number | null }>();
   if (rows.results.length !== state.activeCount) throw new Error("catalog_active_generation_incomplete");
   return { acceptedAt: state.acceptedAt,
-    entries: rows.results.map((row) => ({ supplierId: row.supplierId, summary: JSON.parse(row.summaryJson) })) };
+    entries: rows.results.map((row) => ({ supplierId: row.supplierId, summary: decodeCatalogSummary(row.summaryJson, row.maxUnitBedrooms) })) };
 }
 
 /**

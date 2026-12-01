@@ -1,6 +1,13 @@
 import type { Property } from "../data/site-data";
 import type { SiteLanguage } from "../i18n/locale-routing";
 
+export function vacationUnitBedrooms(property: Pick<Property, "bedrooms" | "maxUnitBedrooms" | "roomOptions" | "scenario" | "units">) {
+  const verified = property.maxUnitBedrooms;
+  if (typeof verified === "number" && Number.isSafeInteger(verified) && verified >= 0) return verified;
+  if (property.roomOptions?.length) return Math.max(0, ...property.roomOptions.map(room => room.bedrooms || 0));
+  return property.scenario === "single" && (property.units === undefined || property.units === 1) ? property.bedrooms || 0 : 0;
+}
+
 export function propertyUnitCount(property: Property) {
   // An explicit zero is supplier truth, not a missing value. Counting such a
   // property as one made the public total drift from the accepted API catalog.

@@ -1,6 +1,7 @@
 import catalog from "../data/sergey-public-catalog.json" with { type: "json" };
 import accepted from "../data/accepted-runtime-catalog-state.json" with { type: "json" };
 import bedroomIndex from "../data/accepted-bedroom-index.json" with { type: "json" };
+import unitBedroomIndex from "../data/accepted-unit-bedroom-index.json" with { type: "json" };
 import { publicCatalogEntryAllowed } from "./public-catalog-policy.ts";
 import { projectSergeyPublicCatalogValue } from "./sergey-public-catalog-projection.ts";
 
@@ -14,7 +15,8 @@ function acceptedEntries(world: World) {
     const slug = `${world === "vacations" ? "vacation" : "event"}-${place.supplierId}`;
     const bedrooms = Number((bedroomIndex as Record<string, number>)[slug]) || 0;
     const summary = bedrooms && !("bedrooms" in place) ? { ...place, bedrooms } : place;
-    entries.set(place.supplierId, projectSergeyPublicCatalogValue(summary));
+    const maxUnitBedrooms = (unitBedroomIndex as Record<string, number>)[slug];
+    entries.set(place.supplierId, projectSergeyPublicCatalogValue(maxUnitBedrooms === undefined ? summary : { ...summary, maxUnitBedrooms }));
   }
   return entries;
 }

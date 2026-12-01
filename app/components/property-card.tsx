@@ -28,6 +28,7 @@ import { canShowOnlineBookingBadge } from "../lib/online-booking-eligibility";
 import { openPlaceInSameTabOnMobile } from "../lib/mobile-place-navigation";
 import { hasSearchDate, supplierStartingPrice, type SeasonalStartingPrices } from "../lib/supplier-starting-price";
 import { CatalogStartingPrice } from "./catalog-starting-price";
+import { vacationUnitBedrooms } from "../lib/vacation-inventory";
 import { quotedPriceGuestLabel, priceBasisGuestLabel } from "../lib/quoted-price-guests";
 
 const cardCopy: Record<SiteLanguage, { call: string; whatsapp: string; reviews: string; outOfTen: string; details: string; quickBook: string; searchedDates: string; noDates: string; from: string; night: string; stayTotal: string; nightlyAverage: string; to: string; inquirePrice: string; checking: string; unavailableSource: string; minimumNights: (count: number) => string; availability: Record<ListingAvailability, string> }> = {
@@ -312,7 +313,7 @@ export function hasAvailablePriceForSearch(property: Property, selectedStay: Sel
     && resolvedAvailability.nightlyPrice > 0;
 }
 
-export function PropertyCard({ property, selectedStay = null, promotional = false, detailHref, liveAvailabilityState, catalogStartingPrices, priority = false, mapActive = false, verifyShortStayMinimum = false, prefetchDetails, onActiveChange }: { property: Property; selectedStay?: SelectedStay | null; promotional?: boolean; detailHref?: string; liveAvailabilityState?: LegacyAvailabilityState; catalogStartingPrices?: SeasonalStartingPrices; onlineCapability?: boolean; priority?: boolean; mapActive?: boolean; verifyShortStayMinimum?: boolean; prefetchDetails?: boolean; onActiveChange?: (active: boolean) => void }) {
+export function PropertyCard({ property, selectedStay = null, promotional = false, detailHref, liveAvailabilityState, catalogStartingPrices, priority = false, showUnitBedrooms = false, mapActive = false, verifyShortStayMinimum = false, prefetchDetails, onActiveChange }: { property: Property; selectedStay?: SelectedStay | null; promotional?: boolean; detailHref?: string; liveAvailabilityState?: LegacyAvailabilityState; catalogStartingPrices?: SeasonalStartingPrices; onlineCapability?: boolean; priority?: boolean; showUnitBedrooms?: boolean; mapActive?: boolean; verifyShortStayMinimum?: boolean; prefetchDetails?: boolean; onActiveChange?: (active: boolean) => void }) {
   const { language, translate } = useSiteLanguage();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -363,6 +364,8 @@ export function PropertyCard({ property, selectedStay = null, promotional = fals
   const quickBookingReady = Boolean(onlineBookingEligible && selectedStay && resolvedAvailability?.availability === "available" && resolvedAvailability.nightlyPrice && resolvedAvailability.nightlyPrice > 0);
   const cardMode = promotional ? "promotional" : resolvedAvailability ? "dated" : "result";
   const basePropertyHref = detailHref || `/business?id=${property.slug}`;
+  const unitBedrooms = showUnitBedrooms ? vacationUnitBedrooms(property) : 0;
+  const bedroomLabel = { he: "חדרי שינה ביחידה", en: "bedrooms in one unit", ru: "спален в одном варианте размещения", fr: "chambres dans une unité" }[language];
   const selectedGuests = String(selectedStay?.guests || searchParams.get("guests") || searchParams.get("adults") || 2);
   const propertyHref = quickBookingReady && selectedStay ? propertyDetailHref(basePropertyHref, { source: "search", from: selectedStay.from, till: selectedStay.till, guests: selectedGuests, price: String(resolvedAvailability?.nightlyPrice || ""), roomID: resolvedAvailability?.supplierRoomID ? String(resolvedAvailability.supplierRoomID) : undefined, illustrative: resolvedAvailability?.illustrative || property.demoOperations?.fictional ? "1" : undefined }) : basePropertyHref;
   const quickBookingHref = quickBookingReady && selectedStay ? `/booking?${new URLSearchParams({ world: "vacation", place: property.slug, from: selectedStay.from, till: selectedStay.till, guests: selectedGuests, price: String(resolvedAvailability?.nightlyPrice || ""), ...(resolvedAvailability?.supplierRoomID ? { roomID: String(resolvedAvailability.supplierRoomID) } : {}), ...(resolvedAvailability?.illustrative || property.demoOperations?.fictional ? { illustrative: "1" } : {}) }).toString()}` : "";
@@ -401,7 +404,7 @@ export function PropertyCard({ property, selectedStay = null, promotional = fals
           </div>
           {property.score && property.reviews ? <span className="stay-card__rating" aria-label={`${property.score} ${copy.outOfTen}, ${property.reviews} ${copy.reviews}`}><b aria-hidden="true">★</b><strong>{property.score}</strong><small>({property.reviews})</small></span> : null}
         </div>
-        <p className="stay-card__meta">{localizedType}{property.units && property.units > 1 ? `, ${interfaceCopy.units(property.units)}` : property.capacityScope === "unit" ? "" : `, ${interfaceCopy.whole}`} · {property.guests > 0 ? interfaceCopy.capacity(property.guests, property.capacityScope === "unit") : interfaceCopy.pending}</p>
+        <p className="stay-card__meta">{localizedType}{property.units && property.units > 1 ? `, ${interfaceCopy.units(property.units)}` : property.capacityScope === "unit" ? "" : `, ${interfaceCopy.whole}`}{unitBedrooms ? ` · ${unitBedrooms} ${bedroomLabel}` : ""} · {property.guests > 0 ? interfaceCopy.capacity(property.guests, property.capacityScope === "unit") : interfaceCopy.pending}</p>
         {cardHighlights.length ? <div className="stay-card__highlights-shell">
           <HorizontalChipRail className="feature-chips stay-card__highlights" labels={cardHighlights} ariaLabel={interfaceCopy.highlights} />
         </div> : null}

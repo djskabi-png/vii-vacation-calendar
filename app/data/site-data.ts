@@ -22,6 +22,8 @@ export type Listing = {
   guests: number;
   capacityScope?: "unit";
   bedrooms?: number;
+  /** Largest number of bedrooms in a single rentable unit. */
+  maxUnitBedrooms?: number;
   image: string;
   images: string[];
   galleryGroups?: Array<{ id?: string; title: string; images: string[] }>;

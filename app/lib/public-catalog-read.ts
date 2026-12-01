@@ -18,6 +18,7 @@ import { publicEventSearchPlaces } from './public-event-search.ts';
 import { publicVacationSearchProperties } from './public-vacation-search.ts';
 import type { EventPlace, Property } from '../data/site-data.ts';
 import type { D1Database } from '../../types/cloudflare-runtime';
+import { decodeCatalogSummary, vacationUnitBedroomsColumn } from "./supplier-catalog-store.ts";
 
 const catalogCache = new Map<SupplierCatalogWorld, { runId: string; placeRevision: string; expiresAt: number; items: Promise<unknown[]> }>();
 const selectedCatalogCache = new Map<string, { expiresAt: number; items: Promise<unknown[]> }>();
@@ -138,6 +139,7 @@ export async function readCatalogBootstrap(db: D1Database, world: SupplierCatalo
       accepted_at AS acceptedAt, ${catalogPlaceRevisionSql} AS placeRevision FROM supplier_catalog_state s WHERE world = ?`).bind(world);
     const summaryStatement = db.prepare(`SELECT s.active_run_id AS activeRunId, s.active_count AS activeCount,
       s.accepted_at AS acceptedAt, e.supplier_id AS supplierId, e.summary_json AS summaryJson
+      ${world === "vacations" ? `, ${vacationUnitBedroomsColumn}` : ""}
       FROM supplier_catalog_state s LEFT JOIN supplier_catalog_entries e
         ON e.run_id = s.active_run_id AND e.world = s.world
       WHERE s.world = ? AND (s.active_run_id <> ? OR COALESCE(${catalogPlaceRevisionSql}, '') <> ?)
@@ -146,13 +148,13 @@ export async function readCatalogBootstrap(db: D1Database, world: SupplierCatalo
     if (typeof db.batch !== "function") throw new Error("catalog_batch_unavailable");
     const [stateResult, overlayResult, summaryResult] = await db.batch([stateStatement, overlayRead.statement, summaryStatement]);
     const state = (stateResult.results?.[0] || null) as Awaited<ReturnType<typeof readSupplierCatalogState>>;
-    const summaryRows = summaryResult.results as Array<{ activeRunId: string; activeCount: number; acceptedAt: string | null; supplierId: number | null; summaryJson: string | null }>;
+    const summaryRows = summaryResult.results as Array<{ activeRunId: string; activeCount: number; acceptedAt: string | null; supplierId: number | null; summaryJson: string | null; maxUnitBedrooms?: number | null }>;
     const expectedCount = state && typeof state.activeCount === "number" && Number.isSafeInteger(state.activeCount) && state.activeCount >= 0 ? state.activeCount : null;
     const activeRunId = summaryRows[0]?.activeRunId || state?.activeRunId;
     const taggedRowsMatch = Boolean(state?.activeRunId && summaryRows.every(row => row.activeRunId === state.activeRunId));
     const entries = summaryRows.filter(row => row.supplierId !== null && row.summaryJson !== null);
     const summaries = activeRunId && expectedCount !== null && taggedRowsMatch && entries.length === expectedCount
-      ? { activeRunId, acceptedAt: summaryRows[0]?.acceptedAt ?? state?.acceptedAt ?? null, entries: entries.map(row => ({ supplierId: Number(row.supplierId), summary: JSON.parse(row.summaryJson!) })) }
+      ? { activeRunId, acceptedAt: summaryRows[0]?.acceptedAt ?? state?.acceptedAt ?? null, entries: entries.map(row => ({ supplierId: Number(row.supplierId), summary: decodeCatalogSummary(row.summaryJson!, row.maxUnitBedrooms) })) }
       : undefined;
     return { state, summaries, overlays: Promise.resolve(decodeOverlay(overlayResult as { results: Array<{ entityKey: string; contentJson: string }> })) };
   } catch (batchError) {

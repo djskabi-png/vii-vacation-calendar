@@ -17,7 +17,7 @@ function database() {
     item_id TEXT, version INTEGER, content_json TEXT
   );
   CREATE TABLE supplier_catalog_entries (
-    supplier_id INTEGER, run_id TEXT, world TEXT, summary_json TEXT
+    supplier_id INTEGER, run_id TEXT, world TEXT, summary_json TEXT, detail_json TEXT
   );`);
   const db = {
     batchCalls: 0,
@@ -59,7 +59,7 @@ function content(title) {
 
 function accept(sqlite, runId, ids, count = ids.length) {
   sqlite.prepare('INSERT OR REPLACE INTO supplier_catalog_state VALUES (?, ?, ?, ?)').run('events', runId, count, '2026-11-08T00:00:00Z');
-  for (const id of ids) sqlite.prepare('INSERT INTO supplier_catalog_entries VALUES (?, ?, ?, ?)').run(id, runId, 'events', JSON.stringify({ supplierId: id, world: 'events', name: `Place ${id}`, description: 'מקום אירועים', location: 'מרכז', area: 'מרכז', slug: `event-${id}`, image: '/image.jpg', images: ['/image.jpg'] }));
+  for (const id of ids) sqlite.prepare('INSERT INTO supplier_catalog_entries (supplier_id, run_id, world, summary_json) VALUES (?, ?, ?, ?)').run(id, runId, 'events', JSON.stringify({ supplierId: id, world: 'events', name: `Place ${id}`, description: 'מקום אירועים', location: 'מרכז', area: 'מרכז', slug: `event-${id}`, image: '/image.jpg', images: ['/image.jpg'] }));
 }
 
 test('warm accepted reader skips summary rows and still applies fresh editorial changes', async () => {
@@ -198,8 +198,8 @@ test("public catalog reader consumes complete same-generation summaries from the
   try {
     sqlite.prepare("INSERT INTO supplier_catalog_state VALUES (?, ?, ?, ?)").run("events", "run-complete", 2, "2026-11-08T00:00:00.000Z");
     const summary = JSON.stringify({ supplierId: 1, world: "events", name: "מקום אירועים", description: "מקום אירועים במרכז", location: "מרכז", area: "מרכז", image: "https://example.test/a.jpg", images: ["https://example.test/a.jpg"], slug: "event-1" });
-    sqlite.prepare("INSERT INTO supplier_catalog_entries VALUES (?, ?, ?, ?)").run(1, "run-complete", "events", summary);
-    sqlite.prepare("INSERT INTO supplier_catalog_entries VALUES (?, ?, ?, ?)").run(2, "run-complete", "events", summary.replace("event-1", "event-2"));
+    sqlite.prepare("INSERT INTO supplier_catalog_entries (supplier_id, run_id, world, summary_json) VALUES (?, ?, ?, ?)").run(1, "run-complete", "events", summary);
+    sqlite.prepare("INSERT INTO supplier_catalog_entries (supplier_id, run_id, world, summary_json) VALUES (?, ?, ?, ?)").run(2, "run-complete", "events", summary.replace("event-1", "event-2"));
     const result = await publicCatalogSummariesFromDatabase(db, "events");
     assert.equal(db.batchCalls, 1);
     assert.equal(db.outsideBatchAllCalls, 0, 'actual reader must not perform the former second summary round trip');
@@ -265,5 +265,26 @@ test("state failure does not discard readable editorial overlays or escape the b
     assert.ok(result.stateError);
     assert.deepEqual((await result.overlays).map(row => row.content.title), ["preserved"]);
     assert.equal(db.batchCalls, 1);
+  } finally { sqlite.close(); }
+});
+
+test("vacation search reads bedrooms per rentable unit from the pinned generation", async () => {
+  const {sqlite, db} = database();
+  try {
+    sqlite.prepare("INSERT INTO supplier_catalog_state VALUES (?, ?, ?, ?)").run("vacations", "six-bedrooms", 3, "2026-11-08T00:00:00Z");
+    const insert = sqlite.prepare("INSERT INTO supplier_catalog_entries VALUES (?, ?, ?, ?, ?)");
+    const rows = [
+      {id: 596, units: 10, bedrooms: 10, rooms: [{bedrooms: 1, quantity: 10}]},
+      {id: 1380, units: 2, bedrooms: 13, rooms: [{bedrooms: 4}, {bedrooms: 9}]},
+      {id: 279, units: 1, bedrooms: 6, rooms: [{bedrooms: 6}]},
+    ];
+    for (const {id, units, bedrooms, rooms} of rows) {
+      insert.run(id, "six-bedrooms", "vacations", JSON.stringify({supplierId:id, slug:"vacation-"+id, units, bedrooms, scenario:units===1?"single":"multi"}), JSON.stringify({rooms}));
+    }
+    const {vacationUnitBedrooms} = await import("../app/lib/vacation-inventory.ts");
+    const snapshot = await readCatalogBootstrap(db, "vacations");
+    const counts = Object.fromEntries(snapshot.summaries.entries.map(({supplierId, summary}) => [supplierId, vacationUnitBedrooms(summary)]));
+    assert.deepEqual(counts, {596: 1, 1380: 9, 279: 6});
+    assert.equal(vacationUnitBedrooms({units:3, bedrooms:6, scenario:"multi"}), 0);
   } finally { sqlite.close(); }
 });
