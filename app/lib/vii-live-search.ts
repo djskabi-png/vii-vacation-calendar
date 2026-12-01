@@ -166,6 +166,8 @@ export async function liveSupplierSearch(options: {
   token: string;
   publishedIds: ReadonlySet<number>;
   candidates?: Array<{ from: string; till: string }>;
+  preferLowestCandidatePrice?: boolean;
+  includeVacationsRoomBasis?: boolean;
   fetchImpl?: typeof fetch;
   providerTimeoutMs?: number;
   includeEventSlots?: boolean;
@@ -201,7 +203,7 @@ export async function liveSupplierSearch(options: {
     }
   }
   const fetchImpl = options.fetchImpl ?? fetch;
-  const basisPromise = world === "vacations" ? vacationRoomBasis(options.token, fetchImpl, !options.fetchImpl) : Promise.resolve(new Map() as RoomBasis);
+  const basisPromise = world === "vacations" && options.includeVacationsRoomBasis !== false ? vacationRoomBasis(options.token, fetchImpl, !options.fetchImpl) : Promise.resolve(new Map() as RoomBasis);
   const payloads = await Promise.all(bodies.map(async (body) => {
     const response = await fetchImpl(`${API_ROOT}/${world}/search`, {
       method: "POST",
@@ -226,7 +228,9 @@ export async function liveSupplierSearch(options: {
     const alternatives = Array.isArray(site.alternatives) ? site.alternatives.map(object) : [];
     const offeredStays = [cheapest, ...alternatives];
     const selectedStay = candidates.length
-      ? candidates.map((candidate) => offeredStays.find((stay) => stay.from === candidate.from && stay.till === candidate.till)).find(Boolean) || {}
+      ? options.preferLowestCandidatePrice && candidateKeys.has(`${cheapest.from}|${cheapest.till}`)
+        ? cheapest
+        : candidates.map((candidate) => offeredStays.find((stay) => stay.from === candidate.from && stay.till === candidate.till)).find(Boolean) || {}
       : cheapest;
     const minimumNights = minimumStay(selectedStay, cheapest, site);
     const restrictionReason = vacationRestriction(site);
@@ -244,10 +248,10 @@ export async function liveSupplierSearch(options: {
     const selectedRooms = Array.isArray(selectedStay.rooms) ? selectedStay.rooms.map(object) : [];
     const selectedRoomID = selectedRooms.length === 1 && Number.isSafeInteger(Number(selectedRooms[0].roomID)) && Number(selectedRooms[0].roomID) > 0
       ? Number(selectedRooms[0].roomID) : undefined;
-    const priceGuests = selectedRooms.length ? selectedRooms.reduce((sum, room) => {
-      const roomID = Number(room.roomID);
-      return sum + (roomBasis.get(Number(siteID))?.get(roomID) || 0);
-    }, 0) || null : null;
+    const guestBases = selectedRooms.map(room => roomBasis.get(Number(siteID))?.get(Number(room.roomID)));
+    const priceGuests = guestBases.length && guestBases.every((value): value is number => value !== undefined)
+      ? guestBases.reduce((sum, basis) => sum + basis, 0)
+      : null;
     const stayNights = validDate(resultFrom) && validDate(resultTill) ? daysBetween(resultFrom, resultTill) : candidates.length ? candidateNights : days;
     const priceMode: LiveSearchResult["priceMode"] = stayNights > 1 ? "nightly_average" : "stay_total";
     return [{

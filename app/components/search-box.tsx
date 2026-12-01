@@ -197,7 +197,7 @@ function normalizeHourlyPrice(value: string | null) {
   return HOURLY_PRICE_OPTIONS.includes(price as typeof HOURLY_PRICE_OPTIONS[number]) ? price : 0;
 }
 
-export function SearchBox({ mode = "vacation", compact = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0 }: { mode?: SearchMode; compact?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number }) {
+export function SearchBox({ mode = "vacation", compact = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0, onEditorClose }: { mode?: SearchMode; compact?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number; onEditorClose?: () => void }) {
   const router = useRouter();
   const { enabled } = useWorldAvailability();
   const searchParams = useSearchParams();
@@ -323,7 +323,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       window.clearTimeout(searchTimeout.current);
     };
   }, [finishSearch]);
-  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [mobileExpanded, setMobileExpanded] = useState(Boolean(onEditorClose));
   const insideEditor = mobileExpanded || forceExpanded;
 
   const searchSurfaceRef = useRef<HTMLDivElement>(null);
@@ -458,7 +458,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     setPriceOpen(false);
     setMobileExpanded(false);
     setMobileStep("overview");
-  }, []);
+    onEditorClose?.();
+  }, [onEditorClose]);
 
   const cancelMobileSearch = useCallback(() => {
     nearbyRequestRef.current += 1;
@@ -857,7 +858,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const destinationKind = (level: string) => level === "city" ? pickerCopy.city : level === "country" ? pickerCopy.country : pickerCopy.region;
 
   const searchSurface = (
-      <div ref={searchSurfaceRef} className={`search-box-shell ${shouldCollapse ? "search-box-shell--results" : ""} ${compactResults ? "search-box-shell--results-compact" : ""} ${inHeader ? "search-box-shell--header-editor" : ""} ${mobileExpanded ? "mobile-expanded" : "mobile-collapsed"}`} role={mobileExpanded ? "dialog" : undefined} aria-modal={mobileExpanded ? true : undefined} aria-label={mobileExpanded ? translate(mobileSheetTitle) : undefined} data-search-surface={mobileExpanded ? "portal" : "inline"}>
+      <div ref={searchSurfaceRef} className={`search-box-shell ${shouldCollapse ? "search-box-shell--results" : ""} ${compactResults ? "search-box-shell--results-compact" : ""} ${inHeader || onEditorClose ? "search-box-shell--header-editor" : ""} ${mobileExpanded ? "mobile-expanded" : "mobile-collapsed"}`} role={mobileExpanded ? "dialog" : undefined} aria-modal={mobileExpanded ? true : undefined} aria-label={mobileExpanded ? translate(mobileSheetTitle) : undefined} data-search-surface={mobileExpanded ? "portal" : "inline"}>
         {shouldCollapse && !inHeader && <button type="button" className="search-mobile-summary" onClick={openSearchEditor} aria-expanded={mobileExpanded} aria-label={`שינוי חיפוש. ${mobileSummary}`}>
           <span className="search-mobile-summary__copy"><strong>{translate(displayedLocation)}</strong><small>{isHourly ? <CurrencyText text={hourlyPrice} /> : <><span>{visibleDates}</span><span aria-hidden="true"> · </span><span>{peopleValue}</span></>}</small></span>
           <span className="search-mobile-summary__action">{compactResults ? <Pencil aria-hidden="true" /> : <><SearchIcon /><b>שינוי חיפוש</b></>}</span>

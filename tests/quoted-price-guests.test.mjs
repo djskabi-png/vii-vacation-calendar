@@ -5,9 +5,10 @@ import { quotedPriceGuestCount, quotedPriceGuestLabel, priceBasisGuestLabel } fr
 import ts from "typescript";
 
 test("a verified eight-guest base price does not masquerade as a two-guest basis", () => {
-  assert.equal(priceBasisGuestLabel("he", 8, 2, true), "המחיר הבסיסי כולל עד 8 אורחים");
+  assert.equal(priceBasisGuestLabel("he", 10, 2, true), "המחיר כולל עד 10 אורחים");
+  assert.equal(priceBasisGuestLabel("he", 8, 8, true), "המחיר כולל עד 8 אורחים");
   for (const language of ["en", "ru", "fr"]) assert.ok(priceBasisGuestLabel(language, 8, 2, true).includes("8"));
-  for (const [basis, requested, priced] of [[undefined, 2, true], [8, 10, true], [8, 8, true], [8, 2, false], [0, 2, true]]) assert.equal(priceBasisGuestLabel("he", basis, requested, priced), null);
+  for (const [basis, requested, priced] of [[undefined, 2, true], [8, 10, true], [8, 2, false], [0, 2, true]]) assert.equal(priceBasisGuestLabel("he", basis, requested, priced), null);
 });
 
 test("actual shared home/holiday offer adapter preserves both quote party and supplier basis", async () => {
@@ -68,6 +69,7 @@ test("the shared card reads quote composition from selectedStay and all deal pro
   assert.match(card, /quotedPriceGuestLabel\(language, resolvedAvailability\?\.quotedGuests, hasQuotedPrice\)/);
   assert.doesNotMatch(card, /copy\.includedGuests\(resolvedAvailability\.includedGuests\)/);
   assert.match(search, /quotedGuests: guests/);
+  assert.equal((search.match(/priceBasisGuests: result.priceGuests/g) || []).length, 3);
   assert.doesNotMatch(home, /forGuests:\s*["'](?:עבור|for|для|pour) 2/);
   assert.match(search, /selectedStay=\{selectedStayFor\(property\.slug\)\}/);
   assert.match(home, /selectedStay=\{\{ from: deal\.from, till: deal\.till, guests: deal\.priceGuests \}\}/);

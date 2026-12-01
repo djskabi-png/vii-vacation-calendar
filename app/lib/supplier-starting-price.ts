@@ -1,8 +1,10 @@
 import type { D1Database } from "../../types/cloudflare-runtime";
 import { readSupplierCatalogState, readSupplierCatalogSummaries } from "./supplier-catalog-store.ts";
+import { firstDealDate } from "./deal-clock.ts";
+import { liveSupplierSearch } from "./vii-live-search.ts";
 
 /** Catalog advertising prices are not a quote or evidence of availability. */
-export type SeasonalStartingPrices = { startPriceWinter?: number; startPriceSummer?: number };
+export type SeasonalStartingPrices = { startPriceWinter?: number; startPriceSummer?: number; sampledNightlyPrice?: number };
 export type StartingPriceWorld = "vacations" | "events";
 export type StartingPriceMap = Record<string, SeasonalStartingPrices>;
 
@@ -20,7 +22,36 @@ export function startingPriceFields(value: unknown): SeasonalStartingPrices {
 
 export function supplierStartingPrice(value: unknown): number | null {
   const prices = Object.values(startingPriceFields(value));
-  return prices.length ? Math.min(...prices) : null;
+  if (prices.length) return Math.min(...prices);
+  const sampled = (value as SeasonalStartingPrices | null | undefined)?.sampledNightlyPrice;
+  return positive(sampled) ? sampled : null;
+}
+
+/** One read per stay length, restricted to published places with online prices
+ * but no explicit price floor. The result advertises an observed nightly rate. */
+export async function sampleVacationStartingPrices(ids: readonly number[], token: string, now = new Date(), fetcher = fetch): Promise<StartingPriceMap> {
+  if (!ids.length) return {};
+  if (!token) throw new Error("starting_prices_unavailable");
+  const start = Date.parse(firstDealDate(now) + "T00:00:00Z");
+  const dateAt = (day: number) => new Date(start + day * 86_400_000).toISOString().slice(0, 10);
+  const publishedIds = new Set(ids);
+  const results = await Promise.allSettled([1, 2].map(async nights => {
+    const candidates = Array.from({ length: 8 - nights }, (_, i) => ({ from: dateAt(i), till: dateAt(i + nights) }));
+    const { results } = await liveSupplierSearch({
+      world: "vacations", from: dateAt(0), till: dateAt(7), guests: 2, token, publishedIds, candidates,
+      preferLowestCandidatePrice: true, includeVacationsRoomBasis: false, providerTimeoutMs: 10000,
+      fetchImpl: fetcher,
+    });
+    return results.flatMap((site): [number, number][] => site.available && positive(site.total) ? [[site.siteID, Math.ceil(site.total / nights)]] : []);
+  }));
+  const verified = results.flatMap(result => result.status === "fulfilled" ? result.value : []);
+  if (verified.length === 0 && results.some(result => result.status === "rejected")) throw new Error("starting_prices_unavailable");
+  const prices: StartingPriceMap = {};
+  for (const [id, nightlyPrice] of verified) {
+    const slug = `vacation-${id}`;
+    prices[slug] = { sampledNightlyPrice: Math.min(nightlyPrice, prices[slug]?.sampledNightlyPrice ?? nightlyPrice) };
+  }
+  return prices;
 }
 
 export function hasSearchDate(params: Pick<URLSearchParams, "get">): boolean {
@@ -51,7 +82,7 @@ export function validStartingPriceMap(world: StartingPriceWorld, value: unknown)
   const prefix = world === "vacations" ? "vacation" : "event";
   return entries.length <= 10_000 && entries.every(([key, fields]) => {
     if (!new RegExp(`^${prefix}-[1-9]\\d*$`).test(key) || !fields || typeof fields !== "object" || Array.isArray(fields)) return false;
-    return Object.keys(fields).length > 0 && Object.entries(fields).every(([name, price]) => ["startPriceWinter", "startPriceSummer"].includes(name) && positive(price));
+    return Object.keys(fields).length > 0 && Object.entries(fields).every(([name, price]) => (name === "startPriceWinter" || name === "startPriceSummer" || name === "sampledNightlyPrice" && world === "vacations") && positive(price));
   });
 }
 
@@ -66,7 +97,7 @@ export function publishedStartingPrices(world: StartingPriceWorld, prices: Start
  * so public browsing does not need to download the multi-megabyte raw feed on
  * every cache refresh.
  */
-export async function readAcceptedStartingPriceCatalog(db: D1Database, world: StartingPriceWorld): Promise<StartingPriceMap> {
+export async function readAcceptedStartingPriceCatalog(db: D1Database, world: StartingPriceWorld, loadFallback?: (ids: number[]) => Promise<StartingPriceMap>): Promise<StartingPriceMap> {
   const state = await readSupplierCatalogState(db, world);
   if (!state?.activeRunId) throw new Error("starting_prices_unavailable");
   // Keep this projection portable across both the legacy D1 runtime and the
@@ -76,12 +107,16 @@ export async function readAcceptedStartingPriceCatalog(db: D1Database, world: St
   if (!catalog) throw new Error("starting_prices_unavailable");
   const prefix = world === "vacations" ? "vacation" : "event";
   const prices: StartingPriceMap = {};
+  const missing: number[] = [];
   for (const entry of catalog.entries) {
     if (!positive(entry.supplierId)) throw new Error("starting_prices_unavailable");
     const fields = startingPriceFields(entry.summary);
     if (supplierStartingPrice(fields) !== null) prices[`${prefix}-${entry.supplierId}`] = fields;
+    else if (world === "vacations" && (entry.summary as { onlinePrices?: unknown })?.onlinePrices === true) missing.push(entry.supplierId);
   }
-  return prices;
+  if (!loadFallback || !missing.length) return prices;
+  const sampled = await loadFallback(missing).catch(() => ({}));
+  return { ...sampled, ...prices };
 }
 
 export async function fetchStartingPriceCatalog(world: StartingPriceWorld, token: string, fetchImpl: typeof fetch = fetch): Promise<StartingPriceMap> {

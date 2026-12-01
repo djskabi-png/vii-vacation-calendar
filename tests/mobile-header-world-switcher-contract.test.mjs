@@ -10,7 +10,7 @@ const styles = readEffectiveWorldCss();
 test("one shared header search exposes the worlds inside its editor", () => {
   assert.match(header, /className="header-results-search header-search-fallback"/);
   assert.doesNotMatch(header, /<WorldSwitcher/);
-  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
   assert.doesNotMatch(shell, /<WorldSwitcher/);
 });
 

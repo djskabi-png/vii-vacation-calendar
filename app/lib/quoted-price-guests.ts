@@ -23,10 +23,10 @@ export function quotedPriceGuestLabel(language: SiteLanguage, selectedGuests: nu
 export function priceBasisGuestLabel(language: SiteLanguage, basis: number | undefined, requested: number | undefined, hasQuotedPrice: boolean) {
   const count = quotedPriceGuestCount(basis, hasQuotedPrice);
   const party = quotedPriceGuestCount(requested, hasQuotedPrice);
-  if (count === null || party === null || count <= party) return null;
-  if (language === "he") return `המחיר הבסיסי כולל עד ${count} אורחים`;
-  if (language === "ru") return `Базовая цена включает до ${count} гостей`;
-  if (language === "fr") return `Le tarif de base inclut jusqu’à ${count} personnes`;
-  return `Base price includes up to ${count} guests`;
+  if (count === null || (party !== null && count < party)) return null;
+  if (language === "he") return count === 1 ? "המחיר כולל אורח אחד" : `המחיר כולל עד ${count} אורחים`;
+  if (language === "ru") return `Цена включает до ${count} гостей`;
+  if (language === "fr") return `Le prix inclut jusqu’à ${count} personnes`;
+  return count === 1 ? "The price includes 1 guest" : `The price includes up to ${count} guests`;
 }
 

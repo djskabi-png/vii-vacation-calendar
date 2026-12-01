@@ -7,7 +7,7 @@ import { publicChrome } from "./lib/public-chrome-client.ts";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LanguageSwitcher, useSiteLanguage } from "./i18n/locale-provider";
 import { localizedPath, stripLanguagePrefix } from "./i18n/locale-routing";
 import { publicWorldNavigation, type WorldId } from "./data/world-navigation";
@@ -43,7 +43,6 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
-  const searchCloseButtonRef = useRef<HTMLButtonElement>(null);
   const pathname = stripLanguagePrefix(usePathname());
   const showHeaderSearch = showsHeaderSearch(pathname, useSearchParams());
   const previousSearchPath = useRef(pathname);
@@ -149,35 +148,6 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
   }, [menuOpen]);
 
   useEffect(() => {
-    if (!searchOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    searchCloseButtonRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const panel = document.querySelector<HTMLElement>(".header-search-panel");
-      if (panel && getComputedStyle(panel).visibility === "hidden") return;
-      if (event.key === "Escape") {
-        if (panel?.querySelector('.search-field[aria-expanded="true"]')) return;
-        setSearchOpen(false);
-        window.setTimeout(() => searchButtonRef.current?.focus(), 0);
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const focusable = panel?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
-      if (!focusable?.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previous;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [searchOpen]);
-
-  useEffect(() => {
     const browser = window as HeaderIntentWindow;
     const intent = browser.__viiEarlyHeaderSearch;
     delete browser.__viiEarlyHeaderSearch;
@@ -277,22 +247,13 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
   const searchWorld = headerWorldCompactLabel(searchPlace ? activeWorld : searchMode, language);
   const searchTitle = searchPlace ? `${searchWorld}, ${searchPlace.name}` : headerSearchTitle(searchWorld, translate("כל הארץ"), language);
   const searchSummary = searchPlace?.location ?? translate(searchMode === "vacation" ? "2 אורחים" : searchMode === "hourly" ? "ללא הגבלת מחיר" : "בחרו תאריך");
-  const closeSearch = () => {
+  const closeSearch = useCallback(() => {
     setSearchOpen(false);
-    window.setTimeout(() => searchButtonRef.current?.focus(), 0);
-  };
-  const searchOverlay = showHeaderSearch && searchOpen && typeof document !== "undefined" ? createPortal(
-    <div className="header-search-layer" role="dialog" aria-modal="true" aria-labelledby="header-search-title" onMouseDown={(event) => event.target === event.currentTarget && closeSearch()}>
-      <section className="header-search-panel">
-        <header>
-          <div><span>{translate("חיפוש באתר")}</span><h2 id="header-search-title">{translate("מה תרצו למצוא?")}</h2></div>
-          <button ref={searchCloseButtonRef} type="button" onClick={closeSearch} aria-label={translate("סגירת החיפוש")}><CloseIcon /></button>
-        </header>
-        <SearchBox mode={searchMode} forceExpanded showWorlds />
-      </section>
-    </div>,
-    document.body,
-  ) : null;
+    window.requestAnimationFrame(() => searchButtonRef.current?.focus({ preventScroll: true }));
+  }, []);
+  const searchOverlay = showHeaderSearch && searchOpen
+    ? <SearchBox mode={searchMode} forceExpanded showWorlds onEditorClose={closeSearch} />
+    : null;
 
   return (
     <>

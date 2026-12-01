@@ -817,7 +817,7 @@ test("independent trails are sourced, filterable and connected to stays", async 
   assert.match(business, /nearbyTrails/);
   assert.match(business, /מסלולים באזור/);
   assert.match(header, /publicWorldNavigation\.map/);
-  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
   assert.match(footer, /\["trails", "מסלולי טיולים", "\/trails"\]/);
   assert.match(styles, /\.trail-filters/);
   assert.match(styles, /\.trail-detail__layout/);

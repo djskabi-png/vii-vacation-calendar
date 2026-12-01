@@ -5,6 +5,7 @@ import { ModernSelect } from "./modern-select";
 import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
 
 export type ResultsViewMode = "grid" | "list";
+const cardsOnlyViewport = "(max-width: 820px), (max-width: 950px) and (pointer: coarse)";
 
 const copy: Record<SiteLanguage, { label: string; grid: string; list: string }> = {
   he: { label: "בחירת תצוגת תוצאות", grid: "כרטיסים", list: "רשימה" },
@@ -16,15 +17,23 @@ const copy: Record<SiteLanguage, { label: string; grid: string; list: string }> 
 export function useResultsViewMode(world: string) {
   void world;
   const [viewMode, setViewModeState] = useState<ResultsViewMode>("grid");
+  const [cardsOnly, setCardsOnly] = useState(false);
 
   useEffect(() => {
+    const viewport = window.matchMedia(cardsOnlyViewport);
+    const syncViewport = () => setCardsOnly(viewport.matches);
     const syncViewMode = () => {
       const requested = new URL(window.location.href).searchParams.get("view");
       setViewModeState(requested === "list" ? "list" : "grid");
     };
+    syncViewport();
     syncViewMode();
+    viewport.addEventListener("change", syncViewport);
     window.addEventListener("popstate", syncViewMode);
-    return () => window.removeEventListener("popstate", syncViewMode);
+    return () => {
+      viewport.removeEventListener("change", syncViewport);
+      window.removeEventListener("popstate", syncViewMode);
+    };
   }, []);
 
   const setViewMode = useCallback((next: ResultsViewMode) => {
@@ -35,7 +44,7 @@ export function useResultsViewMode(world: string) {
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
-  return { viewMode, setViewMode };
+  return { viewMode: cardsOnly ? "grid" as const : viewMode, setViewMode };
 }
 
 export function ResultsViewToggle({ value, onChange }: { value: ResultsViewMode; onChange: (next: ResultsViewMode) => void }) {

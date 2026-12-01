@@ -2,7 +2,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
-import {startingPriceFields,supplierStartingPrice,hasSearchDate,startingPriceCatalog,validStartingPriceMap,publishedStartingPrices,readAcceptedStartingPriceCatalog,fetchStartingPriceCatalog} from '../app/lib/supplier-starting-price.ts';
+import {startingPriceFields,supplierStartingPrice,hasSearchDate,startingPriceCatalog,validStartingPriceMap,publishedStartingPrices,readAcceptedStartingPriceCatalog,fetchStartingPriceCatalog,sampleVacationStartingPrices} from '../app/lib/supplier-starting-price.ts';
+
+test('only verified sampled rates supply a missing vacation starting price', async () => {
+  const observed = [];
+  const prices = await sampleVacationStartingPrices([2436, 2563], 'test-token', new Date('2026-12-01T10:00:00Z'), async (_url, init) => {
+    const body = JSON.parse(init.body);
+    observed.push(body);
+    return Response.json({ sites: [
+      { siteID: 2436, available: true, cheapest: { from: '2026-12-02', till: body.nights === 1 ? '2026-12-03' : '2026-12-04', total: body.nights === 1 ? 1000 : 1600 } },
+      { siteID: 2563, available: false, cheapest: { from: '2026-12-02', till: '2026-12-03', total: 300 } },
+      { siteID: 99, available: true, cheapest: { from: '2026-12-02', till: '2026-12-03', total: 1 } },
+    ] });
+  });
+  assert.equal(observed.length, 2);
+  assert.equal(observed[0].rooms[0].adults, 2);
+  assert.deepEqual(prices, { 'vacation-2436': { sampledNightlyPrice: 800 } });
+  assert.equal(supplierStartingPrice({ startPriceWinter: 1100, ...prices['vacation-2436'] }), 1100);
+  assert.equal(supplierStartingPrice(prices['vacation-2436']), 800);
+  assert.equal(validStartingPriceMap('vacations', prices), true);
+});
 import {cachedDiscovery} from '../app/lib/discovery-offer-cache.ts';
 const read=p=>readFileSync(new URL(`../${p}`,import.meta.url),'utf8');
 
@@ -125,12 +144,13 @@ test('all search card callers guard dates without changing live quotes, ranking 
   assert.match(read('app/lib/sergey-public-catalog-client.ts'),/\.\.\.startingPriceFields\(raw\)/);
   assert.match(read('app/lib/public-vacation-search.ts'),/startPriceWinter: property.startPriceWinter/);
   const route=read('app/api/vii/starting-prices/route.ts');
-  assert.match(route,/readAcceptedStartingPriceCatalog\(database, world\)/);
+  assert.match(route,/readAcceptedStartingPriceCatalog\(database, world,/);
   assert.match(route,/fetchStartingPriceCatalog\(world, await supplierToken\(\)\)/);
   assert.doesNotMatch(route,/Object\.keys\(accepted\)\.length/);
-  assert.match(route,/return await readAcceptedStartingPriceCatalog\(database, world\)/);
+  assert.match(route,/return await readAcceptedStartingPriceCatalog\(database, world,/);
   assert.doesNotMatch(route,/Object\.keys\(fallback\)\.length\) throw/);
-  assert.match(route,/\["supplier-starting-prices", 5, world\]/);
+  assert.match(route,/\["supplier-starting-prices", 9, world\]/);
+  assert.equal((route.match(/\bcachedDiscovery\(/g) || []).length, 1, "the 512-entry cache must not reserve a second lease during a price refresh");
 });
 
 test('actual client hook clears previous prices for malformed 200, wrong-world and failed responses',async()=>{

@@ -845,7 +845,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
         bookingSupported: result.roomCount === 1 && Number.isSafeInteger(result.roomID) && Number(result.roomID) > 0,
         ...(result.roomID ? { supplierRoomID: result.roomID } : {}),
         ...(result.total ? { nightlyPrice: Math.round(result.total / nights), totalPrice: result.total, priceMode: result.priceMode } : {}),
-        ...(result.priceGuests ? { includedGuests: result.priceGuests } : {}),
+        ...(result.priceGuests ? { priceBasisGuests: result.priceGuests } : {}),
         ...(result.total ? { quotedGuests: guests } : {}) }, status: "ready" };
     }
     if (selectedStay && /^vacation-\d+$/.test(slug)) {
@@ -862,7 +862,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
         ...(result.minimumNights && result.minimumNights > 1 ? { minimumNights: result.minimumNights } : {}),
         ...(result.roomID ? { supplierRoomID: result.roomID } : {}),
         ...(result.total ? { nightlyPrice: Math.round(result.total / nights), totalPrice: result.total, priceMode: result.priceMode } : {}),
-        ...(result.priceGuests ? { includedGuests: result.priceGuests } : {}),
+        ...(result.priceGuests ? { priceBasisGuests: result.priceGuests } : {}),
         ...(result.total ? { quotedGuests: guests } : {}) }, status: "ready" };
     }
     if (flexibleSearch && /^vacation-\d+$/.test(slug)) {
@@ -880,7 +880,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
         ...(result.minimumNights && result.minimumNights > 1 ? { minimumNights: result.minimumNights } : {}),
         ...(result.roomID ? { supplierRoomID: result.roomID } : {}),
         ...(result.total ? { nightlyPrice: Math.round(result.total / nights), totalPrice: result.total, priceMode: result.priceMode } : {}),
-        ...(result.priceGuests ? { includedGuests: result.priceGuests } : {}),
+        ...(result.priceGuests ? { priceBasisGuests: result.priceGuests } : {}),
         ...(result.total ? { quotedGuests: guests } : {}) }, status: "ready" };
     }
     if (flexibleSearch && !legacyAvailabilitySourceFor(slug)) return flexibleLocalAvailabilityBySlug[slug];
@@ -1367,9 +1367,9 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
             {!resultsPending && guests > 2 && properties.some((property) => property.capacityScope === "unit") ? <SupplierCapacityNotice /> : null}
             {!resultsPending ? <RecommendedPlacesBanner world="vacations" items={filtered.map(property=>({id:property.slug,name:property.name,image:property.image||property.images[0],location:property.location,href:detailHref(property.slug)}))} /> : null}
             {!resultsPending && resultSet.length > 0 && <h2 className="sr-only">{translate("מקומות שמתאימים לחיפוש")}</h2>}
-            {!resultsPending && !mapOpen && <ProgressiveResults autoLoad initialCount={initialResultWindow} className={`result-cards results-view results-view--${viewMode}`} resetKey={resultWindowKey} totalCount={displayedResults.length} visibleCount={visibleResults.length} onShowMore={() => setResultWindow((current) => ({ key: resultWindowKey, count: Math.min(displayedResults.length, (current.key === resultWindowKey ? current.count : initialResultWindow) + 9) }))}>{visibleResults.map((property, index) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} showUnitBedrooms={bedrooms > 0} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} priority={index < 3} />)}</ProgressiveResults>}
+            {!resultsPending && !mapOpen && <ProgressiveResults autoLoad initialCount={initialResultWindow} className={`result-cards results-view results-view--${viewMode}`} resetKey={resultWindowKey} totalCount={displayedResults.length} visibleCount={visibleResults.length} onShowMore={() => setResultWindow((current) => ({ key: resultWindowKey, count: Math.min(displayedResults.length, (current.key === resultWindowKey ? current.count : initialResultWindow) + 9) }))}>{visibleResults.map((property, index) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} priority={index < 3} />)}</ProgressiveResults>}
             {!resultsPending && mapOpen && <div className="airbnb-map-split">
-              <MapSplitResultList items={displayedResults} getId={(property) => property.slug} activeId={activeMapPropertyId} className={`airbnb-map-split__results result-cards results-view results-view--${viewMode}`}>{(property) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} showUnitBedrooms={bedrooms > 0} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} mapActive={activeMapPropertyId === property.slug} onActiveChange={(active) => setActiveMapPropertyId(active ? property.slug : null)} />}</MapSplitResultList>
+              <MapSplitResultList items={displayedResults} getId={(property) => property.slug} activeId={activeMapPropertyId} className={`airbnb-map-split__results result-cards results-view results-view--${viewMode}`}>{(property) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} mapActive={activeMapPropertyId === property.slug} onActiveChange={(active) => setActiveMapPropertyId(active ? property.slug : null)} />}</MapSplitResultList>
               <div className="airbnb-map-split__map">
                 <div className="map-pane-toolbar">
                   <button type="button" className="map-location-control" onClick={() => { closeResultsMap(); window.requestAnimationFrame(() => setOpenLocationRequest((value) => value + 1)); }} aria-label={`שינוי אזור החיפוש, כרגע ${area === "הכל" ? "כל הארץ" : area}`}><PinIcon /><span>אזור החיפוש</span><strong>{area === "הכל" ? "כל הארץ" : area}</strong><small>שינוי</small></button>

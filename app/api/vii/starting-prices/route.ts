@@ -1,7 +1,7 @@
 import { cachedDiscovery } from "../../../lib/discovery-offer-cache.ts";
 import { publishedSupplierIds, runtimeCatalogDatabase } from "../../../lib/published-supplier-ids.ts";
 import { supplierToken } from "../../../lib/vii-supplier-token.ts";
-import { fetchStartingPriceCatalog, publishedStartingPrices, readAcceptedStartingPriceCatalog, validStartingPriceMap, type StartingPriceMap, type StartingPriceWorld } from "../../../lib/supplier-starting-price.ts";
+import { fetchStartingPriceCatalog, publishedStartingPrices, readAcceptedStartingPriceCatalog, sampleVacationStartingPrices, validStartingPriceMap, type StartingPriceMap, type StartingPriceWorld } from "../../../lib/supplier-starting-price.ts";
 
 const headers = { "Cache-Control": "no-store" };
 type Dependencies = {
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
   return startingPricesResponse(request, {
     published: world => publishedSupplierIds(world, database),
     read: async world => cachedDiscovery({
-      key: ["supplier-starting-prices", 5, world],
+      key: ["supplier-starting-prices", 9, world],
       db: database,
       load: async () => {
         if (database) {
@@ -42,7 +42,8 @@ export async function GET(request: Request) {
             // A complete accepted generation with no seasonal fields is a
             // valid empty price catalog. Do not call the remote supplier just
             // because the accepted projection contains zero prices.
-            return await readAcceptedStartingPriceCatalog(database, world);
+            return await readAcceptedStartingPriceCatalog(database, world, async ids =>
+              sampleVacationStartingPrices(ids, await supplierToken()));
           } catch {
             // A missing or temporarily unreadable accepted generation may be
             // rebuilt from the bounded authenticated supplier source below.

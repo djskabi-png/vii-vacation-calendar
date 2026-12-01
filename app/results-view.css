@@ -66,6 +66,10 @@
   .event-list.event-list--map-open { display: block; }
 }
 
+@media (max-width: 820px), (max-width: 950px) and (pointer: coarse) {
+  .results-view-toggle { display: none !important; }
+}
+
 @media (max-width: 620px) {
   .result-cards.results-view--grid,
   .event-list.results-view--grid,
