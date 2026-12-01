@@ -32,6 +32,7 @@ import { HomeMobileRail } from "../components/home-mobile-rail";
 import { TrailCard } from "../components/trail-card";
 import { GalleryExperience } from "../components/gallery-experience";
 import { generalPlaceGallery, unitGalleryTopicKey } from "../components/gallery-selection";
+import { orderedVacationSupplierRooms } from "../data/verified-vacation-room-order";
 import { useGalleryDeepLink } from "../components/use-gallery-deep-link";
 import { GuestReviewStudio } from "../components/guest-review-studio";
 import { WhatsAppLeadButton } from "../components/whatsapp-lead-button";
@@ -161,7 +162,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
       units: supplierDetail.units || base.units, bedrooms: supplierBedrooms || base.bedrooms, contact: { ...base.contact, ...(supplierDetail.phone ? { phone: supplierDetail.phone } : {}), ...(supplierDetail.whatsapp ? { whatsapp: supplierDetail.whatsapp } : {}) },
       galleryGroups: supplierDetail.galleryGroups?.length ? supplierDetail.galleryGroups : base.galleryGroups,
       description: supplierDetail.summary || base.description,
-      roomOptions: supplierDetail.rooms.length ? supplierDetail.rooms.map((room) => ({ name: room.name, quantity: room.quantity, guests: room.guests,
+      roomOptions: supplierDetail.rooms.length ? orderedVacationSupplierRooms(base.slug, supplierDetail.rooms).map((room) => ({ name: room.name, quantity: room.quantity, guests: room.guests,
         maxAdults: room.maxAdults, maxKids: room.maxKids, showKidsAndAdults: room.showKidsAndAdults, basisGuests: room.basisGuests, roomType: room.roomType,
         bedrooms: room.bedrooms, builtArea: room.builtArea, totalArea: room.totalArea, area: room.area, image: room.images?.[0] || "", images: room.images || [], features: room.features,
         featureGroups: room.featureGroups,
