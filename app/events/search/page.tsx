@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { DeferredListingMap, preloadListingMap } from "../../components/deferred-listing-map";
 import { SelectedResultFilters } from "../../components/selected-result-filters";
+import { useOverlayScrollbar } from "../../components/use-overlay-scrollbar";
 import { ModernSelect } from "../../components/modern-select";
 import { StructuredData } from "../../components/structured-data";
 import { breadcrumbSchema, collectionSchema } from "../../lib/seo";
@@ -136,6 +137,8 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
   const [sort, setSort] = useState<EventSortKey>(EVENT_SORT_VALUES.includes((initialParams.get("sort") || nearby.defaultSort) as EventSortKey) ? (initialParams.get("sort") || nearby.defaultSort) as EventSortKey : "recommended");
   const [slot, setSlot] = useState<EventSlot | undefined>(initialParams.get("slot") === "morning" ? "morning" : initialParams.get("slot") === "evening" ? "evening" : undefined);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterScroll = useRef<HTMLDivElement>(null);
+  useOverlayScrollbar(filterScroll, filtersOpen);
   const [mapVisibleIds, setMapVisibleIds] = useState<string[] | null>(null);
   const [activeMapPlaceId, setActiveMapPlaceId] = useState<string | null>(null);
   const [liveRetry, setLiveRetry] = useState(0);
@@ -406,7 +409,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
         {beforeResults}
       <div className="shell event-results-layout">
           <aside id="event-result-filters" className={`filter-panel ${filtersOpen ? "open" : ""}`} aria-label="סינון תוצאות אירועים" role={filtersOpen ? "dialog" : undefined} aria-modal={filtersOpen || undefined}>
-            <div className="filter-panel__scroll"><div className="filter-head"><h2>סינון</h2><button type="button" onClick={() => setFiltersOpen(false)} aria-label="סגירת סינון"><CloseIcon /></button></div>
+            <div ref={filterScroll} className="filter-panel__scroll"><div className="filter-head"><h2>סינון</h2><button type="button" onClick={() => setFiltersOpen(false)} aria-label="סגירת סינון"><CloseIcon /></button></div>
               <SelectedResultFilters filters={selectedFilters} onClear={reset} />
               <ModernSelect retainSelectedOption label="אזור" value={area} onChange={(value) => changeFilter("location", value)} options={areas.map((item) => ({ value: item, label: item }))} />
               <ModernSelect retainSelectedOption label="סוג מקום" value={type} onChange={(value) => changeFilter("type", value)} options={types.map((item) => ({ value: item, label: item }))} />

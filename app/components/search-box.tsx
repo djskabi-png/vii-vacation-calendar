@@ -38,6 +38,7 @@ import { type WorldId } from "../data/world-data";
 import { isWholeCountrySelection, searchLocationOptions, vacationLocationGroups, type SearchMode } from "../data/search-taxonomy";
 import { CalendarIcon, GiftIcon, PeopleIcon, PinIcon, PlaceIcon, SearchIcon } from "./site-icons";
 import { SearchWorldTabs } from "./world-switcher";
+import { useOverlayScrollbar } from "./use-overlay-scrollbar";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { languageFromPathname, localizedPath, type SiteLanguage } from "../i18n/locale-routing";
 import { cleanVacationPath } from "../data/vacation-landings";
@@ -361,36 +362,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, force
     return () => calendarObserver.disconnect();
   }, [mobileExpanded, desktopSearch, locationOpen, calendarOpen, guestOpen, priceOpen]);
 
-  useEffect(() => {
-    if (!mobileExpanded || window.matchMedia("(forced-colors: active)").matches) return;
-    const viewport = searchStepRef.current;
-    if (!viewport) return;
-
-    let disposed = false;
-    let destroy: (() => void) | undefined;
-    void Promise.all([
-      import("overlayscrollbars"),
-      import("overlayscrollbars/overlayscrollbars.css"),
-    ]).then(([{ OverlayScrollbars }]) => {
-      if (disposed) return;
-      const scrollbar = OverlayScrollbars(
-        { target: viewport, elements: { viewport }, cancel: { nativeScrollbarsOverlaid: true } },
-        { overflow: { x: "hidden", y: "scroll" }, scrollbars: {
-          theme: "os-theme-vii",
-          autoHide: "scroll",
-          autoHideDelay: 700,
-          autoHideSuspend: true,
-          dragScroll: true,
-        } },
-      );
-      destroy = () => scrollbar.destroy();
-    }).catch(() => { /* Keep the browser's own scrolling if enhancement cannot load. */ });
-
-    return () => {
-      disposed = true;
-      destroy?.();
-    };
-  }, [mobileExpanded]);
+  useOverlayScrollbar(searchStepRef, mobileExpanded);
 
   const handledEditSearchRef = useRef(false);
   const [mobileStep, setMobileStep] = useState<"overview" | "location" | "dates" | "guests">("overview");

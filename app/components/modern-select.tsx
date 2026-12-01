@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { CurrencyText } from "./currency-text";
+import { useOverlayScrollbar } from "./use-overlay-scrollbar";
 
 export type ModernSelectOption = {
   value: string;
@@ -40,6 +41,7 @@ export function ModernSelect({
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  useOverlayScrollbar(menuRef, open);
   const [internalValue, setInternalValue] = useState(defaultValue ?? options[0]?.value ?? "");
   const selectedValue = value ?? internalValue;
   const visibleOptions = retainSelectedOption && selectedValue && !options.some((option) => option.value === selectedValue)

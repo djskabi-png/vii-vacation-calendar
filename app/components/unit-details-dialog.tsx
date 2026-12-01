@@ -7,10 +7,12 @@ import type { StayOption } from "../data/site-data";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { FeatureIcon } from "./feature-icon";
 import { ResilientImage } from "./resilient-image";
+import { useOverlayScrollbar } from "./use-overlay-scrollbar";
 
 export function UnitDetailsDialog({ propertyName, room, open, onClose, onOpenGallery }: { propertyName: string; room: StayOption | null; open: boolean; onClose: () => void; onOpenGallery: () => void }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLElement>(null);
+  useOverlayScrollbar(dialog, open && Boolean(room));
   const { language, translate } = useSiteLanguage();
   const [failedImage, setFailedImage] = useState<string | null>(null);
 

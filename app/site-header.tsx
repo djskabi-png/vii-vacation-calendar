@@ -17,6 +17,7 @@ import { useAccountAccess } from "./components/account-access";
 import type { ManagedLink } from "./lib/content-studio";
 import { useWorldAvailability } from "./components/world-availability-provider";
 import { SearchBox } from "./components/search-box";
+import { useOverlayScrollbar } from "./components/use-overlay-scrollbar";
 import { CalendarIcon, GiftIcon, PinIcon, SearchIcon } from "./components/site-icons";
 import { hasInPageSearchSurface, OPEN_RESULT_SEARCH, showsHeaderSearch, usesHeaderSearchForResults } from "./lib/header-search-visibility";
 
@@ -42,6 +43,8 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
   const [searchPending, setSearchPending] = useState(false);
   const [managedChrome, setManagedChrome] = useState<{ language: string; primary?: ManagedLink[] | null; secondary?: ManagedLink[] | null } | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLElement>(null);
+  useOverlayScrollbar(menuPanelRef, menuOpen);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const resultSearchRef = useRef<HTMLSpanElement>(null);
@@ -228,7 +231,7 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
   };
   const menu = menuOpen && typeof document !== "undefined" ? createPortal(
     <div className="menu-layer" role="dialog" aria-modal="true" aria-label={translate("תפריט האתר")} onMouseDown={(event) => event.target === event.currentTarget && closeMenu()}>
-      <nav className="menu-panel" aria-label={translate("ניווט מלא")}>
+      <nav ref={menuPanelRef} className="menu-panel" aria-label={translate("ניווט מלא")}>
         <div className="menu-panel__head">
           <Link href={homeHref} prefetch={false} onClick={closeMenu} aria-label={translate("וי פור ויקיישן, דף הבית")} data-global-feedback="true" data-loading-label={homeLoadingLabel}>
             <img src="/vii-logo.png" alt={translate("וי פור ויקיישן")} title={translate("וי פור ויקיישן")} />

@@ -15,6 +15,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { DeferredListingMap, preloadListingMap } from "../components/deferred-listing-map";
 import { SelectedResultFilters } from "../components/selected-result-filters";
+import { useOverlayScrollbar } from "../components/use-overlay-scrollbar";
 import { ModernSelect } from "../components/modern-select";
 import { StructuredData } from "../components/structured-data";
 import { breadcrumbSchema, collectionSchema } from "../lib/seo";
@@ -422,6 +423,8 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const [sort, setSort] = useState(vacationSortOptions.some((option) => option.value === (initialParams.get("sort") || nearby.defaultSort)) ? (initialParams.get("sort") || nearby.defaultSort) : "recommended");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterDialog = useRef<HTMLElement>(null);
+  const filterScroll = useRef<HTMLDivElement>(null);
+  useOverlayScrollbar(filterScroll, filtersOpen);
   const filterTrigger = useRef<HTMLElement | null>(null);
   const [priceFieldEditing, setPriceFieldEditing] = useState(false);
 
@@ -1284,7 +1287,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
         {beforeResults}
         <div className={`shell results-layout airbnb-results-layout ${mapOpen ? "with-map" : ""}`}>
           <aside ref={filterDialog} tabIndex={filtersOpen ? -1 : undefined} id="vacation-search-filters" className={`filter-panel ${filtersOpen ? "open" : ""} ${mapOpen ? "map-mode" : ""}`} aria-label="סינון תוצאות" role={filtersOpen ? "dialog" : undefined} aria-modal={filtersOpen || undefined}>
-            <div className="filter-panel__scroll">
+            <div ref={filterScroll} className="filter-panel__scroll">
               <div className="filter-head"><h2>סינון תוצאות</h2><button type="button" onClick={closeFiltersPanel} aria-label="סגירה"><CloseIcon /></button></div>
               <SelectedResultFilters filters={selectedFilterChips(shownFilters)} onClear={resetFilters} />
               {mapOpen && <div className="map-filter-status" aria-live="polite"><PinIcon /><span>האזור שמוצג במפה</span><strong>{area === "הכל" ? "כל הארץ" : area}</strong></div>}
