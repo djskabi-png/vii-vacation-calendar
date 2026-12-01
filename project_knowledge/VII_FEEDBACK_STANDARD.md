@@ -18,6 +18,7 @@ This file records accepted product behavior reconstructed from the verified 72-h
 - Dates, guests, price and sorting are transactional parameters and do not create indexable pages by default.
 - Last-minute events, spa today, spa tomorrow and all four near-weekend periods have unique permanent pages.
 - Popular searches remain in one horizontally scrollable row and link to their correct destinations.
+- The public breadcrumb row is visible on desktop. At widths up to 820 px, CSS hides the row site-wide while retaining its links in server-rendered HTML and leaving breadcrumb structured data intact.
 - Legacy redirects are direct, intentional and free of chains, loops or generic-home fallbacks.
 
 ## Place pages and media

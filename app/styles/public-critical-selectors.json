@@ -141,6 +141,7 @@
     ".brand img",
     ".brand, .brand img",
     ".breadcrumbs",
+    "nav.breadcrumbs",
     ".breadcrumbs::-webkit-scrollbar",
     ".breadcrumbs__item",
     ".breadcrumbs__item [aria-current=\"page\"]",

@@ -11426,3 +11426,8 @@ body:has(> .calendar-overlay :is(.calendar-dialog.mode-home, .spa-date-dialog, .
   .search-world-tabs [aria-busy="true"] .search-world-tabs__icon::before,
   .search-world-tabs__menu a[aria-busy="true"] .world-mark::before { animation: none; }
 }
+
+
+@media (max-width: 820px) {
+  nav.breadcrumbs { display: none; }
+}
