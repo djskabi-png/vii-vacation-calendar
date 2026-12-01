@@ -989,7 +989,7 @@
 
 .search-editor-dismiss svg { width: 18px; height: 18px; stroke-width: 2; }
 
-.location-list .location-clear.search-editor-dismiss { min-block-size: 44px; }
+.search-box-shell.mobile-expanded .location-list .location-clear.search-editor-dismiss { min-block-size: 44px; }
 
 .search-box-shell[data-search-surface="portal"] .os-theme-vii {
   --os-size: 12px;
