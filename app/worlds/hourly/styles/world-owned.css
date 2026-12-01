@@ -23,7 +23,7 @@
 /* VII_FRAGMENT_END HOURLY_006 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_007 */
-.hourly-results__heading span { color: var(--ink-soft); font-size: .78rem; }
+.hourly-results__heading > div:first-child > span { color: var(--ink-soft); font-size: .78rem; }
 /* VII_FRAGMENT_END HOURLY_007 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_008 */

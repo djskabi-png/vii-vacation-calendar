@@ -504,7 +504,7 @@
 .trail-grid.results-view--list .trail-card__body { grid-template-rows: auto; }
 @media (max-width: 820px) {
   .results-map-control__desktop { display: none; }
-  .results-map-control__mobile { display: inline; }
+  .results-map-control.mobile-map-fab > .results-map-control__mobile { display: inline; color: inherit; }
   .results-map-control.mobile-map-fab {
     padding-inline: 15px;
     border: 1px solid rgba(255,255,255,.56);
