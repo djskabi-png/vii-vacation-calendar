@@ -491,7 +491,7 @@ export default function BookingPageClient(props: Props) {
           {props.offerDuration ? <div><dt>משך הטיפול</dt><dd>{props.offerDuration}</dd></div> : null}
           {localizedOfferIncludes?.length ? <div><dt>מה כלול</dt><dd>{localizedOfferIncludes.join(" · ")}</dd></div> : null}
         </dl> : null}
-        {!props.demoProperty ? <ul>{usesSpaPayment ? <><li>בוחרים תשלום עכשיו או במקום</li><li>הכרטיס מוזן רק בחלון סליקה מאובטח</li><li>בשלב ההמחשה לא נאספים פרטי כרטיס</li></> : <><li>כרטיס אשראי יימסר לביטחון בשיחת טלפון לאחר ההזמנה בלבד</li><li>במהלך ההזמנה לא ייגבה תשלום</li><li>תוך מספר שעות מסיום ההזמנה תקבלו אישור סופי בדואר האלקטרוני</li></>}</ul> : null}
+        {!props.demoProperty ? <ul>{usesSpaPayment ? <><li>בוחרים תשלום עכשיו או במקום</li><li>הכרטיס מוזן רק בחלון סליקה מאובטח</li><li>בשלב ההמחשה לא נאספים פרטי כרטיס</li></> : <><li>כרטיס אשראי יימסר לביטחון בשיחת טלפון לאחר ההזמנה בלבד</li><li>במהלך ההזמנה לא ייגבה תשלום</li><li>{translate("ההזמנה תאושר סופית לאחר שבעל המתחם ייצור איתכם קשר.")}</li></>}</ul> : null}
       </aside>
 
       <form ref={formRef} className="booking-form booking-form--steps" onSubmit={submit}>

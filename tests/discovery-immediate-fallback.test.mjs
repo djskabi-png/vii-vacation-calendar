@@ -33,7 +33,8 @@ test("availability rails may render neutral catalog cards while a refresh is pen
   const spaRoute = readFileSync(new URL("../app/api/spa/deals/route.ts", import.meta.url), "utf8");
   assert.match(home, /fallbackProperties/);
   assert.match(home, /הזמנה מהירה לנופש/);
-  assert.match(home, /אפשר לפתוח מקום ולבחור תאריך/);
+  assert.doesNotMatch(home, /אפשר לפתוח מקום ולבחור תאריך|home-live-deals__fallback-note/);
+  assert.match(home, /displayState === "error" \? <button className="home-live-deals__retry"/);
   assert.doesNotMatch(home, /fallbackTitle[^\n]+פנוי/);
   assert.match(home, /<PropertyCard\s+property=\{property\}[^>]*detailHref=/);
   assert.match(home, /fallbackAvailability:[\s\S]*availability: "unknown"/);

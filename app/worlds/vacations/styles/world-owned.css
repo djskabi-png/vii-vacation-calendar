@@ -798,7 +798,7 @@
 /* VII_FRAGMENT_END VACATIONS_194 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_195 */
-.vacation-route-loading p { margin: 8px 0 24px; color: var(--ink-soft); }
+.vacation-route-loading__cards { margin-block-start: 24px; }
 /* VII_FRAGMENT_END VACATIONS_195 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_196 */

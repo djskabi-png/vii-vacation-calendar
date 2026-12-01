@@ -171,18 +171,18 @@ export function NavigationProgress() {
   }, []);
 
   const copy = {
-    he: ["פותחים את העמוד", "עוד רגע התוכן מוכן", "החיפוש מתעכב", "ניסיון חוזר"],
-    en: ["Opening the page", "Your content will be ready shortly", "Search is taking longer", "Try again"],
-    ru: ["Открываем страницу", "Контент скоро будет готов", "Поиск занимает больше времени", "Повторить"],
-    fr: ["Ouverture de la page", "Votre contenu sera bientôt prêt", "La recherche prend plus de temps", "Réessayer"],
+    he: ["פותחים את העמוד", "החיפוש מתעכב", "ניסיון חוזר"],
+    en: ["Opening the page", "Search is taking longer", "Try again"],
+    ru: ["Открываем страницу", "Поиск занимает больше времени", "Повторить"],
+    fr: ["Ouverture de la page", "La recherche prend plus de temps", "Réessayer"],
   }[language];
 
   return <><div className={active ? "navigation-progress is-active" : "navigation-progress"} aria-hidden={!active}>
     <span className="navigation-progress__bar" aria-hidden="true" />
     <span className="navigation-progress__panel" dir={language === "he" ? "rtl" : "ltr"}>
       <span className="navigation-progress__mark" aria-hidden="true"><i /><i /><i /></span>
-      <span className="navigation-progress__label" role="status" aria-live="polite"><strong>{retryHref ? copy[2] : copy[0]}</strong>{!retryHref && <small>{copy[1]}</small>}</span>
-      {active && retryHref && <a className="navigation-progress__retry" href={retryHref}>{copy[3]}</a>}
+      <span className="navigation-progress__label" role="status" aria-live="polite"><strong>{retryHref ? copy[1] : copy[0]}</strong></span>
+      {active && retryHref && <a className="navigation-progress__retry" href={retryHref}>{copy[2]}</a>}
     </span>
   </div><PublicNavigationPreview preview={preview} onHomeSearchEngaged={() => { homeSearchEngaged.current = true; }} /></>;
 }
