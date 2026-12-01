@@ -384,15 +384,17 @@ export function LeafletPlacesMap({ places: incomingPlaces, initialPlaceIds, tone
       layoutSync = createMapLayoutSynchronizer(map, container);
       layoutSync.schedule();
       const streetTileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+      // A full results map covers a much larger viewport than a place preview.
+      // Leaflet's retina mode can quadruple its first tile request count.
       const streetTiles = L.tileLayer(streetTileUrl, {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        detectRetina: true,
+        detectRetina: single,
         maxZoom: 20,
         maxNativeZoom: 19,
       });
       const aerialTiles = L.tileLayer(
         "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-        { attribution: "Tiles &copy; Esri", maxZoom: 19, detectRetina: true },
+        { attribution: "Tiles &copy; Esri", maxZoom: 19, detectRetina: single },
       );
       let streetFallbackUsed = false;
       tileHealth = createMapTileHealth(
