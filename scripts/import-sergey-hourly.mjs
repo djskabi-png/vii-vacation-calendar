@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { parseFragment } from "parse5";
 import { sergeyRoomImages } from "../app/lib/sergey-gallery.ts";
+import { sergeySiteHighlights } from "../app/lib/sergey-amenities.ts";
 import { normalizeSergeyHourlyRates } from "../app/lib/sergey-hourly-rates.ts";
 import { assertNoUnreviewedRemovals, compareCatalogCandidate, stageCatalogCandidate } from "./catalog-candidate-guard.mjs";
 
@@ -79,6 +80,7 @@ for (const entry of active) {
     rates: normalizeSergeyHourlyRates(room.basePrices, room),
     images: roomPictures(room, detail.galleries),
   })) : [];
+  const highlights = sergeySiteHighlights(detail.highlights);
   places.push({
     id: `hourly-${detail.id}`,
     supplierId: detail.id,
@@ -87,6 +89,7 @@ for (const entry of active) {
     location: city?.title || "",
     area: areas.get(city?.area) || "",
     description: plainText(detail.meta?.description) || plainText(detail.summary),
+    ...(highlights.length ? { highlights } : {}),
     images: pictures(detail.galleries),
     phone: typeof detail.contact?.phone === "string" ? detail.contact.phone : "",
     whatsapp: typeof detail.contact?.whatsapp === "string" ? detail.contact.whatsapp : "",

@@ -1,7 +1,7 @@
 import { parseFragment } from "parse5";
 import type { SupplierCatalogEntry } from "./supplier-catalog-store.ts";
 import { SupplierCatalogRedirectError } from "./supplier-catalog-diagnostics.ts";
-import { buildSergeyAmenityIndex, sergeyAmenityGroups, sergeyAmenityLabels, sergeyRoomType } from "./sergey-amenities.ts";
+import { buildSergeyAmenityIndex, sergeyAmenityGroups, sergeyAmenityLabels, sergeyRoomType, sergeySiteHighlights } from "./sergey-amenities.ts";
 import { localGalleryMediaUrl } from "./legacy-gallery-media.ts";
 import { sergeyPlaceGalleryGroups, sergeyRoomImages } from "./sergey-gallery.ts";
 import { assertGallerySourceProjection, orderedObjectEntries, parseOrderedJson } from "./supplier-gallery-contract.ts";
@@ -116,6 +116,7 @@ export function createSergeyRoomsCatalogClient(options: { apiKey: string; fetchI
           }) : [];
           const images = pictures(detail.galleries);
           const videos = supplierVideos(detail.videos ?? detail.video, images[0]);
+          const highlights = sergeySiteHighlights(detail.highlights);
           entries[index] = { supplierId, summary: {
             id: `hourly-${supplierId}`,
             supplierId,
@@ -124,6 +125,7 @@ export function createSergeyRoomsCatalogClient(options: { apiKey: string; fetchI
             location: String(city?.title || ""),
             area: areas.get(city?.area) || "",
             description: plainText(record(detail.meta).description) || plainText(detail.summary),
+            ...(highlights.length ? { highlights } : {}),
             features: sharedFeatures,
             featureGroups: sergeyAmenityGroups(detail.shared_amenities, amenityIndex),
             images,

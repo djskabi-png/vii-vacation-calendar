@@ -21,6 +21,11 @@ function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+export function sergeySiteHighlights(values: unknown) {
+  if (!Array.isArray(values)) return [];
+  return [...new Set(values.map(text).filter(Boolean))].slice(0, 5);
+}
+
 export function canonicalSergeyAmenityLabel(value: unknown) {
   const label = text(value);
   return label === "בריכת שחיה מרעננת" ? "בריכת שחיה מחוממת" : label;

@@ -22,6 +22,7 @@ export type DiscoveryItem = {
   description: string;
   filterText?: string;
   features: string[];
+  cardHighlights?: string[];
   image?: string;
   images?: string[];
   imageFit?: "cover" | "contain";
@@ -49,10 +50,11 @@ export type DiscoveryItem = {
 export { spaPlacesFromSites };
 export const spaPlaces: DiscoveryItem[] = spaPlacesFromSites(spaPlusSites);
 
-export const hourlyPlacesFromCatalog = (places: typeof hourlyCatalog.places): DiscoveryItem[] => places.map((place) => {
-  const catalogPlace = place as typeof place & { features?: string[] };
+type HourlyCatalogPlace = (typeof hourlyCatalog.places)[number] & { highlights?: string[] };
+
+export const hourlyPlacesFromCatalog = (places: HourlyCatalogPlace[]): DiscoveryItem[] => places.map((place) => {
   const { images } = hourlyPlaceGallery(place);
-  const features = [...new Set([...(catalogPlace.features || []), ...place.rooms.flatMap((room) => room.features)])];
+  const features = [...new Set([...(place.features || []), ...place.rooms.flatMap((room) => room.features)])];
   const oneHourPrices = place.rooms.flatMap((room) => room.rates.filter((rate) => rate.duration === "שעה")
     .flatMap((rate) => [rate.weekday, rate.weekend]).filter((price): price is number => typeof price === "number" && price > 0));
   const startingPrice = oneHourPrices.length ? Math.min(...oneHourPrices) : null;
@@ -64,6 +66,7 @@ export const hourlyPlacesFromCatalog = (places: typeof hourlyCatalog.places): Di
     area: place.area,
     description: safeHourlyDescription(place).replace(/ש[״"]ח/g, "₪") || "לפרטים נוספים ולתיאום שהייה, פנו למקום.",
     features: features.slice(0, 12),
+    cardHighlights: place.highlights,
     image: images[0],
     images,
     priceLabel: startingPrice ? `שעה החל מ ₪ ${startingPrice}` : undefined,

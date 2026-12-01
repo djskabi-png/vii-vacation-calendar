@@ -45,6 +45,7 @@ test("fetches and normalizes hourly rooms and their base rates", async () => {
   assert.deepEqual(place.rooms[0].rates.at(-1), { duration: "לילה", weekday: 620, weekend: 740 });
   assert.equal(place.rooms[0].features[0], "ג'קוזי");
   assert.equal(Object.hasOwn(place, "availability"), false);
+  assert.equal(Object.hasOwn(place, "highlights"), false);
 });
 
 test("hourly mapping keeps official shared amenities, room amenities and party fields", async () => {
@@ -60,6 +61,17 @@ test("hourly mapping keeps official shared amenities, room amenities and party f
   assert.equal(place.rooms[0].maxAdults, 2);
   assert.equal(place.rooms[0].maxKids, 2);
   assert.ok(place.rooms[0].features.includes("סאונה"));
+});
+
+test("hourly mapping keeps selected site highlights in supplier order, separate from amenities", async () => {
+  const subject = client({
+    highlights: ["  כניסה עצמאית ", "חצר פרטית", "כניסה עצמאית", "", null, "חניה צמודה", "נטפליקס", "ג׳קוזי", "מעבר למגבלה"],
+    shared_amenities: [31],
+  });
+  const place = (await subject.client.fetchCandidate()).entries[0].summary;
+  assert.deepEqual(place.highlights, ["כניסה עצמאית", "חצר פרטית", "חניה צמודה", "נטפליקס", "ג׳קוזי"]);
+  assert.deepEqual(place.features, ["חניה פרטית"]);
+  assert.deepEqual(place.rooms[0].features, ["ג'קוזי"]);
 });
 
 test("hourly mapping preserves unit galleries supplied as arrays and string IDs", async () => {

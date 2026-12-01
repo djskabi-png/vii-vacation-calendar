@@ -10,7 +10,7 @@ import { CurrencyText } from "./currency-text";
 import { PinIcon } from "../site-header";
 import { FavoriteButton } from "./favorite-button";
 import { resolvePublicSliderMedia } from "../lib/public-media-policy";
-import { latinBusinessAlias, localizedBusinessText } from "../i18n/localized-business-content";
+import { latinBusinessAlias, localizedBusinessList, localizedBusinessText } from "../i18n/localized-business-content";
 import { PreviewCardGallery } from "./preview-card-gallery";
 import { CardContactActions } from "./card-contact-actions";
 import { HorizontalChipRail } from "./horizontal-chip-rail";
@@ -69,7 +69,9 @@ export function DiscoveryCard({ item, mapActive = false, onActiveChange }: { ite
   // a localized neutral fallback on these discovery cards.
   const localizedName = localizedBusinessText(item.name, language, translate, latinBusinessAlias(item.name) || `${localized?.chips[0] || ui?.details || item.name} · ${location}`, true);
   const description = (localized?.description || item.description).replace(/ש["״]ח/g, "₪");
-  const features = localized?.chips || item.features.slice(0, 3);
+  const features = item.world === "hourly"
+    ? localizedBusinessList(item.cardHighlights?.slice(0, 3) || [], language, translate)
+    : localized?.chips || item.features.slice(0, 3);
   const details = ui?.details || "צפייה במקום";
   const price = item.world === "hourly" && !item.priceLabel
     ? translate("למחיר, פנו למקום")
@@ -111,7 +113,7 @@ export function DiscoveryCard({ item, mapActive = false, onActiveChange }: { ite
       <span className="discovery-card__meta"><PinIcon />{location}<small>{area}</small></span>
       <h3><Link className="discovery-card__stretched-link" href={detailsHref} target="_blank" rel="noopener noreferrer" onClick={(event) => openPlaceInSameTabOnMobile(event, detailsHref)}>{localizedName}<span className="sr-only"></span></Link></h3>
       <p><CurrencyText text={description} /></p>
-      <HorizontalChipRail className="discovery-card__chips" labels={features} ariaLabel={{he:"מאפיינים מרכזיים",en:"Key features",ru:"Основные удобства",fr:"Caractéristiques principales"}[language]} />
+      {features.length > 0 && <HorizontalChipRail className="discovery-card__chips" labels={features} ariaLabel={{he:"מאפיינים מרכזיים",en:"Key features",ru:"Основные удобства",fr:"Caractéristiques principales"}[language]} />}
       <footer className={item.world === "hourly" ? "discovery-card__hourly-footer" : undefined}>
         {item.world === "hourly" ? <>
           <div className="preview-card-price-row"><strong>{visiblePrice}</strong></div>
