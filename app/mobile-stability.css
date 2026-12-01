@@ -378,10 +378,6 @@
     cursor: pointer;
   }
 
-  .search-box-shell.mobile-expanded .mobile-step-guests:not(.search-box--hourly) > .search-actions {
-    display: none;
-  }
-
   .search-box-shell.mobile-expanded .search-box:not(.search-box--hourly):is(.mobile-step-overview, :has(> .location-list--progressive)) > .search-actions {
     position: static;
     flex-shrink: 0;

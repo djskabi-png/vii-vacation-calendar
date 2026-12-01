@@ -895,6 +895,7 @@
   width: 100%;
   min-width: 0;
   max-width: none;
+  height: auto;
   max-height: none;
   margin: 0;
   transform: none;
@@ -922,6 +923,10 @@
   display: none;
 }
 
+.search-box-shell[data-search-surface="portal"] .search-editor-step .calendar-month-nav {
+  display: flex;
+}
+
 .search-box-shell[data-search-surface="portal"].mobile-expanded .search-box > .search-actions {
   position: static;
   display: grid;
@@ -944,6 +949,7 @@
 
 .search-box-shell[data-search-surface="portal"] .search-actions .search-submit {
   position: static;
+  display: flex;
   width: auto;
   min-width: 132px;
   height: 48px;

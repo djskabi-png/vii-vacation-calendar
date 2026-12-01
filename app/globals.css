@@ -4866,7 +4866,6 @@ body:has(.share-dialog-layer) .smart-concierge { display: none; }
   .search-box-shell.mobile-expanded .search-submit { position: fixed; z-index: 1410; inset-inline: 14px; width: auto; max-width: none; box-sizing: border-box; bottom: max(14px, env(safe-area-inset-bottom, 0px)); min-height: 56px; display: none; border-radius: 16px; box-shadow: 0 12px 32px rgba(13,47,57,.2); }
   .search-box-shell.mobile-expanded .search-submit,
   .search-box-shell.mobile-expanded .search-box.mobile-step-overview .search-submit { display: flex; }
-  .search-box-shell.mobile-expanded .search-box.mobile-step-guests:not(.search-box--hourly) .search-submit { display: none; }
   .search-box--hourly { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
   .search-box--hourly .search-submit { grid-column: 1 / -1; width: 100%; }
   .search-box--hourly .search-field { min-height: 56px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 14px; }
