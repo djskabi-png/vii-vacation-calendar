@@ -11383,6 +11383,12 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
   :is(.search-box-shell--header-editor, .header-search-panel) .search-box {
     column-gap: 4px;
   }
+  :is(.search-box-shell--header-editor, .header-search-panel) .search-field strong {
+    white-space: normal;
+    overflow: visible;
+  }
+  :is(.search-box-shell--header-editor, .header-search-panel) .vacation-party-picker > header { min-height: 54px; padding-block: 7px; }
+  :is(.search-box-shell--header-editor, .header-search-panel) .vacation-party-row { min-height: 52px; }
   :is(.search-box-shell--header-editor, .header-search-panel) .search-box > .search-actions {
     grid-row: var(--editor-fields-row);
     grid-column: -2 / -1;
