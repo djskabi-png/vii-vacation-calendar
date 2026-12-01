@@ -988,6 +988,8 @@
         "app/lib/public-critical-style-policy.ts",
         "app/components/home-discovery-sections.tsx",
         "app/components/navigation-progress.tsx",
+        "app/components/public-navigation-preview.css",
+        "app/components/public-navigation-preview.tsx",
         "app/components/navigation-progress.css",
         "app/components/navigation-progress-style.ts",
         "app/lib/regional-catalog-preload.ts",
