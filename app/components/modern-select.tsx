@@ -67,8 +67,9 @@ export function ModernSelect({
   }, []);
 
   useLayoutEffect(() => {
-    if (!open || !menuRef.current) return;
+    if (!open || !menuRef.current || !rootRef.current) return;
     const menu = menuRef.current;
+    const root = rootRef.current;
     const safeViewportInset = 12;
 
     function keepMenuInsideViewport() {
@@ -79,6 +80,19 @@ export function ModernSelect({
       if (rect.left < safeViewportInset) shift = safeViewportInset - rect.left;
       else if (rect.right > viewportWidth - safeViewportInset) shift = viewportWidth - safeViewportInset - rect.right;
       menu.style.setProperty("--modern-select-menu-shift-x", `${Math.round(shift)}px`);
+
+      const anchor = root.getBoundingClientRect();
+      const visual = window.visualViewport;
+      const top = visual?.offsetTop ?? 0;
+      const bottom = top + (visual?.height ?? document.documentElement.clientHeight);
+      // Leave room for the dropdown's CSS gap from its trigger as well as the screen edge.
+      const clearance = safeViewportInset + 10;
+      const below = bottom - anchor.bottom - clearance;
+      const above = anchor.top - top - clearance;
+      const scrollViewport = menu.querySelector<HTMLElement>("[data-overlayscrollbars-viewport]") ?? menu;
+      const opensUp = scrollViewport.scrollHeight + 2 > below && above > below;
+      menu.toggleAttribute("data-opens-up", opensUp);
+      menu.style.setProperty("--modern-select-menu-max-height", `${Math.max(0, Math.floor(opensUp ? above : below))}px`);
     }
 
     keepMenuInsideViewport();
