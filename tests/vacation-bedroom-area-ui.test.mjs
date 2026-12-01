@@ -11,7 +11,7 @@ test("bedroom count is a URL-backed filter and not a sort option", () => {
   assert.match(searchSource, /vacationUnitBedrooms\(property\) >= bedrooms/);
   assert.match(searchSource, /vacationUnitBedrooms\(property\) >= shownFilters\.bedrooms/);
   assert.match(searchSource, /vacationBedroomFilterUpdates\(initialParams, draftFilters\.bedrooms\)/);
-  assert.match(searchSource, /!periodSearch && !bedrooms[^\n]+<RegionalAvailability/);
+  assert.match(searchSource, /undatedSearch && !bedrooms[^\n]+<RegionalAvailability/);
   const sortOptions = searchSource.slice(searchSource.indexOf("const vacationSortOptions"), searchSource.indexOf("const router = useRouter"));
   assert.doesNotMatch(sortOptions, /חדרי שינה/);
   assert.match(catalogSource, /accepted-bedroom-index\.json/);

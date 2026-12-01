@@ -162,10 +162,10 @@ test("holiday change-search handoff opens the real date editor after hydration w
   assert.doesNotMatch(search, /history\.replaceState/, "URL cleanup must not remount and immediately close the editor");
   assert.match(search, /useViiHolidayLiveSearch\(explicitHolidaySearchId, guests, holidayPart, onlineSearchRetry, inferredHolidayCandidate\)/);
   assert.match(search, /holidayDetectionPending/);
-  assert.match(search, /holidayTransitionPending/);
+  assert.match(search, /resultsPending/);
   assert.match(search, /className="holiday-search-loading"/);
-  assert.match(search, /!holidayTransitionPending && resultSet\.length > filtered\.length/);
-  assert.match(search, /!holidayTransitionPending && !mapOpen && <ProgressiveResults/);
+  assert.match(search, /!resultsPending && resultSet\.length > filtered\.length/);
+  assert.match(search, /!resultsPending && !mapOpen && <ProgressiveResults/);
   assert.match(search, /מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר/);
   assert.match(liveSearch, /home-holiday-deals/);
   assert.match(liveSearch, /matchFrom: candidate\.from, matchTill: candidate\.till/);

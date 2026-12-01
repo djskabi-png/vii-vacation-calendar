@@ -431,8 +431,14 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const [selectedTypes, setSelectedTypes] = useState<string[]>(landingType ? [landingType] : []);
   const [guests, setGuests] = useState(Number.isFinite(initialGuestCount) ? Math.max(1, initialGuestCount) : 2);
   const bedrooms = minimumVacationBedrooms(initialParams);
-  const [minPrice, setMinPrice] = useState(VACATION_PRICE_MIN);
-  const [maxPrice, setMaxPrice] = useState(VACATION_PRICE_MAX);
+  const initialMinPrice = normalizeVacationPrice(initialParams.get("minPrice"), VACATION_PRICE_MIN, VACATION_PRICE_MAX);
+  const initialMaxPrice = normalizeVacationPrice(initialParams.get("maxPrice"), VACATION_PRICE_MAX, VACATION_PRICE_MAX);
+  const [minPrice, setMinPrice] = useState(Math.min(initialMinPrice, initialMaxPrice));
+  const [maxPriceLimit, setMaxPriceLimit] = useState<number | null>(
+    initialParams.has("maxPrice") ? Math.max(initialMinPrice, initialMaxPrice) : null,
+  );
+  // The catalog ceiling can grow as prices arrive. An unfiltered search must not inherit the previous ceiling as a filter.
+  const maxPrice = maxPriceLimit ?? VACATION_PRICE_MAX;
   const [pool, setPool] = useState(initialParams.get("pool") === "1");
   const [spa, setSpa] = useState(initialParams.get("spa") === "1");
   const [whole, setWhole] = useState(initialParams.get("whole") === "1");
@@ -634,7 +640,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       return;
     }
     setMinPrice(normalizedMinimum);
-    setMaxPrice(normalizedMaximum);
+    setMaxPriceLimit(normalizedMaximum === VACATION_PRICE_MAX ? null : normalizedMaximum);
     updateSearchContext({
       minPrice: normalizedMinimum === VACATION_PRICE_MIN ? null : String(normalizedMinimum),
       maxPrice: normalizedMaximum === VACATION_PRICE_MAX ? null : String(normalizedMaximum),
@@ -740,7 +746,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       else setArea("הכל");
       if (Number.isFinite(requestedGuests)) setGuests(Math.max(1, requestedGuests));
       setMinPrice(Math.min(requestedMinPrice, requestedMaxPrice));
-      setMaxPrice(Math.max(requestedMinPrice, requestedMaxPrice));
+      setMaxPriceLimit(params.has("maxPrice") ? Math.max(requestedMinPrice, requestedMaxPrice) : null);
       if (requestedTypes.length) setSelectedTypes(requestedTypes);
       else if (landingType) setSelectedTypes([landingType]);
       else setSelectedTypes([]);
@@ -895,8 +901,8 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const flexibleAvailabilityError = Boolean(flexibleSearch) && flexibleSupplierSearch.status === "error" && flexibleWholePropertySupplierSearch.status === "error";
   const datedAvailabilityPending = holidayDetectionPending || Boolean(selectedStay) && (supplierSearch.status === "loading" || wholePropertySupplierSearch.status === "loading" || legacyAvailabilityPending) || flexibleAvailabilityPending || Boolean(holidaySearchId) && holidaySupplierSearch.status === "loading";
   const datedAvailabilityError = Boolean(selectedStay) && supplierSearch.status === "error" && wholePropertySupplierSearch.status === "error" || flexibleAvailabilityError || Boolean(holidaySearchId) && holidaySupplierSearch.status === "error";
-  const holidayTransitionPending = holidayDetectionPending || Boolean(holidaySearchId) && holidaySupplierSearch.status === "loading";
   const onlineCheckPending = onlineOnly && (onlineCapabilities.status === "loading" || datedAvailabilityPending);
+  const resultsPending = datedAvailabilityPending || onlineCheckPending || catalogLoading;
   const capabilityUnavailable = onlineCapabilities.status === "error";
   const undatedCapabilityUnavailable = undatedSearch && capabilityUnavailable;
   const matchesOnline = (property: Property, enabled = true) => !property.demoOperations?.fictional && matchesVacationOnlineBooking(
@@ -992,7 +998,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   // Default discovery keeps the exact location cohort first. An explicit price
   // choice ranks the complete displayed set so progressively revealed nearby
   // results cannot break the promised numeric order.
-  const resultSet = useMemo(() => {
+  const rankedResults = useMemo(() => {
     const complete = completePlaceSearchResults(filtered, nearbyRecovery, (place) => place.slug);
     if (sort === "nearest") return orderByProximity(complete, nearby.distance);
     if (sort === "recommended" && undatedSearch) {
@@ -1011,6 +1017,31 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   // Listing the render-local function itself would invalidate this memo on every render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered, nearbyRecovery, propertyOrderBySlug, sort, startingPrices, nearby.origin,undatedSearch,promotionFlags]);
+  const rankingKey = JSON.stringify([
+    pathname, searchQuery, area, guests, selectedTypes, bedrooms, minPrice, maxPriceLimit, pool, spa,
+    whole, accessibleOnly, selectedExtras, onlineOnly, sort, onlineSearchRetry,
+  ]);
+  const preserveRanking = sort === "recommended" || sort === "popular";
+  const [acceptedRanking, setAcceptedRanking] = useState<{ key: string; ids: string[] } | null>(null);
+  const resultSet = useMemo(() => {
+    if (!preserveRanking || acceptedRanking?.key !== rankingKey) return rankedResults;
+    // Refresh card details and eligibility without moving results the visitor has already seen.
+    const remaining = new Map(rankedResults.map((property) => [property.slug, property]));
+    const accepted = acceptedRanking.ids.flatMap((slug) => {
+      const property = remaining.get(slug);
+      if (!property) return [];
+      remaining.delete(slug);
+      return [property];
+    });
+    return [...accepted, ...remaining.values()];
+  }, [acceptedRanking, preserveRanking, rankedResults, rankingKey]);
+  if (preserveRanking && !resultsPending) {
+    const ids = resultSet.map((property) => property.slug);
+    if (acceptedRanking?.key !== rankingKey || ids.length !== acceptedRanking.ids.length
+      || ids.some((slug, index) => slug !== acceptedRanking.ids[index])) {
+      setAcceptedRanking({ key: rankingKey, ids });
+    }
+  }
   const mapPriceById = Object.fromEntries(resultSet.flatMap<[string, MapPriceQuote]>((property) => {
     const availability = liveAvailabilityFor(property.slug)?.quote;
     if (selectedStay || periodSearch) {
@@ -1201,7 +1232,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     setSelectedTypes([]);
     setGuests(2);
     setMinPrice(VACATION_PRICE_MIN);
-    setMaxPrice(VACATION_PRICE_MAX);
+    setMaxPriceLimit(null);
     setPool(false);
     setSpa(false);
     setWhole(false);
@@ -1220,7 +1251,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     setSelectedTypes(draftFilters.selectedTypes);
     setGuests(draftFilters.guests);
     setMinPrice(draftFilters.minPrice);
-    setMaxPrice(draftFilters.maxPrice);
+    setMaxPriceLimit(draftFilters.maxPrice === VACATION_PRICE_MAX ? null : draftFilters.maxPrice);
     setPool(draftFilters.pool);
     setSpa(draftFilters.spa);
     setWhole(draftFilters.whole);
@@ -1259,7 +1290,6 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
 
   const content = (
       <main id="main-content" className="results-page vacation-results-page" style={embedded ? { minHeight: "calc(100svh - 76px)" } : undefined}><NearbySortStatus state={nearby} />
-        {catalogLoading && properties.length === 0 ? <p className="shell" role="status">טוענים מקומות...</p> : null}
         {catalogError ? <p className="shell" role="alert">לא ניתן לטעון את המקומות כרגע.</p> : null}
         {(!landing || landing.clientCollectionSchema) && ((!catalogLoading && !catalogError) || properties.length > 0) ? <StructuredData data={collectionSchema(landing?.title || "מקומות נופש בישראל", landing?.description || "מקומות נופש עם תמונות, יחידות ומתקנים. התאמה להרכב האורחים נבדקת מול המקום.", landing?.path || "/search", filtered.map((property) => ({ name: property.name, path: `/business?id=${property.slug}`, image: property.image })))} /> : null}
         {!landing ? <StructuredData data={breadcrumbSchema([{ name: "ראשי", path: "/" }, { name: "נופש", path: "/search" }])} /> : null}
@@ -1340,21 +1370,21 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
               {(capabilityUnavailable || datedAvailabilityError) ? <button className="button secondary" type="button" onClick={() => setOnlineSearchRetry((value) => value + 1)}>לנסות שוב</button> : null}
               {!onlineCheckPending && !resultSet.length ? <button className="button subtle" type="button" onClick={() => changeOnlineFilter(false)}>הסרת סינון הזמנה אונליין</button> : null}
             </div> : null}
-            {selectedStay && !onlineOnly && (datedAvailabilityPending || datedAvailabilityError || supplierSearch.stale || !resultSet.length) ? <div className="online-booking-filter-notice" role={datedAvailabilityError ? "alert" : "status"} aria-busy={datedAvailabilityPending}>
-              <p>{datedAvailabilityPending ? "בודקים אילו מקומות פנויים לתאריכים שבחרתם..." : datedAvailabilityError ? "לא הצלחנו לבדוק זמינות כרגע. אפשר לנסות שוב או לשנות תאריכים." : supplierSearch.stale ? "מוצגות תוצאות הבדיקה האחרונה. הזמינות תאושר שוב לפני ההזמנה." : "לא נמצאו מקומות פנויים בבחירה הזו."}</p>
+            {selectedStay && !onlineOnly && !resultsPending && (datedAvailabilityError || supplierSearch.stale || !resultSet.length) ? <div className="online-booking-filter-notice" role={datedAvailabilityError ? "alert" : "status"}>
+              <p>{datedAvailabilityError ? "לא הצלחנו לבדוק זמינות כרגע. אפשר לנסות שוב או לשנות תאריכים." : supplierSearch.stale ? "מוצגות תוצאות הבדיקה האחרונה. הזמינות תאושר שוב לפני ההזמנה." : "לא נמצאו מקומות פנויים בבחירה הזו."}</p>
               {datedAvailabilityError ? <button className="button secondary" type="button" onClick={() => setOnlineSearchRetry((value) => value + 1)}>לנסות שוב</button> : null}
-              {!datedAvailabilityPending && !resultSet.length ? <button className="button subtle" type="button" onClick={() => setOpenDatesRequest((value) => value + 1)}>בחירת תאריכים אחרים</button> : null}
+              {!resultSet.length ? <button className="button subtle" type="button" onClick={() => setOpenDatesRequest((value) => value + 1)}>בחירת תאריכים אחרים</button> : null}
             </div> : null}
             {availabilityDemoActive ? <div className="availability-demo-summary" role="status"><strong>{availabilityDemoCopy[language].title}</strong><span>{availabilityDemoCopy[language].text}</span><small>{selectedStay?.from}{" "}{String.fromCharCode(183)}{" "}{selectedStay?.till}</small></div> : null}
-            {periodSearch ? <div className="availability-demo-summary availability-demo-summary--live" role="status"><strong>{holidaySearchId ? "מקומות פנויים לחג" : flexibleAvailabilityCopy[language].title}</strong><span>{holidaySearchId ? "מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר, כולל מקומות עם מינימום של שני לילות ומעלה." : flexibleAvailabilityCopy[language].text}</span></div> : null}
-            {holidayTransitionPending ? <div className="holiday-search-loading" role="status" aria-live="polite" aria-busy="true"><span aria-hidden="true"><i /><i /><i /></span><strong>בודקים את התאריכים והזמינות...</strong><small>מציגים רק תוצאות שאושרו למסלול השהייה המתאים.</small></div> : null}
-            {!holidayTransitionPending && resultSet.length > filtered.length ? <NearbySearchNotice dated={Boolean(selectedStay || periodSearch)} /> : null}
-            {!holidayTransitionPending && <div className="results-toolbar"><div className="results-toolbar__actions"><ResultsViewToggle value={viewMode} onChange={setViewMode} />{resultSet.length > 0 && <button className={`results-map-control mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתוצאות" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (mapOpen) closeResultsMap(); else openResultsMap(); }}><MapIcon /><span className="results-map-control__desktop">{mapOpen ? "חזרה לתוצאות" : "תצוגה על המפה"}</span><span className="results-map-control__mobile" aria-hidden="true">מפה</span></button>}</div><ModernSelect className="results-toolbar__sort discovery-sort-control compact-result-select" compact label="מיון לפי" value={sort} onChange={changeSort} options={vacationSortOptions} /></div>}
-            {!holidayTransitionPending && guests > 2 && properties.some((property) => property.capacityScope === "unit") ? <SupplierCapacityNotice /> : null}
-            {!holidayTransitionPending ? <RecommendedPlacesBanner world="vacations" items={filtered.map(property=>({id:property.slug,name:property.name,image:property.image||property.images[0],location:property.location,href:detailHref(property.slug)}))} /> : null}
-            {!holidayTransitionPending && resultSet.length > 0 && <h2 className="sr-only">{translate("מקומות שמתאימים לחיפוש")}</h2>}
-            {!holidayTransitionPending && !mapOpen && <ProgressiveResults autoLoad initialCount={initialResultWindow} className={`result-cards results-view results-view--${viewMode}`} resetKey={resultWindowKey} totalCount={displayedResults.length} visibleCount={visibleResults.length} onShowMore={() => setResultWindow((current) => ({ key: resultWindowKey, count: Math.min(displayedResults.length, (current.key === resultWindowKey ? current.count : initialResultWindow) + 9) }))}>{visibleResults.map((property, index) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} showUnitBedrooms={bedrooms > 0} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} priority={index < 3} />)}</ProgressiveResults>}
-            {!holidayTransitionPending && mapOpen && <div className="airbnb-map-split">
+            {periodSearch && !resultsPending ? <div className="availability-demo-summary availability-demo-summary--live" role="status"><strong>{holidaySearchId ? "מקומות פנויים לחג" : flexibleAvailabilityCopy[language].title}</strong><span>{holidaySearchId ? "מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר, כולל מקומות עם מינימום של שני לילות ומעלה." : flexibleAvailabilityCopy[language].text}</span></div> : null}
+            {resultsPending && !(onlineOnly && onlineCheckPending) ? <div className="holiday-search-loading" role="status" aria-live="polite" aria-busy="true"><span aria-hidden="true"><i /><i /><i /></span><strong>{datedAvailabilityPending ? "בודקים את התאריכים והזמינות..." : "טוענים מקומות שמתאימים לחיפוש..."}</strong></div> : null}
+            {!resultsPending && resultSet.length > filtered.length ? <NearbySearchNotice dated={Boolean(selectedStay || periodSearch)} /> : null}
+            {!resultsPending && <div className="results-toolbar"><div className="results-toolbar__actions"><ResultsViewToggle value={viewMode} onChange={setViewMode} />{resultSet.length > 0 && <button className={`results-map-control mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתוצאות" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (mapOpen) closeResultsMap(); else openResultsMap(); }}><MapIcon /><span className="results-map-control__desktop">{mapOpen ? "חזרה לתוצאות" : "תצוגה על המפה"}</span><span className="results-map-control__mobile" aria-hidden="true">מפה</span></button>}</div><ModernSelect className="results-toolbar__sort discovery-sort-control compact-result-select" compact label="מיון לפי" value={sort} onChange={changeSort} options={vacationSortOptions} /></div>}
+            {!resultsPending && guests > 2 && properties.some((property) => property.capacityScope === "unit") ? <SupplierCapacityNotice /> : null}
+            {!resultsPending ? <RecommendedPlacesBanner world="vacations" items={filtered.map(property=>({id:property.slug,name:property.name,image:property.image||property.images[0],location:property.location,href:detailHref(property.slug)}))} /> : null}
+            {!resultsPending && resultSet.length > 0 && <h2 className="sr-only">{translate("מקומות שמתאימים לחיפוש")}</h2>}
+            {!resultsPending && !mapOpen && <ProgressiveResults autoLoad initialCount={initialResultWindow} className={`result-cards results-view results-view--${viewMode}`} resetKey={resultWindowKey} totalCount={displayedResults.length} visibleCount={visibleResults.length} onShowMore={() => setResultWindow((current) => ({ key: resultWindowKey, count: Math.min(displayedResults.length, (current.key === resultWindowKey ? current.count : initialResultWindow) + 9) }))}>{visibleResults.map((property, index) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} showUnitBedrooms={bedrooms > 0} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} priority={index < 3} />)}</ProgressiveResults>}
+            {!resultsPending && mapOpen && <div className="airbnb-map-split">
               <MapSplitResultList items={displayedResults} getId={(property) => property.slug} activeId={activeMapPropertyId} className={`airbnb-map-split__results result-cards results-view results-view--${viewMode}`}>{(property) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} showUnitBedrooms={bedrooms > 0} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} mapActive={activeMapPropertyId === property.slug} onActiveChange={(active) => setActiveMapPropertyId(active ? property.slug : null)} />}</MapSplitResultList>
               <div className="airbnb-map-split__map">
                 <div className="map-pane-toolbar">
@@ -1363,8 +1393,8 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
                 <DeferredListingMap focusKey={area} listings={resultSet} initialListings={resultSet} autoLoad detailQuery={detailQuery} priceById={mapPriceById} onClose={closeResultsMap} onVisibleCountChange={setVisibleMapCount} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPropertyId} onActivePlaceChange={setActiveMapPropertyId} />
               </div>
             </div>}
-            {!onlineOnly && !selectedStay && !periodSearch && !catalogLoading && !catalogError && (mapOpen && mapVisibleIds ? displayedResults.length === 0 : resultSet.length === 0) && <div className="empty-state"><h2>לא נמצאה התאמה מדויקת או מקום קרוב</h2><p>אפשר לשנות אזור, להפחית את כמות האורחים או להסיר מאפיין.</p><button className="button primary" type="button" onClick={resetFilters}>ניקוי סינונים</button></div>}
-            {!catalogLoading && !catalogError && !mapOpen && !selectedStay && !periodSearch && !bedrooms && selectedTypes.length === 0 && !pool && !spa && !whole && !accessibleOnly && !onlineOnly && !selectedExtras.length ? <RegionalAvailability world="vacation" region={area} guests={guests} embedded /> : null}
+            {!resultsPending && !onlineOnly && undatedSearch && !catalogError && (mapOpen && mapVisibleIds ? displayedResults.length === 0 : resultSet.length === 0) && <div className="empty-state"><h2>לא נמצאה התאמה מדויקת או מקום קרוב</h2><p>אפשר לשנות אזור, להפחית את כמות האורחים או להסיר מאפיין.</p><button className="button primary" type="button" onClick={resetFilters}>ניקוי סינונים</button></div>}
+            {!resultsPending && !catalogError && !mapOpen && undatedSearch && !bedrooms && selectedTypes.length === 0 && !pool && !spa && !whole && !accessibleOnly && !onlineOnly && !selectedExtras.length ? <RegionalAvailability world="vacation" region={area} guests={guests} embedded /> : null}
             {landing && <>
               <section id="accommodation-guide" className="accommodation-page-guide" aria-labelledby="accommodation-page-guide-title"><h2 id="accommodation-page-guide-title">{landing.guideTitle || `איך בוחרים ${landing.breadcrumb}`}</h2><div>{(landing.guideParagraphs || [landing.description]).map((paragraph, index) => landing.guideHasLegacyHeadings && paragraph.startsWith("## ") ? <h3 key={index}>{paragraph.slice(3)}</h3> : <p key={index}>{paragraph}</p>)}</div></section>
               {landing.faqs?.length ? <section id="accommodation-faq" className="accommodation-page-faq" aria-labelledby="accommodation-page-faq-title"><h2 id="accommodation-page-faq-title">שאלות ותשובות על {landing.breadcrumb}</h2><div>{landing.faqs.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div></section> : null}
