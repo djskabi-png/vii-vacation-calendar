@@ -1010,8 +1010,8 @@
   position: absolute;
 }
 
-.filter-panel__scroll > .os-scrollbar.os-theme-vii {
-  z-index: 3;
+:is(.filter-panel__scroll, .unit-details-dialog) > .os-scrollbar.os-theme-vii {
+  z-index: 4;
 }
 
 @media (forced-colors: none) and (hover: hover) {
@@ -1025,6 +1025,7 @@
   .site-page .filter-panel.open {
     inset-inline: 6px;
     inset-block-end: max(6px, env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 12px);
     max-height: calc(100dvh - 76px);
     border-radius: 24px;
   }
