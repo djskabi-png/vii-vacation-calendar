@@ -21,6 +21,16 @@ export function parseRecipients(input: unknown): string[] | null {
 
 type EmailMessage = { from: string; to: string; subject: string; text: string; html: string };
 type EmailBinding = { send: (message: EmailMessage) => Promise<{ messageId: string }> };
+type BookingGuestReceipt = {
+  email: string;
+  reference: string;
+  status: "confirmed" | "pending_approval";
+  from: string;
+  till: string;
+  replay: boolean;
+};
+
+const referencePattern = /^[A-Za-z0-9._-]{1,120}$/;
 
 async function runtimeEmailBinding(): Promise<EmailBinding | undefined> {
   const moduleName = "cloudflare:workers";
@@ -84,15 +94,10 @@ export async function latestNotificationAttempts(db: D1Database) {
   return rows.flatMap((row) => row.results);
 }
 
-export async function deliverOperationsNotification(db: D1Database, kind: NotificationKind, reference: string, env = process.env, fetcher = fetch, binding?: EmailBinding) {
+export async function deliverOperationsNotification(db: D1Database, kind: NotificationKind, reference: string, env = process.env, fetcher = fetch, binding?: EmailBinding, guestEmail?: string) {
   const settings = await readNotificationSettings(db, env, binding);
-  const recipients = settings.recipients[kind];
+  const recipients = settings.recipients[kind].filter((email) => email.toLowerCase() !== guestEmail?.toLowerCase());
   if (!recipients.length) return;
-  const config = await provider(env, binding);
-  const attempt = await db.prepare(`INSERT INTO vii_operations_email_attempts (kind, reference, status, created_at)
-    VALUES (?, ?, ?, ?) ON CONFLICT(kind, reference) DO NOTHING`)
-    .bind(kind, reference, config.configured ? "sending" : "provider_missing", new Date().toISOString()).run();
-  if (!attempt.meta.changes || !config.configured) return;
 
   const subject = kind === "booking" ? "בקשת הזמנה חדשה ב־VII" : "חוות דעת חדשה ב־VII";
   const safeReference = reference.replace(/[&<>"']/g, "");
@@ -100,6 +105,19 @@ export async function deliverOperationsNotification(db: D1Database, kind: Notifi
   const link = kind === "booking" ? `${consoleUrl}?q=${encodeURIComponent(reference)}` : consoleUrl;
   const text = `${subject}\nאסמכתה ${reference}\nלפרטים במערכת הניהול: ${link}`;
   const html = `<div dir="rtl" lang="he"><p>${subject}</p><p>אסמכתה <bdi dir="ltr">${safeReference}</bdi></p><p><a href="${link}">לפרטים במערכת הניהול</a></p></div>`;
+  return deliverNotification(db, kind, reference, recipients, { subject, text, html }, env, fetcher, binding);
+}
+
+async function deliverNotification(
+  db: D1Database, kind: NotificationKind | "booking_guest", reference: string, recipients: string[],
+  { subject, text, html }: Pick<EmailMessage, "subject" | "text" | "html">, env: NodeJS.ProcessEnv, fetcher: typeof fetch, binding?: EmailBinding,
+) {
+  const config = await provider(env, binding);
+  const attempt = await db.prepare(`INSERT INTO vii_operations_email_attempts (kind, reference, status, created_at)
+    VALUES (?, ?, ?, ?) ON CONFLICT(kind, reference) DO NOTHING`)
+    .bind(kind, reference, config.configured ? "sending" : "provider_missing", new Date().toISOString()).run();
+  if (!attempt.meta.changes || !config.configured) return;
+
   let status = "unknown";
   let ids: string[] = [];
   if (config.email) {
@@ -125,9 +143,37 @@ export async function deliverOperationsNotification(db: D1Database, kind: Notifi
     .bind(status, ids.length ? JSON.stringify(ids) : null, kind, reference).run();
 }
 
-export async function notifyOperations(kind: NotificationKind, reference: string) {
-  if (!/^[A-Za-z0-9._-]{1,120}$/.test(reference)) return;
-  const work = notificationDatabase().then((db) => deliverOperationsNotification(db, kind, reference)).catch(() => {
+function ownedGuestReceipt(receipt: BookingGuestReceipt, env: NodeJS.ProcessEnv) {
+  // Enable only after BizOnline disables its customer receipt for this integration.
+  return env.VII_VACATION_BOOKING_RECEIPT_OWNER === "vii" &&
+    referencePattern.test(receipt.reference) &&
+    receipt.email.length <= 254 && emailPattern.test(receipt.email) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(receipt.from) && /^\d{4}-\d{2}-\d{2}$/.test(receipt.till);
+}
+
+export async function deliverVacationBookingGuestReceipt(
+  db: D1Database, receipt: BookingGuestReceipt, env = process.env, fetcher = fetch, binding?: EmailBinding,
+) {
+  if (receipt.replay || !ownedGuestReceipt(receipt, env)) return;
+  const pending = receipt.status === "pending_approval";
+  const subject = pending ? "בקשת ההזמנה שלכם התקבלה ב־VII" : "ההזמנה שלכם ב־VII אושרה";
+  const detail = pending ? "ההזמנה תאושר סופית לאחר שבעל המתחם ייצור איתכם קשר." : "בעל המתחם אישר את ההזמנה.";
+  const arrival = receipt.from.split("-").reverse().join(".");
+  const departure = receipt.till.split("-").reverse().join(".");
+  const text = `${subject}\n\n${detail}\n\nאסמכתה ${receipt.reference}\nכניסה ${arrival}\nיציאה ${departure}`;
+  const html = `<div dir="rtl" lang="he"><h1>${subject}</h1><p>${detail}</p><dl><dt>אסמכתה</dt><dd><bdi dir="ltr">${receipt.reference}</bdi></dd><dt>כניסה</dt><dd><bdi dir="ltr">${arrival}</bdi></dd><dt>יציאה</dt><dd><bdi dir="ltr">${departure}</bdi></dd></dl></div>`;
+  return deliverNotification(db, "booking_guest", receipt.reference, [receipt.email], { subject, text, html }, env, fetcher, binding);
+}
+
+export async function notifyOperations(kind: NotificationKind, reference: string, guestReceipt?: BookingGuestReceipt) {
+  if (!referencePattern.test(reference)) return;
+  const receipt = kind === "booking" && guestReceipt?.reference === reference && ownedGuestReceipt(guestReceipt, process.env)
+    ? guestReceipt
+    : undefined;
+  const work = notificationDatabase().then((db) => Promise.all([
+    deliverOperationsNotification(db, kind, reference, process.env, fetch, undefined, receipt?.email),
+    receipt && deliverVacationBookingGuestReceipt(db, receipt),
+  ])).catch(() => {
     console.error("VII operations email could not be recorded or dispatched", { kind });
   });
   const context = serverRequestContext();

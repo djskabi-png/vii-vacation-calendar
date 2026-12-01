@@ -58,22 +58,35 @@ import { discoveryBreadcrumbsForLocation } from "../../lib/place-breadcrumb-loca
 import { providerSearchBreadcrumbs } from "../../lib/provider-search-state";
 import { filterSpaSourceAbout } from "../../lib/spa-about-source";
 
-function hourlyRateLabel(value: string, language: "he" | "en" | "ru" | "fr", translate: (value: string) => string) {
-  const [room, duration, day] = value.split(" · ");
-  if (language === "he" || !room || !duration || !day) return value;
-  const roomFallback = { en: "Private room", ru: "Отдельный номер", fr: "Chambre privée" }[language];
-  const roomLabel = localizedBusinessText(room, language, translate, latinBusinessAlias(room) || roomFallback);
-  const durations = {
+const hourlyRateDurations = {
+    he: { "שעה": "שעה", "שעתיים": "שעתיים", "3 שעות": "3 שעות", "לילה": "לילה" },
     en: { "שעה": "1 hour", "שעתיים": "2 hours", "3 שעות": "3 hours", "לילה": "Overnight" },
     ru: { "שעה": "1 час", "שעתיים": "2 часа", "3 שעות": "3 часа", "לילה": "Ночь" },
     fr: { "שעה": "1 heure", "שעתיים": "2 heures", "3 שעות": "3 heures", "לילה": "Nuit" },
   };
-  const days = {
-    en: { "יום חול": "weekday", "סוף שבוע": "weekend" },
-    ru: { "יום חול": "будний день", "סוף שבוע": "выходные" },
-    fr: { "יום חול": "en semaine", "סוף שבוע": "week-end" },
-  };
-  return `${roomLabel} · ${durations[language][duration as keyof typeof durations.en] || duration} · ${days[language][day as keyof typeof days.en] || day}`;
+const hourlyRateDays = {
+  he: { "יום חול": "אמצע שבוע", "סוף שבוע": "סוף שבוע" },
+  en: { "יום חול": "Weekday", "סוף שבוע": "Weekend" },
+  ru: { "יום חול": "Будни", "סוף שבוע": "Выходные" },
+  fr: { "יום חול": "En semaine", "סוף שבוע": "Week-end" },
+};
+const hourlyRateColumns = ["יום חול", "סוף שבוע"] as const;
+type HourlyRateLanguage = keyof typeof hourlyRateDays;
+type HourlyRateDay = typeof hourlyRateColumns[number];
+
+function hourlyDurationLabel(duration: string, language: HourlyRateLanguage) {
+  return hourlyRateDurations[language][duration as keyof typeof hourlyRateDurations.he] || duration;
+}
+
+function hourlyRateLabel(value: string, language: HourlyRateLanguage, translate: (value: string) => string) {
+  const parts = value.split(" · ");
+  const day = parts.pop();
+  const duration = parts.pop();
+  const room = parts.join(" · ");
+  if (!room || !duration || !day) return value;
+  const roomFallback = { he: room, en: "Private room", ru: "Отдельный номер", fr: "Chambre privée" }[language];
+  const roomLabel = language === "he" ? room : localizedBusinessText(room, language, translate, latinBusinessAlias(room) || roomFallback);
+  return `${roomLabel} · ${hourlyDurationLabel(duration, language)} · ${hourlyRateDays[language][day as HourlyRateDay] || day}`;
 }
 
 function hasListingMedia(item: DiscoveryItem) {
@@ -326,7 +339,16 @@ function HourlyContent({ item, details }: { item: (typeof discoveryItems)[number
     <section className="section section-tint hourly-rooms" id="hourly-options"><div className="shell">
       <div className="section-head"><div><span className="eyebrow">אפשרויות האירוח</span><h2>החדרים והמחירים</h2><p>בוחרים חדר ומשך שהייה, ואז מאשרים מול המקום את השעה הפנויה והמחיר הסופי.</p></div></div>
       {details.stayOptions.length ? <div className="hourly-room-grid">{details.stayOptions.map((option, index) => {
-        const roomRates = details.rates.filter((rate) => rate.duration.startsWith(`${option.title} ·`));
+        const rateRows = new Map<string, Partial<Record<HourlyRateDay, typeof details.rates[number]>>>();
+        for (const rate of details.rates) {
+          const parts = rate.duration.split(" · ");
+          const day = parts.pop();
+          const duration = parts.pop();
+          if (parts.join(" · ") !== option.title || !duration || (day !== "יום חול" && day !== "סוף שבוע")) continue;
+          const row = rateRows.get(duration) ?? {};
+          row[day] = rate;
+          rateRows.set(duration, row);
+        }
         const images = option.images ?? [];
         const roomName = safeHourlyText(option.title, latinBusinessAlias(option.title) || `${hourlyFallback.room} ${index + 1}`);
         return <article className={`hourly-room-card${images.length ? "" : " hourly-room-card--no-media"}`} key={option.roomId ?? option.title}>
@@ -345,17 +367,25 @@ function HourlyContent({ item, details }: { item: (typeof discoveryItems)[number
           </button> : null}
           <div className="hourly-room-card__body">
             {option.amenities.length || option.amenityGroups.length ? <UnifiedAmenityList items={option.amenities} groups={option.amenityGroups} groupHeading="h4" /> : null}
-            {roomRates.length ? <div className="hourly-room-card__rates" role="group" aria-label={`${translate("מחירים")} · ${roomName}`}>
-              {roomRates.map((rate) => <button
-                key={rate.duration}
-                type="button"
-                className={selectedDuration === rate.duration ? "selected" : ""}
-                onClick={() => setSelectedDuration(rate.duration)}
-                aria-pressed={selectedDuration === rate.duration}
-              >
-                <span data-no-translate>{hourlyRateLabel(rate.duration, language, translate).replace(`${translate(option.title)} · `, "")}</span>
-                <strong><CurrencyText text={rate.price} /></strong>
-              </button>)}
+            {rateRows.size ? <div className="hourly-room-card__rates" role="group" aria-label={`${translate("מחירים")} · ${roomName}`} dir={language === "he" ? "rtl" : "ltr"}>
+              {hourlyRateColumns.map((day) => <p className="hourly-room-card__rate-heading" data-no-translate key={day}>{hourlyRateDays[language][day]}</p>)}
+              {[...rateRows].flatMap(([duration, row]) => hourlyRateColumns.map((day) => {
+                const rate = row[day];
+                const key = `${duration} · ${day}`;
+                if (!rate) return <span aria-hidden="true" key={key} />;
+                const label = hourlyDurationLabel(duration, language);
+                return <button
+                  key={key}
+                  type="button"
+                  className={selectedDuration === rate.duration ? "selected" : ""}
+                  onClick={() => setSelectedDuration(rate.duration)}
+                  aria-pressed={selectedDuration === rate.duration}
+                  aria-label={`${label} · ${hourlyRateDays[language][day]} · ${rate.price}`}
+                >
+                  <span data-no-translate>{label}</span>
+                  <strong><CurrencyText text={rate.price} /></strong>
+                </button>;
+              }))}
             </div> : <p className="hourly-room-card__no-rate">{translate("למחיר ולבירור זמינות, פנו למקום.")}</p>}
           </div>
         </article>;

@@ -392,6 +392,7 @@
 
 /* VII_FRAGMENT_BEGIN HOURLY_088 */
 .hourly-room-card__rates { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.hourly-room-card__rate-heading { margin: 2px 0 0; padding-inline: 4px; color: var(--ink-soft); font-size: .85rem; font-weight: 600; line-height: 1.4; text-align: center; }
 /* VII_FRAGMENT_END HOURLY_088 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_089 */

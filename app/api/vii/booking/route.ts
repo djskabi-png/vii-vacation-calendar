@@ -22,14 +22,17 @@ export async function POST(request: Request) {
     attemptedReference = String(body.partnerRef || "");
     attemptedSiteId = String(body.siteID || "");
     await limitBookingRequests(request);
+    const guestEmail = String(guest.email || "").trim();
+    const from = String(body.from || "");
+    const till = String(body.till || "");
     const receipt = await createSupplierBooking({
-      siteID: Number(body.siteID), roomID: Number(body.roomID), from: String(body.from || ""),
-      till: String(body.till || ""), guests: Number(body.guests), expectedTotal: Number(body.expectedTotal),
+      siteID: Number(body.siteID), roomID: Number(body.roomID), from,
+      till, guests: Number(body.guests), expectedTotal: Number(body.expectedTotal),
       partnerRef: String(body.partnerRef || ""),
       party: body.party as VacationSearchRoom | undefined,
       guest: {
         firstName: String(guest.firstName || "").trim(), lastName: String(guest.lastName || "").trim(),
-        phone: String(guest.phone || "").trim(), email: String(guest.email || "").trim(),
+        phone: String(guest.phone || "").trim(), email: guestEmail,
         remarks: String(guest.remarks || "").trim().slice(0, 1500),
       },
       token: await supplierToken(), publishedIds: await publishedSupplierIds("vacations"),
@@ -38,10 +41,12 @@ export async function POST(request: Request) {
       await recordBookingAudit({ id: receipt.reference, world: "vacation", placeId: `vacation-${body.siteID}`,
         placeName: `vacation-${body.siteID}`, destination: "sergey", status: receipt.status === "pending_approval" ? "supplier_pending" : "supplier_accepted",
         supplierBookingId: receipt.bookingID, supplierOrderId: receipt.systemOrderID, supplierRoomId: Number(body.roomID),
-        supplierId: String(receipt.bookingID ?? receipt.systemOrderID ?? ""), arrivalDate: String(body.from || ""),
-        departureDate: String(body.till || ""), amount: Number(body.expectedTotal) || null, currency: "ILS" });
+        supplierId: String(receipt.bookingID ?? receipt.systemOrderID ?? ""), arrivalDate: from,
+        departureDate: till, amount: Number(body.expectedTotal) || null, currency: "ILS" });
     } catch (error) { console.error("VII booking audit unavailable after supplier acceptance", error); }
-    await notifyOperations("booking", receipt.reference);
+    await notifyOperations("booking", receipt.reference, {
+      email: guestEmail, reference: receipt.reference, status: receipt.status, from, till, replay: receipt.replay,
+    });
     return Response.json(receipt, { headers });
   } catch (error) {
     const known = error instanceof BookingError ? error : new BookingError("supplier_unavailable", 503);

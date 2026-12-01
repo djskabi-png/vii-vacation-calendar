@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { deliverOperationsNotification, parseRecipients, readNotificationSettings, saveNotificationSettings } from "../app/lib/operations-notifications.ts";
+import { deliverOperationsNotification, deliverVacationBookingGuestReceipt, parseRecipients, readNotificationSettings, saveNotificationSettings } from "../app/lib/operations-notifications.ts";
 
 function store() {
   const sqlite = new DatabaseSync(":memory:");
@@ -80,4 +80,46 @@ test("Cloudflare Email Sending uses the existing binding without a key and sends
   await deliverOperationsNotification(db, "booking", "VII-cloudflare", env, unexpectedFetch, binding);
   assert.deepEqual(messages.map(({ from, to }) => [from, to]), [["notices@example.com", "operations@example.com"]]);
   assert.equal((await db.prepare("SELECT status FROM vii_operations_email_attempts").first()).status, "accepted");
+});
+
+const guestReceipt = {
+  email: "guest@example.com", reference: "VII-guest-test", status: "pending_approval",
+  from: "2027-02-01", till: "2027-02-03", replay: false,
+};
+const guestMailEnv = {
+  ...mailEnv, VII_OPERATIONS_EMAIL_PROVIDER: "cloudflare", VII_OPERATIONS_EMAIL_FROM: "notices@example.com",
+  VII_VACATION_BOOKING_RECEIPT_OWNER: "vii",
+};
+
+test("the customer receipt stays dormant by default and transmits once after cutover", async () => {
+  const db = store();
+  const messages = [];
+  const binding = { send: async (message) => { messages.push(message); return { messageId: "cloudflare-id" }; } };
+  await deliverVacationBookingGuestReceipt(db, guestReceipt, mailEnv, fetch, binding);
+  await deliverVacationBookingGuestReceipt(db, { ...guestReceipt, replay: true }, guestMailEnv, fetch, binding);
+  assert.equal(messages.length, 0);
+  assert.equal(await db.prepare("SELECT status FROM vii_operations_email_attempts").first(), null);
+  await Promise.all([
+    deliverVacationBookingGuestReceipt(db, guestReceipt, guestMailEnv, fetch, binding),
+    deliverVacationBookingGuestReceipt(db, guestReceipt, guestMailEnv, fetch, binding),
+  ]);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].to, "guest@example.com");
+  assert.match(messages[0].html, /dir="rtl" lang="he"/);
+  assert.match(messages[0].html, /ההזמנה תאושר סופית לאחר שבעל המתחם ייצור איתכם קשר\./);
+  assert.match(messages[0].html, /dir="ltr">01\.02\.2027</);
+  assert.doesNotMatch(messages[0].text, /תוך מספר שעות|\/admin\//);
+  assert.equal((await db.prepare("SELECT status FROM vii_operations_email_attempts").first()).status, "accepted");
+});
+
+test("the confirmed receipt uses the confirmed wording and an uncertain send is recorded without resending", async () => {
+  const db = store();
+  const calls = [];
+  const binding = { send: async (message) => { calls.push(message); throw new Error("connection lost"); } };
+  const confirmed = { ...guestReceipt, status: "confirmed" };
+  await deliverVacationBookingGuestReceipt(db, confirmed, guestMailEnv, fetch, binding);
+  await deliverVacationBookingGuestReceipt(db, confirmed, guestMailEnv, fetch, binding);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].text, /בעל המתחם אישר את ההזמנה\./);
+  assert.equal((await db.prepare("SELECT status FROM vii_operations_email_attempts").first()).status, "unknown");
 });
