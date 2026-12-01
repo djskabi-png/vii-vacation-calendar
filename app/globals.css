@@ -9254,7 +9254,6 @@ html[data-locale="fr"] :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, label, lege
   .search-box-shell.mobile-expanded .location-list__search { top: -12px; padding-top: 12px; }
   .search-box-shell.mobile-expanded .search-submit,
   .search-box-shell.mobile-expanded .search-box.mobile-step-overview .search-submit { display: flex; }
-  .search-box-shell.mobile-expanded .search-box.mobile-step-guests:not(.search-box--hourly) .search-submit { display: none; }
   .calendar-overlay { padding: 0; }
   .calendar-dialog.mode-home { width: 100vw; height: 100dvh; max-height: 100dvh; border: 0; border-radius: 0; }
   .calendar-dialog.mode-home .calendar-dialog-header { min-height: 66px; max-height: none; padding: 11px 14px; align-items: center; }
