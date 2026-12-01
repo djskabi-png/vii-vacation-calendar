@@ -49,6 +49,8 @@ export function hasInPageSearchSurface(rawPathname: string) {
 
 const worldResultKeys = ["location", "maxPrice", "guests", "date", "from", "features", "spaFor"];
 
+export const OPEN_RESULT_SEARCH = "vii:open-result-search";
+
 export function usesHeaderSearchForResults(pathname: string, searchParams: Pick<URLSearchParams, "has">) {
   if (isRoute(pathname, "/search") || isRoute(pathname, "/vacations")) return true;
   if (accommodationSearchRoots.some((route) => isRoute(pathname, route))) return true;

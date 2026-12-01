@@ -43,7 +43,7 @@ test("guest reviews accept anonymous submissions into D1 and R2 with pending mod
 
 test("the shared header keeps one worlds trigger, restores accessibility and adds one conditional search shortcut", async () => {
   const [header, styles] = await Promise.all([read("app/site-header.tsx"), readEffectiveWorldCss()]);
-  assert.match(header, /className="header-results-search header-search-fallback"/);
+  assert.match(header, /className="header-results-search" data-vii-header-search/);
   assert.doesNotMatch(header, /<AccessibilityWidget placement="icon" \/>/);
   assert.match(header, /<AccessibilityWidget placement="menu" label=\{accessibilityLabel\} \/>/);
   assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);

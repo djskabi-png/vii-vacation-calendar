@@ -18,7 +18,7 @@ import type { ManagedLink } from "./lib/content-studio";
 import { useWorldAvailability } from "./components/world-availability-provider";
 import { SearchBox } from "./components/search-box";
 import { CalendarIcon, GiftIcon, PinIcon, SearchIcon } from "./components/site-icons";
-import { showsHeaderSearch } from "./lib/header-search-visibility";
+import { hasInPageSearchSurface, OPEN_RESULT_SEARCH, showsHeaderSearch, usesHeaderSearchForResults } from "./lib/header-search-visibility";
 
 export { CalendarIcon, GiftIcon, PeopleIcon, PinIcon, SearchIcon } from "./components/site-icons";
 
@@ -39,12 +39,16 @@ export type HeaderSearchPlace = { name: string; location: string };
 export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: WorldId; searchPlace?: HeaderSearchPlace }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchPending, setSearchPending] = useState(false);
   const [managedChrome, setManagedChrome] = useState<{ language: string; primary?: ManagedLink[] | null; secondary?: ManagedLink[] | null } | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const resultSearchRef = useRef<HTMLSpanElement>(null);
   const pathname = stripLanguagePrefix(usePathname());
-  const showHeaderSearch = showsHeaderSearch(pathname, useSearchParams());
+  const searchParams = useSearchParams();
+  const showHeaderSearch = showsHeaderSearch(pathname, searchParams);
+  const expectsResultSearch = hasInPageSearchSurface(pathname) && usesHeaderSearchForResults(pathname, searchParams);
   const previousSearchPath = useRef(pathname);
   const { language, translate } = useSiteLanguage();
   const { enabled, allowsWorldLink } = useWorldAvailability();
@@ -147,17 +151,56 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
     };
   }, [menuOpen]);
 
+  const openResultSearch = useCallback(() => {
+    const target = resultSearchRef.current;
+    return Boolean(target && !target.dispatchEvent(new Event(OPEN_RESULT_SEARCH, { cancelable: true })));
+  }, []);
+
+  const openHeaderSearch = useCallback(() => {
+    if (openResultSearch()) {
+      setSearchPending(false);
+    } else if (expectsResultSearch) {
+      setSearchPending(true);
+    } else {
+      setSearchOpen(true);
+    }
+  }, [expectsResultSearch, openResultSearch]);
+
+  useEffect(() => {
+    if (!searchPending || !showHeaderSearch) return;
+    const target = resultSearchRef.current;
+    if (!target) return;
+    const openWhenReady = () => {
+      if (!openResultSearch()) return false;
+      setSearchPending(false);
+      return true;
+    };
+    if (openWhenReady()) return;
+    const observer = new MutationObserver(openWhenReady);
+    observer.observe(target, { childList: true });
+    const timer = window.setTimeout(() => {
+      if (openWhenReady()) return;
+      setSearchPending(false);
+      setSearchOpen(true);
+    }, 1800);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [openResultSearch, pathname, searchPending, showHeaderSearch]);
+
   useEffect(() => {
     const browser = window as HeaderIntentWindow;
     const intent = browser.__viiEarlyHeaderSearch;
     delete browser.__viiEarlyHeaderSearch;
     if (showHeaderSearch && intent?.url === location.pathname + location.search && Date.now() - intent.at < 15_000) {
-      setSearchOpen(true);
+      openHeaderSearch();
     } else if (!showHeaderSearch || previousSearchPath.current !== pathname) {
       setSearchOpen(false);
+      setSearchPending(false);
     }
     previousSearchPath.current = pathname;
-  }, [pathname, showHeaderSearch]);
+  }, [openHeaderSearch, pathname, showHeaderSearch]);
 
   const closeMenu = () => {
     setMenuOpen(false);
@@ -263,14 +306,15 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
             <img src="/vii-logo.png" alt={translate("וי פור ויקיישן")} title={translate("וי פור ויקיישן")} />
           </Link>
 
-          {showHeaderSearch && <><div className="site-header__results-search" data-vii-header-results-search />
-          <button ref={searchButtonRef} type="button" className="header-results-search header-search-fallback" data-vii-header-search onClick={() => { delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch; setSearchOpen(true); }} aria-label={[searchLabel, searchTitle, searchSummary].join(" · ")} aria-haspopup="dialog" aria-expanded={searchOpen}>
+          {showHeaderSearch && <button ref={searchButtonRef} type="button" className="header-results-search" data-vii-header-search onClick={() => { delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch; openHeaderSearch(); }} aria-haspopup="dialog" aria-expanded={searchOpen} aria-busy={searchPending || undefined}>
             <SearchIcon />
-            <span className="header-results-search__copy">
+            <span className="sr-only">{searchLabel}</span>
+            <span ref={resultSearchRef} className="site-header__results-search" data-vii-header-results-search />
+            <span className="header-results-search__copy header-results-search__fallback-copy">
               <strong className="header-results-search__title" title={searchTitle}>{searchTitle}</strong>
               <span className="header-results-search__summary">{searchSummary}</span>
             </span>
-          </button></>}
+          </button>}
           <div className="header-actions">
             <button ref={menuButtonRef} className="menu-button" type="button" aria-expanded={menuOpen} aria-haspopup="dialog" aria-label={translate("פתיחת תפריט")} onClick={() => setMenuOpen(true)}><MenuIcon /></button>
           </div>

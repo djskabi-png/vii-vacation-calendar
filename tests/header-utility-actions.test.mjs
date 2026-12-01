@@ -76,7 +76,7 @@ test("header utility actions share sizing and world selection is not fixed", () 
 
 test("the shared header opens search and keeps the menu available", () => {
   const worldSwitcherComponent = switcher.match(/export function WorldSwitcher[\s\S]*?(?=function WorldToggleIcon)/)?.[0] ?? "";
-  assert.match(header, /className="header-results-search header-search-fallback"/);
+  assert.match(header, /className="header-results-search" data-vii-header-search/);
   assert.match(header, /const searchOverlay = showHeaderSearch && searchOpen/);
   assert.doesNotMatch(header, /className="header-search-layer"/);
   assert.match(header, /const searchLabel = \{/);
@@ -84,7 +84,7 @@ test("the shared header opens search and keeps the menu available", () => {
   assert.match(header, /en: "Search the site"/);
   assert.match(header, /ru: "Поиск по сайту"/);
   assert.match(header, /fr: "Rechercher sur le site"/);
-  assert.match(header, /aria-label=\{\[searchLabel, searchTitle/);
+  assert.match(header, /<span className="sr-only">\{searchLabel\}<\/span>/);
   assert.doesNotMatch(header, /<AccessibilityWidget placement="icon" \/>/);
   assert.match(header, /<AccessibilityWidget placement="menu" label=\{accessibilityLabel\} \/>[\s\S]*menu-panel__account/);
   assert.match(header, /className="menu-button"[\s\S]*?onClick=\{\(\) => setMenuOpen\(true\)\}><MenuIcon \/><\/button>/);

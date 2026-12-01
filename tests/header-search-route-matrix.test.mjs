@@ -81,6 +81,7 @@ test("the shared header exposes a fallback for routes without a result editor", 
     readFile(new URL("../app/site-header.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/lib/header-search-visibility.ts", import.meta.url), "utf8"),
   ]);
-  assert.match(header, /className="header-results-search header-search-fallback"/);
+  assert.match(header, /className="header-results-search" data-vii-header-search/);
+  assert.match(header, /header-results-search__fallback-copy/);
   assert.doesNotMatch(visibility, /useEffect|querySelector|MutationObserver|setTimeout/);
 });

@@ -8,7 +8,7 @@ const shell = readFileSync(new URL("../app/components/page-shell.tsx", import.me
 const styles = readEffectiveWorldCss();
 
 test("one shared header search exposes the worlds inside its editor", () => {
-  assert.match(header, /className="header-results-search header-search-fallback"/);
+  assert.match(header, /className="header-results-search" data-vii-header-search/);
   assert.doesNotMatch(header, /<WorldSwitcher/);
   assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
   assert.doesNotMatch(shell, /<WorldSwitcher/);
@@ -20,7 +20,8 @@ test("search summarizes the world and selection in one accessible button", () =>
   assert.match(searchBox, /header-results-search__dates/);
   assert.match(searchBox, /header-results-search__party/);
   assert.match(styles, /\.header-results-search \{[^}]*min-height: 48px/);
-  assert.match(styles, /\.header-search-fallback \{ display: none; \}/);
+  assert.match(styles, /\.site-header__results-search:not\(:empty\) \+ \.header-results-search__fallback-copy \{ display: none; \}/);
+  assert.doesNotMatch(searchBox, /createPortal\(<button[^>]+header-results-search/);
   assert.match(styles, /\.search-box-shell--header-editor \.search-mobile-worlds \{[^}]*display: block/);
 });
 
