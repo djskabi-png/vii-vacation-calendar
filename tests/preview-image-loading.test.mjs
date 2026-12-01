@@ -130,9 +130,9 @@ test("decoded cache has a bounded LRU of48 entries", async () => {
   assert.equal(await evicted, true);
 });
 
-test("both card families retain displayed index until success with latest-request and unmount guards", () => {
+test("both card families advance the displayed index immediately with latest-request and unmount guards", () => {
   const hook = fs.readFileSync(new URL("../app/components/use-preview-gallery.tsx", import.meta.url), "utf8");
-  assert.match(hook, /findReadyPreviewImage\(imagesRef\.current, target, direction,[\s\S]*?loadPreviewImage\(src\)\)/);
+  assert.match(hook, /findReadyPreviewImage\(images, target, direction,[\s\S]*?loadPreviewImage\(src\)\)/);
   assert.match(hook, /index: readyIndex \?\? imageIndex/);
   assert.match(hook, /token !== request\.current/);
   assert.match(hook, /!alive\.current/);

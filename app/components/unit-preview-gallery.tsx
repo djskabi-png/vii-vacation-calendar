@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { usePreviewGallery } from "./use-preview-gallery";
 import { ViewportResilientImage } from "./viewport-resilient-image";
 import { defaultCardImageSizes, isOptimizableCardMedia, responsiveCardMedia } from "../lib/responsive-media";
@@ -38,10 +38,11 @@ export function UnitPreviewGallery({ images, roomName, propertyName, onOpen }: {
   const galleryKey = galleryImages.join("\n");
   const [brokenState, setBrokenState] = useState<{ key: string; values: Set<string> }>({ key: galleryKey, values: new Set() });
   const [failedDerivative, setFailedDerivative] = useState<string | null>(null);
-  const broken = brokenState.key === galleryKey ? brokenState.values : new Set<string>();
+  if (brokenState.key !== galleryKey) setBrokenState({ key: galleryKey, values: new Set() });
+  const broken = brokenState.values;
   const touchStart = useRef<number | null>(null);
   const suppressClick = useRef(false);
-  useEffect(() => setBrokenState({ key: galleryKey, values: new Set() }), [galleryKey]);
+
   const usable = galleryImages.filter((image) => !broken.has(image));
   const currentImage = galleryImages[imageIndex] || usable[0] || "";
   const media = responsiveCardMedia(currentImage);
@@ -63,7 +64,7 @@ export function UnitPreviewGallery({ images, roomName, propertyName, onOpen }: {
   const originalIndex = sources[imageIndex]?.originalIndex ?? imageIndex;
   return <div className="room-card__image room-card__image--gallery" aria-busy={pending || undefined} onTouchStart={(event) => { touchStart.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { if (touchStart.current === null) return; const delta = event.changedTouches[0]?.clientX - touchStart.current; touchStart.current = null; if (Math.abs(delta) > 45) { suppressClick.current = true; setImageIndex((current) => Math.max(0, Math.min(galleryImages.length - 1, current + (delta < 0 ? 1 : -1)))); window.setTimeout(() => { suppressClick.current = false; }, 500); } }}>
     <button className="room-card__image-button" style={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", padding: 0, border: 0, background: "transparent" }} type="button" data-gallery-trigger onKeyDown={keyMove} onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } onOpen(originalIndex); }} aria-label={`${copy.open}: ${roomName}`}>
-      <ViewportResilientImage src={useOriginal ? currentImage : media.src} srcSet={useOriginal ? undefined : media.srcSet} sizes={defaultCardImageSizes} alt={`${roomName}, ${propertyName}, ${photoLabel} ${imageIndex + 1}/${galleryImages.length}`} title={`${roomName}, ${propertyName}`} width="960" height="640" loading="lazy" decoding="async" onLoad={warmImages} onFailure={() => {
+      <ViewportResilientImage src={useOriginal ? currentImage : media.src} srcSet={useOriginal ? undefined : media.srcSet} sizes={defaultCardImageSizes} alt={`${roomName}, ${propertyName}, ${photoLabel} ${imageIndex + 1}/${galleryImages.length}`} title={`${roomName}, ${propertyName}`} width="960" height="640" loading="lazy" decoding="async" onFailure={() => {
         if (isOptimizableCardMedia(currentImage) && !useOriginal) { setFailedDerivative(currentImage); return; }
         const failedNow = new Set(broken).add(currentImage);
         setBrokenState({ key: galleryKey, values: failedNow });
@@ -72,8 +73,8 @@ export function UnitPreviewGallery({ images, roomName, propertyName, onOpen }: {
       }} />
     </button>
     {galleryImages.length > 1 ? <>
-      <button className="preview-card-gallery__arrow preview-card-gallery__arrow--previous" type="button" aria-label={`${copy.previous}: ${roomName}`} disabled={navigationIndex === 0} onClick={(event) => move(event, -1)}>‹</button>
-      <button className="preview-card-gallery__arrow preview-card-gallery__arrow--next" type="button" aria-label={`${copy.next}: ${roomName}`} disabled={navigationIndex >= galleryImages.length - 1} onClick={(event) => move(event, 1)}>›</button>
+      <button className="preview-card-gallery__arrow preview-card-gallery__arrow--previous" type="button" onPointerEnter={warmImages} onFocus={warmImages} aria-label={`${copy.previous}: ${roomName}`} disabled={navigationIndex === 0} onClick={(event) => move(event, -1)}>‹</button>
+      <button className="preview-card-gallery__arrow preview-card-gallery__arrow--next" type="button" onPointerEnter={warmImages} onFocus={warmImages} aria-label={`${copy.next}: ${roomName}`} disabled={navigationIndex >= galleryImages.length - 1} onClick={(event) => move(event, 1)}>›</button>
       <span className="preview-card-gallery__count" aria-live="polite">{imageIndex + 1}/{galleryImages.length}</span>
     </> : null}
     {failedCurrent ? <span className="sr-only">{failedLabel}</span> : null}

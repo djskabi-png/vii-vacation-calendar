@@ -1,7 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import Link from "next/link";
 import { useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
@@ -80,10 +78,7 @@ export function PreviewCardGallery({
   return <div
     className={`preview-card-gallery ${className}`}
     aria-busy={pending || undefined}
-    onPointerEnter={warmImages}
-    onFocusCapture={warmImages}
     onTouchStart={(event) => {
-      warmImages();
       if (swipeResetTimer.current) clearTimeout(swipeResetTimer.current);
       didSwipe.current = false;
       touchStart.current = event.changedTouches[0].clientX;
@@ -115,7 +110,7 @@ export function PreviewCardGallery({
         swipeResetTimer.current = null;
       }}
     >
-      <ResponsiveCardImage src={currentImage} alt={`${name}, ${copy.image} ${imageIndex + 1}/${galleryImages.length}`} title={imageLabel || `${name}, ${copy.image} ${imageIndex + 1}/${galleryImages.length}`} width="900" height="667" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" style={imageStyle} onLoad={warmImages} onOriginalFailure={() => {
+      <ResponsiveCardImage src={currentImage} alt={`${name}, ${copy.image} ${imageIndex + 1}/${galleryImages.length}`} title={imageLabel || `${name}, ${copy.image} ${imageIndex + 1}/${galleryImages.length}`} width="900" height="667" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" style={imageStyle} onOriginalFailure={() => {
         const failed = new Set(brokenImages).add(currentImage);
         setBrokenImages(failed);
         const nextIndex = galleryImages.findIndex((image) => !failed.has(image));
@@ -128,8 +123,8 @@ export function PreviewCardGallery({
     </Link>
     <PreviewGalleryStatus pending={pending} error={error} />
     {galleryImages.length > 1 ? <>
-      <button className="preview-card-gallery__arrow preview-card-gallery__arrow--previous" type="button" aria-label={`${copy.previous}: ${name}`} title={copy.previous} disabled={previousDisabled} data-slider-boundary onClick={(event) => moveImage(event, -1)}>{language === "he" ? <ChevronRight /> : <ChevronLeft />}</button>
-      <button className="preview-card-gallery__arrow preview-card-gallery__arrow--next" type="button" aria-label={`${copy.next}: ${name}`} title={copy.next} disabled={nextDisabled} data-slider-boundary onClick={(event) => moveImage(event, 1)}>{language === "he" ? <ChevronLeft /> : <ChevronRight />}</button>
+      <button className="preview-card-gallery__arrow preview-card-gallery__arrow--previous" type="button" onPointerEnter={warmImages} onFocus={warmImages} aria-label={`${copy.previous}: ${name}`} title={copy.previous} disabled={previousDisabled} data-slider-boundary onClick={(event) => moveImage(event, -1)}>{language === "he" ? <ChevronRight /> : <ChevronLeft />}</button>
+      <button className="preview-card-gallery__arrow preview-card-gallery__arrow--next" type="button" onPointerEnter={warmImages} onFocus={warmImages} aria-label={`${copy.next}: ${name}`} title={copy.next} disabled={nextDisabled} data-slider-boundary onClick={(event) => moveImage(event, 1)}>{language === "he" ? <ChevronLeft /> : <ChevronRight />}</button>
       <span className="preview-card-gallery__count" aria-live="polite">{countLabel ? countLabel(galleryImages.length) : `${imageIndex + 1}/${galleryImages.length}`}</span>
     </> : null}
     {children}

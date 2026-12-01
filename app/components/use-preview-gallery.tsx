@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type SetStateAction } from "react";
+import { useLayoutEffect, useRef, useState, type SetStateAction } from "react";
 import { canWarmGalleryImages, findReadyPreviewImage, previewImageLoader } from "../lib/preview-image-loader";
 import { defaultCardImageSizes, isOptimizableCardMedia, responsiveCardMedia } from "../lib/responsive-media";
 import { useSiteLanguage } from "../i18n/locale-provider";
@@ -18,27 +18,26 @@ async function loadPreviewImage(src: string, urgent = true) {
 
 export function usePreviewGallery(images: string[]) {
   const imageKey = images.join("\n");
-  const imagesRef = useRef(images);
-  imagesRef.current = images;
   const wanted = useRef(0);
   const request = useRef(0);
   const alive = useRef(true);
-  const [state, setState] = useState({ key: imageKey, index: 0, pending: false, error: false });
+  const initialFrame = { key: imageKey, index: 0, pending: false, error: false };
+  const [state, setState] = useState(initialFrame);
   // A new listing must never briefly display the previous listing's photo/index.
+  if (state.key !== imageKey) setState(initialFrame);
   const imageIndex = state.key === imageKey ? state.index : 0;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     alive.current = true;
     wanted.current = 0;
     request.current++;
-    setState((current) => current.key === imageKey ? current : { key: imageKey, index: 0, pending: false, error: false });
-    return () => { alive.current = false; request.current++; };
+    return () => { alive.current = false; };
   }, [imageKey]);
 
   function setImageIndex(update: SetStateAction<number>) {
-    const target = Math.max(0, Math.min(imagesRef.current.length - 1,
+    const target = Math.max(0, Math.min(images.length - 1,
       typeof update === "function" ? update(wanted.current) : update));
-    if (!imagesRef.current[target]) return;
+    if (!images[target]) return;
     const token = ++request.current;
     wanted.current = target;
     if (target === imageIndex) {
@@ -50,7 +49,7 @@ export function usePreviewGallery(images: string[]) {
     // The loader still verifies the target and can fall back if it is broken.
     setState({ key: imageKey, index: target, pending: true, error: false });
     const direction: -1 | 1 = target >= imageIndex ? 1 : -1;
-    void findReadyPreviewImage(imagesRef.current, target, direction,
+    void findReadyPreviewImage(images, target, direction,
       (src) => loadPreviewImage(src)).then((readyIndex) => {
       if (!alive.current || token !== request.current) return;
       wanted.current = readyIndex ?? imageIndex;
@@ -61,12 +60,12 @@ export function usePreviewGallery(images: string[]) {
   function warmImages() {
     if (!canWarmGalleryImages()) return;
     for (const index of [wanted.current + 1, wanted.current + 2, wanted.current - 1]) {
-      const src = imagesRef.current[index];
+      const src = images[index];
       if (src) void loadPreviewImage(src, false);
     }
   }
 
-  return { imageIndex, navigationIndex: state.key === imageKey ? wanted.current : 0, setImageIndex, warmImages, pending: state.key === imageKey && state.pending, error: state.key === imageKey && state.error };
+  return { imageIndex, navigationIndex: imageIndex, setImageIndex, warmImages, pending: state.key === imageKey && state.pending, error: state.key === imageKey && state.error };
 }
 
 const statusCopy = {

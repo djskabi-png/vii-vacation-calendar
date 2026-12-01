@@ -28,6 +28,10 @@ test('mobile place navigation preserves modified clicks and upgrades normal mobi
  assert.match(text,/event\.metaKey/);assert.match(text,/event\.ctrlKey/);assert.match(text,/event\.shiftKey/);assert.match(text,/event\.altKey/);
  assert.match(text,/max-width: 760px/);assert.match(text,/currentTarget\.removeAttribute\("target"\)/);assert.match(text,/window\.location\.assign\(href\)/);
 });
-test('background photo warming begins after visible-image load for both full and compact previews',()=>{
- for(const file of ['components/property-card.tsx','components/preview-card-gallery.tsx'])assert.match(readFileSync(new URL('../app/'+file,import.meta.url),'utf8'),/onLoad=\{warmImages\}/);
+test('preview galleries warm adjacent images only when their controls receive intent',()=>{
+ for(const file of ['components/property-card.tsx','components/preview-card-gallery.tsx','components/unit-preview-gallery.tsx']){
+  const source=readFileSync(new URL('../app/'+file,import.meta.url),'utf8');
+  assert.doesNotMatch(source,/onLoad=\{warmImages\}/);
+  assert.match(source,/gallery(?:-|__)arrow[^"]*" type="button" onPointerEnter=\{warmImages\} onFocus=\{warmImages\}/);
+ }
 });
