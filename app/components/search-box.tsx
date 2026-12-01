@@ -130,11 +130,11 @@ function initialVacationParty(searchParams: { get(name: string): string | null }
   };
 }
 
-const SPA_AUDIENCES: Array<{ id: SpaAudience; label: string; description: string; guests: number }> = [
-  { id: "single", label: "יחיד", description: "טיפול או חבילת ספא לאדם אחד", guests: 1 },
-  { id: "couple", label: "זוגי", description: "חוויה זוגית או שני טיפולים", guests: 2 },
-  { id: "group", label: "קבוצה", description: "שלושה משתתפים ומעלה", guests: 3 },
-  { id: "day-pass", label: "יום כיף (ללא טיפולים)", description: "כניסה למתקנים, מאדם אחד ומעלה", guests: 1 },
+const SPA_AUDIENCES: Array<{ id: SpaAudience; label: string; description: string }> = [
+  { id: "single", label: "יחיד", description: "טיפול או חבילת ספא לאדם אחד" },
+  { id: "couple", label: "זוגי", description: "חוויה זוגית או שני טיפולים" },
+  { id: "group", label: "קבוצה", description: "שלושה משתתפים ומעלה" },
+  { id: "day-pass", label: "יום כיף (ללא טיפולים)", description: "כניסה למתקנים, מאדם אחד ומעלה" },
 ];
 
 function defaultDateLabel(mode: SearchMode) {
@@ -1135,7 +1135,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, force
           </div>;
 
   const guestPanel = guestOpen && (mode === "spa"
-            ? <div className="search-popover spa-audience-picker"><strong>למי מזמינים?<small>לא חובה</small></strong><button type="button" className={`spa-audience-clear ${spaAudience === null ? "selected" : ""}`} aria-pressed={spaAudience === null} onClick={() => selectSpaAudience(null, 0)}><span>ללא העדפה</span><small>הציגו את כל בתי הספא</small></button><div>{SPA_AUDIENCES.map((option) => <button type="button" key={option.id} className={spaAudience === option.id ? "selected" : ""} aria-pressed={spaAudience === option.id} onClick={() => selectSpaAudience(option.id, option.guests)}><span>{option.label}</span><small>{option.description}</small></button>)}</div></div>
+            ? <div className="search-popover spa-audience-picker"><strong>למי מזמינים?<small>לא חובה</small></strong><button type="button" className={`spa-audience-clear ${spaAudience === null ? "selected" : ""}`} aria-pressed={spaAudience === null} onClick={() => selectSpaAudience(null)}><span>ללא העדפה</span><small>הציגו את כל בתי הספא</small></button><div>{SPA_AUDIENCES.map((option) => <button type="button" key={option.id} className={spaAudience === option.id ? "selected" : ""} aria-pressed={spaAudience === option.id} onClick={() => selectSpaAudience(option.id)}><span>{option.label}</span><small>{option.description}</small></button>)}</div></div>
             : mode === "vacation"
               ? <div className="search-popover vacation-party-picker" aria-label="בחירת הרכב אורחים וחדרים">
                   <header><div><strong>מי מגיע?</strong><small>התאימו את ההרכב למקום הנכון</small></div>{!mobileExpanded && <button type="button" className="search-editor-dismiss" onClick={closeGuestPicker} aria-label="סגירת בחירת האורחים"><X aria-hidden="true" /></button>}</header>
