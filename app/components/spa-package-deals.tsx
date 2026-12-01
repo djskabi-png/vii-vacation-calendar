@@ -147,7 +147,7 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
   <div className="section-head spa-package-deals__head">
     <h2 id={`${sectionId}-title`}>{title}</h2>
     {layout === "rail" ? <div className="spa-package-deals__actions">
-      <Link href={localizedPath(allHref,language)}>{allLabel}</Link>
+      <Link href={localizedPath(allHref,language)} prefetch={false}>{allLabel}</Link>
       <HomeSliderControls key={`${date}-${audience}`} railId={railId} label={title} itemSelector=".spa-deal-card" disabled={requestPending || !visibleOffers.length} />
     </div> : null}
   </div>

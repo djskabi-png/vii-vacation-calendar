@@ -219,7 +219,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     setHeaderTarget(compactResults ? document.querySelector<HTMLElement>("[data-vii-header-results-search]") : null);
   }, [compactResults, pathname]);
   const destinationOptions = useMemo(() => searchLocationOptions(mode), [mode]);
-  const managedGeography = useManagedGeography();
   const [placeInventoryResult, setPlaceInventoryResult] = useState<{ mode: SearchMode; places: PlaceSearchResult[] } | null>(null);
   const [placeInventoryError, setPlaceInventoryError] = useState(false);
   const [locationValue, setLocationValue] = useState(() => {
@@ -255,6 +254,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   vacationPartyRef.current = vacationParty;
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
+  const managedGeography = useManagedGeography(locationOpen);
   const locationButtonRef = useRef<HTMLButtonElement>(null);
   const handledLocationIntent = useRef<Event | null>(null);
   const locationInputRef = useRef<HTMLInputElement>(null);
@@ -845,7 +845,9 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   };
   const normalizedLocationQuery = locationQuery.trim().toLocaleLowerCase();
   const catalogDestinations = useMemo(() => placeInventory.flatMap((place) => [place.area, place.location]).filter(Boolean), [placeInventory]);
-  const destinations = useMemo(() => destinationInventory(managedGeography, uniqueSearchLocations([...destinationOptions, ...vacationLocationGroups.flatMap(group => [...group.options]), ...catalogDestinations])), [catalogDestinations, managedGeography, destinationOptions]);
+  const destinations = useMemo(() => locationOpen
+    ? destinationInventory(managedGeography, uniqueSearchLocations([...destinationOptions, ...vacationLocationGroups.flatMap(group => [...group.options]), ...catalogDestinations]))
+    : [], [locationOpen, catalogDestinations, managedGeography, destinationOptions]);
   const visibleDestinations = matchingDestinations(destinations, locationQuery, translate);
   const visibleNamedPlaces = normalizedLocationQuery
     ? placeInventory.filter((place) => [place.name, place.location, place.area, translate(place.name), translate(place.location), translate(place.area)].some((value) => value.toLocaleLowerCase().includes(normalizedLocationQuery))).slice(0, DESTINATION_PAGE_SIZE - visibleDestinations.length)
