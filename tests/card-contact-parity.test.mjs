@@ -13,6 +13,7 @@ function harness(language='he') {
   '../lib/analytics':{trackPhoneClick:event=>events.push(event)},
   '../lib/supplier-contact':{supplierContactNumber,supplierPhoneLink},
   'lucide-react':{Phone:props=>({type:'svg',props})},
+  './world-availability-provider':{useContactVisibility:()=>({phone:true,whatsapp:true})},
   './whatsapp-lead-button':{WhatsAppLeadButton:props=>({type:'WhatsAppLeadButton',props})},
  };
  const directExports={};
