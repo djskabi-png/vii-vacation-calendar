@@ -386,6 +386,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
     featureGroups,
     flatSharedFeatures,
     [...(property.highlights || []).map((highlight) => highlight.label), ...(property.roomOptions || []).flatMap((room) => room.features || [])],
+    language,
   );
   const propertyAmenityGroups = displayFeatureGroups.map((group) => ({
     title: localizedBusinessList([group.title], language, translate)[0] || translate("מאפיינים נוספים"),

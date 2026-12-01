@@ -5,6 +5,7 @@ import { runtimeCatalogDatabase } from "./published-supplier-ids.ts";
 import { readSupplierCatalogEntry, readSupplierCatalogState } from "./supplier-catalog-store.ts";
 import type { D1Database } from "../../types/cloudflare-runtime";
 import type { SupplierPlaceDetail } from "../data/supplier-place-detail";
+import type { SiteLanguage } from "../i18n/locale-routing";
 import { isVerifiedBedroomGroup, verifiedBedroomGroupsFromRoom } from "./verified-sleeping-rooms.ts";
 
 export type LiveBusinessAmenityGroup = { title: string; items: string[] };
@@ -106,12 +107,23 @@ export function propertyAmenityGroupsForDisplay(
   groups: LiveBusinessAmenityGroup[],
   flatFeatures: string[],
   separatelyDisplayed: string[],
+  language: SiteLanguage = "he",
 ): LiveBusinessAmenityGroup[] {
   const key = (label: string) => label.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
+  const capacityTitle = {
+    he: "כמות אורחים מקסימלית במתחם",
+    en: "Maximum guests at the property",
+    ru: "Максимальное количество гостей",
+    fr: "Capacité maximale de l’établissement",
+  }[language];
+  const placeAmenity = (item: string) => {
+    const total = /^כמות אורחים מקסימלית במתחם\s*:?\s*(\d+)(?=\s|[,()]|$)/.exec(key(item))?.[1];
+    return total ? `${capacityTitle}: ${total}` : item;
+  };
   const withTopics = groups.filter((group) => key(group.title) && group.items.some((item) => key(item)));
-  if (withTopics.length) return withTopics;
+  if (withTopics.length) return withTopics.map(group => ({ ...group, items: group.items.map(placeAmenity) }));
   const seen = new Set(separatelyDisplayed.map(key));
-  const items = flatFeatures.filter((feature) => {
+  const items = flatFeatures.map(placeAmenity).filter((feature) => {
     const identity = key(feature);
     if (!identity || seen.has(identity)) return false;
     seen.add(identity);

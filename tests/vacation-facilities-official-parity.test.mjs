@@ -215,6 +215,20 @@ test("property presentation preserves shared topics and excludes room facts and 
   assert.deepEqual(propertyAmenityGroupsForDisplay([], ["נוף פתוח"], separate), []);
 });
 
+test("general capacity keeps the supplier total and drops any room breakdown", () => {
+  const legacy = "כמות אורחים מקסימלית במתחם 14 , (מבוגרים 2, ילדים 1)";
+  const secondPlace = "כמות אורחים מקסימלית במתחם 30 , (מבוגרים 14, ילדים 16)";
+  const shared = [{ title: "מידע", items: [legacy, "סך הכל חדרי שינה במתחם 4"] }];
+  assert.deepEqual(propertyAmenityGroupsForDisplay(shared, [], []), [{
+    title: "מידע", items: ["כמות אורחים מקסימלית במתחם: 14", "סך הכל חדרי שינה במתחם 4"],
+  }]);
+  assert.equal(shared[0].items[0], legacy);
+  assert.deepEqual(propertyAmenityGroupsForDisplay([], [secondPlace, "בריכה"], []), [{
+    title: "מתקנים", items: ["כמות אורחים מקסימלית במתחם: 30", "בריכה"],
+  }]);
+  assert.equal(propertyAmenityGroupsForDisplay(shared, [], [], "en")[0].items[0], "Maximum guests at the property: 14");
+});
+
 test("the initial supplier page uses accepted place groups instead of transient card preview features", async () => {
   const source = await readFile(new URL("../app/business/client-page.tsx", import.meta.url), "utf8");
   assert.match(source, /if \(!supplierDetail\) \{\s*const featureGroups = base.featureGroups\?\.length \? base.featureGroups : legacyPlaceFeatureGroups\(base.slug\)/);
