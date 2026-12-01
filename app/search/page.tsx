@@ -915,6 +915,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     [properties],
   );
 
+  const landingSlugs = useMemo(() => new Set(landing?.listingSlugs), [landing?.listingSlugs]);
   const filtered = useMemo(() => {
     const useLandingSet = Boolean(landing?.listingSlugs?.length
       && (!landingType || (selectedTypes.length === 1 && selectedTypes[0] === landingType))
@@ -923,7 +924,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     const matches = mapCandidates
       .filter((property) => eligibleForSelectedStay(property))
       .filter((property) => !onlineOnly || matchesOnline(property))
-      .filter((property) => useLandingSet ? landing?.listingSlugs?.includes(property.slug) : matchesSearchLocation(property, area))
+      .filter((property) => useLandingSet ? landingSlugs.has(property.slug) : matchesSearchLocation(property, area))
       .filter((property) => {
         if (!priceFilterActive) return true;
         const price = searchPrice(property);
@@ -968,7 +969,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   // landingType is derived from the immutable landing prop. Keeping the prop in
   // the dependency list lets the compiler preserve this memo across renders.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [area, availabilityDemoActive, documentSeed, promotionWeight, flexibleAvailabilityBySlug, flexibleLocalAvailabilityBySlug, flexibleSearch, flexibleSupplierSearch, flexibleWholePropertySupplierSearch, guests, holidaySearchId, holidaySupplierSearch, landing, liveAvailabilityBySlug, maxPrice, minPrice, periodSearch, supplierSearch, wholePropertySupplierSearch, wholePropertySlugs, mapCandidates, onlineOnly, onlineCapabilities, propertyOrderBySlug, startingPrices, undatedSearch, pathname, requestedLocation, selectedStay, selectedTypes, sort]);
+  }, [area, availabilityDemoActive, documentSeed, promotionWeight, flexibleAvailabilityBySlug, flexibleLocalAvailabilityBySlug, flexibleSearch, flexibleSupplierSearch, flexibleWholePropertySupplierSearch, guests, holidaySearchId, holidaySupplierSearch, landing, liveAvailabilityBySlug, maxPrice, minPrice, periodSearch, supplierSearch, wholePropertySupplierSearch, wholePropertySlugs, mapCandidates, onlineOnly, onlineCapabilities, propertyOrderBySlug, landingSlugs, startingPrices, undatedSearch, pathname, requestedLocation, selectedStay, selectedTypes, sort]);
 
   const nearbyRecovery = useMemo(() => {
     if (filtered.length >= PLACE_SEARCH_MINIMUM_RESULTS || isWholeCountrySelection(area)) return [];
@@ -1044,34 +1045,40 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     return () => window.clearTimeout(timer);
   }, [accessibleOnly, area, catalogError, catalogLoading, resultSet.length, guests, onlineOnly, onlineCheckPending, datedAvailabilityPending, datedAvailabilityError, undatedCapabilityUnavailable, periodSearch, pool, selectedExtras, selectedStay?.from, selectedTypes, spa]);
 
-  const draftCandidates = properties.filter((property) => {
-    if ((selectedStay || holidaySearchId) && shownFilters.guests === guests && !eligibleForSelectedStay(property)) return false;
-    if (shownFilters.onlineOnly && ((!undatedSearch && shownFilters.guests !== guests) || !matchesOnline(property))) return false;
-    const matchesType = !supplierTypeFilterAvailable || matchesAnyAccommodationType(propertyAccommodationTypes(property), shownFilters.selectedTypes, landing);
-    const matchesExtras = shownFilters.selectedExtras.every((id) => {
-      return matchesVacationSearchFilter(property, id);
+  // The draft tally belongs to the dialog, not to the results first paint.
+  const draftResultCount = filtersOpen ? countDraftResults() : resultSet.length;
+  function countDraftResults() {
+    const draftCandidates = properties.filter((property) => {
+      if ((selectedStay || holidaySearchId) && shownFilters.guests === guests && !eligibleForSelectedStay(property)) return false;
+      if (shownFilters.onlineOnly && ((!undatedSearch && shownFilters.guests !== guests) || !matchesOnline(property))) return false;
+      const matchesType = !supplierTypeFilterAvailable || matchesAnyAccommodationType(propertyAccommodationTypes(property), shownFilters.selectedTypes, landing);
+      const matchesExtras = shownFilters.selectedExtras.every((id) => {
+        return matchesVacationSearchFilter(property, id);
+      });
+      const priceFilterActive = shownFilters.minPrice > VACATION_PRICE_MIN || shownFilters.maxPrice < VACATION_PRICE_MAX;
+      const matchesPrice = !priceFilterActive
+        || (() => {
+          const price = searchPrice(property);
+          return typeof price === "number" && price >= shownFilters.minPrice && price <= shownFilters.maxPrice;
+        })();
+      return matchesType
+        && matchesVacationGuestCapacity(property, shownFilters.guests)
+        && (!shownFilters.bedrooms || (property.bedrooms || 0) >= shownFilters.bedrooms)
+        && matchesPrice
+        && (!shownFilters.pool || matchesVacationSearchFilter(property, "pool"))
+        && (!shownFilters.spa || ["spa", "jacuzzi", "sauna"].some((id) => matchesVacationSearchFilter(property, id)))
+        && (!shownFilters.whole || (property.capacityScope !== "unit" && property.scenario === "single"))
+        && (!shownFilters.accessibleOnly || matchesVacationSearchFilter(property, "accessible"))
+        && matchesExtras;
     });
-    const priceFilterActive = shownFilters.minPrice > VACATION_PRICE_MIN || shownFilters.maxPrice < VACATION_PRICE_MAX;
-    const draftPrice = searchPrice(property);
-    const matchesPrice = !priceFilterActive
-      || (typeof draftPrice === "number" && draftPrice >= shownFilters.minPrice && draftPrice <= shownFilters.maxPrice);
-    return matchesType
-      && matchesVacationGuestCapacity(property, shownFilters.guests)
-      && (!shownFilters.bedrooms || (property.bedrooms || 0) >= shownFilters.bedrooms)
-      && matchesPrice
-      && (!shownFilters.pool || matchesVacationSearchFilter(property, "pool"))
-      && (!shownFilters.spa || ["spa", "jacuzzi", "sauna"].some((id) => matchesVacationSearchFilter(property, id)))
-      && (!shownFilters.whole || (property.capacityScope !== "unit" && property.scenario === "single"))
-      && (!shownFilters.accessibleOnly || matchesVacationSearchFilter(property, "accessible"))
-      && matchesExtras;
-  });
-  const draftUsesLandingSet = Boolean(landing?.listingSlugs?.length
-      && (!landingType || (shownFilters.selectedTypes.length === 1 && shownFilters.selectedTypes[0] === landingType))
-    && (landing.area ? shownFilters.area === landing.area : shownFilters.area === "הכל"));
-  const draftMatches = draftCandidates.filter((property) => draftUsesLandingSet ? landing?.listingSlugs?.includes(property.slug) : matchesSearchLocation(property, shownFilters.area));
-  const draftNearby = (shownFilters.onlineOnly || Boolean(selectedStay || holidaySearchId)) && shownFilters.guests === guests && draftMatches.length < PLACE_SEARCH_MINIMUM_RESULTS && !isWholeCountrySelection(shownFilters.area)
-    ? nearbySearchRecommendations(draftCandidates, shownFilters.area, managedGeography, { key: (property) => property.slug }) : [];
-  const draftResultCount = shownFilters.onlineOnly || selectedStay || holidaySearchId ? completePlaceSearchResults(draftMatches, draftNearby, place => place.slug).length : draftMatches.length;
+    const draftUsesLandingSet = Boolean(landing?.listingSlugs?.length
+        && (!landingType || (shownFilters.selectedTypes.length === 1 && shownFilters.selectedTypes[0] === landingType))
+      && (landing.area ? shownFilters.area === landing.area : shownFilters.area === "הכל"));
+    const draftMatches = draftCandidates.filter((property) => draftUsesLandingSet ? landingSlugs.has(property.slug) : matchesSearchLocation(property, shownFilters.area));
+    const draftNearby = (shownFilters.onlineOnly || Boolean(selectedStay || holidaySearchId)) && shownFilters.guests === guests && draftMatches.length < PLACE_SEARCH_MINIMUM_RESULTS && !isWholeCountrySelection(shownFilters.area)
+      ? nearbySearchRecommendations(draftCandidates, shownFilters.area, managedGeography, { key: (property) => property.slug }) : [];
+    return shownFilters.onlineOnly || selectedStay || holidaySearchId ? completePlaceSearchResults(draftMatches, draftNearby, place => place.slug).length : draftMatches.length;
+  }
   const draftResultLabel = priceFieldEditing || ((catalogLoading || catalogError) && properties.length === 0) ? "החלת סינונים"
     : shownFilters.onlineOnly && undatedCapabilityUnavailable ? "הצגת המקומות באזור"
     : !undatedSearch && (datedAvailabilityPending || shownFilters.guests !== guests) ? "החלת סינונים"
