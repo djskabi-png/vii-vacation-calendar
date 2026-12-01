@@ -11375,6 +11375,30 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
 
   .search-box-shell--header-editor .location-list--inline { grid-row: 4; }
   .header-search-panel .location-list--inline { grid-row: 2; }
+
+  .search-box-shell--header-editor > .search-box { --editor-fields-row: 2; }
+  .search-box-shell--header-editor > .search-box:has(> .search-mobile-worlds) { --editor-fields-row: 3; }
+  .header-search-panel .search-box { --editor-fields-row: 1; }
+
+  :is(.search-box-shell--header-editor, .header-search-panel) .search-box {
+    column-gap: 4px;
+  }
+  :is(.search-box-shell--header-editor, .header-search-panel) .search-box > .search-actions {
+    grid-row: var(--editor-fields-row);
+    grid-column: -2 / -1;
+  }
+  :is(.search-box-shell--header-editor, .header-search-panel) .search-box > :is(.search-step--guests, .search-field-wrap--price):has(> .search-popover) {
+    display: contents;
+  }
+  :is(.search-box-shell--header-editor, .header-search-panel) .search-box > :is(.search-step--guests, .search-field-wrap--price) > .search-popover {
+    grid-row: calc(var(--editor-fields-row) + 1);
+    grid-column: 1 / -1;
+    justify-self: end;
+    width: min(100%, 440px);
+  }
+  :is(.search-box-shell--header-editor, .header-search-panel) .search-box > .search-field-wrap--price > .search-price-list {
+    width: min(100%, 320px);
+  }
 }
 
 .search-box > .location-list.location-list--inline {
