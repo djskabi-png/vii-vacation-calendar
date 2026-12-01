@@ -95,7 +95,7 @@
 /* VII_FRAGMENT_END EVENTS_024 */
 
 /* VII_FRAGMENT_BEGIN EVENTS_025 */
-.event-calendar__days button.selected { border-color: var(--teal-dark); background: linear-gradient(135deg,var(--teal),var(--blue)); color: #fff; box-shadow: 0 8px 18px rgba(9,134,148,.22); }
+.event-calendar__days button.selected { border-color: var(--action-blue); background: var(--action-blue); color: #fff; box-shadow: 0 8px 18px var(--action-blue-shadow); }
 /* VII_FRAGMENT_END EVENTS_025 */
 
 /* VII_FRAGMENT_BEGIN EVENTS_026 */

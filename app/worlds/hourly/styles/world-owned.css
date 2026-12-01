@@ -95,7 +95,7 @@
 /* VII_FRAGMENT_END HOURLY_024 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_025 */
-.hourly-results__filters fieldset label.selected span { border-color: var(--teal); background: var(--teal); color: white; }
+.hourly-results__filters fieldset label.selected span { border-color: var(--action-blue); background: var(--action-blue-surface); color: var(--action-blue-hover); }
 /* VII_FRAGMENT_END HOURLY_025 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_026 */
@@ -219,7 +219,7 @@
 /* VII_FRAGMENT_END HOURLY_055 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_056 */
-.hourly-rate-grid button.selected { color: #fff; border-color: transparent; background: linear-gradient(135deg,#087e8b,#2d8fc2); box-shadow: 0 16px 35px rgba(8,126,139,.2); }
+.hourly-rate-grid button.selected { color: #fff; border-color: var(--action-blue); background: var(--action-blue); box-shadow: 0 16px 35px var(--action-blue-shadow); }
 /* VII_FRAGMENT_END HOURLY_056 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_057 */
@@ -424,7 +424,7 @@
 /* VII_FRAGMENT_END HOURLY_091 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_092 */
-.hourly-room-card__rates button.selected { color: var(--teal-dark); border-color: var(--teal); background: #e9f6f7; }
+.hourly-room-card__rates button.selected { color: var(--action-blue-hover); border-color: var(--action-blue); background: var(--action-blue-surface); }
 /* VII_FRAGMENT_END HOURLY_092 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_093 */

@@ -70,6 +70,8 @@
 .preview-card-contact-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; min-width: 0; }
 .preview-card-contact-row > :only-child { grid-column: 1 / -1; }
 .preview-card-contact-row .stay-card__contact { min-width: 0; width: 100%; min-height: 44px; padding: 8px 6px; font-size: .72rem; text-align: center; text-decoration: none; }
+.preview-card-contact-row .stay-card__contact--whatsapp { color: var(--action-blue); border-color: var(--action-blue-border); background: var(--action-blue-surface); }
+.preview-card-contact-row .stay-card__contact--whatsapp:hover { color: var(--action-blue-hover); background: var(--action-blue-surface-hover); }
 .preview-card-contact-row .stay-card__contact span { min-width: 0; overflow-wrap: anywhere; }
 .preview-card-contact-row .stay-card__contact svg { flex: 0 0 17px; }
 .preview-card-contact-row .stay-card__contact--revealed bdi { font-size: .72rem; }
