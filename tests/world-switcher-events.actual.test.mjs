@@ -20,7 +20,7 @@ function harness() {
     if (name === "react") return react;
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
     if (name === "next/link") return "Link";
-    if (name === "next/navigation") return { useRouter: () => router };
+    if (name === "next/navigation") return { useRouter: () => router, usePathname: () => "/", useSearchParams: () => new URLSearchParams() };
     if (name.includes("world-navigation")) return { publicWorldNavigation: worldList, worlds: worldList };
     if (name.includes("locale-provider")) return { useSiteLanguage: () => ({ language: "he", translate: value => value }) };
     if (name.includes("locale-routing")) return { localizedPath: value => value };

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { publicWorldNavigation, worlds, type WorldId } from "../data/world-navigation";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { localizedPath } from "../i18n/locale-routing";
@@ -11,7 +11,7 @@ import { spaSearchHref, spaSearchStateFromValues } from "../data/spa-search-land
 import { eventSearchHref, hourlySearchHref } from "../data/world-search-landings";
 import { headerWorldCompactLabel, headerWorldLabel, headerWorldOptions } from "../data/world-switcher-labels";
 import { useWorldAvailability } from "./world-availability-provider";
-import { NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
+import { NAVIGATION_END_EVENT, NAVIGATION_RECOVERY_DELAY_MS, NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
 
 function searchWorldHref(world: "vacation" | "spa" | "events" | "hourly", location?: string) {
   if (!location || location === "כל הארץ") return worlds.find((item) => item.id === world)!.href;
@@ -91,6 +91,9 @@ function WorldToggleIcon() {
 export function SearchWorldTabs({ active, location, onNavigate }: { active: PublicWorldId; location?: string; onNavigate?: () => void }) {
   const router = useRouter();
   const { language, translate } = useSiteLanguage();
+  const pathname = usePathname();
+  const query = useSearchParams().toString();
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDetailsElement>(null);
   const moreSummaryRef = useRef<HTMLElement>(null);
@@ -117,6 +120,22 @@ export function SearchWorldTabs({ active, location, onNavigate }: { active: Publ
     };
   }, [moreOpen]);
 
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname, query]);
+  useEffect(() => {
+    if (!pendingHref) return;
+    const clear = () => setPendingHref(null);
+    const timer = window.setTimeout(clear, NAVIGATION_RECOVERY_DELAY_MS);
+    window.addEventListener(NAVIGATION_END_EVENT, clear);
+    window.addEventListener("popstate", clear);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(NAVIGATION_END_EVENT, clear);
+      window.removeEventListener("popstate", clear);
+    };
+  }, [pendingHref]);
+
   const navigateWithinSearch = (href: string, afterNavigate?: (event: ReactMouseEvent<HTMLAnchorElement>) => void) => (event: ReactMouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (lastNavigationRef.current?.href === href && performance.now() < lastNavigationRef.current.until) {
@@ -125,6 +144,7 @@ export function SearchWorldTabs({ active, location, onNavigate }: { active: Publ
     }
     event.preventDefault();
     lastNavigationRef.current = { href, until: performance.now() + 650 };
+    setPendingHref(href === (query ? pathname + "?" + query : pathname) ? null : href);
     window.dispatchEvent(new CustomEvent(NAVIGATION_START_EVENT, { detail: { href } }));
     afterNavigate?.(event);
     router.push(href, { scroll: false });
@@ -138,6 +158,7 @@ export function SearchWorldTabs({ active, location, onNavigate }: { active: Publ
     moreSummaryRef.current?.focus();
   };
 
+  const morePending = moreWorlds.some(world => localizedPath(world.href, language) === pendingHref);
   return <nav className="search-world-tabs" aria-label={translate("בחירת עולם לחיפוש")}>
     <span className="search-world-tabs__prompt">{translate("מה מחפשים?")}</span>
     <div className="search-world-tabs__options">
@@ -146,19 +167,19 @@ export function SearchWorldTabs({ active, location, onNavigate }: { active: Publ
         const destination = searchWorldHref(worldId, location || undefined);
         if (!destination) return null;
         const href = localizedPath(destination, language);
-        return <Link key={world.id} href={href} prefetch={false} scroll={false} className={world.id === active ? "active" : ""} aria-current={world.id === active ? "page" : undefined} onClick={navigateWithinSearch(href)}>
+        return <Link key={world.id} href={href} prefetch={false} scroll={false} className={world.id === active ? "active" : ""} aria-current={world.id === active ? "page" : undefined} aria-busy={href === pendingHref || undefined} onClick={navigateWithinSearch(href)}>
           <span className={`search-world-tabs__icon search-world-tabs__icon--${worldId}`} aria-hidden="true"><SearchWorldIcon world={worldId} /></span>
           <span>{translate(world.shortLabel)}</span>
         </Link>;
       })}
       <details ref={moreRef} className="search-world-tabs__more" open={moreOpen}>
-        <summary ref={moreSummaryRef} aria-label={`${translate("עוד")}, ${translate("עולמות נוספים")}`} aria-expanded={moreOpen} onClick={(event) => { event.preventDefault(); setMoreOpen((value) => !value); }}>
+        <summary ref={moreSummaryRef} aria-busy={morePending || undefined} aria-label={`${translate("עוד")}, ${translate("עולמות נוספים")}`} aria-expanded={moreOpen} onClick={(event) => { event.preventDefault(); setMoreOpen((value) => !value); }}>
           <span className="search-world-tabs__icon search-world-tabs__icon--more" aria-hidden="true"><i /><i /><i /></span>
           <span>{translate("עוד")}</span>
         </summary>
         <div className="search-world-tabs__menu">
           <header className="search-world-tabs__menu-head"><strong>{translate("עולמות נוספים")}</strong><button type="button" aria-label={translate("סגירת בחירת העולמות")} onClick={closeMoreAndRestoreFocus}>×</button></header>
-          {moreWorlds.map((world) => { const href = localizedPath(world.href, language); return <Link key={world.id} className={world.id === active ? "active" : ""} aria-current={world.id === active ? "page" : undefined} href={href} prefetch={false} onClick={navigateWithinSearch(href, closeMoreMenu)}>
+          {moreWorlds.map((world) => { const href = localizedPath(world.href, language); return <Link key={world.id} className={world.id === active ? "active" : ""} aria-current={world.id === active ? "page" : undefined} href={href} prefetch={false} aria-busy={href === pendingHref || undefined} onClick={navigateWithinSearch(href, closeMoreMenu)}>
             <span className={`world-mark world-mark--${world.id}`} aria-hidden="true" />
             <span><strong>{translate(world.shortLabel)}</strong><small>{translate(world.description)}</small></span>
           </Link>; })}

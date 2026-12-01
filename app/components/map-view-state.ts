@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { preloadListingMap } from "./deferred-listing-map";
 
 type LockedPageStyles = {
   bodyPosition: string;
@@ -44,7 +45,7 @@ function hasFreshOpenIntent() {
 }
 
 function scrollDesktopMapIntoView(behavior: ScrollBehavior) {
-  const target = document.querySelector<HTMLElement>(".map-results-experience");
+  const target = document.querySelector<HTMLElement>(".airbnb-map-split__map, .event-map-pane, .map-results-experience");
   if (!target) return;
   const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - 92);
   window.scrollTo({ top, behavior });
@@ -95,7 +96,17 @@ export function useMapViewState() {
   }, []);
 
   const openMap = useCallback(() => {
-    if (typeof window !== "undefined") rememberOpenIntent();
+    if (typeof window !== "undefined") {
+      rememberOpenIntent();
+      preloadListingMap();
+      const origin = "https://tile.openstreetmap.org";
+      if (!document.querySelector('link[rel="preconnect"][href="https://tile.openstreetmap.org"]')) {
+        const preconnect = document.createElement("link");
+        preconnect.rel = "preconnect";
+        preconnect.href = origin;
+        document.head.append(preconnect);
+      }
+    }
     if (typeof window !== "undefined") scrollPosition.current = window.scrollY;
     if (typeof window !== "undefined" && window.matchMedia("(max-width: 1100px)").matches && !lockedStyles.current) {
       lockPage();
@@ -136,8 +147,7 @@ export function useMapViewState() {
     // absorbs late result-count and filter layout changes without following or
     // fighting a visitor after the opening transition has settled.
     if (!mapOpen || !window.matchMedia("(min-width: 1101px)").matches) return;
-    const behavior: ScrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    const frame = window.requestAnimationFrame(() => scrollDesktopMapIntoView(behavior));
+    const frame = window.requestAnimationFrame(() => scrollDesktopMapIntoView("instant"));
     const settleTimer = window.setTimeout(() => scrollDesktopMapIntoView("auto"), 180);
     const lateLayoutTimer = window.setTimeout(() => scrollDesktopMapIntoView("auto"), 620);
     return () => {

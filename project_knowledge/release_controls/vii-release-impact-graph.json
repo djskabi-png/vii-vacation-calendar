@@ -837,6 +837,7 @@
         "app/lib/map/",
         "app/components/listing-map.tsx",
         "app/components/deferred-listing-map.tsx",
+        "app/components/map-view-state.ts",
         "app/components/map-provider-boundary.tsx",
         "app/components/map-provider-boundary.css",
         "app/lib/map-snapshot-candidates.ts",

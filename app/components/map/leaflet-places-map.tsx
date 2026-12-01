@@ -178,7 +178,7 @@ export function LeafletPlacesMap({ places: incomingPlaces, initialPlaceIds, tone
     // A changed place must never keep a snapshot accepted for the prior place.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSnapshotUnavailable(true);
-    if (!snapshotProbeUrl) return;
+    if (!snapshotProbeUrl || (autoLoad && !single)) return;
     const controller = new AbortController();
     void fetch(snapshotProbeUrl, { cache: "force-cache", signal: controller.signal })
       .then((response) => {
@@ -186,7 +186,7 @@ export function LeafletPlacesMap({ places: incomingPlaces, initialPlaceIds, tone
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [single, snapshotProbeUrl]);
+  }, [autoLoad, single, snapshotProbeUrl]);
 
   useEffect(() => {
     if (snapshotUnavailable) return;
@@ -816,7 +816,7 @@ export function LeafletPlacesMap({ places: incomingPlaces, initialPlaceIds, tone
 
   if (!enabled) return <div className={`map-preview-card map-tone--${tone} ${single ? "single-map-preview" : ""}`}>{previewContent}</div>;
 
-  const mapCanvas = <div className={`listing-map-shell map-tone--${tone} ${single ? "single-map" : ""}`} data-map-ready={mapReady}>
+  const mapCanvas = <div className={`listing-map-shell map-tone--${tone} ${single ? "single-map" : ""}`} data-map-ready={mapReady} data-map-progressive={autoLoad && !single || undefined}>
     {/* Leaflet owns the canvas classes after initialization. Keep React's class
         prop constant so readiness updates preserve its input and layout classes. */}
     <div ref={mapElement} className="listing-map" aria-label={mapCopy.label} />
@@ -828,7 +828,7 @@ export function LeafletPlacesMap({ places: incomingPlaces, initialPlaceIds, tone
     {onClose && !single && <button className="map-mobile-close" type="button" onClick={() => { trackMapInteraction({ action: "close", world: tone, resultCount: places.length }); onClose(); }} aria-label={mapCopy.back}><span aria-hidden="true">×</span>{mapCopy.back}</button>}
     {mapReady && !viewportDirty && <span className="map-zoom-hint">{mapCopy.hint}</span>}
     {mapReady && !single && viewportDirty && <button className="map-search-area" type="button" onClick={applyVisibleArea}><span>{cardCopy.searchArea}</span><small>{pendingVisibleIds.length} {regional ? regionsCopy : cardCopy.visible}</small></button>}
-    {!mapReady && <div className="map-preview-card map-loading-preview">{previewContent}</div>}
+    {!mapReady && (!autoLoad || single) && <div className="map-preview-card map-loading-preview">{previewContent}</div>}
     {!mapReady && autoLoad && <span className="map-live-loading" role="status">{mapCopy.loading}</span>}
     {mapReady && !single && selected && <article className="map-selection-card" aria-live="polite">
       <PreviewCardGallery key={selected.id} className="map-selection-card__media" name={selected.name} images={[selected.image]} href={localizedPath(selected.href, language)}>

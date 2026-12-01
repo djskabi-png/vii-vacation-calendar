@@ -15,7 +15,9 @@ function isStaleDynamicImport(error: unknown) {
   return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError/i.test(message);
 }
 
-const loadListingMap = () => import("./listing-map")
+const importListingMap = () => import("./listing-map");
+
+const loadListingMap = () => importListingMap()
   .then((module) => {
     if (typeof window !== "undefined") window.sessionStorage.removeItem(MAP_ASSET_RECOVERY_KEY);
     return module;
@@ -35,7 +37,9 @@ const loadListingMap = () => import("./listing-map")
 export const preloadListingMap = () => {
   // Speculative loading must not create an unhandled rejection before the
   // visitor has even activated the map. Activation owns recovery feedback.
-  void loadListingMap().then((module) => module.preloadLeaflet()).catch(() => undefined);
+  void importListingMap().catch(() => undefined);
+  // Fetch the adapter and provider concurrently on cold connections.
+  void import("leaflet").catch(() => undefined);
 };
 
 const loadingMap = () => <div className="map-deferred-loading" role="status" aria-live="polite">
