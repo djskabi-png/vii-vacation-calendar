@@ -9530,6 +9530,7 @@ html[data-locale="fr"] :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, label, lege
     bottom: max(12px, env(safe-area-inset-bottom));
     width: calc(100% - 24px);
     grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-rows: auto;
     border-radius: 20px;
   }
   .map-selection-card__media { min-height: 140px; }
@@ -10941,7 +10942,7 @@ button[data-slider-boundary]:disabled { opacity: .32; color: #71898d; cursor: de
   .map-results-experience .map-results-summary span { display: none; }
   .map-results-experience .map-search-area { top: max(68px, calc(env(safe-area-inset-top) + 60px)); max-width: calc(100% - 100px); }
   .map-results-experience .listing-map-shell:has(.map-search-area) .map-results-summary { display: none; }
-  .map-results-experience .map-selection-card { top: auto; inset-inline: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: min(440px, calc(100% - 24px)); max-height: calc(100dvh - 100px); grid-template-columns: 104px minmax(0, 1fr); overflow-y: auto; }
+  .map-results-experience .map-selection-card { top: auto; inset-inline: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: min(440px, calc(100% - 24px)); max-height: calc(100dvh - 100px); grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: auto; overflow-y: auto; }
   .map-results-experience .map-selection-card__media { min-height: 128px; }
   .map-results-experience .map-selection-card__body { padding: 12px; }
 }
