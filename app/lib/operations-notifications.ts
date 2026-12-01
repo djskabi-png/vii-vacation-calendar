@@ -144,8 +144,10 @@ async function deliverNotification(
 }
 
 function ownedGuestReceipt(receipt: BookingGuestReceipt, env: NodeJS.ProcessEnv) {
-  // Enable only after BizOnline disables its customer receipt for this integration.
+  // The pilot enables only the reserved reference until sender ownership is verified.
+  const pilotReference = env.VII_VACATION_BOOKING_RECEIPT_PILOT_REFERENCE;
   return env.VII_VACATION_BOOKING_RECEIPT_OWNER === "vii" &&
+    (!pilotReference || receipt.reference === pilotReference) &&
     referencePattern.test(receipt.reference) &&
     receipt.email.length <= 254 && emailPattern.test(receipt.email) &&
     /^\d{4}-\d{2}-\d{2}$/.test(receipt.from) && /^\d{4}-\d{2}-\d{2}$/.test(receipt.till);

@@ -123,3 +123,14 @@ test("the confirmed receipt uses the confirmed wording and an uncertain send is 
   assert.match(calls[0].text, /בעל המתחם אישר את ההזמנה\./);
   assert.equal((await db.prepare("SELECT status FROM vii_operations_email_attempts").first()).status, "unknown");
 });
+
+test("the live pilot dispatches only the reserved booking reference", async () => {
+  const db = store();
+  const messages = [];
+  const binding = { send: async (message) => { messages.push(message); return { messageId: "pilot-id" }; } };
+  const env = { ...guestMailEnv, VII_VACATION_BOOKING_RECEIPT_PILOT_REFERENCE: guestReceipt.reference };
+  await deliverVacationBookingGuestReceipt(db, { ...guestReceipt, reference: "VII-other-booking" }, env, fetch, binding);
+  assert.equal(messages.length, 0);
+  await deliverVacationBookingGuestReceipt(db, guestReceipt, env, fetch, binding);
+  assert.equal(messages.length, 1);
+});
