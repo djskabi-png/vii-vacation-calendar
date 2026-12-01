@@ -7,7 +7,7 @@ import { publicChrome } from "./lib/public-chrome-client.ts";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LanguageSwitcher, useSiteLanguage } from "./i18n/locale-provider";
 import { localizedPath, stripLanguagePrefix } from "./i18n/locale-routing";
 import { publicWorldNavigation, type WorldId } from "./data/world-navigation";
@@ -158,10 +158,12 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
 
   const openHeaderSearch = useCallback(() => {
     if (openResultSearch()) {
+      delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch;
       setSearchPending(false);
     } else if (expectsResultSearch) {
       setSearchPending(true);
     } else {
+      delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch;
       setSearchOpen(true);
     }
   }, [expectsResultSearch, openResultSearch]);
@@ -172,6 +174,7 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
     if (!target) return;
     const openWhenReady = () => {
       if (!openResultSearch()) return false;
+      delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch;
       setSearchPending(false);
       return true;
     };
@@ -189,10 +192,18 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
     };
   }, [openResultSearch, pathname, searchPending, showHeaderSearch]);
 
+  useLayoutEffect(() => {
+    const button = searchButtonRef.current;
+    if (!button) return;
+    // Text rendered through a portal bubbles through its own React tree.
+    // The native listener also handles clicks on that text and on the icon.
+    button.addEventListener("click", openHeaderSearch);
+    return () => button.removeEventListener("click", openHeaderSearch);
+  }, [openHeaderSearch, showHeaderSearch]);
+
   useEffect(() => {
     const browser = window as HeaderIntentWindow;
     const intent = browser.__viiEarlyHeaderSearch;
-    delete browser.__viiEarlyHeaderSearch;
     if (showHeaderSearch && intent?.url === location.pathname + location.search && Date.now() - intent.at < 15_000) {
       openHeaderSearch();
     } else if (!showHeaderSearch || previousSearchPath.current !== pathname) {
@@ -306,7 +317,7 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
             <img src="/vii-logo.png" alt={translate("וי פור ויקיישן")} title={translate("וי פור ויקיישן")} />
           </Link>
 
-          {showHeaderSearch && <button ref={searchButtonRef} type="button" className="header-results-search" data-vii-header-search onClick={() => { delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch; openHeaderSearch(); }} aria-haspopup="dialog" aria-expanded={searchOpen} aria-busy={searchPending || undefined}>
+          {showHeaderSearch && <button ref={searchButtonRef} type="button" className="header-results-search" data-vii-header-search aria-haspopup="dialog" aria-expanded={searchOpen} aria-busy={searchPending || undefined}>
             <SearchIcon />
             <span className="sr-only">{searchLabel}</span>
             <span ref={resultSearchRef} className="site-header__results-search" data-vii-header-results-search />
