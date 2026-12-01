@@ -21,8 +21,9 @@ export function SmartNavigationWarmup() {
       document: warmNavigationDocument,
     });
     const dwell = new Map<string, number>();
+    const navigating = () => document.documentElement.dataset.navigationPending === "true";
     const warmAnchor = (target: EventTarget | null) => {
-      if (!(target instanceof Element)) return;
+      if (navigating() || !(target instanceof Element)) return;
       const anchor = target.closest<HTMLAnchorElement>("a[href]");
       if (!anchor || anchor.hasAttribute("download")) return;
       const href = anchor.getAttribute("href");
@@ -42,6 +43,7 @@ export function SmartNavigationWarmup() {
       const opensNewTab = anchor.target === "_blank" && !mobileSameTab;
       dwell.set(destination, window.setTimeout(() => {
         dwell.delete(destination);
+        if (navigating()) return;
         warmup.warm(destination, !mobileSameTab && (opensNewTab || isBusinessDepthRoute(basePath)));
       }, 160));
     };
@@ -56,7 +58,11 @@ export function SmartNavigationWarmup() {
       const timer = dwell.get(destination);
       if (timer !== undefined) { window.clearTimeout(timer); dwell.delete(destination); }
     };
-    const onPointerOver = (event: PointerEvent) => warmAnchor(event.target);
+    const onPointerOver = (event: PointerEvent) => {
+      // Touch presses already have their own navigation. Synthetic hover
+      // from dismissing a sheet must not warm the card revealed beneath it.
+      if (event.pointerType === "mouse" && window.matchMedia("(any-hover: hover)").matches) warmAnchor(event.target);
+    };
     const onFocusIn = (event: FocusEvent) => warmAnchor(event.target);
     const onTouchStart = (event: TouchEvent) => {
       if (!(event.target instanceof Element) || !window.matchMedia("(max-width: 760px)").matches) return;

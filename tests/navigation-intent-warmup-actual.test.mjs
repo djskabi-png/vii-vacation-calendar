@@ -94,7 +94,7 @@ test('actual mobile place touch cancels desktop dwell without racing the Link Fl
  load(handlers.onClick)({defaultPrevented:true,target});assert.equal(calls.length,1);
 });
 
-test('actual component anchor handler excludes private/API links and chooses one destination mode', async () => {
+test('actual component anchor handler excludes private/API links and lets foreground navigation win', async () => {
   const component = await readFile(new URL('../app/components/smart-navigation-warmup.tsx', import.meta.url), 'utf8');
   const ast = ts.createSourceFile('component.tsx', component, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let initializer;
@@ -103,9 +103,20 @@ test('actual component anchor handler excludes private/API links and chooses one
   const fnJS=ts.transpileModule(`const dwell=new Map(); const handle=${initializer}; return handle;`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
   const calls=[];
   class FakeElement { constructor(anchor){this.anchor=anchor;} closest(){return this.anchor;} }
-  const handle=new Function('Element','localizedPath','languageFromPathname','window','stripLanguagePrefix','isBusinessDepthRoute','warmup','Node', fnJS)(FakeElement,href=>href,()=> 'he',{location:{origin:'https://vii.spaplus.co',pathname:'/'},matchMedia:()=>({matches:false}),setTimeout:fn=>{fn();return 1},clearTimeout:()=>{}},x=>x,x=>x.startsWith('/business'),{warm:(...args)=>calls.push(args),cancel:()=>{}},class Node {});
+  let pending=false;
+  const timers=[];
+  const browser={location:{origin:'https://vii.spaplus.co',pathname:'/'},matchMedia:()=>({matches:false}),setTimeout:fn=>timers.push(fn),clearTimeout:()=>{}};
+  const handle=new Function('Element','localizedPath','languageFromPathname','window','stripLanguagePrefix','isBusinessDepthRoute','warmup','Node','navigating',fnJS)(
+    FakeElement,href=>href,()=>'he',browser,x=>x,x=>x.startsWith('/business'),{warm:(...args)=>calls.push(args),cancel:()=>{}},class Node {},()=>pending);
   const anchor=(href,target='')=>new FakeElement({getAttribute:()=>href,hasAttribute:()=>false,target});
   handle(anchor('/business?id=2')); handle(anchor('/events')); handle(anchor('/guides','_blank'));
   handle(anchor('/api/catalog')); handle(anchor('/admin')); handle(anchor('/booking?id=2')); handle(anchor('//external.example'));
+  for (const tick of timers.splice(0)) tick();
   assert.deepEqual(calls,[['/business?id=2',true],['/events',false],['/guides',true]]);
+  handle(anchor('/business?id=3'));
+  pending=true;
+  handle(anchor('/business?id=4'));
+  assert.equal(timers.length,1,'a foreground navigation prevents new speculative work');
+  timers.shift()();
+  assert.equal(calls.length,3,'a queued hover yields when the foreground navigation starts first');
 });
