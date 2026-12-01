@@ -1010,6 +1010,10 @@
   position: absolute;
 }
 
+.filter-panel__scroll > .os-scrollbar.os-theme-vii {
+  z-index: 3;
+}
+
 @media (forced-colors: none) and (hover: hover) {
   .filter-panel.open .filter-panel__scroll:not([data-overlayscrollbars]) {
     scrollbar-width: thin;
