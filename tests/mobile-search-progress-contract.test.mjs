@@ -15,6 +15,7 @@ test("mobile search opens as one complete editor instead of forcing a location s
 
 test("mobile search action remains reachable in every edit state", () => {
   assert.match(css, /\.search-box-shell\.mobile-expanded \.search-submit,[\s\S]*?mobile-step-overview \.search-submit \{ display: flex; \}/);
+  assert.doesNotMatch(css, /mobile-step-guests[^{}]*search-submit\s*\{[^}]*display:\s*none/);
   assert.match(source, /className="popover-done" onClick=\{saveGuests\}>שמירת ההרכב/);
   assert.match(source, /function saveGuests\(\)[\s\S]*?closeGuestPicker\(\);/);
   assert.match(css, /\.search-box-shell\.mobile-expanded \.location-list \{[\s\S]*?position: static;[\s\S]*?max-height: none;[\s\S]*?overflow: visible;/);
