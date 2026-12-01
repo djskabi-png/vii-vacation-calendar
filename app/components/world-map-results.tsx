@@ -30,6 +30,7 @@ import {usePublicPromotionFlags} from "./use-public-promotion-weights";
 import {turboOrder} from "../lib/promotion-result-policy";
 import { RecommendedPlacesBanner } from "./recommended-place-banner";
 import { useDocumentSeed } from "./use-document-seed";
+import { useStableResultOrder } from "./use-stable-result-order";
 import { discoverySortLabel, discoverySortOptions, numericPriceLabel, orderDiscoveryResults, orderGroupedDiscoveryResults, type DiscoverySortKey } from "../lib/discovery-result-sort";
 import { MapSplitResultList } from "./map-split-result-list";
 import { useSpaCatalogItems } from "./spa-catalog-context";
@@ -162,12 +163,13 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     return nearbySearchRecommendations(eligible, location, managedGeography, { key: (item) => item.id,
       origin: { location, area: location, lat: origin?.location === location ? origin.lat : undefined, lng: origin?.location === location ? origin.lng : undefined } });
   }, [amenityFiltered, availability.sites, availabilityFailed, checkingDate, datedAvailabilityReady, filtered.length, items, location, managedGeography, requestedDate]);
-  const resultItems = useMemo(() => {
+  const rankedItems = useMemo(() => {
     const ordered = sort==='recommended'?orderGroupedDiscoveryResults(filtered,nearbyRecovery,sort,`${documentSeed}:spa-search`,sortModel,item=>item.id):orderDiscoveryResults(completePlaceSearchResults(filtered, nearbyRecovery, (item) => item.id), sort, `${documentSeed}:spa-search`, sortModel);
     const exact = new Set(filtered.map(item=>item.id));
     return turboOrder(ordered,"spa",ordered.flatMap(item=>{const value=promotionFlags(item.id);return value?[value]:[];}),sort==="recommended"&&!requestedDate,item=>item.id,item=>exact.has(item.id)?0:1);
   }, [documentSeed, filtered, nearbyRecovery, sort, sortModel, promotionFlags, requestedDate]);
 
+  const resultItems = useStableResultOrder(rankedItems, JSON.stringify([location, spaAudience, requestedDate, requestedMinPrice, requestedMaxPrice, selectedFilters, sort, availabilityRetry]), "id", sort === "recommended" || sort === "popular", !checkingDate && !availabilityFailed);
   useEffect(() => {
     if (checkingDate || availabilityFailed) return;
     const timer = window.setTimeout(() => trackSearchResults({

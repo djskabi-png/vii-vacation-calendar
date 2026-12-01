@@ -49,6 +49,7 @@ import { RecommendedPlacesBanner } from "../../components/recommended-place-bann
 import { usePublicPromotionFlags } from "../../components/use-public-promotion-weights";
 import { turboOrder } from "../../lib/promotion-result-policy";
 import { useDocumentSeed } from "../../components/use-document-seed";
+import { useStableResultOrder } from "../../components/use-stable-result-order";
 import { discoverySortLabel, discoverySortOptions, orderDiscoveryResults, orderGroupedDiscoveryResults, type DiscoverySortKey } from "../../lib/discovery-result-sort";
 import { eventMatchesFeatureSelection, eventFeatureSelectionLabel } from "../../lib/event-search-features.ts";
 import { managedPresentationHref, managedSearchParams } from "../../lib/managed-search-params";
@@ -238,6 +239,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
   const supplierSearch = useViiLiveSearch("events", guests > 0 ? eventFrom : null, guests > 0 ? eventTo : null, guests, undefined, undefined, slot, liveRetry, false, undefined, datedEventSearch);
   const eventAvailabilityPending = datedEventSearch && supplierSearch.status === "loading";
   const eventAvailabilityError = datedEventSearch && supplierSearch.status === "error";
+  const resultsPending = catalogLoading || eventAvailabilityPending;
 
   useEffect(() => {
     if (!eventFrom || searchParams.get("guests")) return;
@@ -284,14 +286,18 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
     const eligible = eventPlaces.filter((place) => matchesHardFilters(place));
     return nearbyEventResults(eligible, area, filtered.length, managedGeography);
   }, [accessibleOnly, area, eventFrom, eventPlaces, eventType, eventTypes, facilities, facility, filtered.length, guests, managedGeography, noNoiseLimit, supplierSearch.results, supplierSearch.status, type, types]);
-  const resultSet = useMemo(() => {
+  const rankedResults = useMemo(() => {
     const complete = completePlaceSearchResults(filtered, nearbyRecovery, (place) => place.slug);
     if (sort === "capacity") return [...complete].sort((first, second) => second.guests - first.guests || first.name.localeCompare(second.name, "he"));
     const baseOrdered = sort==='recommended'?orderGroupedDiscoveryResults(filtered,nearbyRecovery,sort,`${documentSeed}:event-search`,sortModel,place=>place.slug):orderDiscoveryResults(complete, sort, `${documentSeed}:event-search`, sortModel);
     const ordered = datedEventSearch ? orderEventResults(baseOrdered, (place) => { const result = supplierSearch.results[Number(place.slug.slice(6))]; return { id: place.slug, available: result?.available, price: result?.total }; }) : baseOrdered;
     const exact = new Set(filtered.map(place=>place.slug));
     return turboOrder(ordered,"events",ordered.flatMap(place=>{const value=promotionFlags(place.slug);return value?[value]:[];}),!eventFrom&&sort==="recommended",place=>place.slug,place=>exact.has(place.slug)?0:1);
-  }, [documentSeed, filtered, nearbyRecovery, sort, sortModel, eventFrom, promotionWeight, promotionFlags]);
+  }, [documentSeed, filtered, nearbyRecovery, sort, sortModel, eventFrom, promotionWeight, promotionFlags, datedEventSearch, supplierSearch.results]);
+  const resultSet = useStableResultOrder(
+    rankedResults, JSON.stringify([area, type, eventType, facility, guests, noNoiseLimit, accessibleOnly, eventFrom, eventTo, slot, sort, liveRetry]),
+    "slug", sort === "recommended" || sort === "popular", !resultsPending,
+  );
   const mapPriceById = Object.fromEntries(resultSet.flatMap<[string, MapPriceQuote]>((place) => {
     if (datedEventSearch && /^event-\d+$/.test(place.slug)) {
       const result = supplierSearch.results[Number(place.slug.slice("event-".length))];
@@ -415,18 +421,18 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
             </div>
           </aside>
           <section className={`event-list results-view results-view--${viewMode}${mapOpen ? " event-list--map-open" : ""}`}>
-            <section className="results-heading"><div><h1>{landingTitle && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? landingTitle : eventHeading}</h1><div className="results-heading__meta">{!eventAvailabilityPending && !eventAvailabilityError ? <p className="discovery-results-count">{displayed.length} מקומות מתאימים לחיפוש</p> : null}{landingDescription && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? <p>{landingDescription}</p> : null}</div></div></section>
+            <section className="results-heading"><div><h1>{landingTitle && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? landingTitle : eventHeading}</h1><div className="results-heading__meta">{!resultsPending && !eventAvailabilityError ? <p className="discovery-results-count">{displayed.length} מקומות מתאימים לחיפוש</p> : null}{landingDescription && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? <p>{landingDescription}</p> : null}</div></div></section>
             {guests > 0 && eventPlaces.some((place) => place.capacityScope === "unit") ? <p role="status">מוצגים מקומות שבהם הקיבולת שפורסמה מספיקה להרכב שבחרתם. אם צריך לשלב כמה חללים, כדאי לברר ישירות מול המקום.</p> : null}
             {datedEventSearch && (eventAvailabilityPending || eventAvailabilityError || supplierSearch.stale || !resultSet.length) ? <div className="online-booking-filter-notice" role={eventAvailabilityError ? "alert" : "status"} aria-busy={eventAvailabilityPending}>
               <p>{eventAvailabilityPending ? "בודקים אילו מקומות פנויים למועד ולכמות המשתתפים שבחרתם..." : eventAvailabilityError ? "לא הצלחנו לבדוק זמינות כרגע. אפשר לנסות שוב או לשנות את החיפוש." : supplierSearch.stale ? "מוצגות תוצאות הבדיקה האחרונה. הזמינות תאושר שוב לפני ההזמנה." : "לא נמצאו מקומות פנויים בבחירה הזו."}</p>
               {eventAvailabilityError ? <button className="button secondary" type="button" onClick={() => setLiveRetry((value) => value + 1)}>לנסות שוב</button> : null}
             </div> : null}
-            {resultSet.length > filtered.length ? <NearbySearchNotice dated={Boolean(eventFrom)} /> : null}
+            {!resultsPending && resultSet.length > filtered.length ? <NearbySearchNotice dated={Boolean(eventFrom)} /> : null}
             <div className="results-toolbar"><div className="results-toolbar__actions"><button type="button" className={`event-filter-toggle ${filtersOpen ? "active" : ""}`} aria-controls="event-result-filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg><span>סינון</span></button><ResultsViewToggle value={viewMode} onChange={setViewMode} />{resultSet.length > 0 && <button className={`results-map-control mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתוצאות" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={toggleResultsMap}><MapIcon /><span className="results-map-control__desktop">{mapOpen ? "חזרה לתוצאות" : "תצוגה על המפה"}</span><span className="results-map-control__mobile" aria-hidden="true">מפה</span></button>}</div><ModernSelect className="results-toolbar__sort discovery-sort-control compact-result-select" compact label={discoverySortLabel(language)} value={sort} onChange={(value) => changeFilter("sort", value)} options={sortOptions} /></div>
-            <RecommendedPlacesBanner world="events" items={filtered.map(place=>({id:place.slug,name:place.name,image:place.image,location:place.location,href:detailHref(place)}))} />
-            {mapOpen ? <div className="airbnb-map-split event-map-split"><MapSplitResultList items={displayed} getId={(place) => place.slug} activeId={activeMapPlaceId} className={`airbnb-map-split__results event-map-results results-view results-view--${viewMode}`}>{(place) => <EventResultCard key={place.slug} place={place} href={detailHref(place)} supplierStatus={supplierStatus(place.slug)} startingPrice={undatedSearch ? supplierStartingPrice(startingPrices[place.slug] ?? place) : null} mapActive={activeMapPlaceId === place.slug} onActiveChange={(active) => setActiveMapPlaceId(active ? place.slug : null)} />}</MapSplitResultList><div className="airbnb-map-split__map event-map-pane"><DeferredListingMap focusKey={area} listings={resultSet} mode="events" autoLoad priceById={mapPriceById} onClose={closeResultsMap} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div> : displayed.map((place) => <EventResultCard key={place.slug} place={place} href={detailHref(place)} supplierStatus={supplierStatus(place.slug)} startingPrice={undatedSearch ? supplierStartingPrice(startingPrices[place.slug] ?? place) : null} />)}
+            {!resultsPending && <RecommendedPlacesBanner world="events" items={filtered.map(place=>({id:place.slug,name:place.name,image:place.image,location:place.location,href:detailHref(place)}))} />}
+            {!resultsPending && (mapOpen ? <div className="airbnb-map-split event-map-split"><MapSplitResultList items={displayed} getId={(place) => place.slug} activeId={activeMapPlaceId} className={`airbnb-map-split__results event-map-results results-view results-view--${viewMode}`}>{(place) => <EventResultCard key={place.slug} place={place} href={detailHref(place)} supplierStatus={supplierStatus(place.slug)} startingPrice={undatedSearch ? supplierStartingPrice(startingPrices[place.slug] ?? place) : null} mapActive={activeMapPlaceId === place.slug} onActiveChange={(active) => setActiveMapPlaceId(active ? place.slug : null)} />}</MapSplitResultList><div className="airbnb-map-split__map event-map-pane"><DeferredListingMap focusKey={area} listings={resultSet} mode="events" autoLoad priceById={mapPriceById} onClose={closeResultsMap} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div> : displayed.map((place) => <EventResultCard key={place.slug} place={place} href={detailHref(place)} supplierStatus={supplierStatus(place.slug)} startingPrice={undatedSearch ? supplierStartingPrice(startingPrices[place.slug] ?? place) : null} />))}
             {!datedEventSearch && !catalogLoading && !catalogError && displayed.length === 0 && <div className="empty-state"><h2>לא נמצאה התאמה או מקום קרוב</h2><p>אפשר להפחית את כמות המשתתפים או להסיר סינון.</p><button className="button primary" type="button" onClick={reset}>ניקוי סינונים</button></div>}
-            {!mapOpen && !eventFrom && type === "הכל" && eventType === "הכל" && facility === "הכל" && !noNoiseLimit && !accessibleOnly ? <RegionalAvailability world="events" region={area} guests={guests || 20} embedded /> : null}
+            {!resultsPending && !mapOpen && !eventFrom && type === "הכל" && eventType === "הכל" && facility === "הכל" && !noNoiseLimit && !accessibleOnly ? <RegionalAvailability world="events" region={area} guests={guests || 20} embedded /> : null}
           </section>
         </div>
         {!catalogLoading && !catalogError && !hasTransactionalSearch ? <SearchAfterResults world="events" location={area} inventory={eventPlaces} searchSuggestions={contextualSearchSuggestions} /> : null}

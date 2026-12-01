@@ -27,6 +27,7 @@ import {usePublicPromotionFlags} from "./use-public-promotion-weights";
 import {turboOrder} from "../lib/promotion-result-policy";
 import { RecommendedPlacesBanner } from "./recommended-place-banner";
 import { useDocumentSeed } from "./use-document-seed";
+import { useStableResultOrder } from "./use-stable-result-order";
 import { discoverySortLabel, discoverySortOptions, orderGroupedDiscoveryResults, type DiscoverySortKey } from "../lib/discovery-result-sort";
 import { MapSplitResultList } from "./map-split-result-list";
 import { managedSearchParams } from "../lib/managed-search-params";
@@ -124,11 +125,12 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
     });
     return nearbySearchRecommendations(eligible, location, managedGeography, { key: (item) => item.id, origin: { location, area: location, ...center }, expandToNearest: true });
   }, [features, filtered, items, location, managedGeography, maximumPrice]);
-  const resultItems = useMemo(() => {
+  const rankedItems = useMemo(() => {
     const ordered = orderGroupedDiscoveryResults(filtered, completePlaceSearchResults(filtered, nearbyRecovery, (item) => item.id), sort, `${documentSeed}:hourly-search`, sortModel, (item) => item.id);
     const exact = new Set(filtered.map(item=>item.id));
     return turboOrder(ordered,"rooms",ordered.flatMap(item=>{const value=promotionFlags(item.id);return value?[value]:[];}),sort==="recommended",item=>item.id,item=>exact.has(item.id)?0:1);
   }, [documentSeed, filtered, nearbyRecovery, sort, sortModel, promotionFlags]);
+  const resultItems = useStableResultOrder(rankedItems, JSON.stringify([location, maximumPrice, features, sort]), "id", sort === "recommended" || sort === "popular");
 
   useEffect(() => {
     const timer = window.setTimeout(() => trackSearchResults({

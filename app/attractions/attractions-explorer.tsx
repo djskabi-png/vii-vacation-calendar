@@ -16,6 +16,7 @@ import { NearbySearchNotice } from "../components/nearby-search-notice";
 import { activityRegion, activityType } from "../lib/activity-discovery-taxonomy";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { useDocumentSeed } from "../components/use-document-seed";
+import { useStableResultOrder } from "../components/use-stable-result-order";
 import { discoverySortLabel, discoverySortOptions, numericPriceLabel, orderDiscoveryResults, type DiscoverySortKey } from "../lib/discovery-result-sort";
 import { MapSplitResultList } from "../components/map-split-result-list";
 
@@ -58,7 +59,7 @@ export function AttractionsExplorer({ items = paidAttractions, initialArea, init
     });
     return nearbyRecommendations(eligible, { area, location: area }, { key: (item) => item.id, limit: 12, minimum: 3 }).items;
   }, [area, filtered.length, items, query, type]);
-  const resultItems = useMemo(() => orderDiscoveryResults(completeNearbyResults(filtered, nearbyRecovery, (item) => item.id), sort, `${documentSeed}:attraction-search`, { ...sortModel, priority: (item) => (query.trim() && !item.name.includes(query.trim()) ? 2 : 0) + (item.image ? 0 : 1) }), [documentSeed, filtered, nearbyRecovery, query, sort, sortModel]);
+  const rankedItems = useMemo(() => orderDiscoveryResults(completeNearbyResults(filtered, nearbyRecovery, (item) => item.id), sort, `${documentSeed}:attraction-search`, { ...sortModel, priority: (item) => (query.trim() && !item.name.includes(query.trim()) ? 2 : 0) + (item.image ? 0 : 1) }), [documentSeed, filtered, nearbyRecovery, query, sort, sortModel]);
 
   function updateUrl(updates: Record<string, string>) {
     const params = new URLSearchParams(window.location.search);
@@ -83,6 +84,7 @@ export function AttractionsExplorer({ items = paidAttractions, initialArea, init
     updateUrl({ q: "", area: "", type: "", sort: "" });
   }
 
+  const resultItems = useStableResultOrder(rankedItems, JSON.stringify([area, type, query, sort]), "id", sort === "recommended" || sort === "popular");
   const displayed = useMemo(() => {
     if (!mapOpen || !mapVisibleIds) return resultItems;
     const visible = new Set(mapVisibleIds);

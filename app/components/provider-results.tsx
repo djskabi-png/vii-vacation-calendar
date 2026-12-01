@@ -17,6 +17,7 @@ import { ProgressiveResults } from "./progressive-results";
 import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
 import { SliderRailControls, scrollSliderRailToCard } from "./slider-rail-controls";
 import { useDocumentSeed } from "./use-document-seed";
+import { useStableResultOrder } from "./use-stable-result-order";
 import { discoverySortLabel, discoverySortOptions, numericPriceLabel, orderDiscoveryResults, type DiscoverySortKey } from "../lib/discovery-result-sort";
 import { providerGeographicServiceAreas, providerServesRegion } from "../lib/provider-service-areas";
 
@@ -68,7 +69,7 @@ export function ProviderResults({ items, category = "all" }: { items: DiscoveryI
   const requestedSort = nearby.defaultSort;
   const [sort, setSort] = useState<DiscoverySortKey>(sortOptions.some((option) => option.value === requestedSort) ? requestedSort as DiscoverySortKey : "recommended");
   const regions = useMemo(() => ["כל הארץ", ...Array.from(new Set(items.flatMap((item) => providerGeographicServiceAreas(item.serviceAreas?.length ? item.serviceAreas : [item.area])).filter((area) => area !== "כל הארץ" && area !== "בכל הארץ")))], [items]);
-  const filtered = useMemo(() => {
+  const rankedItems = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("he");
     const matches = items.filter((item) => {
       const text = `${item.name} ${(item.searchTerms || []).join(" ")} ${item.area} ${item.description} ${item.features.join(" ")}`;
@@ -93,6 +94,7 @@ export function ProviderResults({ items, category = "all" }: { items: DiscoveryI
     updateUrl({ q: "", region: "", sort: "" });
   }
 
+  const filtered = useStableResultOrder(rankedItems, JSON.stringify([category, query, region, sort]), "id", sort === "recommended" || sort === "popular");
   useEffect(() => { setPendingCategory(null); setNavigationDelayed(false); setFiltersOpen(false); }, [category, pathname]);
   useEffect(() => {
     if (!pendingCategory) return;

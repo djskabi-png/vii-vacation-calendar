@@ -72,6 +72,7 @@ import {usePublicPromotionWeights,usePublicPromotionFlags} from "../components/u
 import { RecommendedPlacesBanner } from "../components/recommended-place-banner";
 import { turboOrder } from "../lib/promotion-result-policy";
 import { useDocumentSeed } from "../components/use-document-seed";
+import { useStableResultOrder } from "../components/use-stable-result-order";
 import { discoverySeedCompare } from "../lib/discovery-slider-order";
 import { discoverySortOptionLabel } from "../lib/discovery-result-sort";
 import type { MapPriceQuote } from "../lib/map-price";
@@ -1021,27 +1022,10 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     pathname, searchQuery, area, guests, selectedTypes, bedrooms, minPrice, maxPriceLimit, pool, spa,
     whole, accessibleOnly, selectedExtras, onlineOnly, sort, onlineSearchRetry,
   ]);
-  const preserveRanking = sort === "recommended" || sort === "popular";
-  const [acceptedRanking, setAcceptedRanking] = useState<{ key: string; ids: string[] } | null>(null);
-  const resultSet = useMemo(() => {
-    if (!preserveRanking || acceptedRanking?.key !== rankingKey) return rankedResults;
-    // Refresh card details and eligibility without moving results the visitor has already seen.
-    const remaining = new Map(rankedResults.map((property) => [property.slug, property]));
-    const accepted = acceptedRanking.ids.flatMap((slug) => {
-      const property = remaining.get(slug);
-      if (!property) return [];
-      remaining.delete(slug);
-      return [property];
-    });
-    return [...accepted, ...remaining.values()];
-  }, [acceptedRanking, preserveRanking, rankedResults, rankingKey]);
-  if (preserveRanking && !resultsPending) {
-    const ids = resultSet.map((property) => property.slug);
-    if (acceptedRanking?.key !== rankingKey || ids.length !== acceptedRanking.ids.length
-      || ids.some((slug, index) => slug !== acceptedRanking.ids[index])) {
-      setAcceptedRanking({ key: rankingKey, ids });
-    }
-  }
+  const resultSet = useStableResultOrder(
+    rankedResults, rankingKey, "slug",
+    sort === "recommended" || sort === "popular", !resultsPending,
+  );
   const mapPriceById = Object.fromEntries(resultSet.flatMap<[string, MapPriceQuote]>((property) => {
     const availability = liveAvailabilityFor(property.slug)?.quote;
     if (selectedStay || periodSearch) {

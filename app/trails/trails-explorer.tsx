@@ -16,6 +16,7 @@ import { NearbySearchNotice } from "../components/nearby-search-notice";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { ModernSelect } from "../components/modern-select";
 import { useDocumentSeed } from "../components/use-document-seed";
+import { useStableResultOrder } from "../components/use-stable-result-order";
 import { compareKnownNumbers, discoverySortLabel, discoverySortOptions, orderDiscoveryResults, type DiscoverySortKey } from "../lib/discovery-result-sort";
 import { MapSplitResultList } from "../components/map-split-result-list";
 
@@ -131,12 +132,13 @@ export function TrailsExplorer({ items = trails, initialFilters }: { items?: Tra
     });
     return nearbyTrails(selectedRegions[0], "", eligible.length, { inventory: eligible });
   }, [filtered, items, query, selectedDifficulties, selectedNatures, selectedRegions]);
-  const resultTrails = useMemo(() => {
+  const rankedTrails = useMemo(() => {
     const complete = completeNearbyResults(filtered, nearbyRecovery, (trail) => trail.slug);
     if (sort === "distance-asc") return [...complete].sort((first, second) => compareKnownNumbers(trailDistance(first), trailDistance(second), "asc") || first.name.localeCompare(second.name, "he"));
     if (sort === "difficulty-asc") return [...complete].sort((first, second) => difficultyRank[first.difficulty] - difficultyRank[second.difficulty] || compareKnownNumbers(trailDistance(first), trailDistance(second), "asc") || first.name.localeCompare(second.name, "he"));
     return orderDiscoveryResults(complete, sort, `${documentSeed}:trail-search`, { ...sortModel, priority: trail => query.trim() && !trail.name.includes(query.trim()) ? 1 : 0 });
   }, [documentSeed, filtered, nearbyRecovery, query, sort, sortModel]);
+  const resultTrails = useStableResultOrder(rankedTrails, JSON.stringify([selectedRegions, selectedNatures, selectedDifficulties, query, sort]), "slug", sort === "recommended" || sort === "popular");
   const displayedTrails = useMemo(() => {
     if (!mapOpen || !mapVisibleIds) return resultTrails;
     const visible = new Set(mapVisibleIds);
