@@ -4795,7 +4795,7 @@ body:has(.share-dialog-layer) .smart-concierge { display: none; }
 .footer-privacy-button:hover { color: white; }
 .site-footer a, .site-footer .footer-privacy-button { text-decoration: none; }
 .accessibility-footer-trigger { display: inline-flex; align-items: center; gap: 5px; font: inherit; }
-.site-footer .accessibility-footer-trigger { color: #fff; }
+.site-footer .accessibility-footer-trigger { color: #fff; background: #0e3039; }
 .cookie-card { position: fixed; z-index: 900; inset-inline: 22px; bottom: 20px; max-width: 760px; margin: auto; display: grid; grid-template-columns: 1fr auto; gap: 15px; align-items: center; padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: white; box-shadow: var(--shadow); }
 .cookie-card p { margin: 3px 0 0; color: var(--ink-soft); font-size: .8rem; }
 .cookie-policy-link { color: var(--ink); text-decoration: underline; text-underline-offset: .16em; }
