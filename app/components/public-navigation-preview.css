@@ -1,4 +1,5 @@
-html:has(.public-navigation-preview) .site-page > main { display: none; }
+html:has(.public-navigation-preview--home) .site-page > main:not(.home-page),
+html:has(.public-navigation-preview--place) .site-page > main:not(.property-page) { display: none; }
 html:has(.public-navigation-preview) .navigation-progress__panel:not(:has(.navigation-progress__retry)),
 html:has(.public-navigation-preview) .global-action-feedback { display: none; }
 .public-navigation-preview { min-height: 66svh; }

@@ -99,6 +99,7 @@ export function NavigationProgress() {
         else {
           delete document.documentElement.dataset.navigationPending;
           setActive(false);
+          setPreview(current => current?.kind === "home" && homeSearchEngaged.current ? current : null);
         }
       }, 4_000);
       if (manualRetry) return;

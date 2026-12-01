@@ -18,13 +18,11 @@ export async function HomeLiveSectionsSeeded() {
     // level skeleton. Keep a tiny build-owned set only for the truthful neutral
     // fallback while the verified D1 availability snapshot resolves.
     const fallbackProperties = homeFallbackProperties;
-    const [initialData, initialHolidayData] = await Promise.race([
-      Promise.all([
-        readHomeDealsSnapshot({ guests: 2, locale }).catch(() => null),
-        readHomeHolidaySnapshot({ guests: 2, locale }).catch(() => null),
-      ]),
-      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 1500); }),
-    ]) ?? [null, null];
+    const deadline = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 1500); });
+    const [initialData, initialHolidayData] = await Promise.all([
+      Promise.race([readHomeDealsSnapshot({ guests: 2, locale }).catch(() => null), deadline]),
+      Promise.race([readHomeHolidaySnapshot({ guests: 2, locale }).catch(() => null), deadline]),
+    ]);
     return <HomeLiveSections initialData={initialData} initialHolidayData={initialHolidayData} fallbackProperties={fallbackProperties} />;
   } finally { if (timer !== undefined) clearTimeout(timer); }
 }
