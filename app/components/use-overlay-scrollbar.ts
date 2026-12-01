@@ -26,7 +26,7 @@ export function useOverlayScrollbar<T extends HTMLElement>(
         ]);
         if (current !== generation) return;
         const scrollbar = OverlayScrollbars(
-          { target: viewport, elements: { viewport }, cancel: { nativeScrollbarsOverlaid: true } },
+          { target: viewport, elements: { viewport } },
           {
             overflow: { x: axis === "vertical" ? "hidden" : "scroll", y: axis === "horizontal" ? "hidden" : "scroll" },
             scrollbars: { theme: "os-theme-vii", autoHide: "scroll", autoHideDelay: 700, autoHideSuspend: false, dragScroll: true },
