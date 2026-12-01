@@ -9,6 +9,15 @@ export type ContactVisibility = {
 };
 
 export const emptyContactVisibility: ContactVisibility = { worlds: {}, suppliers: {} };
+export const contactVisibilityChangedEvent = "vii-contact-visibility-changed";
+export const worldAvailabilityStorageKey = "vii-world-availability";
+
+export function announceContactVisibilityChange() {
+  window.dispatchEvent(new Event(contactVisibilityChangedEvent));
+  try {
+    localStorage.setItem(worldAvailabilityStorageKey, String(Date.now()));
+  } catch { /* The current tab still receives the event when storage is unavailable. */ }
+}
 
 export function supplierContactKey(world: string, placeId: string) {
   const id = placeId.trim().toLowerCase();

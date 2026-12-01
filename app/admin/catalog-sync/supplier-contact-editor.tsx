@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { contactChannels, type ContactChannel, type ContactOverride } from "../../lib/contact-visibility";
+import { announceContactVisibilityChange, contactChannels, type ContactChannel, type ContactOverride } from "../../lib/contact-visibility";
 import { controllableWorlds, type ControllableWorld } from "../../lib/world-availability";
 import { contactChannelLabels, contactWorldLabels } from "../contact-visibility-labels";
 
@@ -40,7 +40,7 @@ export function SupplierContactEditor({ canEdit }: { canEdit: boolean }) {
       });
       if (!response.ok) throw new Error();
       setRecord({ target, settings: await response.json() as Settings });
-      localStorage.setItem("vii-world-availability", String(Date.now()));
+      announceContactVisibilityChange();
       setNotice("השינוי נשמר");
     } catch { setError("השינוי לא נשמר. נסו שוב."); }
     finally { setBusy(false); }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { controllableWorlds, type ControllableWorld, type WorldAvailability } from "../../lib/world-availability";
-import { contactChannels, type ContactChannel, emptyContactVisibility, type ContactVisibility } from "../../lib/contact-visibility";
+import { announceContactVisibilityChange, contactChannels, type ContactChannel, emptyContactVisibility, type ContactVisibility, worldAvailabilityStorageKey } from "../../lib/contact-visibility";
 import { contactChannelLabels, contactWorldLabels as labels } from "../contact-visibility-labels";
 import { useAdminCanEdit } from "../admin-access-context";
 import Link from "next/link";
@@ -31,9 +31,12 @@ export default function WorldsControlPage() {
       if (next.worlds) {
         setWorlds(next.worlds);
         window.dispatchEvent(new CustomEvent("vii-world-availability", { detail: next.worlds }));
+        localStorage.setItem(worldAvailabilityStorageKey, String(Date.now()));
       }
-      if (next.contacts) setContacts(next.contacts);
-      localStorage.setItem("vii-world-availability", String(Date.now()));
+      if (next.contacts) {
+        setContacts(next.contacts);
+        announceContactVisibilityChange();
+      }
       setNotice("השינוי נשמר");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "השינוי לא נשמר"); }
     finally { setSaving(""); }

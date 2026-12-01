@@ -21,6 +21,17 @@ async function initialize(db: Awaited<ReturnType<typeof database>>) {
 
 export async function readContactVisibility({ fresh = false, admin = false } = {}): Promise<ContactVisibility> {
   if (!fresh && cache && cache.validUntil > Date.now()) return cache.value;
+  const value = await queryContactVisibility(admin, 250);
+  return value ?? cache?.value ?? emptyContactVisibility;
+}
+
+// Cached HTML and fallbacks can be useful for phone rendering. The live
+// policy endpoint must distinguish an unavailable read from an empty policy.
+export function readCurrentContactVisibility() {
+  return queryContactVisibility(false, 2_500);
+}
+
+async function queryContactVisibility(admin: boolean, timeoutMs: number): Promise<ContactVisibility | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const db = await database();
@@ -28,9 +39,10 @@ export async function readContactVisibility({ fresh = false, admin = false } = {
     const query = db.prepare(`SELECT world, supplier, phone, whatsapp FROM ${table} WHERE phone IS NOT NULL OR whatsapp IS NOT NULL`).all<Row>();
     const result = admin ? await query : await Promise.race([
       query,
-      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 250); }),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), timeoutMs); }),
     ]);
-    if (!result) return cache?.value ?? emptyContactVisibility;
+    if (!result) return null;
+    if (!result.success) throw new Error("contact_visibility_unavailable");
     const value: ContactVisibility = { worlds: {}, suppliers: {} };
     for (const row of result.results) {
       if (!controllableWorlds.includes(row.world)) continue;
@@ -45,8 +57,7 @@ export async function readContactVisibility({ fresh = false, admin = false } = {
     return value;
   } catch (error) {
     if (admin) throw error;
-    if (!cache) cache = { value: emptyContactVisibility, validUntil: Date.now() + 10_000 };
-    return cache.value;
+    return null;
   } finally {
     if (timer) clearTimeout(timer);
   }

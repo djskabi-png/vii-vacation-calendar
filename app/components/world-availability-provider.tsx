@@ -1,51 +1,72 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import type { ControllableWorld, WorldAvailability } from "../lib/world-availability";
-import { emptyContactVisibility, isContactVisible, type ContactVisibility } from "../lib/contact-visibility";
+import { contactVisibilityChangedEvent, emptyContactVisibility, isContactVisible, worldAvailabilityStorageKey, type ContactVisibility } from "../lib/contact-visibility";
 
 const Context = createContext<WorldAvailability | null>(null);
-const ContactsContext = createContext<ContactVisibility>(emptyContactVisibility);
+const ContactsContext = createContext({ policy: emptyContactVisibility, whatsappVerified: false });
 
 export function WorldAvailabilityProvider({ initial, initialContacts = emptyContactVisibility, children }: { initial: WorldAvailability; initialContacts?: ContactVisibility; children: React.ReactNode }) {
   const [state, setState] = useState(initial);
   const [contacts, setContacts] = useState(initialContacts);
+  const [verifiedPath, setVerifiedPath] = useState<string | null>(null);
+  const pathname = usePathname();
+  const activeRequest = useRef<AbortController>(null);
   const refresh = useCallback(async () => {
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    setVerifiedPath(null);
     try {
-      const response = await fetch("/api/content/world-availability", { cache: "no-store", credentials: "same-origin" });
+      const response = await fetch("/api/content/world-availability", { cache: "no-store", credentials: "same-origin", signal: controller.signal });
       if (!response.ok) return;
-      const next = await response.json() as { worlds?: WorldAvailability; contacts?: ContactVisibility };
+      const next = await response.json() as { worlds?: WorldAvailability; contacts?: ContactVisibility | null; contactsVerified?: boolean };
+      if (controller.signal.aborted) return;
       if (next.worlds) setState(next.worlds);
-      if (next.contacts) setContacts(next.contacts);
-    } catch { /* Keep the current settings on an interrupted network read. */ }
-  }, []);
+      if (next.contactsVerified && next.contacts) {
+        setContacts(next.contacts);
+        setVerifiedPath(pathname);
+      }
+    } catch { /* Keep phone visibility and withhold WhatsApp until a current read succeeds. */ }
+  }, [pathname]);
+  useEffect(() => {
+    void refresh();
+    return () => activeRequest.current?.abort();
+  }, [refresh]);
   useEffect(() => {
     const update = (event: Event) => {
       const next = (event as CustomEvent<WorldAvailability>).detail;
       if (next) setState(next);
     };
     const storage = (event: StorageEvent) => {
-      if (event.key === "vii-world-availability") void refresh();
+      if (event.key === worldAvailabilityStorageKey) void refresh();
     };
     const focus = () => void refresh();
+    const restore = (event: PageTransitionEvent) => { if (event.persisted) void refresh(); };
     window.addEventListener("vii-world-availability", update);
+    window.addEventListener(contactVisibilityChangedEvent, focus);
     window.addEventListener("storage", storage);
     window.addEventListener("focus", focus);
-    void refresh();
+    window.addEventListener("pageshow", restore);
     return () => {
       window.removeEventListener("vii-world-availability", update);
+      window.removeEventListener(contactVisibilityChangedEvent, focus);
       window.removeEventListener("storage", storage);
       window.removeEventListener("focus", focus);
+      window.removeEventListener("pageshow", restore);
     };
   }, [refresh]);
-  return <Context.Provider value={state}><ContactsContext.Provider value={contacts}>{children}</ContactsContext.Provider></Context.Provider>;
+  const whatsappVerified = verifiedPath !== null && verifiedPath === pathname;
+  return <Context.Provider value={state}><ContactsContext.Provider value={{ policy: contacts, whatsappVerified }}>{children}</ContactsContext.Provider></Context.Provider>;
 }
 
 export function useContactVisibility(world: string, placeId: string) {
-  const policy = useContext(ContactsContext);
+  const { policy, whatsappVerified } = useContext(ContactsContext);
   return {
     phone: isContactVisible(policy, world, placeId, "phone"),
-    whatsapp: isContactVisible(policy, world, placeId, "whatsapp"),
+    whatsapp: whatsappVerified && isContactVisible(policy, world, placeId, "whatsapp"),
   };
 }
 
