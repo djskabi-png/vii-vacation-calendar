@@ -10,27 +10,27 @@ const OPEN_EVENT = "vii-open-cookie-settings";
 const SETTINGS_HASH = "#privacy-settings";
 const noticeCopy = {
   he: {
-    first: "מרגע הכניסה אנחנו סופרים בקשות לדפים במצטבר כדי להבין את השימוש באתר ולשפר אותו.",
+    first: "מרגע הכניסה נספרות בקשות לדפים במצטבר, ללא זיהוי אישי בספירה.",
     second: "באישורכם נשתמש גם בעוגיות ובכלים של Google למדידה ולפרסום מותאם.",
     third: "אפשר לשנות את ההעדפות בכל עת. מידע נוסף נמצא ב",
     mobile: "בקשות לדפים נספרות במצטבר מרגע הכניסה. עוגיות וכלים של Google למדידה ולפרסום מותאם מופעלים לאחר אישור.",
     accept: "אישור וסגירה", settings: "התאמה אישית", dismiss: "סגירה עם כלים חיוניים בלבד",
   },
   en: {
-    first: "We count page requests in aggregate from your first visit to understand and improve how the site is used.",
+    first: "From your first visit, we count page requests in aggregate without identifying individual visitors.",
     second: "With your permission, we use Google cookies and tools for measurement and personalised advertising.",
     third: "You can change your choices any time. Read our", mobile: "We count page requests in aggregate from your first visit. Google measurement and advertising tools need your permission.",
     accept: "Accept and close", settings: "Customise", dismiss: "Close with essential tools only",
   },
   ru: {
-    first: "С первого посещения мы подсчитываем запросы страниц в совокупности, чтобы понять, как используется сайт, и улучшить его.",
+    first: "С первого посещения мы ведём суммарный подсчёт запросов страниц без идентификации отдельных посетителей.",
     second: "С вашего согласия мы используем файлы cookie и инструменты Google для аналитики и персонализированной рекламы.",
     third: "Настройки можно изменить в любое время. Читайте нашу",
     mobile: "Мы подсчитываем запросы страниц с первого посещения. Аналитика и реклама Google работают с вашего согласия.",
     accept: "Принять и закрыть", settings: "Настроить", dismiss: "Закрыть, оставив только необходимое",
   },
   fr: {
-    first: "Nous comptabilisons les requêtes de pages de façon agrégée dès votre arrivée afin de comprendre et d’améliorer l’usage du site.",
+    first: "Dès votre arrivée, nous comptons les requêtes de pages de façon agrégée sans identifier les visiteurs.",
     second: "Avec votre accord, nous utilisons des cookies et des outils de Google pour la mesure et la publicité personnalisée.",
     third: "Vous pouvez modifier vos choix à tout moment. Consultez notre",
     mobile: "Les requêtes de pages sont comptées de façon agrégée dès votre arrivée. La mesure et la publicité de Google nécessitent votre accord.",
@@ -176,12 +176,13 @@ export function CookieConsent() {
   if (!visible) return null;
 
   if (!settings) {
+    const essentials = <button type="button" className="cookie-notice__essentials" onClick={() => choose("essential")}>{labels.essentialsOnly}</button>;
     return <aside ref={noticeRef} id="privacy-settings" className="cookie-card cookie-card--notice" aria-label={labels.aria}>
       <div className="cookie-notice__copy">
-        <p className="cookie-notice__desktop">{notice.first}<br />{notice.second}<br />
+        <p className="cookie-notice__desktop">{notice.first}<br />{notice.second} {essentials}<br />
           {notice.third}{language !== "he" ? " " : ""}<a href={policyHref}>{labels.policy}</a>.
         </p>
-        <p className="cookie-notice__mobile">{notice.mobile} <a href={policyHref}>{labels.policy}</a></p>
+        <p className="cookie-notice__mobile">{notice.mobile} {essentials} · <a href={policyHref}>{labels.policy}</a></p>
       </div>
       <div className="cookie-notice__actions">
         <button type="button" className="button primary" onClick={() => choose("all")}>{notice.accept}</button>

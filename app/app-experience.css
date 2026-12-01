@@ -161,8 +161,9 @@ select:focus {
 }
 .cookie-card--notice .cookie-notice__copy p { color: var(--ink); font-size: var(--cookie-notice-size); line-height: 1.5; margin: 0; }
 .cookie-notice__mobile { display: none; }
-.cookie-notice__copy a,
+.cookie-notice__copy :is(a, .cookie-notice__essentials),
 .cookie-notice__actions > button:not(.primary) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; color: inherit; }
+.cookie-notice__essentials { padding: 0; color: inherit; border: 0; background: none; font: inherit; cursor: pointer; }
 .cookie-notice__actions { display: grid; justify-items: center; gap: 2px; }
 .cookie-card--notice .cookie-notice__actions .primary { min-height: 44px; padding-inline: 16px; white-space: nowrap; }
 .cookie-notice__actions > button:not(.primary) {
@@ -204,6 +205,11 @@ select:focus {
   :root:not([data-vii-cookie-choice="saved"]) body:has(.cookie-card--notice) .mobile-map-fab {
     bottom: calc(var(--vii-cookie-notice-height, 150px) + 12px);
   }
+}
+@media (forced-colors: active) {
+  .cookie-card--notice { border-color: CanvasText; }
+  .cookie-notice__close { color: ButtonText; border: 1px solid ButtonText; }
+  .cookie-card--notice :is(a, button):focus-visible { outline-color: Highlight; }
 }
 
 /* Returning visitors are hidden before React hydration by the consent bootstrap.
