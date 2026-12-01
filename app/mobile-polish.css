@@ -175,6 +175,7 @@
   .site-page .footer-grid { gap:0; padding-block:24px 12px; }
   .site-page .site-footer { padding:28px 0 12px; }
   .site-page .site-footer .footer-about { margin:0 0 20px; text-align:center; }
+  .site-page .site-footer .footer-about > a > img { margin-inline:auto; }
   .site-page .site-footer .footer-about p { max-width:30ch; margin:10px auto 14px; }
   .site-page .site-footer .footer-about .footer-join-link { margin-inline:auto; }
   .site-page .footer-group { border-top:1px solid rgba(255,255,255,.14); }
