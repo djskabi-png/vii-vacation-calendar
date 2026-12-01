@@ -1006,6 +1006,10 @@
 
 .os-scrollbar.os-theme-vii:is(:hover, .os-scrollbar-interaction) { opacity: 1; }
 
+:is(.menu-panel, .modern-select__menu)[data-overlayscrollbars] {
+  position: absolute;
+}
+
 @media (forced-colors: none) and (hover: hover) {
   .filter-panel.open .filter-panel__scroll:not([data-overlayscrollbars]) {
     scrollbar-width: thin;

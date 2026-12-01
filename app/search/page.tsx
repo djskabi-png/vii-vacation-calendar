@@ -1287,7 +1287,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
         {beforeResults}
         <div className={`shell results-layout airbnb-results-layout ${mapOpen ? "with-map" : ""}`}>
           <aside ref={filterDialog} tabIndex={filtersOpen ? -1 : undefined} id="vacation-search-filters" className={`filter-panel ${filtersOpen ? "open" : ""} ${mapOpen ? "map-mode" : ""}`} aria-label="סינון תוצאות" role={filtersOpen ? "dialog" : undefined} aria-modal={filtersOpen || undefined}>
-            <div ref={filterScroll} className="filter-panel__scroll">
+            <div ref={filterScroll} className="filter-panel__scroll" tabIndex={filtersOpen ? 0 : undefined}>
               <div className="filter-head"><h2>סינון תוצאות</h2><button type="button" onClick={closeFiltersPanel} aria-label="סגירה"><CloseIcon /></button></div>
               <SelectedResultFilters filters={selectedFilterChips(shownFilters)} onClear={resetFilters} />
               {mapOpen && <div className="map-filter-status" aria-live="polite"><PinIcon /><span>האזור שמוצג במפה</span><strong>{area === "הכל" ? "כל הארץ" : area}</strong></div>}
