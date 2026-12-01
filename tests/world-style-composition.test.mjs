@@ -37,7 +37,7 @@ test('provider controls leave the reviewed shared and world styles intact after 
   // The candidate adds booking date layout, share options, gallery text
   // wrapping, hourly amenity groups, spa spacing and the search disclosures.
   // The public palette reuses the established blue actions and selected-tab state.
-  const expected='fa4ce2754eb24d4eedc3481d54a00012faf25de1ebaa81c091ad0cf34b754ae0';
+  const expected='626fea88fa0eaa4de6b695e463763d8799aa4d10245fadf4d3cb3160550a5feb';
   assert.equal(sources.manifest.baselineSource,'81f03b74022e01fabe433381bc1fbd9b2d0e23e0');
   assert.equal(createHash('sha256').update(actual).digest('hex'),expected);
   assert.deepEqual(new Set(sources.manifest.slots.map(s=>s.world)),new Set(['spa','events','hourly','vacations']));

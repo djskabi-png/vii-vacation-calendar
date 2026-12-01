@@ -38,7 +38,7 @@ test("spa listing projection keeps venue gallery independent from package media"
 });
 
 test("active and unavailable arrows have distinct visible states", () => {
-  assert.match(css, /\.preview-card-gallery__arrow \{[^}]*background:\s*rgba\(4,51,62,\.82\)/s);
+  assert.match(css, /\.preview-card-gallery__arrow \{[^}]*background:\s*var\(--image-control-blue\)/s);
   assert.match(css, /\.preview-card-gallery__arrow:disabled \{[^}]*background:\s*rgba\(255,255,255,\.82\)[^}]*opacity:\s*\.52/s);
   assert.match(css, /\.preview-card-gallery__arrow \{[^}]*width:\s*44px;[^}]*height:\s*44px;/s);
 });
