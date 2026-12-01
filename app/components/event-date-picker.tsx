@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { SearchWorldTabs } from "./world-switcher";
 import { calendarMonthOffset, parseCalendarDate } from "../lib/modern-date-model";
@@ -74,6 +74,7 @@ function daysInMonth(month: Date) {
 export function EventDatePicker({
   open,
   embedded = false,
+  editorSelectionRef,
   initialRange,
   onClose,
   onCancel,
@@ -82,6 +83,7 @@ export function EventDatePicker({
 }: {
   open: boolean;
   embedded?: boolean;
+  editorSelectionRef?: RefObject<(() => boolean) | null>;
   initialRange?: Pick<EventDateResult, "from" | "to">;
   onClose: () => void;
   onCancel?: () => void;
@@ -131,9 +133,13 @@ export function EventDatePicker({
     };
   }, [cancel, embedded, open]);
 
-  if (!open) return null;
-
   const ready = mode === "period" || Boolean(selectedDate);
+  useImperativeHandle(editorSelectionRef, () => () => {
+    if (ready) confirm();
+    else onSkip?.();
+    return true;
+  });
+  if (!open) return null;
   const selectedLabel = selectedDate
     ? savedEnd && savedEnd !== selectedDate ? `${dateLabel(selectedDate)} עד ${dateLabel(savedEnd)}` : dateLabel(selectedDate)
     : null;
@@ -188,7 +194,7 @@ export function EventDatePicker({
             <h2 id="event-date-title">מתי תרצו לקיים את האירוע?</h2>
             <p>אפשר לבחור יום מסוים, לחפש סביב תאריך מועדף או להגדיר תקופה.</p>
           </div>
-          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לאירוע" onClick={cancel} autoFocus={!embedded}>×</button>
+          {!embedded && <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לאירוע" onClick={cancel} autoFocus>×</button>}
         </header>
 
         {!embedded && <div className="search-dialog-worlds"><SearchWorldTabs active="events" onNavigate={cancel} /></div>}

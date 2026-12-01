@@ -732,7 +732,7 @@
     transform: none;
   }
 
-  .search-box-shell[data-desktop-search-editor] .search-submit > span:last-child {
+  .search-box-shell[data-desktop-search-editor] .search-submit__label {
     position: static;
     width: auto;
     height: auto;
@@ -831,4 +831,190 @@
 @keyframes search-editor-step-in {
   from { opacity: 0; transform: translateY(3px); }
   to { opacity: 1; transform: none; }
+}
+
+.search-box-shell[data-search-surface="portal"].mobile-expanded > .search-box.search-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.search-box-shell[data-search-surface="portal"].mobile-expanded > .search-box:has(> .search-mobile-worlds) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.search-box-shell[data-search-surface="portal"].mobile-expanded .search-box > :is(.search-mobile-sheet-head, .search-mobile-worlds, .search-editor-viewport, .search-actions) {
+  grid-area: auto / 1;
+  min-width: 0;
+}
+
+.search-editor-viewport {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  scrollbar-width: thin;
+}
+
+.search-box-shell[data-search-surface="portal"] .search-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.search-box--hourly .search-editor-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.search-box-shell[data-search-surface="portal"] .search-editor-fields :is(.search-field-wrap, .search-field) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.search-box-shell[data-search-surface="portal"] .search-editor-fields .search-field {
+  display: flex;
+}
+
+.search-box-shell[data-search-surface="portal"].mobile-expanded .search-editor-step {
+  max-block-size: none;
+  margin-block-start: 8px;
+  overflow: visible;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.search-box-shell[data-search-surface="portal"] .search-editor-step > :is(.search-popover, .location-list--inline),
+.search-box-shell[data-search-surface="portal"] .search-editor-step :is(.calendar-dialog.mode-home, .spa-date-dialog, .event-date-dialog) {
+  position: static;
+  inset: auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  transform: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: none;
+  background: #fff;
+}
+
+.search-box-shell[data-search-surface="portal"] .search-editor-step :is(.location-list__body, .calendar-body, .vacation-party-picker__rows) {
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+}
+
+.search-box-shell[data-search-surface="portal"] .search-editor-step :is(.calendar-dialog-footer, .spa-date-dialog__footer, .event-date-dialog__footer) {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+  background: #fff;
+}
+
+.search-box-shell[data-search-surface="portal"] .search-editor-step .calendar-dialog.mode-home .dialog-months > .demo-month:not(.desktop-visible) {
+  display: none;
+}
+
+.search-box-shell[data-search-surface="portal"].mobile-expanded .search-box > .search-actions {
+  position: static;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-self: end;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 0;
+  margin: 0;
+  padding-block-start: 8px;
+  border-top: 1px solid var(--line);
+  background: transparent;
+}
+
+.search-box-shell[data-search-surface="portal"] .search-actions .search-clear-all {
+  justify-self: start;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.search-box-shell[data-search-surface="portal"] .search-actions .search-submit {
+  position: static;
+  width: auto;
+  min-width: 132px;
+  height: 48px;
+  padding-inline: 16px;
+  border-radius: 12px;
+  box-shadow: none;
+  transform: none;
+}
+
+.search-box-shell[data-search-surface="portal"] .search-submit__label {
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+}
+
+.search-editor-date-message {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  margin: 0;
+  color: var(--ink);
+  font-size: .8rem;
+}
+
+.search-editor-dismiss.search-editor-dismiss {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #f8fbfb;
+  color: var(--ink);
+}
+
+.search-editor-dismiss svg { width: 18px; height: 18px; stroke-width: 2; }
+
+.search-box-shell[data-search-surface="portal"] .os-theme-vii {
+  --os-size: 12px;
+  --os-padding-perpendicular: 3px;
+  --os-handle-border-radius: 8px;
+  --os-handle-bg: #8faab6;
+  --os-handle-bg-hover: #4c7083;
+  --os-handle-bg-active: #245572;
+}
+
+.search-box-shell[data-search-surface="portal"] .os-theme-vii:is(:hover, .os-scrollbar-interaction) { opacity: 1; }
+
+@media (max-width: 820px) {
+  .search-box-shell[data-search-surface="portal"].mobile-expanded > .search-box.search-box {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+  }
+
+  .search-box-shell[data-search-surface="portal"] .search-editor-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .search-box-shell[data-search-surface="portal"].mobile-expanded .search-box > .search-actions {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .search-box-shell[data-search-surface="portal"] .search-actions .search-submit {
+    min-width: 0;
+    width: 100%;
+  }
 }

@@ -4,7 +4,7 @@ import { CurrencyText } from "./currency-text";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { History, Pencil } from "lucide-react";
+import { History, Pencil, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { vacationStayFromSearch } from "../lib/vacation-date-range";
@@ -334,13 +334,19 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
 
   const searchSurfaceRef = useRef<HTMLDivElement>(null);
   const searchStepRef = useRef<HTMLDivElement>(null);
-  const hasDesktopStep = desktopEditor && (locationOpen || calendarOpen || guestOpen || priceOpen);
+  const editorDateSelection = useRef<(() => boolean) | null>(null);
+  const submittingDateDraft = useRef(false);
+  const [incompleteDateDraft, setIncompleteDateDraft] = useState(false);
   useLayoutEffect(() => {
-    if (searchStepRef.current) searchStepRef.current.scrollTop = 0;
-  }, [locationOpen, calendarOpen, guestOpen, priceOpen]);
+    const viewport = searchStepRef.current;
+    if (!viewport) return;
+    const step = viewport.querySelector(".search-editor-step");
+    viewport.scrollTop = !desktopSearch && step && (calendarOpen || guestOpen || priceOpen)
+      ? step.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop : 0;
+  }, [mobileExpanded, desktopSearch, locationOpen, calendarOpen, guestOpen, priceOpen]);
 
   useEffect(() => {
-    if (!hasDesktopStep || window.matchMedia("(forced-colors: active)").matches) return;
+    if (!mobileExpanded || window.matchMedia("(forced-colors: active)").matches) return;
     const viewport = searchStepRef.current;
     if (!viewport) return;
 
@@ -368,7 +374,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       disposed = true;
       destroy?.();
     };
-  }, [hasDesktopStep]);
+  }, [mobileExpanded]);
 
   const handledEditSearchRef = useRef(false);
   const [mobileStep, setMobileStep] = useState<"overview" | "location" | "dates" | "guests">("overview");
@@ -556,6 +562,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     setLocationStatus("");
     setLocationOpen(false);
     setCalendarOpen(false);
+    setIncompleteDateDraft(false);
     setGuestOpen(false);
     setPriceOpen(false);
     setMobileStep("overview");
@@ -569,6 +576,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
 
   const closeDatePicker = useCallback(() => {
     setCalendarOpen(false);
+    setIncompleteDateDraft(false);
     setMobileStep(step => step === "dates" ? "overview" : step);
     window.requestAnimationFrame(() => {
       const surface = searchSurfaceRef.current;
@@ -585,6 +593,10 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   }, [forceExpanded]);
 
   const closeActiveMobileSection = useCallback(() => {
+    if (calendarOpen) {
+      closeDatePicker();
+      return;
+    }
     if (guestOpen) {
       closeGuestPicker();
       return;
@@ -600,7 +612,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
       return;
     }
     cancelMobileSearch();
-  }, [cancelMobileSearch, closeGuestPicker, closeLocationPicker, guestOpen, locationOpen, priceOpen]);
+  }, [calendarOpen, cancelMobileSearch, closeDatePicker, closeGuestPicker, closeLocationPicker, guestOpen, locationOpen, priceOpen]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -677,14 +689,6 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     window.addEventListener("keydown", closeDesktopPopover);
     return () => window.removeEventListener("keydown", closeDesktopPopover);
   }, [guestOpen, locationOpen, mobileExpanded, priceOpen]);
-
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 821px)");
-    const leaveMobileEditor = () => closeMobileSearch();
-
-    desktop.addEventListener("change", leaveMobileEditor);
-    return () => desktop.removeEventListener("change", leaveMobileEditor);
-  }, [closeMobileSearch]);
 
   function search() {
     if (isSearchingRef.current) return;
@@ -846,8 +850,22 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
 
   function advanceSearchToGuests() {
     closeDatePicker();
+    if (submittingDateDraft.current) return;
     setMobileStep("guests");
     setGuestOpen(true);
+  }
+
+  function submitSearch() {
+    if (mobileExpanded && calendarOpen && editorDateSelection.current) {
+      submittingDateDraft.current = true;
+      const canSearch = editorDateSelection.current();
+      submittingDateDraft.current = false;
+      if (!canSearch) {
+        setIncompleteDateDraft(true);
+        return;
+      }
+    }
+    search();
   }
 
   function focusSearchSubmit() {
@@ -947,7 +965,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     <DatePickerCloseContext.Provider value={closeDatePicker}>
       <div hidden={!calendarOpen} data-date-picker-container>
         {calendarOpen && (mode === "events" ? <EventDatePicker
-          open={calendarOpen} embedded={desktopEditor} initialRange={eventDateRange} onClose={closeDatePicker}
+          open={calendarOpen} embedded={mobileExpanded} editorSelectionRef={editorDateSelection} initialRange={eventDateRange} onClose={closeDatePicker}
           onSkip={() => {
             const selection = { from: null, to: null };
             eventDateRangeRef.current = selection;
@@ -963,7 +981,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
             advanceSearchToGuests();
           }}
         /> : mode === "spa" ? <SpaDatePicker
-          open={calendarOpen} embedded={desktopEditor} initialSelection={spaDate} onClose={closeDatePicker}
+          open={calendarOpen} embedded={mobileExpanded} editorSelectionRef={editorDateSelection} initialSelection={spaDate} onClose={closeDatePicker}
           onSkip={() => {
             const selection = { date: null, withoutDate: true };
             spaDateRef.current = selection;
@@ -979,7 +997,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
             advanceSearchToGuests();
           }}
         /> : !isHourly ? <CalendarDemo
-          mode="home" open={calendarOpen} embedded={desktopEditor} initialSearch={{ ...vacationDateRange, flexible: vacationFlexibleSearch }}
+          mode="home" open={calendarOpen} embedded={mobileExpanded} editorSelectionRef={editorDateSelection} initialSearch={{ ...vacationDateRange, flexible: vacationFlexibleSearch }}
           onClose={closeDatePicker}
           onSkip={() => {
             const selection = { from: null, till: null };
@@ -1008,11 +1026,11 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
   const locationPanel = locationOpen && <div className={`search-popover location-list location-list--progressive${insideEditor ? " location-list--inline" : ""}`} id={`location-options-${mode}`} role={insideEditor ? "region" : "dialog"} aria-modal={insideEditor ? undefined : true} aria-label={insideEditor ? translate("חיפוש יעד") : undefined} aria-labelledby={insideEditor ? undefined : `location-dialog-title-${mode}`}>
           {!insideEditor && <header className="location-list__header">
             <div><h2 id={`location-dialog-title-${mode}`}>{translate("חיפוש יעד")}</h2><small>{translate("הקלידו עיר, אזור או שם מקום")}</small></div>
-            <button type="button" className="location-list__close" onClick={closeLocationPicker} aria-label={translate("סגירת אפשרויות החיפוש")}>×</button>
+            <button type="button" className="location-list__close search-editor-dismiss" onClick={closeLocationPicker} aria-label={translate("סגירת אפשרויות החיפוש")}><X aria-hidden="true" /></button>
           </header>}
           {!insideEditor && showWorlds && <div className="search-dialog-worlds search-desktop-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
           <div className="location-list__body">
-          <div className="location-list__input-row"><label className="location-list__search"><input ref={locationInputRef} aria-label={translate("חיפוש יעד")} value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder={translate("הקלידו עיר, אזור או שם מקום")} autoFocus={!mobileExpanded} /></label>{locationQuery ? <button type="button" className="location-clear" aria-label={pickerCopy.clear} onClick={() => setLocationQuery("")}>×</button> : null}</div>
+          <div className="location-list__input-row"><label className="location-list__search"><input ref={locationInputRef} aria-label={translate("חיפוש יעד")} value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder={translate("הקלידו עיר, אזור או שם מקום")} autoFocus={!mobileExpanded} /></label>{locationQuery ? <button type="button" className="location-clear search-editor-dismiss" aria-label={pickerCopy.clear} onClick={() => { setLocationQuery(""); locationInputRef.current?.focus(); }}><X aria-hidden="true" /></button> : null}</div>
           <div className="location-list__content">
           {locationQuery.trim() ? (
             <div className="location-search-results">
@@ -1101,7 +1119,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
             ? <div className="search-popover spa-audience-picker"><strong>למי מזמינים?<small>לא חובה</small></strong><button type="button" className={`spa-audience-clear ${spaAudience === null ? "selected" : ""}`} aria-pressed={spaAudience === null} onClick={() => selectSpaAudience(null, 0)}><span>ללא העדפה</span><small>הציגו את כל בתי הספא</small></button><div>{SPA_AUDIENCES.map((option) => <button type="button" key={option.id} className={spaAudience === option.id ? "selected" : ""} aria-pressed={spaAudience === option.id} onClick={() => selectSpaAudience(option.id, option.guests)}><span>{option.label}</span><small>{option.description}</small></button>)}</div></div>
             : mode === "vacation"
               ? <div className="search-popover vacation-party-picker" aria-label="בחירת הרכב אורחים וחדרים">
-                  <header><div><strong>מי מגיע?</strong><small>התאימו את ההרכב למקום הנכון</small></div><button type="button" onClick={closeGuestPicker} aria-label="סגירת בחירת האורחים">×</button></header>
+                  <header><div><strong>מי מגיע?</strong><small>התאימו את ההרכב למקום הנכון</small></div>{!mobileExpanded && <button type="button" className="search-editor-dismiss" onClick={closeGuestPicker} aria-label="סגירת בחירת האורחים"><X aria-hidden="true" /></button>}</header>
                   <div className="vacation-party-picker__rows">
                     {VACATION_PARTY_ROWS.map((row) => <div className="vacation-party-row" key={row.id}>
                       <span><strong>{row.label}</strong><small>{row.description}</small></span>
@@ -1116,19 +1134,8 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
                 </div>
               : <div className="search-popover guest-picker"><strong>משתתפים</strong><div><button type="button" disabled={guests <= 0} onClick={() => setGuests((value) => Math.max(0, value - 5))} aria-label="הפחתת משתתפים">−</button><label className="guest-picker__number"><span className="sr-only">כמות משתתפים</span><input type="number" inputMode="numeric" min="0" max="1000" step="5" value={guests || ""} placeholder="0" aria-label="כמות משתתפים" onChange={(event) => { const value = Number(event.target.value); setGuests(Number.isFinite(value) ? Math.min(1000, Math.max(0, Math.round(value))) : 0); }} /></label><button type="button" disabled={guests >= 1000} onClick={() => setGuests((value) => Math.min(1000, value + 5))} aria-label="הוספת משתתפים">+</button></div><button type="button" className="popover-done" onClick={saveGuests}>סיום</button></div>);
 
-  const desktopStep = locationPanel || (calendarOpen && datePicker) || guestPanel || pricePanel;
-
-  const searchSurface = (
-      <div ref={searchSurfaceRef} className={`search-box-shell ${shouldCollapse ? "search-box-shell--results" : ""} ${compactResults ? "search-box-shell--results-compact" : ""} ${headerEditor ? "search-box-shell--header-editor" : ""} ${mobileExpanded ? "mobile-expanded" : "mobile-collapsed"}`} role={mobileExpanded ? "dialog" : undefined} aria-modal={mobileExpanded ? true : undefined} aria-label={mobileExpanded ? translate(mobileSheetTitle) : undefined} data-search-surface={mobileExpanded ? "portal" : "inline"} data-desktop-search-editor={desktopEditor || undefined}>
-        {shouldCollapse && !inHeader && <button type="button" className="search-mobile-summary" onClick={openSearchEditor} aria-expanded={mobileExpanded} aria-label={`שינוי חיפוש. ${mobileSummary}`}>
-          <span className="search-mobile-summary__copy"><strong>{translate(displayedLocation)}</strong><small>{isHourly ? <CurrencyText text={hourlyPrice} /> : <><span>{visibleDates}</span><span aria-hidden="true"> · </span><span>{peopleValue}</span></>}</small></span>
-          <span className="search-mobile-summary__action">{compactResults ? <Pencil aria-hidden="true" /> : <><SearchIcon /><b>שינוי חיפוש</b></>}</span>
-        </button>}
-        {mobileExpanded && <button type="button" className="search-mobile-backdrop" onClick={cancelMobileSearch} aria-label="סגירת החיפוש" tabIndex={-1} />}
-        {!insideEditor && (locationOpen || guestOpen || priceOpen) && <button type="button" className="search-option-backdrop" onClick={cancelMobileSearch} aria-label="סגירת אפשרויות החיפוש" />}
-        <div className={`search-box ${shouldCollapse ? "compact" : ""} ${isHourly ? "search-box--hourly" : ""} mobile-step-${mobileStep}`} role="search" aria-label={mode === "events" ? "חיפוש מקום לאירוע" : mode === "spa" ? "חיפוש מתחם ספא" : isHourly ? "חיפוש חדרים לפי שעה" : "חיפוש חופשה"}>
-        {mobileExpanded && <div className="search-mobile-sheet-head"><strong>{translate(mobileSheetTitle)}</strong><div className="search-mobile-sheet-head__actions">{enabled("gift-card") ? <Link className="search-gift-card-link" prefetch={false} href={localizedPath("/gift-card", language)} onClick={closeMobileSearch} aria-label={translate("קנה שובר מתנה")}><GiftIcon /><span>{translate("קנה שובר מתנה")}</span></Link> : null}{desktopEditor ? <button type="button" onClick={cancelMobileSearch} aria-label="סגירת אפשרויות החיפוש">×</button> : <button type="button" onClick={closeActiveMobileSection} aria-label={guestOpen ? "סגירת בחירת האורחים" : "סגירת אפשרויות החיפוש"}>×</button>}</div></div>}
-        {mobileExpanded && showWorlds && <div className="search-mobile-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
+  const editorStep = locationPanel || (calendarOpen && datePicker) || guestPanel || pricePanel;
+  const fields = (<>
         <div className={`search-field-wrap search-step search-step--location ${mobileStep === "location" ? "active" : ""}`}>
           <button ref={locationButtonRef} data-vii-search-location type="button" className="search-field" aria-expanded={locationOpen} aria-controls={locationOpen ? `location-options-${mode}` : undefined} onClick={(event) => { const browser = window as SearchLocationWindow; if (handledLocationIntent.current === event.nativeEvent) return; if (browser.__viiEarlySearchLocation?.event === event.nativeEvent) delete browser.__viiEarlySearchLocation; if (locationOpen) { closeLocationPicker(); return; } setMobileStep("location"); expandSearchEditor(); setLocationOpen(true); setGuestOpen(false); setPriceOpen(false); setCalendarOpen(false); }}><PinIcon /><span><small>{mode === "events" ? "אזור או מקום" : isHourly ? "עיר או אזור" : "לאן נוסעים"}</small><strong>{translate(displayedLocation)}</strong></span></button>
         </div>
@@ -1140,19 +1147,36 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
             if (priceOpen) setPriceOpen(false);
             else openHourlyPrice(event.currentTarget);
           }}><span><small>מחיר לשעתיים עד</small><strong><CurrencyText text={hourlyPrice} /></strong></span></button>
-          {!desktopEditor && pricePanel}
+          {!mobileExpanded && pricePanel}
         </div>}
-        {!desktopEditor && locationPanel}
-        {!isHourly && <button type="button" className={`search-field search-step search-step--dates ${mobileStep === "dates" ? "active" : ""}`} aria-expanded={desktopEditor ? calendarOpen : undefined} aria-controls={desktopEditor && calendarOpen ? datePanelId : undefined} onClick={() => { if (desktopEditor && calendarOpen) { closeDatePicker(); return; } setMobileStep("dates"); expandSearchEditor(); setCalendarOpen(true); setLocationOpen(false); setGuestOpen(false); }}><CalendarIcon /><span><small>{mode === "events" ? "מתי האירוע?" : mode === "spa" ? "מתי מגיעים?" : "מתי יוצאים"}</small><strong>{visibleDates}</strong></span></button>}
+        {!mobileExpanded && locationPanel}
+        {!isHourly && <button type="button" className={`search-field search-step search-step--dates ${mobileStep === "dates" ? "active" : ""}`} aria-expanded={mobileExpanded ? calendarOpen : undefined} aria-controls={mobileExpanded && calendarOpen ? datePanelId : undefined} onClick={() => { if (mobileExpanded && calendarOpen) { closeDatePicker(); return; } setMobileStep("dates"); expandSearchEditor(); setCalendarOpen(true); setLocationOpen(false); setGuestOpen(false); }}><CalendarIcon /><span><small>{mode === "events" ? "מתי האירוע?" : mode === "spa" ? "מתי מגיעים?" : "מתי יוצאים"}</small><strong>{visibleDates}</strong></span></button>}
         {!isHourly && <div className={`search-field-wrap search-step search-step--guests ${mobileStep === "guests" ? "active" : ""}`}>
           <button type="button" className="search-field" aria-expanded={guestOpen} onClick={() => { if (guestOpen) { closeGuestPicker(); return; } setMobileStep("guests"); expandSearchEditor(); setGuestOpen(true); setLocationOpen(false); setCalendarOpen(false); }}><PeopleIcon /><span><small>{peopleLabel}</small><strong>{peopleValue}</strong></span></button>
-          {!desktopEditor && guestPanel}
+          {!mobileExpanded && guestPanel}
         </div>}
+  </>);
+
+  const searchSurface = (
+      <div ref={searchSurfaceRef} className={`search-box-shell ${shouldCollapse ? "search-box-shell--results" : ""} ${compactResults ? "search-box-shell--results-compact" : ""} ${headerEditor ? "search-box-shell--header-editor" : ""} ${mobileExpanded ? "mobile-expanded" : "mobile-collapsed"}`} role={mobileExpanded ? "dialog" : undefined} aria-modal={mobileExpanded ? true : undefined} aria-label={mobileExpanded ? translate(mobileSheetTitle) : undefined} data-search-surface={mobileExpanded ? "portal" : "inline"} data-desktop-search-editor={desktopEditor || undefined}>
+        {shouldCollapse && !inHeader && <button type="button" className="search-mobile-summary" onClick={openSearchEditor} aria-expanded={mobileExpanded} aria-label={`שינוי חיפוש. ${mobileSummary}`}>
+          <span className="search-mobile-summary__copy"><strong>{translate(displayedLocation)}</strong><small>{isHourly ? <CurrencyText text={hourlyPrice} /> : <><span>{visibleDates}</span><span aria-hidden="true"> · </span><span>{peopleValue}</span></>}</small></span>
+          <span className="search-mobile-summary__action">{compactResults ? <Pencil aria-hidden="true" /> : <><SearchIcon /><b>שינוי חיפוש</b></>}</span>
+        </button>}
+        {mobileExpanded && <button type="button" className="search-mobile-backdrop" onClick={cancelMobileSearch} aria-label="סגירת החיפוש" tabIndex={-1} />}
+        {!insideEditor && (locationOpen || guestOpen || priceOpen) && <button type="button" className="search-option-backdrop" onClick={cancelMobileSearch} aria-label="סגירת אפשרויות החיפוש" />}
+        <div className={`search-box ${shouldCollapse ? "compact" : ""} ${isHourly ? "search-box--hourly" : ""} mobile-step-${mobileStep}`} role="search" aria-label={mode === "events" ? "חיפוש מקום לאירוע" : mode === "spa" ? "חיפוש מתחם ספא" : isHourly ? "חיפוש חדרים לפי שעה" : "חיפוש חופשה"}>
+        {mobileExpanded && <div className="search-mobile-sheet-head"><strong>{translate(mobileSheetTitle)}</strong><div className="search-mobile-sheet-head__actions">{enabled("gift-card") ? <Link className="search-gift-card-link" prefetch={false} href={localizedPath("/gift-card", language)} onClick={closeMobileSearch} aria-label={translate("קנה שובר מתנה")}><GiftIcon /><span>{translate("קנה שובר מתנה")}</span></Link> : null}<button type="button" className="search-editor-dismiss" onClick={desktopEditor ? cancelMobileSearch : closeActiveMobileSection} aria-label={translate("סגירת אפשרויות החיפוש")}><X aria-hidden="true" /></button></div></div>}
+        {mobileExpanded && showWorlds && <div className="search-mobile-worlds"><SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeMobileSearch} /></div>}
+        {mobileExpanded ? <div className="search-editor-viewport" ref={searchStepRef} data-overlayscrollbars-initialize>
+          <div className="search-editor-fields">{fields}</div>
+          {editorStep ? <div className="search-editor-step" id={calendarOpen ? datePanelId : undefined}>{editorStep}</div> : null}
+        </div> : fields}
         <div className="search-actions">
           {mobileExpanded && <button type="button" className="search-clear-all" onClick={clearMobileSearch}>{{ he: "ניקוי הכול", en: "Clear all", ru: "Сбросить всё", fr: "Tout effacer" }[language]}</button>}
-          <button type="button" className={`search-submit ${isSearching ? "is-searching" : ""}`} onClick={() => search()} disabled={isSearching} aria-busy={isSearching}><span className="search-submit__icon" aria-hidden="true">{isSearching ? <i /> : <SearchIcon />}</span><span>{isSearching ? "מחפשים..." : "חיפוש"}</span></button>
+          <button type="button" className={`search-submit ${isSearching ? "is-searching" : ""}`} onClick={submitSearch} disabled={isSearching} aria-busy={isSearching}><span className="search-submit__label">{translate(isSearching ? "מחפשים..." : "חיפוש")}</span><span className="search-submit__icon" aria-hidden="true">{isSearching ? <i /> : <SearchIcon />}</span></button>
+          {mobileExpanded && calendarOpen && incompleteDateDraft && <p className="search-editor-date-message" role="status">{{ he: "בחרו תאריך עזיבה או המשיכו ללא תאריך.", en: "Choose a checkout date or continue without dates.", ru: "Выберите дату выезда или продолжите без дат.", fr: "Choisissez une date de départ ou continuez sans dates." }[language]}</p>}
         </div>
-        {desktopEditor && desktopStep ? <div className="search-editor-step" id={calendarOpen ? datePanelId : undefined} ref={searchStepRef}>{desktopStep}</div> : null}
         </div>
         <span className="search-status" role="status" aria-live="polite">{isSearching ? "מחפשים" : ""}</span>
       </div>
@@ -1173,7 +1197,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
         </span>, headerTarget) : null}
       {inHeader ? <span hidden data-vii-header-search-anchor /> : null}
       {mobileExpanded && typeof document !== "undefined" ? createPortal(searchSurface, document.body) : !inHeader ? searchSurface : null}
-      {!desktopEditor && calendarOpen ? datePicker : null}
+      {!mobileExpanded && calendarOpen ? datePicker : null}
     </>
   );
 }

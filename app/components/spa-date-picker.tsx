@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { SearchWorldTabs } from "./world-switcher";
 import { calendarMonthOffset, parseCalendarDate } from "../lib/modern-date-model";
@@ -52,6 +52,7 @@ function daysInMonth(month: Date) {
 export function SpaDatePicker({
   open,
   embedded = false,
+  editorSelectionRef,
   initialSelection,
   onClose,
   onCancel,
@@ -60,6 +61,7 @@ export function SpaDatePicker({
 }: {
   open: boolean;
   embedded?: boolean;
+  editorSelectionRef?: RefObject<(() => boolean) | null>;
   initialSelection?: Pick<SpaDateResult, "date" | "withoutDate">;
   onClose: () => void;
   onCancel?: () => void;
@@ -100,9 +102,13 @@ export function SpaDatePicker({
     };
   }, [cancel, embedded, open]);
 
-  if (!open) return null;
-
   const ready = withoutDate || Boolean(selectedDate);
+  useImperativeHandle(editorSelectionRef, () => () => {
+    if (ready) confirm();
+    else onSkip?.();
+    return true;
+  });
+  if (!open) return null;
 
   function confirm() {
     if (!ready) return;
@@ -120,7 +126,7 @@ export function SpaDatePicker({
             <h2 id="spa-date-title">מתי תרצו להגיע?</h2>
             <p>בוחרים יום אחד, או ממשיכים בלי תאריך ומחליטים בהמשך.</p>
           </div>
-          <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לספא" onClick={cancel} autoFocus={!embedded}>×</button>
+          {!embedded && <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לספא" onClick={cancel} autoFocus>×</button>}
         </header>
 
         {!embedded && <div className="search-dialog-worlds"><SearchWorldTabs active="spa" onNavigate={cancel} /></div>}

@@ -5,28 +5,26 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../app/components/search-box.tsx", import.meta.url), "utf8");
 const css = await readEffectiveWorldCss();
-const mobileCss = await readFile(new URL("../app/mobile-stability.css", import.meta.url), "utf8");
+const editorCss = await readFile(new URL("../app/mobile-polish.css", import.meta.url), "utf8");
 
 test("mobile search opens as one complete editor instead of forcing a location step", () => {
-  assert.match(source, /setMobileStep\("overview"\); setMobileExpanded\(true\); setLocationOpen\(false\);/);
+  assert.match(source, /setMobileStep\(desktop \? "location" : "overview"\);\s*setMobileExpanded\(true\);\s*setLocationOpen\(desktop\);/);
   assert.doesNotMatch(source, /className="search-mobile-progress"/);
   assert.match(css, /\.search-box-shell\.mobile-expanded \.search-step:not\(\.active\) \{ display: block; \}/);
 });
 
 test("mobile search action remains reachable in every edit state", () => {
   assert.match(css, /\.search-box-shell\.mobile-expanded \.search-submit,[\s\S]*?mobile-step-overview \.search-submit \{ display: flex; \}/);
-  assert.match(source, /className="popover-done" onClick=\{saveVacationParty\}>שמירת ההרכב/);
-  assert.match(source, /function saveVacationParty\(\)[\s\S]*?closeGuestPicker\(\);/);
+  assert.match(source, /className="popover-done" onClick=\{saveGuests\}>שמירת ההרכב/);
+  assert.match(source, /function saveGuests\(\)[\s\S]*?closeGuestPicker\(\);/);
   assert.match(css, /\.search-box-shell\.mobile-expanded \.location-list \{[\s\S]*?position: static;[\s\S]*?max-height: none;[\s\S]*?overflow: visible;/);
 });
 
-test("the date and party controls follow the scrollable destination choices and sit above search", () => {
-  assert.match(source, /className="search-popover location-list location-list--progressive"[\s\S]*?search-step--dates[\s\S]*?search-step--guests[\s\S]*?className="search-actions"/);
-  assert.match(source, /autoFocus=\{!mobileExpanded\}/);
-  assert.match(mobileCss, /:has\(> \.location-list--progressive\) \{[^}]*overflow-y: hidden;/);
-  assert.match(mobileCss, /> \.location-list--progressive \{[^}]*flex: 1 1 0;[^}]*min-height: 0;/);
-  assert.match(mobileCss, /\.location-list--progressive > \.location-list__body \{[^}]*min-height: 0;[^}]*flex: 1;/);
-  assert.match(css, /\.location-list__content \{[^}]*overflow-y: auto;/);
-  assert.match(mobileCss, /\.mobile-step-overview > \.search-actions \{[^}]*margin-block-start: auto;/);
-  assert.match(mobileCss, /:is\(\.mobile-step-overview, :has\(> \.location-list--progressive\)\) > \.search-actions \{[^}]*position: static;/);
+test("the shared search and reset actions are after and outside the scrolling editor", () => {
+  assert.match(source, /className="search-editor-viewport"[\s\S]*?editorStep[\s\S]*?<\/div> : fields\}\s*<div className="search-actions">/);
+  assert.match(source, /onClick=\{clearMobileSearch\}[\s\S]*?onClick=\{submitSearch\}.*?search-submit__label.*?search-submit__icon/);
+  assert.match(source, /embedded=\{mobileExpanded\} editorSelectionRef=\{editorDateSelection\}/);
+  assert.match(editorCss, /grid-template-rows: auto minmax\(0, 1fr\) auto/);
+  assert.match(editorCss, /\.search-editor-viewport \{[^}]*overflow: auto;/);
+  assert.match(editorCss, /\.mobile-expanded \.search-box > \.search-actions \{\s*position: static;\s*display: grid;/);
 });

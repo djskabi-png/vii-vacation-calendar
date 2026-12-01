@@ -3102,7 +3102,7 @@ h3 { font-size: 1.18rem; }
   .search-field svg { width: 20px; height: 20px; padding: 9px; border-radius: 50%; background: #e9f8f8; }
   .search-submit { min-width: 56px; width: 56px; height: 56px; padding: 0; align-self: center; border-radius: 50%; box-shadow: 0 8px 20px rgba(4,116,133,.27); transition: transform .18s ease, box-shadow .18s ease; }
   .search-submit:hover:not(:disabled), .search-submit:focus-visible { transform: scale(1.05); box-shadow: 0 12px 28px rgba(4,116,133,.34); outline: 3px solid rgba(8,126,139,.2); outline-offset: 3px; }
-  .search-submit > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+  .search-submit__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
   .search-submit__icon svg { width: 21px; height: 21px; }
   .search-popover { top: calc(100% + 12px); padding: 18px; border-color: rgba(3,54,64,.13); border-radius: 24px; box-shadow: 0 22px 52px rgba(3,43,51,.2); }
   .location-list button, .search-price-list button { min-height: 46px; padding-inline: 13px; border-radius: 13px; font-weight: 750; transition: background .16s ease, color .16s ease; }

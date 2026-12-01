@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useSiteLanguage } from "./i18n/locale-provider";
 import { CalendarIcon } from "./components/site-icons";
@@ -304,6 +304,7 @@ export function CalendarDemo({
   businessName = "קסם הרימון",
   open,
   embedded = false,
+  editorSelectionRef,
   initialSearch,
   onClose,
   onCancel,
@@ -326,6 +327,7 @@ export function CalendarDemo({
   businessName?: string;
   open: boolean;
   embedded?: boolean;
+  editorSelectionRef?: RefObject<(() => boolean) | null>;
   initialSearch?: {
     from: string | null;
     till: string | null;
@@ -405,6 +407,13 @@ export function CalendarDemo({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [firstVisibleMonth, open]);
+
+  useImperativeHandle(editorSelectionRef, () => () => {
+    if (ready) confirm();
+    else if (checkIn || checkOut) return false;
+    else onSkip?.();
+    return true;
+  });
 
   if (!open) return null;
 
@@ -495,7 +504,7 @@ export function CalendarDemo({
                   : "בחרו תאריכים לבדיקת היחידות שמתאימות לכם.")}
             </p>
           </div>
-          <button type="button" className="dialog-close calendar-dialog-close" onClick={cancel} aria-label="סגירת חלון התאריכים" autoFocus={mode === "home" && !embedded}>×</button>
+          {!embedded && <button type="button" className="dialog-close calendar-dialog-close" onClick={cancel} aria-label="סגירת חלון התאריכים" autoFocus={mode === "home"}>×</button>}
         </header>
 
         {mode === "home" && !embedded && <div className="search-dialog-worlds"><SearchWorldTabs active="vacation" onNavigate={cancel} /></div>}

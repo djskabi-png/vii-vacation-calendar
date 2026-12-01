@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { X } from "lucide-react";
 import { type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { publicWorldNavigation, worlds, type WorldId } from "../data/world-navigation";
@@ -178,7 +179,7 @@ export function SearchWorldTabs({ active, location, onNavigate }: { active: Publ
           <span>{translate("עוד")}</span>
         </summary>
         <div className="search-world-tabs__menu">
-          <header className="search-world-tabs__menu-head"><strong>{translate("עולמות נוספים")}</strong><button type="button" aria-label={translate("סגירת בחירת העולמות")} onClick={closeMoreAndRestoreFocus}>×</button></header>
+          <header className="search-world-tabs__menu-head"><strong>{translate("עולמות נוספים")}</strong><button type="button" className="search-editor-dismiss" aria-label={translate("סגירת בחירת העולמות")} onClick={closeMoreAndRestoreFocus}><X aria-hidden="true" /></button></header>
           {moreWorlds.map((world) => { const href = localizedPath(world.href, language); return <Link key={world.id} className={world.id === active ? "active" : ""} aria-current={world.id === active ? "page" : undefined} href={href} prefetch={false} aria-busy={href === pendingHref || undefined} onClick={navigateWithinSearch(href, closeMoreMenu)}>
             <span className={`world-mark world-mark--${world.id}`} aria-hidden="true" />
             <span><strong>{translate(world.shortLabel)}</strong><small>{translate(world.description)}</small></span>
