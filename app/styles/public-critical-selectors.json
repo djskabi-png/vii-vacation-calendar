@@ -142,6 +142,7 @@
     ".brand, .brand img",
     ".breadcrumbs",
     "nav.breadcrumbs",
+    "nav[data-archive-breadcrumbs]",
     ".breadcrumbs::-webkit-scrollbar",
     ".breadcrumbs__item",
     ".breadcrumbs__item [aria-current=\"page\"]",

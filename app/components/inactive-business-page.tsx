@@ -68,7 +68,7 @@ export default function InactiveBusinessPage({ place, faq = [] }: { place: Inact
       },
     ]} />
     <div className={styles.shell}>
-      <nav className={styles.crumbs} aria-label="פירורי לחם">
+      <nav data-archive-breadcrumbs className={styles.crumbs} aria-label="פירורי לחם">
         <Link href="/">ראשי</Link><span aria-hidden="true">/</span><Link href={world.href}>{world.label}</Link>
       </nav>
       <section className={styles.hero}>

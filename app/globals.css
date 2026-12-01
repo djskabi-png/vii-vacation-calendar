@@ -11429,5 +11429,5 @@ body:has(> .calendar-overlay :is(.calendar-dialog.mode-home, .spa-date-dialog, .
 
 
 @media (max-width: 820px), (max-width: 1024px) and (hover: none) and (pointer: coarse) {
-  nav.breadcrumbs { display: none; }
+  nav.breadcrumbs, nav[data-archive-breadcrumbs] { display: none; }
 }
