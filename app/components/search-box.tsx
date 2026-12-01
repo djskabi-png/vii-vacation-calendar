@@ -633,7 +633,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
     const retainedParams = new URLSearchParams(clearedSearchRef.current ? "" : searchParamsKey);
     const selectedVacationType = clearedSearchRef.current ? undefined : vacationType;
     const selectedSpaFeatures = clearedSearchRef.current ? [] : initialSpaFeatures;
-    const fallbackPath = clearedSearchRef.current ? undefined : basePath;
+    const fallbackPath = clearedSearchRef.current || selectedVacationType ? undefined : basePath;
     const selectedLocation = locationValueRef.current;
     const selectedMaximumPrice = maximumPriceRef.current;
     const selectedSpaAudience = spaAudience;
@@ -702,6 +702,7 @@ export function SearchBox({ mode = "vacation", compact = false, forceExpanded = 
         if (selectedSpaDate.withoutDate) params.set("withoutDate", "1");
       } else {
         applyVacationDates(params);
+        if (mode === "vacation" && selectedVacationType) params.set("types", selectedVacationType);
         if (mode === "vacation" && retainedParams.get("online") === "1") params.set("online", "1");
         if (mode === "vacation" && selectedVacationParty.adults === 2 && selectedVacationParty.children === 0) params.set("guests", "2");
         if (selectedVacationParty.adults !== 2) params.set("adults", String(selectedVacationParty.adults));

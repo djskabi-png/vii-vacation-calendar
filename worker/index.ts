@@ -245,6 +245,15 @@ const worker = {
         if (legacy?.status === 301) return Response.redirect(new URL(legacy.target, primary ? primaryOrigin : temporaryOrigin), 301);
         if (legacy?.status === 410 || (primary && checkManaged && looksLikeUninventoriedLegacyPath(url.pathname))) return goneResponse(request);
       }
+      if (!managedOverride && /^\/(?:[a-z]{2}\/)?[a-z-]+\/(?:city-[a-z0-9-]+|south|tel-aviv)\/?$/.test(url.pathname)) {
+        const { canonicalAccommodationRegionPath } = await import("../app/data/accommodation-landings.ts");
+        const path = canonicalAccommodationRegionPath(url.pathname);
+        if (path) {
+          const destination = new URL(url);
+          destination.pathname = path;
+          return Response.redirect(destination, 301);
+        }
+      }
     }
     if (url.hostname === "vii.co.il") {
       return Response.redirect(`${primaryOrigin}${url.pathname}${url.search}`, 301);

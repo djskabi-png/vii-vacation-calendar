@@ -5,10 +5,16 @@ import catalog from "../app/data/sergey-public-catalog.json" with { type: "json"
 import accepted from "../app/data/accepted-runtime-catalog-state.json" with { type: "json" };
 import redirects from "../app/data/legacy-redirect-inventory.json" with { type: "json" };
 import {
+  accommodationCategories,
   accommodationCities,
+  accommodationCitySlug,
   accommodationLandingForPath,
+  canonicalAccommodationRegionPath,
+  cleanAccommodationPath,
   indexableAccommodationLandings,
 } from "../app/data/accommodation-landings.ts";
+import { vacationRegions } from "../app/data/vacation-landings.ts";
+import { buildVacationSearchUrl } from "../app/lib/vacation-search-url.ts";
 import { projectSergeyPublicCatalogValue } from "../app/lib/sergey-public-catalog-projection.ts";
 import { legacyDisposition } from "../app/lib/legacy-route-map.ts";
 
@@ -60,6 +66,51 @@ test("requested examples resolve only when the accepted catalog supports the exa
   assert.ok(paths.has("/vacation-apartments/ashkelon"));
   assert.ok(paths.has("/villas/nahariya"));
   assert.equal(paths.has("/zimmers/nahariya"), false, "the active catalog has no zimmer in Nahariya and must not invent one");
+});
+
+test("the vacation filter and its landing agree on every principal region and accommodation category", () => {
+  const inventory = acceptedVacations();
+  for (const category of accommodationCategories) {
+    for (const region of vacationRegions) {
+      const slug = region.slug === "tel-aviv" ? "tel-aviv-city" : region.slug;
+      const path = `${category.path}/${slug}`;
+      assert.equal(cleanAccommodationPath(category.propertyTypes[0], region.label), path);
+      const result = accommodationLandingForPath(category.id, slug, inventory);
+      assert.equal(result?.path, path);
+    }
+  }
+
+  assert.equal(cleanAccommodationPath("וילות", "דרום"), "/villas/south-negev");
+  assert.equal(cleanAccommodationPath("וילות", "חיפה וחוף הכרמל"), "/villas/haifa-carmel");
+  assert.equal(cleanAccommodationPath("וילות", "נוף כנרת"), "/villas/nof-kinneret");
+  const href = buildVacationSearchUrl("pool=1&sort=price-asc&bedrooms=4", {}, ["וילות"], "דרום ונגב");
+  assert.equal(href, "/villas/south-negev?pool=1&sort=price-asc&bedrooms=4");
+  const southernVillas = accommodationLandingForPath("villas", "south-negev", inventory).listings;
+  assert.ok(southernVillas.some((property) => property.area === "מישור החוף הדרומי"));
+  assert.ok(southernVillas.every((property) => !/גליל|גולן/.test(property.area)));
+});
+
+test("unrepresented destinations keep search state without inventing an indexable category path", () => {
+  const location = "מישור החוף הדרומי";
+  const current = "pool=1&sort=price-asc";
+  const url = new URL(buildVacationSearchUrl(current, {}, ["וילות"], location), "https://vii.spaplus.co");
+  assert.equal(url.pathname, "/search");
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    pool: "1", sort: "price-asc", location, types: "וילות",
+  });
+  assert.equal(accommodationLandingForPath("villas", accommodationCitySlug(location), []), null);
+  assert.equal(accommodationLandingForPath("villas", "ashkelon", []).listings.length, 0);
+});
+
+test("old regional paths normalize directly while real cities and unrelated URLs keep their routes", () => {
+  for (const category of accommodationCategories) {
+    assert.equal(canonicalAccommodationRegionPath(`${category.path}/city-drvm-vngb-168np`), `${category.path}/south-negev`);
+    assert.equal(canonicalAccommodationRegionPath(`/en${category.path}/south`), `/en${category.path}/south-negev`);
+    assert.equal(canonicalAccommodationRegionPath(`${category.path}/dead-sea-city`), null);
+    assert.equal(canonicalAccommodationRegionPath(`${category.path}/city-unknown`), null);
+  }
+  assert.equal(canonicalAccommodationRegionPath("/vacations/south"), "/vacations/south-negev");
+  assert.equal(canonicalAccommodationRegionPath("/hourly/south"), null);
 });
 
 test("accommodation pages expose specific metadata, visible guide, FAQs and crawlable related links", () => {

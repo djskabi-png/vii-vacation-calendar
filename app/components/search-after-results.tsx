@@ -19,7 +19,7 @@ import { buildSearchDepthLocationLayers, isPlaceTypeSuggestion, type SearchDepth
 import { useSearchDepthSeed } from "./search-depth-seed";
 import { useWorldAvailability } from "./world-availability-provider";
 import { latinBusinessAlias, localizedBusinessText } from "../i18n/localized-business-content";
-import { cleanAccommodationPath } from "../data/accommodation-landings";
+import { buildVacationSearchUrl } from "../lib/vacation-search-url";
 import { cleanVacationPath } from "../data/vacation-landings";
 import { eventCombinationHref, eventSearchHref, hourlySearchHref } from "../data/world-search-landings";
 import { normalizeApprovedDiscoveryHref } from "../lib/approved-discovery-hrefs";
@@ -176,7 +176,7 @@ function contextualHref(
   if (world === "vacation") {
     const location = params.get("location") || "כל הארץ";
     const type = params.get("type") || params.get("types")?.split(",").filter(Boolean)[0];
-    if (type) return localizedPath(cleanAccommodationPath(type, location) || "/search", language);
+    if (type) return localizedPath(buildVacationSearchUrl(params.toString(), {}, [type], location), language);
     const destination = params.get("location");
     if (destination) return localizedPath(cleanVacationPath(destination) || "/search", language);
   }

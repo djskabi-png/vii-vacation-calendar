@@ -1,5 +1,9 @@
 import type { Property } from "./site-data";
-import { accommodationCitySlug } from "../lib/accommodation-city-slug.ts";
+import { accommodationCitySlug, knownAccommodationCityLabel, knownAccommodationCitySlug } from "../lib/accommodation-city-slug.ts";
+import { canonicalSearchLocation, normalizeGeographicName } from "../lib/geographic-names.ts";
+import { worldLocationSlug } from "../lib/location-slug.ts";
+import { isWholeCountrySelection, matchesSearchLocation } from "./search-taxonomy.ts";
+import { vacationRegions } from "./vacation-landings.ts";
 
 export { accommodationCitySlug };
 
@@ -131,7 +135,7 @@ function contains(property: Property, terms: string[]) {
   return terms.some((term) => haystack.includes(term));
 }
 
-export const accommodationRegions: AccommodationRegion[] = [
+const establishedRegions: AccommodationRegion[] = [
   { slug: "north", label: "צפון", kind: "region", matches: (property) => contains(property, ["צפון", "גליל", "גולן"]) },
   { slug: "kinneret", label: "כנרת", kind: "region", matches: (property) => contains(property, ["כנרת"]) },
   { slug: "western-galilee", label: "גליל מערבי", kind: "region", matches: (property) => contains(property, ["גליל מערבי"]) },
@@ -141,14 +145,28 @@ export const accommodationRegions: AccommodationRegion[] = [
   { slug: "eilat", label: "אילת", kind: "region", matches: (property) => contains(property, ["אילת", "הערבה"]) },
 ];
 
+// Vacation search owns the regional slugs. Existing accommodation headings and
+// inventories are retained, including the separate city route for Tel Aviv.
+export const accommodationRegions: AccommodationRegion[] = vacationRegions
+  .filter((region) => region.slug !== "tel-aviv")
+  .map((region) => establishedRegions.find((established) => established.slug === region.slug) || {
+    ...region,
+    kind: "region",
+    matches: (property) => matchesSearchLocation(property, region.label),
+  });
+
+function accommodationCity(label: string): AccommodationRegion {
+  return {
+    slug: accommodationCitySlug(label),
+    label,
+    kind: "city",
+    matches: (property) => property.location.trim() === label,
+  };
+}
+
 export function accommodationCities(inventory: Property[]): AccommodationRegion[] {
   return [...new Set(inventory.map((property) => property.location.trim()).filter(Boolean))]
-    .map((label) => ({
-      slug: accommodationCitySlug(label),
-      label,
-      kind: "city" as const,
-      matches: (property: Property) => property.location.trim() === label,
-    }))
+    .map(accommodationCity)
     .sort((left, right) => left.label.localeCompare(right.label, "he"));
 }
 
@@ -162,7 +180,11 @@ export function getAccommodationRegion(slug?: string | null) {
 
 export function getAccommodationDestination(slug: string | null | undefined, inventory: Property[]) {
   if (!slug) return undefined;
-  return getAccommodationRegion(slug) || accommodationCities(inventory).find((city) => city.slug === slug);
+  const region = getAccommodationRegion(slug);
+  if (region) return region;
+  const label = knownAccommodationCityLabel(slug)
+    || inventory.find((property) => property.location.trim() && accommodationCitySlug(property.location) === slug)?.location.trim();
+  return label ? accommodationCity(label) : undefined;
 }
 
 export function accommodationListings(category: AccommodationCategory, region: AccommodationRegion | undefined, inventory: Property[]) {
@@ -176,18 +198,29 @@ export function accommodationLandingPath(category: AccommodationCategory, region
 const minimumDestinationListings = 1;
 
 function accommodationRegionForArea(area: string) {
-  const normalized = area.trim();
-  return accommodationRegions.find((region) => {
-    if (region.label === normalized) return true;
-    if (region.slug === "north") return normalized.includes("צפון");
-    if (region.slug === "kinneret") return normalized.includes("כנרת");
-    if (region.slug === "western-galilee") return normalized.includes("גליל מערבי");
-    if (region.slug === "center") return normalized.includes("מרכז") || normalized.includes("השרון");
-    if (region.slug === "jerusalem") return normalized.includes("ירושלים");
-    if (region.slug === "dead-sea") return normalized.includes("ים המלח");
-    if (region.slug === "eilat") return normalized.includes("אילת") || normalized.includes("ערבה");
-    return false;
-  });
+  const label = normalizeGeographicName(canonicalSearchLocation(area));
+  return accommodationRegions.find((region) => normalizeGeographicName(region.label) === label)
+    || getAccommodationRegion(vacationRegions.find((region) => normalizeGeographicName(region.label) === label || region.slug === label)?.slug);
+}
+
+const regionalPathAliases = new Map(vacationRegions.flatMap((region) => {
+  const canonical = region.slug === "tel-aviv" ? accommodationCitySlug(region.label) : region.slug;
+  return [worldLocationSlug(region.label), accommodationCitySlug(region.label)]
+    .filter((alias) => alias !== canonical && !knownAccommodationCityLabel(alias))
+    .map((alias) => [alias, canonical] as const);
+}));
+// "דרום" was also available in the quick picker before it was normalized.
+regionalPathAliases.set(accommodationCitySlug("דרום"), "south-negev");
+
+export function canonicalAccommodationRegionPath(pathname: string) {
+  const match = /^(\/(?:en|fr|ru))?(\/[^/]+)\/([^/]+)\/?$/.exec(pathname);
+  if (!match) return null;
+  const [, locale = "", base, slug] = match;
+  if (base === "/vacations" && slug === "south") return `${locale}${base}/south-negev`;
+  const canonical = regionalPathAliases.get(slug);
+  return canonical && accommodationCategories.some((category) => category.path === base)
+    ? `${locale}${base}/${canonical}`
+    : null;
 }
 
 export function cleanAccommodationPath(type: string, area: string) {
@@ -205,10 +238,11 @@ export function cleanAccommodationPath(type: string, area: string) {
   const aliasedCategory = legacyCategoryAliases[type];
   const category = accommodationCategories.find((item) => item.id === aliasedCategory || item.propertyTypes.includes(type) || item.title === type || item.singular === type);
   if (!category) return null;
-  if (area === "הכל" || area === "כל הארץ") return category.path;
+  if (isWholeCountrySelection(area)) return category.path;
   const region = accommodationRegionForArea(area);
   if (region) return accommodationLandingPath(category, region);
-  return `${category.path}/${accommodationCitySlug(area)}`;
+  const citySlug = knownAccommodationCitySlug(canonicalSearchLocation(area));
+  return citySlug ? `${category.path}/${citySlug}` : null;
 }
 
 export function indexableAccommodationLandings(inventory: Property[]) {

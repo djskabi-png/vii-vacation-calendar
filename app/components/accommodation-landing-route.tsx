@@ -44,13 +44,6 @@ function urlSearchParams(values: Record<string, string | string[] | undefined>) 
 export async function accommodationLandingMetadata(categoryId: AccommodationCategoryId, regionSlug?: string | null): Promise<Metadata> {
   const { landing } = await readAccommodationLanding(categoryId, regionSlug);
   if (!landing) return { robots: { index: false, follow: true } };
-  const keepEmptyLanding = !landing.region && (categoryId === "luxury-suites" || categoryId === "indian-tents");
-  if (!landing.listings.length && !keepEmptyLanding) {
-    const locale = (await headers()).get("x-vii-locale");
-    const prefix = locale && locale !== "he" ? `/${locale}` : "";
-    redirect(landing.region ? `${prefix}/search?location=${encodeURIComponent(landing.region.label)}` : `${prefix}/search`);
-  }
-
   const editorial = await readAccommodationEditorial(landing.path, (await headers()).get("x-vii-locale") || "he");
   if (editorial?.content) {
     const { metaTitle, metaDescription, title, indexable } = editorial.content;

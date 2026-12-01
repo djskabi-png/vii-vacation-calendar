@@ -136,7 +136,7 @@ function stableLocationSuffix(value: string) {
 
 export function accommodationCitySlug(label: string) {
   const normalized = label.trim().replace(/\s+/g, " ");
-  const override = accommodationCitySlugOverrides[normalized];
+  const override = knownAccommodationCitySlug(normalized);
   if (override) return override;
   const transliterated = [...normalized]
     .map((character) => hebrewTransliteration[character] ?? (/^[a-z0-9]$/i.test(character) ? character.toLowerCase() : "-"))
@@ -145,4 +145,12 @@ export function accommodationCitySlug(label: string) {
     .replace(/^-+|-+$/g, "")
     .replace(/-+/g, "-");
   return `city-${transliterated || "place"}-${stableLocationSuffix(normalized)}`;
+}
+
+export function knownAccommodationCitySlug(label: string) {
+  return Object.hasOwn(accommodationCitySlugOverrides, label) ? accommodationCitySlugOverrides[label] : undefined;
+}
+
+export function knownAccommodationCityLabel(slug: string) {
+  return Object.keys(accommodationCitySlugOverrides).find((label) => accommodationCitySlugOverrides[label] === slug);
 }
