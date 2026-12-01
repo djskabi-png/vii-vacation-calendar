@@ -1064,6 +1064,7 @@
         "app/components/deferred-search-content.tsx",
         "app/components/regional-search-loading.tsx",
         "app/lib/discovery-result-sort.ts",
+        "app/components/use-stable-result-order.ts",
         "app/lib/vacation-inventory.ts",
         "app/lib/event-discovery-contract.ts",
         "app/components/world-map-results.tsx",
