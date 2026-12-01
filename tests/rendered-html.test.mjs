@@ -1384,7 +1384,7 @@ test("spa results expose working place and amenity filters before the result lis
 
   const source = await readFile(new URL("../app/components/world-map-results.tsx", import.meta.url), "utf8");
   assert.match(source, /spaItemMatchesSearch\(item,spaSearchStateFromValues\(undefined,spaAudience,selectedFilters\)\)/);
-  assert.match(source, /pricedSpaSearchItem\(item,spaAudience,requestedMinPrice,requestedMaxPrice\)/);
+  assert.match(source, /pricedSpaSearchItem\(item,spaAudience,requestedMinPrice,requestedMaxPrice,selectedFilters\.includes\("day-pass"\)\)/);
   assert.match(source, /<DeferredDiscoveryMap(?: focusKey=\{(?:location|area)\})? items=\{resultItems\} initialItems=\{resultItems\}/);
   assert.match(source, /onVisibleCountChange=\{setVisibleMapCount\}/);
   assert.match(source, /displayed\.map\(\(item\)/);

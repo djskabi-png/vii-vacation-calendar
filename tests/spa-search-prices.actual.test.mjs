@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {spaPackagePriceIndex,pricedSpaSearchItem,spaPriceQuery} from '../app/lib/spa-search-prices.ts';
+import {isSpaDayPassPackage} from '../app/data/spa-audience.ts';
+import {discoveryPlacePath} from '../app/lib/public-url.ts';
 import {createSourceLoader} from './helpers/source-module-loader.mjs';
 const load=createSourceLoader();
 const {spaPlacesFromSites}=load('app/lib/spa-discovery-card.ts');
@@ -39,4 +41,44 @@ test('audience search uses source package categories rather than promotional wor
  const card={name:'ספא לקבוצות',features:['חבילות ליחיד'],searchTerms:['מתאים גם לאירוח קבוצות'],location:'ירושלים',area:'ירושלים והסביבה',description:''};
  assert.equal(spaItemMatchesSearch(card,spaSearchStateFromValues('ירושלים','group')),false);
  assert.equal(spaItemMatchesSearch(card,spaSearchStateFromValues('ירושלים','single')),true);
+});
+
+test('day passes require venue access without treatment and do not include overnight packages',()=>{
+ for (const [title,durationMinutes,expected] of [
+  ['יום כיף זוגי עם עיסוי וכניסה לספא',50,false],
+  ['יום כיף עם עיסוי וארוחה',null,false],
+  ['לינה במלון עם כניסה למתקני הספא',null,false],
+  ['חבילת ספא',null,false],
+  ['חבילת יום כיף',null,false],
+  ['חבילת יום כיף ליחיד עם כניסה לבריכה וארוחת בוקר',null,true],
+  ['חבילה לקבוצות ללא עיסוי, כניסה פרטית למתקנים',0,true],
+  ['חבילת קבוצות בספא פלמינגו – ספא פרטי לאירוע בלתי נשכח',null,true],
+ ]) assert.equal(isSpaDayPassPackage({title,durationMinutes}),expected,title);
+});
+
+test('both day pass search paths show the qualifying price and reject treatment-only venues',()=>{
+ const [mixed,treatments]=spaPlacesFromSites([
+  {id:1,title:'מקום מעורב',city:'תל אביב',packages:[
+    {title:'עיסוי זוגי',durationMinutes:40,people:2,price:200},
+    {title:'יום כיף ליחיד, כניסה לבריכה',durationMinutes:null,people:null,price:300},
+    {title:'יום כיף זוגי עם כניסה למתחם וארוחת בוקר',durationMinutes:0,people:null,price:560},
+  ]},
+  {id:2,title:'יום כיף בספא',city:'תל אביב',packages:[
+    {title:'חבילת יום כיף עם עיסוי',durationMinutes:50,people:1,price:280},
+  ]},
+ ]);
+ const shortcut=spaSearchStateFromValues(undefined,undefined,['day-pass']);
+ const audience=spaSearchStateFromValues(undefined,'day-pass');
+ for(const state of [shortcut,audience]){
+  assert.equal(spaItemMatchesSearch(mixed,state),true);
+  assert.equal(spaItemMatchesSearch(treatments,state),false);
+ }
+ const contextCard=pricedSpaSearchItem(mixed,'',0,Infinity,true);
+ assert.match(contextCard.priceLabel,/300/);
+ assert.deepEqual(pricedSpaSearchItem(mixed,'day-pass'),contextCard);
+ assert.equal(discoveryPlacePath(contextCard),'/discover/place/spa-1?spaFor=day-pass#spa-packages');
+ assert.equal(pricedSpaSearchItem(mixed,'couple',0,500,true),null);
+ assert.match(pricedSpaSearchItem(mixed,'couple',0,600,true).priceLabel,/560/);
+ assert.equal(spaItemMatchesSearch(mixed,spaSearchStateFromValues(undefined,'group',['day-pass'])),false);
+ assert.match(pricedSpaSearchItem(mixed,'couple').priceLabel,/200/);
 });

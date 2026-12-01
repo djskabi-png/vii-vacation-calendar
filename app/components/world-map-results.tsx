@@ -11,6 +11,7 @@ import Link from "next/link";
 import { spaLandings } from "../data/spa-landings";
 import { useMapViewState } from "./map-view-state";
 import { spaSearchHref, spaSearchStateFromValues, spaItemMatchesSearch, type SpaSearchAudienceId } from "../data/spa-search-landings";
+import { discoveryPlacePath } from "../lib/public-url";
 import { pricedSpaSearchItem, spaPriceQuery } from "../lib/spa-search-prices";
 import "../worlds/spa/styles/spa-search-prices.css";
 import { localizedPath } from "../i18n/locale-routing";
@@ -141,7 +142,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
 
   const amenityFiltered = useMemo(() => items.flatMap((item) => {
     if(!spaItemMatchesSearch(item,spaSearchStateFromValues(undefined,spaAudience,selectedFilters)))return [];
-    const priced=pricedSpaSearchItem(item,spaAudience,requestedMinPrice,requestedMaxPrice);
+    const priced=pricedSpaSearchItem(item,spaAudience,requestedMinPrice,requestedMaxPrice,selectedFilters.includes("day-pass"));
     return priced?[priced]:[];
   }), [items, selectedFilters, spaAudience,requestedMinPrice,requestedMaxPrice]);
 
@@ -339,7 +340,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
         {priceError?<p role="alert">המחיר המינימלי צריך להיות נמוך מהמחיר המקסימלי או שווה לו.</p>:null}
       </form>
     </section>
-    {!checkingDate && !availabilityFailed ? <RecommendedPlacesBanner world="spa" items={filtered.map(item=>({id:item.id,name:item.name,image:item.image,location:item.location,href:localizedPath(`/discover/place/${item.id}${requestedDate ? `?date=${encodeURIComponent(requestedDate)}` : ""}`,language)}))} /> : null}
+    {!checkingDate && !availabilityFailed ? <RecommendedPlacesBanner world="spa" items={filtered.map(item=>({id:item.id,name:item.name,image:item.image,location:item.location,href:localizedPath(discoveryPlacePath(item, requestedDate),language)}))} /> : null}
     {checkingDate ? <div className="spa-results__empty" role="status">בודקים מקומות פנויים לתאריך שבחרתם...</div> : availabilityFailed ? <div className="spa-results__empty" role="alert"><strong>לא הצלחנו לבדוק זמינות כרגע</strong><p>לא נציג תוצאות רגילות כאילו הן פנויות. אפשר לנסות שוב או להמשיך בלי תאריך.</p><button type="button" className="button secondary" onClick={() => setAvailabilityRetry((value) => value + 1)}>לנסות שוב</button><button type="button" className="button subtle" onClick={clearDateAndFilters}>המשך בלי תאריך</button></div> : resultItems.length > 0 ? mapOpen ? <div className="airbnb-map-split world-map-split"><MapSplitResultList items={displayed} getId={(item) => item.id} activeId={activeMapPlaceId} className={`airbnb-map-split__results discovery-grid results-view results-view--${viewMode}`}>{(item) => <DiscoveryCard key={item.id} item={item} mapActive={activeMapPlaceId === item.id} onActiveChange={(active) => setActiveMapPlaceId(active ? item.id : null)} />}</MapSplitResultList><div className="airbnb-map-split__map"><DeferredDiscoveryMap focusKey={location} items={resultItems} initialItems={resultItems} tone="spa" autoLoad onClose={closeResultsMap} onVisibleCountChange={setVisibleMapCount} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div> : <ProgressiveResults className={`discovery-grid results-view results-view--${viewMode}`} resetKey={`${location}|${spaAudience}|${requestedDate}|${availability.status}|${selectedFilters.join(",")}|${sort}|${viewMode}`}>{displayed.map((item) => <DiscoveryCard key={item.id} item={item} />)}</ProgressiveResults> : <div className="spa-results__empty"><strong>לא נמצאו מתחמים שמתאימים לתאריך ולסינונים</strong><p>אפשר לבחור תאריך או אזור אחר.</p><button type="button" className="button secondary" onClick={clearDateAndFilters}>הצגת כל מתחמי הספא בלי תאריך</button></div>}
   </div>;
 }

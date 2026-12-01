@@ -31,6 +31,8 @@ export type DiscoveryItem = {
   searchTerms?: string[];
   priceLabel?: string;
   spaPackagePrices?: import('../lib/spa-search-prices').SpaPriceIndex;
+  spaDayPassPrices?: import('../lib/spa-search-prices').SpaPriceIndex;
+  spaDayPassOnly?: boolean;
   spaFacilityTerms?: string[];
   phone?: string;
   whatsapp?: string;

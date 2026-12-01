@@ -15,6 +15,7 @@ import { PreviewCardGallery } from "./preview-card-gallery";
 import { CardContactActions } from "./card-contact-actions";
 import { HorizontalChipRail } from "./horizontal-chip-rail";
 import { openPlaceInSameTabOnMobile } from "../lib/mobile-place-navigation";
+import { discoveryPlacePath } from "../lib/public-url";
 
 const placeNames: Record<Exclude<SiteLanguage, "he">, Record<string, string>> = {
   en: { "תל אביב": "Tel Aviv", "ירושלים": "Jerusalem", "נהריה": "Nahariya", "חיפה": "Haifa", "רגבה": "Regba", "כמון": "Kamon", "רמת גן": "Ramat Gan", "אילת": "Eilat", "הרצליה": "Herzliya", "אשדוד": "Ashdod", "אשקלון": "Ashkelon", "טבריה": "Tiberias", "נתניה": "Netanya", "פתח תקווה": "Petah Tikva", "ראשון לציון": "Rishon LeZion", "רחובות": "Rehovot", "באר שבע": "Beersheba", "ים המלח": "Dead Sea", "מרכז": "Central Israel", "צפון": "Northern Israel", "דרום ונגב": "Southern Israel and the Negev", "ירושלים והסביבה": "Jerusalem area", "אילת והערבה": "Eilat and the Arava", "גליל מערבי": "Western Galilee", "חיפה והקריות": "Haifa area" },
@@ -89,7 +90,7 @@ export function DiscoveryCard({ item, mapActive = false, onActiveChange }: { ite
     .filter(Boolean))];
 
   const imageFit = item.imageFit || "cover";
-  const detailsHref = localizedPath(`/discover/place/${item.id}`, language);
+  const detailsHref = localizedPath(discoveryPlacePath(item), language);
 
   return <article
     className={`discovery-card discovery-card--${item.world}${mapActive ? " is-map-active" : ""}`}

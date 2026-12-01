@@ -1,5 +1,6 @@
 import { spaPlusAudience, spaPlusSiteById, type SpaPlusSite } from "./spaplus";
 import { spaEditorialSummary } from "./spa-editorial";
+import { isSpaDayPassPackage } from "./spa-audience";
 
 export type SpaPackage = {
   id: string;
@@ -10,6 +11,7 @@ export type SpaPackage = {
   durationMinutes?: number | null;
   people?: number | null;
   group?: boolean;
+  isDayPass?: boolean;
   includes: string[];
   image?: string;
   bookingUrl: string;
@@ -53,6 +55,7 @@ export function getSpaDetails(id: string, suppliedSite?: SpaPlusSite): SpaDetail
     durationMinutes: pack.durationMinutes,
     people: pack.people,
     group: pack.group,
+    isDayPass: isSpaDayPassPackage(pack),
     includes: [],
     image: pack.image || undefined,
     bookingUrl: publicSpaBookingUrl(pack.bookingUrl || site.bookingUrl!),

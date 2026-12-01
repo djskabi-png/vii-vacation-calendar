@@ -164,6 +164,10 @@ export function localizedSpaSearchSource(value: string, language: SpaSearchLangu
 export function spaItemMatchesSearch(item: DiscoveryItem, state: SpaSearchState) {
   if (state.region && !matchesSearchLocation(item, state.region.label)) return false;
   if (state.features.some((feature) => !spaItemMatches(item, feature))) return false;
+  if (state.audience?.id === "day-pass") return Boolean(item.spaPackagePrices?.["day-pass"]?.length);
+  if (state.audience && state.features.some((feature) => feature.id === "day-pass")) {
+    return Boolean(item.spaDayPassPrices?.[state.audience.id]?.length);
+  }
   if (state.audience) {
     const audienceFeature = state.audience.sourceAudience === "זוג" ? "חבילות זוגיות"
       : state.audience.sourceAudience === "יחיד" ? "חבילות ליחיד"

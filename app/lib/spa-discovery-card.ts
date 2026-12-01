@@ -1,6 +1,6 @@
 import type { DiscoveryItem } from "../data/world-data.ts";
 import type { SpaPlusSite } from "../data/spaplus.ts";
-import { spaPlusAudience } from "../data/spa-audience.ts";
+import { isSpaDayPassPackage, spaPlusAudience } from "../data/spa-audience.ts";
 import { spaPlusArea } from "../data/spa-regions.ts";
 import { spaViiCopyOrNull } from "../data/spa-vii-copy.ts";
 import { spaSourceServiceTerms } from "../data/spa-landings.ts";
@@ -28,6 +28,9 @@ const spaAreaCoordinates: Record<string, { lat: number; lng: number }> = {
 export const spaPlacesFromSites = (sites: SpaPlusSite[]): DiscoveryItem[] => sites.map((site) => {
   const audiences = [...new Set(site.packages.map(spaPlusAudience).filter((value) => value !== "לא צוין"))];
   const priceIndex = spaPackagePriceIndex(site.packages);
+  const dayPassPrices = priceIndex["day-pass"]?.length
+    ? spaPackagePriceIndex(site.packages.filter(isSpaDayPassPackage))
+    : undefined;
   const prices = priceIndex.all;
   const verifiedCoordinates = verifiedSpaMapLocation(site);
   const coordinates = verifiedCoordinates || spaAreaCoordinates[site.city];
@@ -53,6 +56,7 @@ export const spaPlacesFromSites = (sites: SpaPlusSite[]): DiscoveryItem[] => sit
     ].filter((image): image is string => Boolean(image)))],
     priceLabel: prices.length ? `החל מ ₪ ${Math.min(...prices).toLocaleString("he-IL")}` : undefined,
     spaPackagePrices: priceIndex,
+    spaDayPassPrices: dayPassPrices,
     spaFacilityTerms: [...new Set([...factualFeatures, ...(site.optionalFeatures || []).map(feature=>feature.label)])],
     phone: site.phone || undefined,
     sourceUrl: site.bookingUrl || undefined,
