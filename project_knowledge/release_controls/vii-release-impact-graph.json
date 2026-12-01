@@ -1287,7 +1287,8 @@
         "app/api/reviews/route.ts",
         "app/lib/review-storage.ts",
         "app/lib/guest-review-policy.ts",
-        "app/lib/join-receipt-email.ts"
+        "app/lib/join-receipt-email.ts",
+        "app/lib/vii-email-layout.ts"
       ]
     },
     {
