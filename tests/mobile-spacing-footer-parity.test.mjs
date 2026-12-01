@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const mobile = readFileSync(new URL("../app/mobile-polish.css", import.meta.url), "utf8");
+const homeMobile = readFileSync(new URL("../app/home-mobile.css", import.meta.url), "utf8");
 const rail = readFileSync(new URL("../app/slider-card-compact.css", import.meta.url), "utf8");
 const footer = readFileSync(new URL("../app/components/site-footer.tsx", import.meta.url), "utf8");
 const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -30,5 +31,7 @@ test("mobile footer has three compact disclosure groups while desktop keeps thei
   assert.match(mobile, /\.footer-group > button\s*\{[^}]*min-height:52px/);
   assert.match(mobile, /\.footer-group > nav\s*\{\s*grid-template-columns:1fr/);
   assert.match(mobile, /\.footer-group:not\(\.is-open\) > nav\s*\{\s*display:none/);
+  assert.match(mobile, /@media \(max-width: 820px\), \(max-width: 1024px\) and \(hover: none\) and \(pointer: coarse\)\s*\{\s*\.site-page \.site-footer\b/);
+  assert.doesNotMatch(homeMobile, /\.footer-grid\b/);
   assert.doesNotMatch(mobile, /\.footer-grid nav\s*\{[^}]*grid-template-columns:repeat\(2/);
 });

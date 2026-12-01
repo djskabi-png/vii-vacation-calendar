@@ -101,8 +101,4 @@
   .home-page .home-trails .trail-card p { -webkit-line-clamp:3; min-height:0; }
   .home-page .home-trails .trail-card dl,.home-page .home-trails .trail-card dl div { min-height:72px; height:auto; }
   .home-page .home-trails .trail-card__footer { min-height:44px; }
-  .site-page:has(.home-page) .footer-grid { gap:26px 18px; padding-block:32px; }
-  .site-page:has(.home-page) .footer-grid nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 16px; }
-  .site-page:has(.home-page) .footer-grid nav strong { grid-column:1/-1; margin-bottom:6px; }
-  .site-page:has(.home-page) .footer-grid nav a { display:flex; align-items:center; min-height:44px; padding-block:6px; line-height:1.45; }
 }
