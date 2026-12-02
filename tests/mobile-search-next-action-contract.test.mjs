@@ -20,7 +20,7 @@ test("home date selection advances to guests instead of claiming to show results
 test("vacation calendar keeps complete month data while business mode restores its selection summary and paging", () => {
   assert.match(calendar, /const CALENDAR_MONTH_COUNT = 12;/);
   assert.match(calendar, /visibleMonths = useMemo\(\(\) => Array\.from\(\{ length: CALENDAR_MONTH_COUNT \}/);
-  assert.match(calendar, /const shownMonths = compactSearch \? visibleMonths\.slice\(visibleMonthIndex, visibleMonthIndex \+ 2\) : visibleMonths/);
+  assert.match(calendar, /const shownMonths = pagedMonths \? visibleMonths\.slice\(visibleMonthIndex, visibleMonthIndex \+ 2\) : visibleMonths/);
   assert.match(calendar, /shownMonths\.map/);
   assert.match(calendar, /mode === "business" \? <div className="dialog-date-summary"/);
   assert.match(calendar, /className="month-nav calendar-month-nav"/);

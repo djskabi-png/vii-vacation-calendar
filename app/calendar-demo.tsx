@@ -298,12 +298,12 @@ function CalendarMonth({
             >
               <span className="demo-day-number">{date.getDate()}</span>
               {price && state.kind !== "past" ? <span className="demo-day-price">מ־<bdi dir="ltr">₪&nbsp;{price.toLocaleString("he-IL")}</bdi></span> : null}
-              {mode === "business" && state.kind !== "past" && !state.unknown && (
-                <span className="demo-availability">
+              {mode === "business" && <span className="demo-day-indicators">
+                {state.kind !== "past" && !state.unknown && <span className="demo-availability">
                   {canBeCheckout ? "עזיבה" : state.kind === "busy" ? "תפוס" : liveDay?.known && !liveDay.arrivalAllowed ? "אין כניסה בתאריך זה" : businessKind === "single" ? "פנוי" : state.units === 1 ? "1 פנויה" : `${state.units} פנויות`}
-                </span>
-              )}
-              {mode === "business" && min > 1 && !disabled && <span className="demo-minimum">מינ׳ {min}</span>}
+                </span>}
+                {min > 1 && !disabled && <span className="demo-minimum">מינ׳ {min}</span>}
+              </span>}
             </button>
           );
         })}
@@ -379,12 +379,15 @@ export function CalendarDemo({
   const [flexMonth, setFlexMonth] = useState(() => Math.min(CALENDAR_MONTH_COUNT - 1, calendarMonthOffset(START_MONTH, initialSearch?.flexible ? `${initialSearch.flexible.month}-01` : null)));
   const [flexMonthPage, setFlexMonthPage] = useState(() => Math.floor(flexMonth / FLEX_MONTH_PAGE_SIZE));
   const [flexDays, setFlexDays] = useState(initialSearch?.flexible?.days ?? 3);
-  const firstVisibleMonth = Math.min(compactSearch ? 11 : 10, calendarMonthOffset(START_MONTH, initialSearch?.from ?? null));
+  const pagedMonths = compactSearch || mode === "business";
+  const lastMonthIndex = CALENDAR_MONTH_COUNT - (pagedMonths ? 1 : 2);
+  const firstVisibleMonth = Math.min(lastMonthIndex, calendarMonthOffset(START_MONTH, initialSearch?.from ?? null));
   const [visibleMonthIndex, setVisibleMonthIndex] = useState(firstVisibleMonth);
   const [notice, setNotice] = useState(checkIn && checkOut ? "הטווח מוכן לחיפוש" : "בחרו תאריך הגעה");
   const calendarBodyRef = useRef<HTMLDivElement>(null);
   const flexMonthsRef = useRef<HTMLDivElement>(null);
 
+  useOverlayScrollbar(calendarBodyRef, open && mode === "business" && !flexible);
   useOverlayScrollbar(flexMonthsRef, Boolean(open && compactSearch && flexible), "horizontal");
   useEffect(() => {
     const rail = flexMonthsRef.current;
@@ -397,9 +400,8 @@ export function CalendarDemo({
   }, [flexible, flexMonth, flexMonthPage, open]);
 
   const visibleMonths = useMemo(() => Array.from({ length: CALENDAR_MONTH_COUNT }, (_, index) => addMonths(START_MONTH, index)), []);
-  const shownMonths = compactSearch ? visibleMonths.slice(visibleMonthIndex, visibleMonthIndex + 2) : visibleMonths;
+  const shownMonths = pagedMonths ? visibleMonths.slice(visibleMonthIndex, visibleMonthIndex + 2) : visibleMonths;
   const monthPageStart = flexMonthPage * FLEX_MONTH_PAGE_SIZE;
-  const lastMonthIndex = visibleMonths.length - (compactSearch ? 1 : 2);
   const monthTitles = useMemo(() => visibleMonths.map((month) => monthLabel(month, dateLocale)), [visibleMonths, dateLocale]);
   const weekdays = useMemo(() => {
     const formatter = new Intl.DateTimeFormat(dateLocale, { weekday: "narrow" });
@@ -433,7 +435,7 @@ export function CalendarDemo({
   }, [cancel, embedded, open]);
 
   useEffect(() => {
-    if (!open || compactSearch) return;
+    if (!open || pagedMonths) return;
     const frame = window.requestAnimationFrame(() => {
       const body = calendarBodyRef.current;
       const firstMonth = body?.querySelectorAll<HTMLElement>(".demo-month")[firstVisibleMonth];
@@ -442,7 +444,7 @@ export function CalendarDemo({
         : 0;
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [compactSearch, firstVisibleMonth, open]);
+  }, [firstVisibleMonth, open, pagedMonths]);
 
   if (!open) return null;
 
@@ -494,6 +496,7 @@ export function CalendarDemo({
     setCheckIn(range.start);
     setCheckOut(range.end);
     setFlexible(false);
+    if (mode === "business") setVisibleMonthIndex(Math.min(lastMonthIndex, calendarMonthOffset(START_MONTH, range.start)));
     setNotice(mode === "business" ? "נמצא טווח פנוי שעומד בתנאי המקום" : "הטווח מוכן לחיפוש");
   }
 
@@ -673,7 +676,8 @@ export function CalendarDemo({
             </section>
           </div>
         ) : (
-          <div ref={calendarBodyRef} className="calendar-body">
+          <div ref={calendarBodyRef} className="calendar-body" tabIndex={mode === "business" ? 0 : undefined}
+            role={mode === "business" ? "region" : undefined} aria-label={mode === "business" ? translate("בחירת תאריכים") : undefined}>
             {calendarRequired && calendarStatus !== "ready" ? <div role="status" aria-live="polite">
               <p>{({ he: calendarStatus === "error" ? "אפשר לבחור תאריכים. הזמינות והמחיר ייבדקו מיד לאחר הבחירה." : "טוענים תאריכים פנויים ותנאי שהייה", en: calendarStatus === "error" ? "You can choose dates. Availability and price will be checked immediately afterwards." : "Loading available dates and stay requirements", ru: calendarStatus === "error" ? "Можно выбрать даты. Наличие и цена будут проверены сразу после выбора." : "Загружаем свободные даты и условия проживания", fr: calendarStatus === "error" ? "Vous pouvez choisir des dates. La disponibilité et le prix seront vérifiés juste après." : "Chargement des dates et des conditions de séjour" })[language]}</p>
               {calendarStatus === "error" && onRetryCalendar ? <button type="button" onClick={onRetryCalendar}>{({ he: "ניסיון נוסף", en: "Try again", ru: "Повторить", fr: "Réessayer" })[language]}</button> : null}
@@ -690,14 +694,14 @@ export function CalendarDemo({
                       <span className="calendar-month-nav__current">{monthTitles[visibleMonthIndex]}</span>
                       {checkIn && !checkOut && <span className="calendar-month-nav__hint">{copy.checkout}</span>}
                     </span>
-                  : <span>{monthTitles[visibleMonthIndex]} · {monthTitles[Math.min(visibleMonthIndex + 1, monthTitles.length - 1)]}</span>}
+                  : <span aria-live="polite">{monthTitles[visibleMonthIndex]}{visibleMonthIndex + 1 < monthTitles.length ? <span className={mode === "business" ? "business-calendar__following-month" : undefined}> · {monthTitles[visibleMonthIndex + 1]}</span> : null}</span>}
                 <button type="button" onClick={() => setVisibleMonthIndex((index) => Math.min(lastMonthIndex, index + 1))} disabled={visibleMonthIndex >= lastMonthIndex} aria-label={translate("הצגת החודשים הבאים")}>{compactSearch ? <ChevronRight size={18} aria-hidden="true" /> : "›"}</button>
               </div>
             </div>
 
             <div className="dialog-months" aria-label="אופן בחירת תאריכים">
               {shownMonths.map((month, index) => {
-                const monthIndex = compactSearch ? visibleMonthIndex + index : index;
+                const monthIndex = pagedMonths ? visibleMonthIndex + index : index;
                 return <CalendarMonth key={keyOf(month)} month={month} mode={mode} businessKind={businessKind} checkIn={checkIn} checkOut={checkOut} onChoose={chooseDate} title={monthTitles[monthIndex]} weekdays={weekdays} availabilityResolver={availabilityResolver} priceResolver={priceResolver} liveCalendar={liveCalendar} illustrative={illustrative} calendarBlocked={calendarBlocked} desktopVisible={monthIndex === visibleMonthIndex || monthIndex === visibleMonthIndex + 1} />;
               })}
             </div>
@@ -715,18 +719,18 @@ export function CalendarDemo({
           </div>
         )}
 
-        {mode === "business" && ready && onGuestsChange ? <div className="calendar-dialog-guests" role="group" aria-label="כמות אורחים">
-          <div><span>כמות אורחים</span><strong aria-live="polite">{guests} אורחים</strong></div>
-          <div><button type="button" onClick={() => onGuestsChange(Math.max(1, guests - 1))} disabled={guests <= 1} aria-label="הפחתת אורח">−</button><button type="button" onClick={() => onGuestsChange(Math.min(maxGuests, guests + 1))} disabled={guests >= maxGuests} aria-label="הוספת אורח">+</button></div>
-        </div> : null}
-
         {compactSearch ? ready && <footer className="calendar-date-stage__actions">
           <button type="button" className="calendar-date-stage__next" onClick={confirm}>{copy.next}</button>
         </footer> : <footer className="calendar-dialog-footer">
+          {mode === "business" && ready && onGuestsChange ? <div className="calendar-dialog-guests" role="group" aria-label="כמות אורחים">
+            <div><span>כמות אורחים</span><strong aria-live="polite">{guests} אורחים</strong></div>
+            <div><button type="button" onClick={() => onGuestsChange(Math.max(1, guests - 1))} disabled={guests <= 1} aria-label="הפחתת אורח">−</button><button type="button" onClick={() => onGuestsChange(Math.min(maxGuests, guests + 1))} disabled={guests >= maxGuests} aria-label="הוספת אורח">+</button></div>
+          </div> : null}
           <div className="dialog-status" aria-live="polite">
             <span className={ready ? "status-ready" : ""}>{ready ? "✓" : "i"}</span>
             <div>
-              <strong>{flexible ? translate("החיפוש הגמיש מוכן") : checkIn && checkOut ? `${longDate(checkIn, dateLocale)} עד ${longDate(checkOut, dateLocale)}` : checkIn ? `${longDate(checkIn, dateLocale)} · ${notice}` : notice}</strong>
+              <strong className={mode === "business" && checkIn && checkOut ? "business-calendar__long-dates" : undefined}>{flexible ? translate("החיפוש הגמיש מוכן") : checkIn && checkOut ? `${longDate(checkIn, dateLocale)} עד ${longDate(checkOut, dateLocale)}` : checkIn ? `${longDate(checkIn, dateLocale)} · ${notice}` : notice}</strong>
+              {mode === "business" && checkIn && checkOut ? <strong className="business-calendar__short-dates">{shortDate(checkIn, dateLocale)} {translate("עד")} {shortDate(checkOut, dateLocale)}</strong> : null}
               <small>{!flexible && checkIn && checkOut ? `${nights === 1 ? "לילה אחד" : `${nights} לילות`} · ` : ""}{mode === "home" ? "הבחירה תחול על כל תוצאות האתר" : selectedAvailableUnits !== null && totalUnits && totalUnits > 1 ? `${Math.min(totalUnits, selectedAvailableUnits)} מתוך ${totalUnits} יחידות פנויות בטווח שנבחר` : businessKind === "single" ? `הבחירה תחול על כל המקום ב${businessName}` : `הבחירה תחול על יחידות ${businessName}`}</small>
             </div>
           </div>
