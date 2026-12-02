@@ -524,7 +524,6 @@ button.inline-search__field { cursor: pointer; }
 .inline-search__option strong { font-weight: var(--search-medium); }
 .inline-search__option > span { min-inline-size: 0; overflow-wrap: anywhere; }
 .inline-search__option small { display: block; color: var(--ink-soft); font-size: var(--search-caption-size); }
-.inline-search .inline-search__destination-group > .inline-search__quick-extra[hidden] { display: none; }
 .inline-search__quick-toggle {
   display: inline-flex;
   align-items: center;
@@ -543,7 +542,6 @@ button.inline-search__field { cursor: pointer; }
 .inline-search__quick-toggle:hover { background: var(--search-tint); }
 .inline-search__quick-toggle:focus-visible { outline: 2px solid var(--search-accent); outline-offset: -2px; }
 .inline-search__quick-toggle svg { inline-size: 14px; block-size: 14px; }
-.inline-search__quick-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 
 .inline-search__panel :is(.search-popover, .calendar-dialog.mode-home, .spa-date-dialog, .event-date-dialog) {
   position: static;

@@ -4,7 +4,7 @@ import { CurrencyText } from "./currency-text";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Check, ChevronDown, Coins, History, LocateFixed, X } from "lucide-react";
+import { Building2, Check, ChevronDown, Coins, Globe, History, LocateFixed, Map as AreaMapIcon, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { vacationStayFromSearch } from "../lib/vacation-date-range";
@@ -54,7 +54,7 @@ import { discoveryJson } from "../lib/discovery-client-cache";
 import { useManagedGeography } from "./use-managed-geography";
 import { headerSearchTitle, headerWorldCompactLabel } from "../data/world-switcher-labels";
 import { OPEN_RESULT_SEARCH, usesHeaderSearchForResults } from "../lib/header-search-visibility";
-import { destinationInventory, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
+import { destinationInventory, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type Destination, type RecentSearch } from "../lib/destination-picker";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { flexibleStayLabels } from "../i18n/inline-search-date-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
@@ -66,6 +66,8 @@ import { NAVIGATION_END_EVENT, NAVIGATION_RECOVERY_DELAY_MS, NAVIGATION_START_EV
 import { applyVacationBedroomSelection, MAX_VACATION_BEDROOMS, minimumVacationBedrooms } from "../lib/vacation-party";
 
 type SpaAudience = "single" | "couple" | "group" | "day-pass";
+const destinationIcons = { country: Globe, district: PinIcon, area: AreaMapIcon, city: Building2 } satisfies Record<Destination["level"], typeof PinIcon | typeof Globe>;
+const initialQuickDestinationCount = 3;
 
 type VacationParty = {
   adults: number;
@@ -246,6 +248,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const searchLayoutRef = useRef<HTMLDivElement>(null);
   const stepAccentRef = useRef<HTMLSpanElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+  const firstAddedDestinationRef = useRef<HTMLButtonElement>(null);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
   const handledLocationIntent = useRef<Event | null>(null);
   const [locationQuery, setLocationQuery] = useState("");
@@ -960,10 +963,13 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const headerParty = isHourly
     ? (maximumPrice > 0 ? <CurrencyText text={hourlyPrice} /> : translate("ללא הגבלת מחיר"))
     : searchParty;
-  const catalogDestinations = useMemo(() => placeInventory.flatMap((place) => [place.area, place.location]).filter(Boolean), [placeInventory]);
+  const catalogGeography = useMemo(() => ({
+    areas: placeInventory.map(place => place.area).filter(Boolean),
+    locations: placeInventory.map(place => place.location).filter(Boolean),
+  }), [placeInventory]);
   const destinations = useMemo(() => locationOpen
-    ? destinationInventory(managedGeography, uniqueSearchLocations([...destinationOptions, ...vacationLocationGroups.flatMap(group => [...group.options]), ...catalogDestinations]))
-    : [], [locationOpen, catalogDestinations, managedGeography, destinationOptions]);
+    ? destinationInventory(managedGeography, uniqueSearchLocations([...destinationOptions, ...vacationLocationGroups.flatMap(group => [...group.options]), ...catalogGeography.areas]), catalogGeography.locations)
+    : [], [locationOpen, catalogGeography, managedGeography, destinationOptions]);
   const matchingLocations = matchingDestinations(destinations, locationQuery, translate);
   const visibleNamedPlaces = useMemo(() => matchingNamedPlaces(placeInventory, locationQuery, Math.max(3, DESTINATION_PAGE_SIZE - matchingLocations.length), translate), [placeInventory, locationQuery, matchingLocations.length, translate]);
   const visibleDestinations = matchingLocations.slice(0, DESTINATION_PAGE_SIZE - visibleNamedPlaces.length);
@@ -1048,27 +1054,28 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     }
   }
 
-  const quickDisclosure = {
-    he: { more: "עוד יעדים", less: "פחות יעדים" },
-    en: { more: "More destinations", less: "Fewer destinations" },
-    ru: { more: "Больше направлений", less: "Меньше направлений" },
-    fr: { more: "Plus de destinations", less: "Moins de destinations" },
-  }[language];
-  const moreDestinations = <button type="button" className="inline-search__quick-toggle" aria-expanded={quickExpanded} aria-controls={extraDestinationsId}
+  const moreDestinations = !quickExpanded && <button type="button" className="inline-search__quick-toggle" aria-controls={extraDestinationsId}
     onClick={() => {
-      setQuickExpanded(!quickExpanded);
-      if (focusedDestination && !quickExpanded) window.requestAnimationFrame(() => {
-        const list = resultsRef.current;
-        const extra = list?.querySelector(".inline-search__quick-extra");
-        if (list && extra) list.scrollBy({ top: extra.getBoundingClientRect().top - list.getBoundingClientRect().top, behavior: "instant" });
+      setQuickExpanded(true);
+      window.requestAnimationFrame(() => {
+        const viewport = resultsRef.current;
+        const firstAdded = firstAddedDestinationRef.current;
+        if (!firstAdded || !viewport) return;
+        firstAdded.focus({ preventScroll: true });
+        const row = firstAdded.getBoundingClientRect();
+        const list = viewport.getBoundingClientRect();
+        if (row.bottom > list.bottom || row.top < list.top) viewport.scrollTop += row.top - list.top;
       });
     }}>
-    {quickExpanded ? quickDisclosure.less : quickDisclosure.more}<ChevronDown aria-hidden="true" />
+    {pickerCopy.moreDestinations}<ChevronDown aria-hidden="true" />
   </button>;
-  const quickOption = (place: string) => {
+  const quickOption = (place: string, index: number) => {
     const selected = !nearbySelection && place === locationValue;
-    return <button type="button" key={place} className="inline-search__option" aria-pressed={selected} onClick={() => chooseLocation(place)}>
-      <PinIcon /><span>{translate(place)}</span>{selected && <Check className="inline-search__destination-selected" aria-hidden="true" />}
+    const level = fallbackDestinationLevel(place);
+    const Icon = destinationIcons[level];
+    return <button type="button" key={place} ref={index === initialQuickDestinationCount ? firstAddedDestinationRef : undefined}
+      className="inline-search__option" data-destination-level={level} aria-pressed={selected} onClick={() => chooseLocation(place)}>
+      <Icon aria-hidden="true" /><span>{translate(place)}</span>{selected && <Check className="inline-search__destination-selected" aria-hidden="true" />}
     </button>;
   };
   const visibleRecent = recentSearches.filter(({ mode: world }) => enabled(world));
@@ -1090,7 +1097,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     });
   }
   const recentWorldLabels = { vacation: "נופש", events: "אירועים", spa: "ספא", hourly: "חדרים לפי שעה" };
-  const destinationKind = (level: string) => level === "city" ? pickerCopy.city : level === "country" ? pickerCopy.country : pickerCopy.region;
+  const destinationKinds = { city: pickerCopy.city, country: pickerCopy.country, district: pickerCopy.region, area: pickerCopy.subregion };
 
   const datePicker = (
     <DatePickerContext.Provider key={datePickerRevision} value={closeDatePicker}>
@@ -1195,8 +1202,9 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
               <div id={suggestionsId} role="listbox" aria-label={translate("חיפוש יעד")} className="inline-search__matches">
               {visibleDestinations.map((place) => {
                 const optionId = `${suggestionsId}-destination-${place.key}`;
-                return <button type="button" role="option" id={optionId} tabIndex={-1} key={place.key} className="inline-search__option" aria-selected={activeSuggestion === optionId} onClick={() => chooseLocation(place.value)}>
-                  <PinIcon /><span><strong>{translate(place.value)}</strong><small>{destinationKind(place.level)}</small></span>
+                const Icon = destinationIcons[place.level];
+                return <button type="button" role="option" id={optionId} tabIndex={-1} key={place.key} className="inline-search__option" data-destination-level={place.level} aria-selected={activeSuggestion === optionId} onClick={() => chooseLocation(place.value)}>
+                  <Icon aria-hidden="true" /><span><strong>{translate(place.value)}</strong><small>{destinationKinds[place.level]}</small></span>
                 </button>;
               })}
               {visibleNamedPlaces.map((place) => {
@@ -1218,7 +1226,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
             <div className="inline-search__discovery">
               <section className="inline-search__destination-group">
                 {locationStatus && <p role="status">{translate(locationStatus)}</p>}
-                <div>
+                <div id={extraDestinationsId}>
                   <button type="button" className="inline-search__option" aria-pressed={nearbySelection} disabled={locating}
                     onPointerDown={event => { nearbyPointerStarted.current = event.isTrusted && event.isPrimary && event.button === 0 ? event.timeStamp : null; }}
                     onPointerCancel={() => { nearbyPointerStarted.current = null; }}
@@ -1230,12 +1238,9 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
                     <LocateFixed aria-hidden="true" /><span>{pickerCopy.nearby}</span>
                     {nearbySelection && <Check className="inline-search__destination-selected" aria-hidden="true" />}
                   </button>
-                  {QUICK_DESTINATIONS.slice(0, 3).map(quickOption)}
+                  {(quickExpanded ? QUICK_DESTINATIONS : QUICK_DESTINATIONS.slice(0, initialQuickDestinationCount)).map(quickOption)}
                 </div>
                 {!focusedDestination && moreDestinations}
-                <div id={extraDestinationsId} className="inline-search__quick-extra" hidden={!quickExpanded}>
-                  {QUICK_DESTINATIONS.slice(3).map(quickOption)}
-                </div>
               </section>
             </div>
           )}

@@ -23,14 +23,14 @@ test("destination picker offers nearby search, grouped discovery and useful filt
   assert.match(search, /nearbyDestination\.searchParams\.delete\("sort"\)/);
   const quickChoices = search.slice(search.indexOf('<section className="inline-search__destination-group">')).split("</section>")[0];
   assert.match(quickChoices, /event\.isTrusted[^\n]*startedHere[^\n]*chooseNearbyLocation\(\)/);
-  assert.match(quickChoices, /QUICK_DESTINATIONS\.slice\(0, 3\)\.map\(quickOption\)/);
-  assert.match(quickChoices, /aria-expanded=\{quickExpanded\} aria-controls=\{extraDestinationsId\}/);
-  assert.match(quickChoices, /hidden=\{!quickExpanded\}/);
+  assert.match(quickChoices, /quickExpanded \? QUICK_DESTINATIONS : QUICK_DESTINATIONS\.slice\(0, initialQuickDestinationCount\)\)\.map\(quickOption\)/);
+  assert.match(search, /!quickExpanded && <button type="button" className="inline-search__quick-toggle" aria-controls=\{extraDestinationsId\}/);
+  assert.doesNotMatch(search, /פחות יעדים|inline-search__quick-extra/);
   assert.doesNotMatch(search, /className="location-nearby"/);
   assert.match(search, /vacationLocationGroups\.flatMap/);
   assert.match(search, /className="inline-search__matches"/);
   assert.match(search, /chooseLocation\(place\)/);
-  assert.match(search, /className="inline-search__history-toggle" aria-controls=\{destinationContentId\}/);
+  assert.match(search, /className="inline-search__history-toggle"\s+aria-controls=\{destinationContentId\}/);
   assert.doesNotMatch(search, /location-recent-disclosure/);
   assert.doesNotMatch(search, /pickerCopy\.browse/);
   assert.match(search, /translate\(place\)/);

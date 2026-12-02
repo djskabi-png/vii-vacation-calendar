@@ -1,14 +1,26 @@
 import { canonicalSearchLocation, locationMatchesQuery, normalizeGeographicName } from "./geographic-names.ts";
 import type { PlaceSearchResult } from "../data/search-place-inventory.ts";
-import type { SearchMode } from "../data/search-taxonomy.ts";
+import { vacationLocationGroups, type SearchMode } from "../data/search-taxonomy.ts";
 import type { PublicGeographyNode } from "./geography-search.ts";
 
 export const DESTINATION_PAGE_SIZE = 8;
 export const QUICK_DESTINATIONS = ["כל הארץ", "צפון", "מרכז", "דרום", "ירושלים והרי יהודה", "אילת והערבה"];
 export type Destination = { key: string; value: string; level: PublicGeographyNode["level"] | "country"; aliases: string[] };
 
+const primaryRegions = new Set(vacationLocationGroups[0].options.map(canonicalSearchLocation));
+const subregions = new Set(vacationLocationGroups[1].options.map(canonicalSearchLocation));
+const knownSettlements = new Set([...vacationLocationGroups[2].options, "חיפה", "תל אביב", "ירושלים"]);
+
+export function fallbackDestinationLevel(label: string, catalogSettlements?: ReadonlySet<string>): Destination["level"] {
+  const value = canonicalSearchLocation(label);
+  if (value === "כל הארץ") return "country";
+  if (primaryRegions.has(value)) return "district";
+  if (subregions.has(value)) return "area";
+  return knownSettlements.has(value) || catalogSettlements?.has(value) ? "city" : "area";
+}
+
 /** The inventory stays complete. The suggestion limit applies after matching. */
-export function destinationInventory(nodes: readonly PublicGeographyNode[], fallback: readonly string[]): Destination[] {
+export function destinationInventory(nodes: readonly PublicGeographyNode[], fallback: readonly string[], catalogLocations: readonly string[] = []): Destination[] {
   const result: Destination[] = [];
   const seen = new Set<string>();
   for (const node of nodes) {
@@ -19,9 +31,10 @@ export function destinationInventory(nodes: readonly PublicGeographyNode[], fall
     seen.add(identity);
     result.push({ key: node.key, value, level: node.level, aliases: [node.title, node.titleEn || "", node.slug || ""] });
   }
-  for (const value of [...QUICK_DESTINATIONS, ...fallback].map(canonicalSearchLocation)) {
+  const catalogSettlements = new Set(catalogLocations.map(canonicalSearchLocation));
+  for (const value of [...QUICK_DESTINATIONS, ...fallback, ...catalogSettlements].map(canonicalSearchLocation)) {
     if (!value || result.some(item => item.value === value)) continue;
-    result.push({ key: `fallback:${value}`, value, level: value === "כל הארץ" ? "country" : "area", aliases: [] });
+    result.push({ key: `fallback:${value}`, value, level: fallbackDestinationLevel(value, catalogSettlements), aliases: [] });
   }
   return result;
 }
