@@ -223,11 +223,7 @@ test("Biz report requests verify migrated cache schema without runtime DDL", asy
   assert.match(route, /cacheDiagnostic/);
   assert.match(reportCache, /diagnostic/);
   const runtimeDatabase = await read("app/lib/runtime-database.ts");
-  const awsDatabase = await read("app/lib/aws-database.ts");
-  assert.match(runtimeDatabase, /d1FallbackForRuntimeEnv/);
-  assert.match(awsDatabase, /remoteAdapters/);
-  assert.match(awsDatabase, /fallbackBindings/);
-  assert.match(awsDatabase, /Symbol\.for\("vii\.awsDatabase\.d1Fallback"\)/);
+  assert.match(runtimeDatabase, /return env\.DB/);
   const worker = await read("worker/index.ts");
   assert.doesNotMatch(worker, /activateAwsDatabase/);
 });

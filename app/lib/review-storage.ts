@@ -8,7 +8,7 @@ export type PendingReviewRecord = { id: string; author: string; body: string; ra
 export async function reviewRuntimeEnv() {
   const runtimeName = "cloudflare:workers";
   const runtime = await import(/* @vite-ignore */ runtimeName);
-  const env = runtime.env as unknown as { DB: D1Database; UPLOADS: R2Bucket; VII_AWS_DB_ENDPOINT?: string; VII_AWS_DB_TOKEN?: string; VII_AWS_DB_MODE?: string };
+  const env = runtime.env as unknown as { DB: D1Database; UPLOADS: R2Bucket };
   return { DB: cloudflareDatabaseForEnv(env) as D1Database, UPLOADS: env.UPLOADS };
 }
 

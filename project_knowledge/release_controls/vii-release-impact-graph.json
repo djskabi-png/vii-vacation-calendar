@@ -867,6 +867,8 @@
         "app/lib/sergey-rooms-catalog-client.ts",
         "app/lib/sergey-public-catalog-projection.ts",
         "app/lib/supplier-catalog-store.ts",
+        "app/lib/runtime-database.ts",
+        "app/lib/aws-database.ts",
         "app/lib/catalog-amenity-continuity.ts",
         "app/lib/published-supplier-ids.ts",
         "app/lib/bundled-published-supplier-ids.ts",

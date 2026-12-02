@@ -81,9 +81,6 @@ interface Env {
   DB: D1Database;
   UPLOADS: R2Bucket;
   IMAGES?: NativeImageBinding;
-  VII_AWS_DB_ENDPOINT?: string;
-  VII_AWS_DB_TOKEN?: string;
-  VII_AWS_DB_MODE?: string;
   VII_STATIC_MAP_PROVIDER?: string;
   VII_MAPBOX_STATIC_TOKEN?: string;
   VII_MAPTILER_API_KEY?: string;

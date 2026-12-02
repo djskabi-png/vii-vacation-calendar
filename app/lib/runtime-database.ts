@@ -1,14 +1,10 @@
 import type { D1Database } from "../../types/cloudflare-runtime";
-import { d1FallbackForRuntimeEnv } from "./aws-database.ts";
 
 type RuntimeDatabaseEnvironment = { DB?: D1Database };
 
-/** VII's approved authority is Cloudflare D1 (4 November 2026).
- * Stale migration variables must never switch canonical writes, reports or
- * scheduled tasks to another provider. The AWS adapter remains migration-only.
- */
+/** The Cloudflare D1 binding is the database authority for every runtime path. */
 export function cloudflareDatabaseForEnv(env: RuntimeDatabaseEnvironment): D1Database | undefined {
-  return d1FallbackForRuntimeEnv(env);
+  return env.DB;
 }
 
 export async function runtimeDatabase(): Promise<D1Database | undefined> {
@@ -47,9 +43,6 @@ export async function publicCatalogDatabase(): Promise<ReportingDatabase> {
   const runtime = await import(/* @vite-ignore */ runtimeName);
   return publicCatalogDatabaseForEnv(runtime.env ?? {});
 }
-
-// Compatibility for callers of the former migration circuit. No remote probe runs.
-export function resetPublicCatalogDatabaseCircuitForTests() {}
 
 export async function runtimeD1Database(): Promise<D1Database> {
   const database = await runtimeDatabase();

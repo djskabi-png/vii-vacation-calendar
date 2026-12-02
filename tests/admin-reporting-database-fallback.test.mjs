@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { cloudflareDatabaseForEnv, publicCatalogDatabaseForEnv, reportingDatabaseForEnv } from "../app/lib/runtime-database.ts";
-import { databaseForEnv } from "../app/lib/aws-database.ts";
 
 function d1() {
   return { prepare() { return { bind() { return this; }, async first() { return { ok: 1 }; },
@@ -30,19 +29,6 @@ for (const mode of [undefined, "cloudflare", "primary"]) {
   });
 }
 
-test("legacy adapters from either bundle unwrap to the real D1 binding", async () => {
-  const database = d1();
-  const env = { DB: database, VII_AWS_DB_MODE: "primary", VII_AWS_DB_ENDPOINT: "https://bridge.example.test", VII_AWS_DB_TOKEN: "test" };
-  const adapter = databaseForEnv(env);
-  const foreignAdapter = { [Symbol.for("vii.awsDatabase.remoteAdapter")]: true,
-    [Symbol.for("vii.awsDatabase.d1Fallback")]: database,
-    prepare() { throw new Error("remote adapter must not run"); } };
-  for (const DB of [adapter, foreignAdapter]) {
-    assert.equal(cloudflareDatabaseForEnv({ ...env, DB }), database);
-    assert.equal((await reportingDatabaseForEnv({ ...env, DB })).database, database);
-  }
-});
-
 test("missing D1 binding fails closed without selecting a remote provider", async () => {
   assert.equal(cloudflareDatabaseForEnv({}), undefined);
   await assert.rejects(reportingDatabaseForEnv({}), /reporting_database_unavailable/);
@@ -56,16 +42,22 @@ test("Worker requests and scheduled maintenance share the approved Cloudflare au
   assert.match(worker, /response\.headers\.set\("X-VII-Data-Origin", "cloudflare-d1"\)/);
 });
 
-test("no application entry point bypasses Cloudflare authority through the migration adapter", async () => {
+test("the application and Worker cannot load or configure the retired AWS adapter", async () => {
   async function scan(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const url = new URL(entry.name + (entry.isDirectory() ? "/" : ""), directory);
       if (entry.isDirectory()) await scan(url);
-      else if (/\.[cm]?[jt]sx?$/.test(entry.name) && entry.name !== "aws-database.ts") {
-        assert.doesNotMatch(await readFile(url, "utf8"), /\b(?:databaseForRuntimeEnv|databaseForEnv|activateAwsDatabase)\s*\(/, url.pathname);
+      else if (/\.[cm]?[jt]sx?$/.test(entry.name)) {
+        assert.notEqual(entry.name, "aws-database.ts");
+        assert.doesNotMatch(await readFile(url, "utf8"), /VII_AWS_DB_|aws-database|@aws-sdk\/client-secrets-manager/, url.pathname);
       }
     }
   }
   await scan(new URL("../app/", import.meta.url));
   await scan(new URL("../worker/", import.meta.url));
+  const application = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  for (const dependencies of [application.dependencies, application.devDependencies]) {
+    assert.equal(dependencies["@aws-sdk/client-secrets-manager"], undefined);
+    assert.equal(dependencies.pg, undefined);
+  }
 });

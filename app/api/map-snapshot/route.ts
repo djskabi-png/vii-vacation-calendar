@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   try {
     const runtimeName = "cloudflare:workers";
     const runtime = await import(/* @vite-ignore */ runtimeName);
-    const env = runtime.env as unknown as { DB?: D1Database; UPLOADS?: R2Bucket; VII_AWS_DB_ENDPOINT?: string; VII_AWS_DB_TOKEN?: string; VII_AWS_DB_MODE?: string } & MapSnapshotProviderEnvironment;
+    const env = runtime.env as unknown as { DB?: D1Database; UPLOADS?: R2Bucket } & MapSnapshotProviderEnvironment;
     const db = cloudflareDatabaseForEnv(env);
     if (!db || !env.UPLOADS) throw new Error("map_snapshot_storage_unavailable");
     const record = await readMapSnapshot(db, world, placeId);
