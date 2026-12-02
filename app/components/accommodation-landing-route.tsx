@@ -47,23 +47,26 @@ function urlSearchParams(values: Record<string, string | string[] | undefined>) 
 export async function accommodationLandingMetadata(categoryId: AccommodationCategoryId, regionSlug?: string | null): Promise<Metadata> {
   const { landing } = await readAccommodationLanding(categoryId, regionSlug);
   if (!landing) return { robots: { index: false, follow: true } };
-  const editorial = await readAccommodationEditorial(landing.path, (await headers()).get("x-vii-locale") || "he");
+  const { language, translate } = await serverPublicCopy();
+  const editorial = await readAccommodationEditorial(landing.path, language);
+  const localizedTitle = translate(landing.title);
+  const localizedDescription = translate(landing.description);
   if (editorial?.content) {
     const { metaTitle, metaDescription, title, indexable } = editorial.content;
-    return { title: { absolute: metaTitle || title }, description: metaDescription,
+    return { title: { absolute: translate(metaTitle || title) }, description: translate(metaDescription),
       alternates: { canonical: landing.path }, robots: !indexable || !landing.listings.length ? { index: false, follow: true } : undefined,
-      ...legacySocialMetadata(editorial.tags, landing.path, metaTitle || title, metaDescription) };
+      ...legacySocialMetadata(editorial.tags, landing.path, translate(metaTitle || title), translate(metaDescription)) };
   }
   return {
-    title: `${landing.title} | ${landing.listings.length === 1 ? landing.category.countOne : `${landing.listings.length} מקומות`}`,
-    description: landing.description,
+    title: `${localizedTitle} | ${landing.listings.length === 1 ? translate(landing.category.countOne) : `${landing.listings.length} ${translate("מקומות")}`}`,
+    description: localizedDescription,
     alternates: { canonical: landing.path },
     robots: landing.listings.length ? undefined : { index: false, follow: true },
     openGraph: {
       type: "website",
       url: landing.path,
-      title: landing.title,
-      description: landing.description,
+      title: localizedTitle,
+      description: localizedDescription,
       images: landing.listings[0]?.image ? [{ url: landing.listings[0].image, alt: landing.listings[0].name }] : undefined,
     },
   };
@@ -89,8 +92,8 @@ export async function AccommodationLandingRoute({ categoryId, regionSlug, search
   }
   const { language, translate } = await serverPublicCopy();
   const editorial = (await readAccommodationEditorial(landing.path, language))?.content;
-  const pageTitle = editorial?.title || landing.title;
-  const pageDescription = editorial?.summary || landing.description;
+  const pageTitle = translate(editorial?.title || landing.title);
+  const pageDescription = translate(editorial?.summary || landing.description);
   const region = vacationRegionByLabel(landing.region?.label);
   const regionalLabel = region && translate(region.label);
   const mobileParent = region && regionalLabel ? {

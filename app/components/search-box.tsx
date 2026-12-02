@@ -1278,10 +1278,10 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
                   const party = initialVacationParty(params, Number(params.get("guests")) || 2);
                   details.push(`${party.adults + party.children} ${translate("אורחים")}`, `${party.rooms} ${translate("חדרים")}`);
                 }
-                if (Number(params.get("maxPrice")) > 0) details.push(`₪ ${params.get("maxPrice")}`);
+                const recentMaxPrice = params.get("maxPrice");
                 return <button key={entry.href} type="button" className="inline-search__option" data-search-history-entry onClick={() => selectRecentSearch(entry)}>
                   <History aria-hidden="true" />
-                  <span><strong>{nearby ? pickerCopy.nearby : translate(entry.location)}</strong><small>{details.map(detail => <span key={detail}><bdi>{detail}</bdi></span>)}</small></span>
+                  <span><strong>{nearby ? pickerCopy.nearby : translate(entry.location)}</strong><small>{details.map(detail => <span key={detail}><bdi>{detail}</bdi></span>)}{Number(recentMaxPrice) > 0 && <span><CurrencyText text={`₪ ${recentMaxPrice}`} /></span>}</small></span>
                 </button>;
               })}
               {visibleRecent.length > historyLimit && <button type="button" className="inline-search__quick-toggle inline-search__history-more" onClick={showMoreHistory}>

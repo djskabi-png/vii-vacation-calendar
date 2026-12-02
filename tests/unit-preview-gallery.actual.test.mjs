@@ -65,6 +65,8 @@ test('actual unit preview keeps full deduped gallery and original indices', () =
   assert.equal(find(tree, n => n.type === 'span' && String(n.props.children).includes('/')).props.children.join(''), '1/3');
   const image = find(tree, n => n.type === 'img');
   assert.equal(image.props.src, '/a.jpg');
+  assert.equal(image.props.activationMargin, '800px 0px');
+  assert.equal(image.props.loading, 'eager');
   find(tree, n => n.type === 'button' && n.props['data-gallery-trigger']).props.onClick();
   assert.equal(state.opened, 0);
   assert.equal(allElements(tree).filter(n => n.type === 'img').length, 1);

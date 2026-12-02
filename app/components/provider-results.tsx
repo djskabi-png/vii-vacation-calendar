@@ -88,10 +88,17 @@ export function ProviderResults({ items, category = "all" }: { items: DiscoveryI
     window.history[replace ? "replaceState" : "pushState"](window.history.state, "", href);
   }
 
+  const defaultSort = nearbyDefaultSort(pathname, null) as DiscoverySortKey;
+
+  function resetSort() {
+    setSort(defaultSort);
+    updateUrl({ sort: "" });
+  }
+
   function resetFilters() {
     setQuery("");
     setRegion("כל הארץ");
-    setSort(nearbyDefaultSort(pathname, null) as DiscoverySortKey);
+    setSort(defaultSort);
     updateUrl({ q: "", region: "", sort: "" });
   }
 
@@ -114,7 +121,9 @@ export function ProviderResults({ items, category = "all" }: { items: DiscoveryI
     query.trim() ? { id: "query", label: query.trim(), remove: () => { setQuery(""); updateUrl({ q: "" }); } } : null,
     region !== "כל הארץ" ? { id: "region", label: region, remove: () => { setRegion("כל הארץ"); updateUrl({ region: "" }); } } : null,
   ];
-  const activeFilterCount = filters.filter(Boolean).length;
+  const sortFilter = sort === defaultSort ? null : sortOptions.find(option => option.value === sort);
+  const selectedFilters = [...filters, sortFilter ? { id: "sort", label: sortFilter.label, remove: resetSort } : null];
+  const activeFilterCount = selectedFilters.filter(Boolean).length;
   const categoryHref = (id: ProviderCategoryId) => localizedPath(providerCategorySearchHref(id, searchQuery, { query, region, sort }), language);
 
   useEffect(() => {
@@ -140,12 +149,12 @@ export function ProviderResults({ items, category = "all" }: { items: DiscoveryI
       <p className="provider-results-count discovery-results-count" aria-live="polite">{filtered.length === 1 ? resultCountCopy[language].one : resultCountCopy[language].many(filtered.length)}</p>
       <div className="provider-results-actions">
       <ResultsViewToggle value={viewMode} onChange={setViewMode} />
-      <ModernSelect className="discovery-sort-control" compact label={discoverySortLabel(language)} value={sort} onChange={(value) => { const next = sortOptions.some((option) => option.value === value) ? value as DiscoverySortKey : "recommended"; setSort(next); updateUrl({ sort: next === "recommended" && nearbyDefaultSort(pathname, null) === "recommended" ? "" : next }); }} options={sortOptions} />
+      <ModernSelect className="discovery-sort-control" compact label={discoverySortLabel(language)} value={sort} onChange={(value) => { const next = sortOptions.some((option) => option.value === value) ? value as DiscoverySortKey : "recommended"; setSort(next); updateUrl({ sort: next === defaultSort ? "" : next }); }} options={sortOptions} />
       <button type="button" className="provider-filter-toggle" aria-label={filtersOpen ? labels.close : labels.filters} aria-expanded={filtersOpen} aria-controls={filterPanelId} onClick={() => setFiltersOpen(value => !value)}>{filtersOpen ? <span aria-hidden="true">×</span> : null}{labels.filters}{activeFilterCount ? <span>{activeFilterCount}</span> : null}</button>
       </div>
     </div>
     <div id={filterPanelId} className={`provider-toolbar${filtersOpen ? ' is-open' : ''}`}>
-      <SelectedResultFilters filters={filters} onClear={resetFilters} />
+      <SelectedResultFilters filters={selectedFilters} onClear={resetFilters} />
       <label className="provider-search"><span>{translate('חיפוש ספק')}</span><input value={query} onChange={(event) => { const value = event.target.value; setQuery(value); updateUrl({ q: value.trim() }, true); }} placeholder={translate('שם, שירות או תחום')} /></label>
       <ModernSelect retainSelectedOption label={translate('אזור שירות')} value={region} onChange={(value) => { setRegion(value); updateUrl({ region: value }); }} options={regions.map((option) => ({ value: option, label: translate(option) }))} />
     </div>

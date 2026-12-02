@@ -37,11 +37,10 @@ function harness() {
   return { module, pushes, events, render: () => module.exports, find, advance: ms => { now += ms; } };
 }
 
-test("actual WorldSwitcher handlers announce once across pointerdown plus click", () => {
+test("actual WorldSwitcher click announces navigation once", () => {
   const h = harness(); const tree = h.module.exports.WorldSwitcher({ active: "vacation" });
   const link = h.find(tree, node => node.props?.href === "/spa")[0] || h.find(tree, node => node.props?.href === "/spas")[0];
   const currentTarget = { getAttribute: name => name === "href" ? "/spa" : null };
-  link.props.onPointerDown({ isPrimary: true, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, currentTarget, preventDefault() {} });
   link.props.onClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, currentTarget, preventDefault() {} });
   assert.deepEqual(h.pushes, ["/spa"]); assert.equal(h.events.length, 1); assert.equal(h.events[0].type, "vii:navigation-start");
 });

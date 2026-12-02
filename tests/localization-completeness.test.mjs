@@ -26,11 +26,13 @@ async function collectSourcePhrases(directory, phrases) {
     // translations. Image metadata uses its own four-language typed inventory.
     // Their visibility/indexability is tested in editorial-worlds.test.mjs.
     if (!/\.(?:ts|tsx)$/.test(entry.name) || entry.name.startsWith("admin-") || ["legacy-vacation-profiles.ts", "editorial-world-articles.ts", "editorial-world-links.ts", "editorial-image-copy.ts", "editorial-cover.tsx", "world-editorial-links.tsx", "quality-platform.ts", "homepage-content-inventory.ts", "search-filter-labels.ts"].includes(entry.name)) continue;
-    // Operational notification copy is private and uses the Hebrew console language.
-    if (entry.name === "operations-notifications.ts" || entry.name === "search-editorial-checks.ts") continue;
+    // Private notifications, email templates and editorial tooling are outside public-page localization.
+    if (["operations-notifications.ts", "search-editorial-checks.ts", "join-receipt-email.ts", "vii-email-layout.ts"].includes(entry.name)) continue;
     const source = await readFile(path, "utf8");
     const sourceFile = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, entry.name.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const visit = (node) => {
+      // Hebrew matching patterns identify supplier facts. They are never rendered.
+      if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "RegExp") return;
       if (ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) addPhrase(phrases, node.text);
       ts.forEachChild(node, visit);
     };

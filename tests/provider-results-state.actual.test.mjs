@@ -29,7 +29,7 @@ async function fixture(initialUrl = 'https://vii.test/providers?q=Liran&region=�
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   }
   const modules = {
-    'next/link': { default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children), __esModule: true },
+    'next/link': { default: ({ href, children, onClick, ...props }) => React.createElement('a', { href, ...props, onClick: event => { onClick?.(event); event.preventDefault(); } }, children), __esModule: true },
     'next/navigation': { useSearchParams: () => new URLSearchParams(page.window.location.search), usePathname: () => page.window.location.pathname, __esModule: true },
     './use-nearby-sort': { useNearbySort: () => ({ defaultSort: 'recommended', distance: null, origin: null }), NearbySortStatus: () => null },
     '../data/provider-categories': { providerCategories: [{ id: 'all', label: 'הכל' }, { id: 'food', label: 'שפים ואוכל' }, { id: 'music', label: 'מוזיקה' }, { id: 'entertainment', label: 'מופעים ואמנים' }, { id: 'photo', label: 'צילום' }, { id: 'design', label: 'עיצוב' }, { id: 'bar', label: 'ברים' }, { id: 'wellness', label: 'רווחה ותנועה' }], providerCategoryHref: category => category.id === 'all' ? '/providers' : `/providers/${category.id}` },
@@ -38,6 +38,10 @@ async function fixture(initialUrl = 'https://vii.test/providers?q=Liran&region=�
     '../lib/nearby-page-content': { nearbyDefaultSort: () => 'recommended' },
     './discovery-card': { DiscoveryCard: ({ item }) => React.createElement('article', { 'data-card': item.id }, item.name) },
     './modern-select': { ModernSelect: ({ label, value, onChange, options }) => React.createElement('select', { 'aria-label': label, value, onChange: event => onChange(event.target.value) }, options.map(option => React.createElement('option', { key: option.value, value: option.value }, option.label))) },
+    './selected-result-filters': { SelectedResultFilters: ({ filters, onClear }) => filters.some(Boolean) ? React.createElement('button', { type: 'button', className: 'provider-reset', onClick: onClear }, 'ניקוי') : null },
+    './results-view-toggle': { ResultsViewToggle: () => null, useResultsViewMode: () => ({ viewMode: 'grid', setViewMode: () => {} }) },
+    './use-stable-result-order': { useStableResultOrder: ranked => ranked },
+    '../lib/geographic-names': { normalizeGeographicName: value => value },
     './progressive-results': { ProgressiveResults: ({ children, featuredItem }) => React.createElement('div', { className: 'discovery-grid' }, featuredItem, children) },
     '../i18n/locale-provider': { useSiteLanguage: () => ({ language: 'he', translate:value=>value }) },
     './slider-rail-controls': { SliderRailControls: () => null, scrollSliderRailToCard: () => {} },
