@@ -30,6 +30,7 @@ const idle: LiveSearchState = { status: "idle", results: {}, resultOrder: [], ch
 export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, till: string | null, guests: number, hours?: number, rooms?: LiveSearchRoom[], slot?: EventSlot, retry = 0, includePlaces = false, region?: string, datedDiscovery = false) {
   const roomKey = rooms?.map((room) => `${room.adults}-${room.children || 0}-${room.infants || 0}`).join(",") || "";
   const key = from && till ? `${world}|${from}|${till}|${guests}|${world === "events" ? slot || "both" : hours || ""}|${roomKey}|${retry}|${includePlaces}|${region || ""}|${datedDiscovery}` : "";
+  const body = JSON.stringify({ world, from, till, guests, ...(datedDiscovery ? { discoverySearch: true } : {}), ...(world === "events" && slot ? { slot } : {}), ...(world === "events" && includePlaces ? { includePlaces: true, discoveryVersion: EVENT_DISCOVERY_VERSION, ...(region ? { region } : {}) } : {}), ...(world === "vacations" && rooms?.length ? { rooms } : {}) });
   const [value, setValue] = useState<{ key: string; state: LiveSearchState } | null>(null);
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
     const init = {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ world, from, till, guests, ...(datedDiscovery ? { discoverySearch: true } : {}), ...(world === "events" && slot ? { slot } : {}), ...(world === "events" && includePlaces ? { includePlaces: true, discoveryVersion: EVENT_DISCOVERY_VERSION, ...(region ? { region } : {}) } : {}), ...(world === "vacations" && rooms?.length ? { rooms } : {}) }),
+      body,
       cache: "no-store" as const,
       ...(datedDiscovery ? {
         // Dated discovery is an idempotent read. A cold Worker request can
@@ -83,7 +84,7 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
         : { key, state: { status: "error", results: {}, resultOrder: [], checkedAt: null } });
     });
     return () => controller.abort();
-  }, [key, world, from, till, guests, hours, rooms, slot, includePlaces, region, datedDiscovery]);
+  }, [key, body, world, from, till, guests, roomKey, includePlaces, region, datedDiscovery]);
 
   if (!key) return idle;
   return value?.key === key ? value.state : { ...idle, status: "loading" as const };

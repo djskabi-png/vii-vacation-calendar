@@ -218,6 +218,9 @@ button.inline-search__field { cursor: pointer; }
 .inline-search__actions { display: flex; align-items: center; justify-content: end; gap: 10px; }
 .inline-search__actions .search-gift-card-link { padding-inline: 9px; }
 .inline-search__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-block-size: 44px;
   padding: 0 4px;
   border: 0;
@@ -226,10 +229,10 @@ button.inline-search__field { cursor: pointer; }
   font: inherit;
   font-size: var(--search-caption-size);
   font-weight: var(--search-regular);
-  text-decoration: underline;
-  text-underline-offset: .2em;
+  text-decoration: none;
   cursor: pointer;
 }
+.inline-search__reset svg { inline-size: 14px; block-size: 14px; }
 .inline-search .inline-search__submit {
   display: inline-flex;
   align-items: center;
@@ -249,17 +252,6 @@ button.inline-search__field { cursor: pointer; }
 }
 .inline-search .inline-search__submit:disabled { opacity: .54; cursor: default; }
 .inline-search__submit svg { width: 18px; height: 18px; flex-shrink: 0; }
-.inline-search__spinner {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  border: 2px solid currentColor;
-  border-inline-end-color: transparent;
-  border-radius: 50%;
-  animation: inline-search-spin .8s linear infinite;
-}
-@keyframes inline-search-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .inline-search__spinner { animation: none; } }
 
 .inline-search__panel {
   inline-size: min(100%, 360px);
@@ -275,7 +267,6 @@ button.inline-search__field { cursor: pointer; }
 .inline-search[data-mode="vacation"] .inline-search__panel[data-step="dates"] { inline-size: min(100%, 610px); }
 .inline-search[data-mode="vacation"] .inline-search__panel[data-step="dates"]:has(.calendar-date-stage__flex) { inline-size: min(100%, 520px); }
 .inline-search[data-mode="events"] .inline-search__panel[data-step="dates"] { inline-size: min(100%, 460px); }
-.inline-search__actions[hidden] { display: none; }
 .inline-search__layout :is([data-search-field="dates"], [data-search-field="guests"], [data-search-field="price"]) { scroll-margin-block-start: 70px; }
 .inline-search__panel[data-step="guests"] { margin-inline-start: auto; margin-inline-end: clamp(0px, 10vw, 108px); }
 .inline-search__panel[data-step="price"] { margin-inline: auto; }
@@ -984,7 +975,6 @@ button.inline-search__field { cursor: pointer; }
   .inline-search__reset {
     margin-inline-end: auto;
     color: var(--ink);
-    text-decoration-thickness: 1px;
   }
   .inline-search__close {
     display: grid;
@@ -1205,7 +1195,9 @@ html:has(.inline-search[data-mobile-editor]) { overflow: hidden; }
   border-radius: 0;
   background: #edf5f6;
 }
-.inline-search[data-mobile-editor] .inline-search__actions[hidden] { display: none; }
+@media (max-width: 700px), (max-width: 1024px) and (hover: none) and (pointer: coarse) {
+  .inline-search .inline-search__layout > .inline-search__actions[data-date-step] { display: none; }
+}
 .inline-search[data-mobile-editor] .inline-search__reset { flex: 0 0 auto; min-block-size: 44px; }
 .inline-search[data-mobile-editor] .search-gift-card-link { display: none; }
 .inline-search[data-mobile-editor] .inline-search__layout .inline-search__submit {

@@ -300,7 +300,7 @@ function CalendarMonth({
               {price && state.kind !== "past" ? <span className="demo-day-price">מ־<bdi dir="ltr">₪&nbsp;{price.toLocaleString("he-IL")}</bdi></span> : null}
               {mode === "business" && <span className="demo-day-indicators">
                 {state.kind !== "past" && !state.unknown && <span className="demo-availability">
-                  {canBeCheckout ? "עזיבה" : state.kind === "busy" ? "תפוס" : liveDay?.known && !liveDay.arrivalAllowed ? "אין כניסה בתאריך זה" : businessKind === "single" ? "פנוי" : state.units === 1 ? "1 פנויה" : `${state.units} פנויות`}
+                  {canBeCheckout ? "עזיבה" : state.kind === "busy" ? "תפוס" : liveDay?.known && !liveDay.arrivalAllowed ? "אין הגעה" : businessKind === "single" ? "פנוי" : state.units === 1 ? "1 פנויה" : `${state.units} פנויות`}
                 </span>}
                 {min > 1 && !disabled && <span className="demo-minimum">מינ׳ {min}</span>}
               </span>}
@@ -712,7 +712,7 @@ export function CalendarDemo({
                   <span><i className="legend-dot open" /> פנוי</span>
                   {businessKind === "multi" && <span><i className="legend-dot limited" /> יחידה אחרונה</span>}
                   <span><i className="legend-dot busy" /> תפוס</span>
-                  <span>מינימום לילות לפי תאריך ההגעה</span>
+                  <span>מינ׳ = מינימום לילות בהגעה</span>
                 </>
               )}
             </div>}

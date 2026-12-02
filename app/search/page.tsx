@@ -482,9 +482,12 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const supplierGuests = vacationRoomGuests(requestedRooms);
   const hasSeparateWholePropertyParty = requestedRooms.length > 1;
   const wholePropertyRooms = useMemo(() => collapseVacationPartyRooms(requestedRooms), [requestedRooms]);
-  const supplierSearch = useViiLiveSearch("vacations", selectedStay?.from || null, selectedStay?.till || null, supplierGuests, undefined, requestedRooms, undefined, onlineSearchRetry, false, undefined, Boolean(selectedStay));
+  // Start the exact-date read while checking for an inferred holiday. Only
+  // selectedStay can feed the visible results, after we know which source wins.
+  const exactSupplierStay = holidaySearchId ? null : requestedStay;
+  const supplierSearch = useViiLiveSearch("vacations", exactSupplierStay?.from || null, exactSupplierStay?.till || null, supplierGuests, undefined, requestedRooms, undefined, onlineSearchRetry, false, undefined, Boolean(exactSupplierStay));
   // Both inventory types can share the answer when there is only one room.
-  const separateWholePropertyStay = hasSeparateWholePropertyParty ? selectedStay : null;
+  const separateWholePropertyStay = hasSeparateWholePropertyParty ? exactSupplierStay : null;
   const separateWholePropertySearch = useViiLiveSearch("vacations", separateWholePropertyStay?.from || null, separateWholePropertyStay?.till || null, supplierGuests, undefined, wholePropertyRooms, undefined, onlineSearchRetry, false, undefined, Boolean(separateWholePropertyStay));
   const wholePropertySupplierSearch = hasSeparateWholePropertyParty ? separateWholePropertySearch : supplierSearch;
   const flexibleSupplierSearch = useViiFlexibleLiveSearch(flexibleCandidates, supplierGuests, requestedRooms, onlineSearchRetry);

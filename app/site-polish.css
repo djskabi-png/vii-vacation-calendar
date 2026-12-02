@@ -307,3 +307,21 @@ h1, h2, h3, h4 { letter-spacing: 0; }
 @media (prefers-reduced-motion: reduce) {
   .home-slider__controls button { transition: none; }
 }
+.calendar-dialog.mode-business .demo-day .demo-day-indicators {
+  display: grid;
+  justify-items: center;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  gap: 1px;
+  line-height: 1;
+}
+.calendar-dialog.mode-business .demo-day :is(.demo-availability, .demo-minimum) {
+  line-height: 1.1;
+}
+.calendar-dialog.mode-business .demo-day .demo-minimum {
+  font-size: .5625rem;
+  font-weight: 500;
+}
+.calendar-dialog.mode-business .demo-day.state-open:not(.range-start, .range-end) .demo-availability {
+  color: #21754f;
+}

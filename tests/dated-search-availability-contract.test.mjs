@@ -11,13 +11,13 @@ test("a one-room party shares availability while a multi-room party still checks
   const segment = source.slice(source.indexOf("  const requestedRooms ="), source.indexOf("  const wholePropertySlugs ="));
   const selectedStay = { from: "2026-12-09", till: "2026-12-10" };
   const flexibleCandidates = [selectedStay];
-  function inspect(roomCount) {
+  function inspect(roomCount, holidaySearchId = null) {
     const requested = { exact: [], flexible: [] };
     const deps = {
       searchParams: new URLSearchParams({ guests: "4", rooms: String(roomCount) }),
       useMemo: evaluate => evaluate(),
       vacationRoomsFromSearchParams, vacationRoomGuests, collapseVacationPartyRooms,
-      selectedStay, flexibleCandidates, onlineSearchRetry: 0,
+      requestedStay: selectedStay, holidaySearchId, flexibleCandidates, onlineSearchRetry: 0,
       useViiLiveSearch: (_world, from, _till, _guests, _hours, rooms) => from ? requested.exact.push(rooms) : null,
       useViiFlexibleLiveSearch: (candidates, _guests, rooms) => candidates.length ? requested.flexible.push(rooms) : null,
     };
@@ -30,6 +30,7 @@ test("a one-room party shares availability while a multi-room party still checks
   assert.deepEqual(inspect(1).shared, [true, true]);
   for (const requested of Object.values(inspect(2).requested)) assert.deepEqual(requested, [[{ adults: 2 }, { adults: 2 }], [{ adults: 4 }]]);
   assert.deepEqual(inspect(2).shared, [false, false]);
+  assert.deepEqual(inspect(2, 12).requested.exact, [], "A known holiday does not start an exact-date supplier request.");
 });
 
 test("vacation dated eligibility accepts only an exact positive availability proof", () => {

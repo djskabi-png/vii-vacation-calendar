@@ -1493,16 +1493,17 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
             {guestOpen && <div className="inline-search__panel" data-step="guests" id={guestsPanelId}>{guestPanel}</div>}
           </>}
           {priceOpen && <div className="inline-search__panel" data-step="price">{pricePanel}</div>}
-          <div className="inline-search__actions" hidden={calendarOpen}>
+          <div className="inline-search__actions" data-date-step={calendarOpen || undefined}>
             {!editingMobileDestination && (headerEditor || (homePreview && editorExpanded)) && <button type="button" className="inline-search__close"
               aria-label={closeLabel}
               onClick={dismissSearch}><X aria-hidden="true" /></button>}
             {headerEditor && enabled("gift-card") && <Link className="search-gift-card-link" prefetch={false} href={localizedPath("/gift-card", language)} onClick={closeEditor} aria-label={translate("קנה שובר מתנה")}><GiftIcon /><span>{translate("קנה שובר מתנה")}</span></Link>}
-            {(headerEditor || editorExpanded) && <button type="button" className="inline-search__reset" onClick={clearSearch}>{{ he: "ניקוי הכול", en: "Clear all", ru: "Сбросить всё", fr: "Tout effacer" }[language]}</button>}
-            <button type="button" className="inline-search__submit" onClick={submitSearch} disabled={isSearching || hasLocationQuery} aria-busy={isSearching}><span>{translate(isSearching ? "מחפשים..." : "חיפוש")}</span>{isSearching ? <i className="inline-search__spinner" aria-hidden="true" /> : <SearchIcon />}</button>
+            {(headerEditor || editorExpanded) && <button type="button" className="inline-search__reset" onClick={clearSearch}>
+              <X aria-hidden="true" /><span>{{ he: "ניקוי", en: "Clear", ru: "Сбросить", fr: "Effacer" }[language]}</span>
+            </button>}
+            <button type="button" className="inline-search__submit" onClick={submitSearch} disabled={isSearching || hasLocationQuery || calendarOpen} aria-busy={isSearching}><span>{translate("חיפוש")}</span><SearchIcon /></button>
           </div>
       </div>
-      <span className="sr-only" role="status" aria-live="polite">{isSearching ? translate("מחפשים...") : ""}</span>
     </div>
   );
 

@@ -93,7 +93,7 @@ export function NavigationProgress() {
           delete document.documentElement.dataset.navigationPending;
           setActive(false);
         }
-      }, 4_000);
+      }, manualRetry ? NAVIGATION_RECOVERY_DELAY_MS : 4_000);
       if (manualRetry) return;
       timer.current = setTimeout(() => {
         if (pendingHref.current !== intent || window.location.href !== sourceHref) return;
@@ -149,12 +149,12 @@ export function NavigationProgress() {
     fr: ["Ouverture de la page", "La recherche prend plus de temps", "Réessayer"],
   }[language];
 
-  return <div className={active ? "navigation-progress is-active" : "navigation-progress"} aria-hidden={!active}>
-    <span className="navigation-progress__bar" aria-hidden="true" />
-    <span className="navigation-progress__panel" dir={language === "he" ? "rtl" : "ltr"}>
-      <span className="navigation-progress__mark" aria-hidden="true"><i /><i /><i /></span>
-      <span className="navigation-progress__label" role="status" aria-live="polite"><strong>{retryHref ? copy[1] : copy[0]}</strong></span>
-      {active && retryHref && <a className="navigation-progress__retry" href={retryHref}>{copy[2]}</a>}
-    </span>
+  return <div className={active ? "navigation-progress is-active" : "navigation-progress"}>
+    {!retryHref && <span className="navigation-progress__bar" aria-hidden="true" />}
+    <span className="sr-only" role="status">{active && !retryHref ? copy[0] : ""}</span>
+    {active && retryHref && <span className="navigation-progress__panel" dir={language === "he" ? "rtl" : "ltr"}>
+      <span className="navigation-progress__label" role="status">{copy[1]}</span>
+      <a className="navigation-progress__retry" href={retryHref}>{copy[2]}</a>
+    </span>}
   </div>;
 }
