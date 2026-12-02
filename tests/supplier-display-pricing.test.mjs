@@ -35,6 +35,13 @@ test("public supplier descriptions normalize markup and encoded spacing", () => 
   assert.doesNotMatch(supplierDisplayDescription(place), /&(?:nbsp|#160);|<[^>]+>/i);
 });
 
+test("the confirmed Kesem Harimon grammar correction survives the same supplier text on the next sync", () => {
+  const description = "4 סוויטות מפנקות לאירוח מאובזרת כאשר אחת מהם הינה סוויטה משפחתית והשתיים הנוספות הינן סוויטות סטודיו.";
+  const place = { name: "קסם הרימון", location: "עזריקם", area: "מישור החוף", description };
+  assert.equal(supplierDisplayDescription(place), "4 סוויטות מפנקות ומאובזרות לאירוח, שאחת מהן היא סוויטה משפחתית והשתיים הנוספות הינן סוויטות סטודיו.");
+  assert.equal(supplierDisplayDescription({ ...place, name: "מתחם אחר" }), description);
+});
+
 test("event search, place HTML and metadata do not publish event-711's unverified promotion", async () => {
   for (const path of ["/events/search", "/events/search/netanya", "/events/place/event-711"]) {
     const response = await render(path);

@@ -684,5 +684,6 @@
   "יחידות פרטיות": {"en":"Private units","fr":"Hébergements privatifs","ru":"Отдельные номера"},
   "טוענים מקומות שמתאימים לחיפוש...": {"en":"Loading places that match your search…","fr":"Chargement des lieux correspondant à votre recherche…","ru":"Загружаем места, подходящие по вашему запросу…"},
   "נצפו לאחרונה": {"en":"Recently viewed","fr":"Consultés récemment","ru":"Недавно просмотренные"},
-  "טוענים מקומות באזור": {"en":"Loading places in the area","fr":"Chargement des lieux aux alentours","ru":"Загружаем места в этом районе"}
+  "טוענים מקומות באזור": {"en":"Loading places in the area","fr":"Chargement des lieux aux alentours","ru":"Загружаем места в этом районе"},
+  "סוויטות מפנקות ומאובזרות לאירוח, שאחת מהן היא סוויטה משפחתית": {"en":"well-appointed guest suites, including one family suite","fr":"suites bien équipées, dont une suite familiale","ru":"хорошо оборудованных люксов, включая один семейный"}
 }

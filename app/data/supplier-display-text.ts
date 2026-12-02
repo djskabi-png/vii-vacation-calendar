@@ -14,5 +14,9 @@ export function supplierDisplayDescription(place: { description: string; name: s
     .replace(/^תיאור שיווקי לעמוד בגוגל:\s*/, "")
     .trim();
   const safe = description.split(/(?<=[.!?])\s+|\n+/).filter((sentence) => !monetaryClaim.test(sentence)).join(" ").trim();
+  if (place.name === "קסם הרימון" && safe) {
+    return safe.replace(/סוויטות מפנקות לאירוח מאובזרת כאשר אחת מהם הינה סוויטה משפחתית/u,
+      "סוויטות מפנקות ומאובזרות לאירוח, שאחת מהן היא סוויטה משפחתית");
+  }
   return safe || `${place.name}, ${place.location}, ${place.area}.`;
 }
