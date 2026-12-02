@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import ts from 'typescript';
 import {createSourceLoader} from './helpers/source-module-loader.mjs';
 const load=createSourceLoader();
-const {spaItemMatchesSearch,spaSearchStateFromValues,spaSearchHref,spaQueryWithoutRedundantLocation}=load('app/data/spa-search-landings.ts');
-const {spaLandings}=load('app/data/spa-landings.ts');
+const {spaSelectedAudience,spaItemMatchesSearch,spaSearchStateFromValues,spaSearchHref,spaQueryWithoutRedundantLocation}=load('app/data/spa-search-landings.ts');
+const {spaLandings,selectedSpaPackageServices}=load('app/data/spa-landings.ts');
 const {pricedSpaSearchItem,spaPriceQuery}=load('app/lib/spa-search-prices.ts');
 const {localizedPath}=load('app/i18n/locale-routing.ts');
 const {spaPlacesFromSites}=load('app/lib/spa-discovery-card.ts');
@@ -62,9 +62,10 @@ test('actual results filter and displayed prices agree with source packages acro
  const sites=await Promise.all(JSON.parse(fs.readFileSync('app/data/spaplus-public-catalog.json','utf8')).sites.map(projectSpaViiSite));
  const items=spaPlacesFromSites(sites),decl=find(n=>ts.isVariableDeclaration(n)&&n.name.getText(ast)==='amenityFiltered');
  for(const audience of ['single','couple','group','day-pass'])for(const [min,max]of [[0,Infinity],[200,500],[600,1000]]){
-  const ctx={items,spaAudience:audience,selectedFilters:[],requestedMinPrice:min,requestedMaxPrice:max,spaItemMatchesSearch,spaSearchStateFromValues,pricedSpaSearchItem,useMemo:cb=>cb()};
+  const ctx={items,spaAudience:audience,selectedFilters:[],requestedDate:"2026-12-16",spaSelectedAudience,selectedSpaPackageServices,requestedMinPrice:min,requestedMaxPrice:max,spaItemMatchesSearch,spaSearchStateFromValues,pricedSpaSearchItem,useMemo:cb=>cb()};
   const actual=evaluate('const result='+decl.initializer.getText(ast),ctx,'result');
   const expected=items.filter(item=>spaItemMatchesSearch(item,spaSearchStateFromValues(undefined,audience,[]))).map(item=>pricedSpaSearchItem(item,audience,min,max)).filter(Boolean);
+  assert.ok(actual.every(i=>i.spaRequestedDate==="2026-12-16"));
   assert.deepEqual(actual.map(i=>[i.id,i.priceLabel]),expected.map(i=>[i.id,i.priceLabel]));
   for(const card of actual){const prices=card.spaPackagePrices[audience]||[];assert.ok(prices.some(p=>p>=min&&p<=max)||(!Number.isFinite(max)&&min===0&&!card.priceLabel));}
  }
