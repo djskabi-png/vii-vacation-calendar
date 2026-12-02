@@ -26,7 +26,8 @@ export function useViiUnitQuotes(siteID: number | null, from: string, till: stri
       if (!response.ok) throw Error("supplier_unavailable");
       return response.json() as Promise<{ units?: UnitResult[] }>;
     }).then((value) => {
-      if (controller.signal.aborted || !Array.isArray(value.units) || value.units.length !== requested.length) return;
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(value.units) || value.units.length !== requested.length) throw Error("invalid_unit_quote");
       const expectedNights = Math.round((Date.parse(`${till}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
       const quotes: Record<number, UnitQuote> = {};
       for (const unit of value.units) {

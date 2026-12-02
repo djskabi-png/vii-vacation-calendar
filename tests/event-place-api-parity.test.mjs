@@ -100,7 +100,7 @@ test("selected place summaries use the same official public database as the cata
 
 test("vacation booking keeps available without price separate from unavailable and provider error", () => {
   assert.match(booking, /availability\.availability === "available"\) return nightlyPrice > 0 \? "available-price" : "available-no-price"/);
-  assert.match(booking, /availabilityStatus === "error"\) return "check-error"/);
+  assert.match(booking, /availabilityStatus === "error" && availability\?\.availability !== "available"\) return "check-error"/);
   assert.match(booking, /state === "available-no-price"\) return \{ title: "פנוי, המחיר דורש אישור"/);
   assert.match(booking, /state === "check-error"\) return \{ title: "לא הצלחנו לבדוק כרגע"/);
 });

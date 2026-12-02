@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {parseStayCalendar,stayCalendarDay,assessCalendarStay,supplierStayCalendar,enrichStayCalendarPrices,stayCalendarContractVariants,SupplierCalendarError,STAY_CALENDAR_STREAM_TYPE,streamStayCalendar,readStayCalendarResponse} from '../app/lib/vii-stay-calendar.ts';
-import { verifiedShortStayMinimum } from '../app/lib/vii-stay-calendar.ts';
+import { canRequestCalendarStay, verifiedShortStayMinimum } from '../app/lib/vii-stay-calendar.ts';
 
 const from='2026-10-23',till='2026-10-28',siteID=2566;
 const day=(date,minNights=1,availableUnits=[1],closedArrival=false)=>({date,minNights,availableUnits,availableUnitCount:availableUnits.length,closedArrival});
@@ -45,6 +45,16 @@ test('unknown nights, partial room coverage and unknown room selection fail clos
  const missing=raw();missing.rooms[0].dates.splice(1,1);
  assert.equal(assessCalendarStay(parseStayCalendar(missing,siteID,from,till),from,'2026-10-26').reason,'calendar_unknown');
 });
+test('unknown calendar dates may be submitted for an exact quote without overriding a known restriction',()=>{
+ const r=raw(); r.rooms[0].dates.splice(4,1);
+ const partial=parseStayCalendar(r,siteID,from,till);
+ const unknown=assessCalendarStay(partial,from,'2026-10-28');
+ assert.equal(unknown.allowed,false);
+ assert.equal(unknown.reason,'calendar_unknown');
+ assert.equal(canRequestCalendarStay(unknown),true);
+ assert.equal(canRequestCalendarStay(assessCalendarStay(partial,from,'2026-10-25')),false);
+ assert.equal(canRequestCalendarStay(assessCalendarStay(partial,'2026-10-25','2026-10-26')),false);
+});
 test('different room types preserve their own arrival minimum and inventory',()=>{
  const r=raw();r.rooms.push({roomID:4379,dates:r.rooms[0].dates.map(d=>({...d,minNights:2,closedArrival:false,availableUnits:[2],availableUnitCount:1}))});
  const c=parseStayCalendar(r,siteID,from,till);
@@ -82,8 +92,11 @@ test('supplier calendar preserves safe upstream failure diagnostics',async()=>{
 test('real calendar plumbing is explicit and authoritative totals survive to checkout',()=>{
  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
  const business=read('app/business/client-page.tsx'),calendar=read('app/calendar-demo.tsx'),checkout=read('app/booking/client-page.tsx'),returnHref=read('app/lib/booking-return-href.ts');
- assert.match(business,/calendarRequired=\{Boolean\(supplierSiteID\)\}/);assert.match(business,/liveCalendar=\{supplierCalendar.calendar\}/);
- assert.match(calendar,/illustrative \? minimumNights\(date\) : 1/);assert.match(calendar,/assessCalendarStay\(liveCalendar, checkIn, checkOut\).allowed/);
+ assert.match(business,/calendarRequired=\{Boolean\(supplierSiteID\)\}/);assert.match(business,/liveCalendar=\{calendarForEditor\}/);
+ assert.match(business,/!calendarMatchesQuoteParty \? \{ \.\.\.calendar, prices: \[\] \}/);
+ assert.match(calendar,/illustrative \? minimumNights\(date\) : 1/);
+ assert.match(calendar,/selectedStayRules = checkIn && checkOut && liveCalendar \? assessCalendarStay\(liveCalendar, checkIn, checkOut\) : null/);
+ assert.match(calendar,/canRequestCalendarStay\(selectedStayRules\)/);
  assert.match(checkout,/totalPrice: supplierQuote.quote!\.totalPrice!/);assert.match(checkout,/const currentTotal = pricing \? pricing.totalPrice : 0/);
  for(const field of ['rooms','children','infants'])assert.match(returnHref,new RegExp(`params\\.set\\("${field}", input\\.${field}\\)`));
 });

@@ -1108,28 +1108,14 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const visibleResultCount = resultWindow.key === resultWindowKey ? resultWindow.count : initialResultWindow;
   const visibleResults = mapOpen ? displayedResults : displayedResults.slice(0, visibleResultCount);
   const inventorySummary = useMemo(() => vacationInventorySummary(displayedResults, language), [displayedResults, language]);
-  const detailQuery = useMemo(() => {
-    const params = new URLSearchParams();
-    const from = searchParams.get("from");
-    const till = searchParams.get("till");
-    const rooms = searchParams.get("rooms");
-    if (!(from && till)) return "";
-    params.set("source", "search");
-    if (from) params.set("from", from);
-    if (till) params.set("till", till);
-    params.set("guests", String(guests));
-    if (rooms) params.set("rooms", rooms);
-    for (const key of ["adults", "children", "infants"]) {
-      const value = searchParams.get(key);
-      if (value !== null) params.set(key, value);
-    }
-    return params.toString();
-  }, [guests, searchParams]);
   const detailHref = (slug: string) => {
-    if (!periodSearch) return `/business?id=${slug}${detailQuery ? `&${detailQuery}` : ""}`;
     const stay = selectedStayFor(slug);
     if (!stay) return `/business?id=${slug}`;
-    const params = new URLSearchParams({ source: "search", from: stay.from, till: stay.till, guests: String(guests), rooms: String(requestedRooms.length) });
+    const params = new URLSearchParams({ source: "search", from: stay.from, till: stay.till, guests: String(supplierGuests) });
+    const [party] = wholePropertyRooms;
+    if (party.children) params.set("children", String(party.children));
+    if (party.infants) params.set("infants", String(party.infants));
+    if (requestedRooms.length > 1) params.set("rooms", String(requestedRooms.length));
     return `/business?id=${slug}&${params.toString()}`;
   };
 
@@ -1381,7 +1367,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
                 <div className="map-pane-toolbar">
                   <button type="button" className="map-location-control" onClick={() => { closeResultsMap(); window.requestAnimationFrame(() => setOpenLocationRequest((value) => value + 1)); }} aria-label={`שינוי אזור החיפוש, כרגע ${area === "הכל" ? "כל הארץ" : area}`}><PinIcon /><span>אזור החיפוש</span><strong>{area === "הכל" ? "כל הארץ" : area}</strong><small>שינוי</small></button>
                 </div>
-                <DeferredListingMap focusKey={area} listings={resultSet} initialListings={resultSet} autoLoad detailQuery={detailQuery} priceById={mapPriceById} onClose={closeResultsMap} onVisibleCountChange={setVisibleMapCount} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPropertyId} onActivePlaceChange={setActiveMapPropertyId} />
+                <DeferredListingMap focusKey={area} listings={resultSet} initialListings={resultSet} autoLoad detailHrefForListing={detailHref} priceById={mapPriceById} onClose={closeResultsMap} onVisibleCountChange={setVisibleMapCount} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPropertyId} onActivePlaceChange={setActiveMapPropertyId} />
               </div>
             </div>}
             {!resultsPending && !onlineOnly && undatedSearch && !catalogError && (mapOpen && mapVisibleIds ? displayedResults.length === 0 : resultSet.length === 0) && <div className="empty-state"><h2>לא נמצאה התאמה מדויקת או מקום קרוב</h2><p>אפשר לשנות אזור, להפחית את כמות האורחים או להסיר מאפיין.</p><button className="button primary" type="button" onClick={resetFilters}>ניקוי סינונים</button></div>}

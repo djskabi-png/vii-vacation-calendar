@@ -13,7 +13,7 @@ import { MapProviderHost as PlacesMap, preloadDefaultMapProvider as preloadProvi
 // Compatibility entry used by deferred-listing-map; no world data enters the provider.
 export function preloadLeaflet() { return preloadProvider(); }
 
-export function ListingMap({ listings, initialListings, focusKey, mode = "vacation", single = false, autoLoad = false, detailQuery, priceById, onClose, onVisibleCountChange, onVisiblePlaceIdsChange, activePlaceId, onActivePlaceChange }: { listings: Listing[]; initialListings?: Listing[]; focusKey?: string; mode?: "vacation" | "events"; single?: boolean; autoLoad?: boolean; detailQuery?: string; priceById?: Record<string, MapPriceQuote>; onClose?: () => void; onVisibleCountChange?: (count: number) => void; onVisiblePlaceIdsChange?: (ids: string[]) => void; activePlaceId?: string | null; onActivePlaceChange?: (id: string | null) => void }) {
+export function ListingMap({ listings, initialListings, focusKey, mode = "vacation", single = false, autoLoad = false, detailHrefForListing, priceById, onClose, onVisibleCountChange, onVisiblePlaceIdsChange, activePlaceId, onActivePlaceChange }: { listings: Listing[]; initialListings?: Listing[]; focusKey?: string; mode?: "vacation" | "events"; single?: boolean; autoLoad?: boolean; detailHrefForListing?: (slug: string) => string; priceById?: Record<string, MapPriceQuote>; onClose?: () => void; onVisibleCountChange?: (count: number) => void; onVisiblePlaceIdsChange?: (ids: string[]) => void; activePlaceId?: string | null; onActivePlaceChange?: (id: string | null) => void }) {
   const { language, translate } = useSiteLanguage();
   const units = useMemo(() => ({
     he: { bedrooms: "חדרי שינה", units: "יחידות", guests: "אורחים", upTo: "עד" },
@@ -27,7 +27,7 @@ export function ListingMap({ listings, initialListings, focusKey, mode = "vacati
     ru: { place: "Место", location: "Израиль", area: "Израиль" },
     fr: { place: "Lieu", location: "Israël", area: "Israël" },
   })[language], [language]);
-  const places = useMemo(() => listingMapPlaces(listings, language, translate, fallback, mode, detailQuery, priceById, units), [detailQuery, fallback, language, listings, mode, priceById, translate, units]);
+  const places = useMemo(() => listingMapPlaces(listings, language, translate, fallback, mode, detailHrefForListing, priceById, units), [detailHrefForListing, fallback, language, listings, mode, priceById, translate, units]);
   const initialPlaceIds = useMemo(() => initialListings?.map((listing) => listing.slug), [initialListings]);
   return <PlacesMap key={focusKey || (single ? places[0]?.id : "all")} places={places} initialPlaceIds={initialPlaceIds} tone={mode} single={single} autoLoad={autoLoad} onClose={onClose} onVisibleCountChange={onVisibleCountChange} onVisiblePlaceIdsChange={onVisiblePlaceIdsChange} activePlaceId={activePlaceId} onActivePlaceChange={onActivePlaceChange} />;
 }

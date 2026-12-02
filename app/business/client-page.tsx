@@ -304,6 +304,13 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   // is checked. Only an actual priced and available quote can override it.
   const canQuerySupplierDates = property.onlineAvailability !== false || hasVerifiedSupplierQuote;
   const supplierCalendar = useViiStayCalendar(supplierSiteID && canQuerySupplierDates ? Number(supplierSiteID) : null, (calendarOpen || hasSelectedDates) && activeWorld === "vacation", calendarFrom, guests);
+  const calendarMatchesQuoteParty = supplierRooms.length === 1 && !supplierRooms[0].children && !supplierRooms[0].infants;
+  const calendarForEditor = useMemo(() => {
+    const calendar = supplierCalendar.calendar;
+    // The calendar price API accepts only an adult count. It cannot quote
+    // a mixed or split party. The exact quote can still price that selection.
+    return calendar && !calendarMatchesQuoteParty ? { ...calendar, prices: [] } : calendar;
+  }, [calendarMatchesQuoteParty, supplierCalendar.calendar]);
   const supplierUnitRoomIDs = useMemo(() => [...new Set((property.roomOptions || [])
     .filter((room) => room.supplierRoomID && guests <= room.guests)
     .map((room) => room.supplierRoomID!))], [guests, property.roomOptions]);
@@ -311,16 +318,21 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const supplierCalendarStay = useMemo(() => supplierCalendar.calendar && hasSelectedDates
     ? assessCalendarStay(supplierCalendar.calendar, dateRange.from, dateRange.till)
     : null, [dateRange.from, dateRange.till, hasSelectedDates, supplierCalendar.calendar]);
+  // The calendar is room inventory, independent of party or price. Only use
+  // it as fallback evidence when one known available room fits the adults.
+  const calendarConfirmsParty = calendarMatchesQuoteParty
+    && supplierCalendarStay?.allowed
+    && supplierCalendarStay.roomIDs.some((roomID) => supplierUnitRoomIDs.includes(roomID));
   const supplierAvailableRoomIDs = supplierCalendarStay?.allowed ? supplierCalendarStay.roomIDs : supplierQuote.roomIDs;
   const liveLegacyAvailability = useLegacyAvailability(property, selectedStay);
   const verifiedLastMinuteDeal = activeWorld === "vacation" && selectedStay
     ? publishedLastMinuteDeal({ slug: property.slug, period: initialPeriod, from: selectedStay.from, till: selectedStay.till, guests, nightlyPrice: Number(selectedPrice) || 0 })
     : null;
   const resolvedAvailability = supplierSiteID
-    ? resolveSupplierAvailability(supplierQuote.quote, supplierCalendarStay, dateRange.from, dateRange.till)
+    ? resolveSupplierAvailability(supplierQuote.quote, calendarConfirmsParty ? supplierCalendarStay : null, dateRange.from, dateRange.till)
     : verifiedLastMinuteDeal || liveLegacyAvailability.quote || resolveAvailabilityForStay(property, selectedStay, "/business", null);
   const usesLiveLegacyAvailability = Boolean(legacyAvailabilitySourceFor(property.slug));
-  const vacationAvailabilityMode: "live" | "demo" | "inquiry" = supplierCalendar.status === "phone_only" ? "inquiry"
+  const vacationAvailabilityMode: "live" | "demo" | "inquiry" = supplierCalendar.status === "phone_only" && !hasVerifiedSupplierQuote ? "inquiry"
     : ((supplierSiteID && canQuerySupplierDates) || usesLiveLegacyAvailability) ? "live" : property.demoOperations?.fictional ? "demo" : "inquiry";
   const canCheckVacationDates = activeWorld === "vacation" && vacationAvailabilityMode !== "inquiry" && property.guests > 0;
   useLayoutEffect(() => {
@@ -648,9 +660,9 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
         <SearchAfterResults world={activeWorld} discoveryOnly location={property.location} inventory={[property, ...(relatedProperties || [])].map(entry => ({ location: entry.location, area: entry.area, type: entry.type }))} />
       </main>
 
-      <CalendarDemo mode="business" businessKind={property.scenario} businessName={property.name} open={calendarOpen && canCheckVacationDates} onClose={() => setCalendarOpen(false)} guests={guests} maxGuests={activeOffering.maxGuests || property.guests} onGuestsChange={setGuests} totalUnits={roomQuantity}
-        liveCalendar={supplierCalendar.calendar} calendarRequired={Boolean(supplierSiteID)} calendarStatus={supplierCalendar.status === "phone_only" ? "idle" : supplierCalendar.status} onRetryCalendar={supplierCalendar.retry} illustrative={Boolean(property.demoOperations?.fictional)}
-        availabilityResolver={property.demoOperations?.fictional ? demoAvailabilityForDate : undefined} priceResolver={property.demoOperations?.fictional ? (date) => demoNightlyPrice(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`, property.demoOperations!.weekdayNightlyPrice, property.demoOperations!.weekendNightlyPrice) : undefined} onConfirm={(result) => { const from = result.checkIn || ""; setDates(result.summary); setDateRange({ from, till: result.checkOut || "" }); setSelectedPrice(property.demoOperations?.fictional && from ? String(demoNightlyPrice(from, property.demoOperations.weekdayNightlyPrice, property.demoOperations.weekendNightlyPrice)) : ""); }} />
+      {calendarOpen && canCheckVacationDates && <CalendarDemo mode="business" businessKind={property.scenario} businessName={property.name} open initialSearch={{ from: dateRange.from || null, till: dateRange.till || null }} onClose={() => setCalendarOpen(false)} guests={guests} maxGuests={activeOffering.maxGuests || property.guests} onGuestsChange={setGuests} totalUnits={roomQuantity}
+        liveCalendar={calendarForEditor} calendarRequired={Boolean(supplierSiteID)} calendarStatus={supplierCalendar.status === "phone_only" ? "error" : supplierCalendar.status} onRetryCalendar={supplierCalendar.retry} illustrative={Boolean(property.demoOperations?.fictional)}
+        availabilityResolver={property.demoOperations?.fictional ? demoAvailabilityForDate : undefined} priceResolver={property.demoOperations?.fictional ? (date) => demoNightlyPrice(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`, property.demoOperations!.weekdayNightlyPrice, property.demoOperations!.weekendNightlyPrice) : undefined} onConfirm={(result) => { const from = result.checkIn || ""; setDates(result.summary); setDateRange({ from, till: result.checkOut || "" }); setSelectedPrice(property.demoOperations?.fictional && from ? String(demoNightlyPrice(from, property.demoOperations.weekdayNightlyPrice, property.demoOperations.weekendNightlyPrice)) : ""); }} />}
 
       <GalleryExperience key={`${property.slug}-${galleryOpen ? `${galleryTab}-${galleryStart}-${galleryTopic || "all"}` : "closed"}`} property={localizedGalleryProperty} guestPhotos={property.guestPhotos} open={galleryOpen} initialIndex={galleryStart} initialTab={galleryTab} initialTopic={galleryTopic} onAddGuestContent={() => { closeGallery(); setReviewOpen(true); }} onSelectionChange={updateGallerySelection} onClose={closeGallery} />
       <UnitDetailsDialog propertyName={property.name} room={selectedRoomIndex === null ? null : property.roomOptions?.[selectedRoomIndex] || null} open={selectedRoomIndex !== null} onClose={closeUnitDetails} onOpenGallery={() => { if (selectedRoomIndex === null || !property.roomOptions) return; const unitTopic = unitGalleryTopicKey(property.roomOptions, selectedRoomIndex); closeUnitDetails(); window.setTimeout(() => openGallery("units", 0, unitTopic), 0); }} />

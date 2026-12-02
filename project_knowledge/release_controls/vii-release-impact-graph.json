@@ -1282,6 +1282,7 @@
       "match": [
         "app/components/vacation-booking-hub.tsx",
         "app/components/use-vii-stay-calendar.ts",
+        "app/components/use-vii-unit-quotes.ts",
         "app/components/use-visible-stay-minimum.ts",
         "app/lib/stay-calendar-operations.ts",
         "app/api/vii/stay-calendar/route.ts",

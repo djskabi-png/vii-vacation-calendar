@@ -12,17 +12,19 @@ const business = readFileSync(new URL("../app/business/client-page.tsx", import.
 const css = readEffectiveWorldCss();
 
 test("search result links preserve the selected stay context", () => {
-  for (const key of ["source", "from", "till", "guests", "rooms"]) {
+  assert.match(search, /const stay = selectedStayFor\(slug\)/);
+  assert.match(search, /source: "search", from: stay\.from, till: stay\.till, guests: String\(supplierGuests\)/);
+  for (const key of ["children", "infants", "rooms"]) {
     assert.match(search, new RegExp(`params\\.set\\("${key}"`));
   }
   assert.doesNotMatch(search, /params\.set\("dates"/);
   assert.match(search, /detailHref=\{detailHref\(property\.slug\)\}/);
-  assert.match(search, /detailQuery=\{detailQuery\}/);
+  assert.match(search, /detailHrefForListing=\{detailHref\}/);
   assert.match(card, /const basePropertyHref = detailHref \|\|/);
   assert.match(card, /propertyDetailHref\(basePropertyHref/);
   assert.match(card, /params\.set\(key, value\)/);
   assert.doesNotMatch(card, /`\$\{basePropertyHref\}\$\{basePropertyHref\.includes\("\?"\)/);
-  assert.match(map, /detailQuery \? `&\$\{detailQuery\}` : ""/);
+  assert.match(map, /detailHrefForListing\?\.\(listing\.slug\)/);
 });
 
 test("business detail tolerates duplicate and malformed public query values", () => {
@@ -39,6 +41,7 @@ test("business detail shows the preserved search before availability", () => {
   assert.match(business, /<VacationBookingHub/);
   assert.match(business, /from=\{dateRange\.from\}/);
   assert.match(business, /till=\{dateRange\.till\}/);
+  assert.match(business, /initialSearch=\{\{ from: dateRange\.from \|\| null, till: dateRange\.till \|\| null \}\}/);
   assert.match(business, /selectedPrice=\{resolvedSelectedPrice\}/);
   assert.doesNotMatch(business, /בדיקת זמינות לחיפוש הזה/);
   assert.match(business, /onlineHref=\{activeWorld === "vacation" \? \(canCheckVacationDates \? "#booking-summary" : undefined\)/);

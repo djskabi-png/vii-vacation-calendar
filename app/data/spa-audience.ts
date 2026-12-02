@@ -1,5 +1,14 @@
 import type { SpaPlusPackage } from "./spaplus";
 
+const mealTerm = /(?:ארוחה|ארוחת\s+(?:בוקר|צהריים|ערב|בראנץ)|בראנץ)['׳]?/.source;
+const omittedMeal = new RegExp(`(?:ללא|בלי|לא\\s+כולל[תום]*|אינ[הום]\\s+כולל[תום]*|תוספת|אפשרות\\s+להוסיף|ניתן\\s+להוסיף)\\s+(?:של\\s+|את\\s+|(?:עיסוי|טיפול)\\s+ו)?${mealTerm}|${mealTerm}\\s+(?:אינה\\s+כלולה|לא\\s+כלולה|בתוספת(?:\\s+תשלום)?|בתשלום)`, "g");
+const includedMeal = new RegExp(`(?<![א-ת])(?:ו|ב)?${mealTerm}(?![א-ת])`);
+
+export function spaPackageIncludesMeal(pack: Pick<SpaPlusPackage, "title">) {
+  const title = pack.title.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ");
+  return includedMeal.test(title.replace(omittedMeal, ""));
+}
+
 export function isSpaDayPassPackage(pack: Pick<SpaPlusPackage, "title" | "durationMinutes">) {
   if (pack.durationMinutes != null && pack.durationMinutes !== 0) return false;
   const title = pack.title.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ");

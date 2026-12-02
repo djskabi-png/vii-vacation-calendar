@@ -187,7 +187,8 @@ function SpaContent({ details }: { details: SpaDetails }) {
   const requestedDate = searchParams.get("date") || "";
   const selectedPackage = searchParams.get("package");
   const dayPassOnly = searchParams.get("spaFor") === "day-pass";
-  const packages = dayPassOnly ? details.packages.filter((pack) => pack.isDayPass) : details.packages;
+  const mealOnly = searchParams.get("features") === "meal";
+  const packages = details.packages.filter((pack) => (!dayPassOnly || pack.isDayPass) && (!mealOnly || pack.includesMeal));
   const dayPassCopy = {
     he: { title: "חבילות יום כיף", all: "לכל חבילות הספא", empty: "אין כרגע חבילות יום כיף במקום הזה." },
     en: { title: "Spa day passes", all: "View all spa packages", empty: "This venue currently has no spa day passes." },
@@ -196,6 +197,7 @@ function SpaContent({ details }: { details: SpaDetails }) {
   }[language];
   const allPackagesParams = new URLSearchParams(searchParams.toString());
   allPackagesParams.delete("spaFor");
+  if (mealOnly) allPackagesParams.delete("features");
   const allPackagesHref = `${pathname}${allPackagesParams.size ? "?" + allPackagesParams : ""}#spa-packages`;
   const sourceFallback = { he: "מידע נוסף נמסר ישירות מהמקום.", en: "Additional information is supplied directly by the spa.", ru: "Дополнительная информация предоставлена непосредственно спа-центром.", fr: "Les informations complémentaires sont fournies directement par le spa." }[language];
   const addressFallback = { he: "הכתובת המלאה מופיעה בפרטי המקום.", en: "The full address appears in the venue details.", ru: "Полный адрес указан в информации о спа-центре.", fr: "L’adresse complète figure dans les informations du spa." }[language];
@@ -249,7 +251,7 @@ function SpaContent({ details }: { details: SpaDetails }) {
         {details.suitableFor.length > 0 && <div><small>{translate("מתאים עבור")}</small><strong>{details.suitableFor.map(translate).join(" · ")}</strong></div>}
       </aside>
     </section>
-    {packages.length || dayPassOnly ? <section className="section section-tint" id="spa-packages">
+    {packages.length || dayPassOnly || mealOnly ? <section className="section section-tint" id="spa-packages">
       <div className="shell">
         <div className="section-head spa-packages-head">
           <div>
@@ -257,12 +259,12 @@ function SpaContent({ details }: { details: SpaDetails }) {
             <h2>{dayPassOnly ? dayPassCopy.title : translate("חבילות הספא")}</h2>
             {!dayPassOnly && <p>{translate("בחרו את החבילה שמתאימה לכם ובדקו מועד פנוי לפני ההזמנה.")}</p>}
           </div>
-          {dayPassOnly && <Link href={allPackagesHref} prefetch={false}>{dayPassCopy.all}</Link>}
+          {(dayPassOnly || mealOnly) && <Link href={allPackagesHref} prefetch={false}>{dayPassCopy.all}</Link>}
         </div>
         {packages.length > 0 ? <>
           <div className="spa-packages-grid">{packages.map((pack) => <SpaPackageCard key={pack.id} pack={pack} onBook={(selected) => setBooking(selected.id)} requestedDate={pack.id === selectedPackage && validSpaDealDate(requestedDate) ? requestedDate : undefined} />)}</div>
           <p className="spa-price-note">{translate("המחיר והזמינות הסופיים מוצגים לפני אישור ההזמנה.")}</p>
-        </> : <p>{dayPassCopy.empty}</p>}
+        </> : dayPassOnly && !mealOnly ? <p>{dayPassCopy.empty}</p> : null}
       </div>
     </section> : <section className="section section-tint" id="spa-packages"><div className="shell depth-final-cta"><div><span className="eyebrow">חבילות ספא</span><h2>לבירור חבילות ומחירים</h2><p>בדקו חבילות וזמינות לפני ההזמנה.</p></div><button className="button primary" type="button" onClick={() => setBooking("site")}>בדיקת אפשרויות בספא פלוס</button></div></section>}
     {selectedBooking ? <SpaBookingDialog bookingUrl={selectedBooking.url} title={selectedBooking.title} onClose={() => setBooking()} /> : null}

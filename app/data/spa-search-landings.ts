@@ -3,6 +3,7 @@ import { matchesSearchLocation, isWholeCountrySelection } from "./search-taxonom
 import { canonicalSearchLocation } from "../lib/geographic-names.ts";
 import { orderedPlaceLocations } from "../lib/place-breadcrumb-locations.ts";
 import { getSpaLanding, spaItemMatches, spaLandingHref, spaLandings, type SpaLanding } from "./spa-landings.ts";
+import { pricedSpaSearchItem } from "../lib/spa-search-prices.ts";
 import { searchLocationSlug, searchLocationFromSlug } from "./world-search-landings.ts";
 import approvedLocations from "./approved-world-locations.json" with { type: "json" };
 import spaLocationLabels from "./spa-location-labels.json" with { type: "json" };
@@ -164,6 +165,10 @@ export function localizedSpaSearchSource(value: string, language: SpaSearchLangu
 export function spaItemMatchesSearch(item: DiscoveryItem, state: SpaSearchState) {
   if (state.region && !matchesSearchLocation(item, state.region.label)) return false;
   if (state.features.some((feature) => !spaItemMatches(item, feature))) return false;
+  if (state.features.some((feature) => feature.id === "meal")) {
+    const dayPassOnly = state.features.some((feature) => feature.id === "day-pass");
+    return Boolean(pricedSpaSearchItem(item, state.audience?.id || "", 0, Infinity, dayPassOnly, true));
+  }
   if (state.audience?.id === "day-pass") return Boolean(item.spaPackagePrices?.["day-pass"]?.length);
   if (state.audience && state.features.some((feature) => feature.id === "day-pass")) {
     return Boolean(item.spaDayPassPrices?.[state.audience.id]?.length);

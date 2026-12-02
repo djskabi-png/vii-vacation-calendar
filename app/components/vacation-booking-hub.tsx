@@ -72,7 +72,7 @@ function bookingState(hasDates: boolean, guests: number, property: Property, ava
   if (!hasDates) return "choose-dates";
   if (property.capacityScope !== "unit" && guests > property.guests) return "too-many-guests";
   if (availabilityStatus === "loading") return "checking";
-  if (availabilityStatus === "error") return "check-error";
+  if (availabilityStatus === "error" && availability?.availability !== "available") return "check-error";
   if (!availability) return "no-data";
   if (availability.availability === "available") return nightlyPrice > 0 ? "available-price" : "available-no-price";
   if (availability.availability === "unavailable") {

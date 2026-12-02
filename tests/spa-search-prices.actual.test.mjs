@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {spaPackagePriceIndex,pricedSpaSearchItem,spaPriceQuery} from '../app/lib/spa-search-prices.ts';
-import {isSpaDayPassPackage} from '../app/data/spa-audience.ts';
+import {isSpaDayPassPackage,spaPackageIncludesMeal} from '../app/data/spa-audience.ts';
 import {discoveryPlacePath} from '../app/lib/public-url.ts';
 import {createSourceLoader} from './helpers/source-module-loader.mjs';
 const load=createSourceLoader();
@@ -81,4 +81,27 @@ test('both day pass search paths show the qualifying price and reject treatment-
  assert.match(pricedSpaSearchItem(mixed,'couple',0,600,true).priceLabel,/560/);
  assert.equal(spaItemMatchesSearch(mixed,spaSearchStateFromValues(undefined,'group',['day-pass'])),false);
  assert.match(pricedSpaSearchItem(mixed,'couple').priceLabel,/200/);
+});
+
+test('meal results require a single supplier package satisfying the audience, access and budget',()=>{
+ const [mixed,venueOnly] = spaPlacesFromSites([
+  {id:1,title:'מקום מעורב',city:'תל אביב',packages:[
+    {title:'עיסוי זוגי',durationMinutes:45,people:2,price:200},
+    {title:'עיסוי זוגי וארוחת בוקר',durationMinutes:45,people:2,price:790},
+    {title:'יום כיף ליחיד ללא עיסוי עם ארוחת בוקר וכניסה לבריכה',durationMinutes:0,people:1,price:350},
+  ]},
+  {id:2,title:'מתחם עם ארוחה במסעדה',city:'תל אביב',shortDescription:'יש ארוחת בוקר במסעדה',
+    features:['ארוחה זמינה'],packages:[{title:'עיסוי זוגי ללא ארוחה',people:2,price:250}]},
+ ]);
+ assert.equal(spaItemMatchesSearch(venueOnly,spaSearchStateFromValues(undefined,undefined,['meal'])),false);
+ assert.equal(spaItemMatchesSearch(mixed,spaSearchStateFromValues(undefined,'couple',['meal','day-pass'])),false);
+ assert.equal(pricedSpaSearchItem(mixed,'couple',0,500,false,true),null);
+ const meal = pricedSpaSearchItem(mixed,'couple',0,800,false,true);
+ assert.match(meal.priceLabel,/790/);
+ assert.equal(discoveryPlacePath(meal),'/discover/place/spa-1?features=meal#spa-packages');
+ assert.match(pricedSpaSearchItem(mixed,'single',0,400,true,true).priceLabel,/350/);
+ for (const title of ['ללא ארוחת בוקר', 'החבילה אינה כוללת ארוחת ערב', 'ארוחה בתוספת תשלום','אפשרות להוסיף ארוחה']) {
+  assert.equal(spaPackageIncludesMeal({title}),false,title);
+ }
+ assert.equal(spaPackageIncludesMeal({title:'כניסה לבריכה ללא עיסוי הכוללת ארוחת צהריים'}),true);
 });

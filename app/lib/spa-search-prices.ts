@@ -18,14 +18,16 @@ export function spaPackagePriceIndex(packages:SpaPlusPackage[]):SpaPriceIndex {
   return index;
 }
 
-export function pricedSpaSearchItem(item:DiscoveryItem,audience:SpaSearchAudienceId|'',min=0,max=Infinity,dayPassOnly=false):DiscoveryItem|null {
-  const index=dayPassOnly?item.spaDayPassPrices:item.spaPackagePrices;
+export function pricedSpaSearchItem(item:DiscoveryItem,audience:SpaSearchAudienceId|'',min=0,max=Infinity,dayPassOnly=false,mealOnly=false):DiscoveryItem|null {
+  const index = mealOnly
+    ? (dayPassOnly ? item.spaMealDayPassPrices : item.spaMealPrices)
+    : (dayPassOnly ? item.spaDayPassPrices : item.spaPackagePrices);
   const requiresDayPass=dayPassOnly||audience==='day-pass';
-  if (requiresDayPass && !index) return null;
+  if ((requiresDayPass || mealOnly) && !index) return null;
   if(!index)return min>0||Number.isFinite(max)?null:audience?{...item,priceLabel:undefined}:item;
   const prices=(audience?index[audience]||[]:index.all).filter(value=>Number.isFinite(value)&&value>0&&value>=min&&value<=max);
-  if(!prices.length)return requiresDayPass||min>0||Number.isFinite(max)?null:{...item,priceLabel:undefined};
-  return {...item,...(requiresDayPass?{spaDayPassOnly:true}:{}),priceLabel:`החל מ ₪ ${Math.min(...prices).toLocaleString('he-IL')}`};
+  if(!prices.length)return requiresDayPass||mealOnly||min>0||Number.isFinite(max)?null:{...item,priceLabel:undefined};
+  return {...item,...(requiresDayPass?{spaDayPassOnly:true}:{}),...(mealOnly?{spaMealOnly:true}:{}),priceLabel:`החל מ ₪ ${Math.min(...prices).toLocaleString('he-IL')}`};
 }
 
 export function spaPriceQuery(params:URLSearchParams,minText:string,maxText:string) {

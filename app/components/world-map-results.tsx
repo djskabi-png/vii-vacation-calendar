@@ -114,7 +114,8 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     fetch("/api/spa/availability", { signal: controller.signal })
       .then((response) => { if (!response.ok) throw new Error("availability_unavailable"); return response.json(); })
       .then((body: { availability?: Array<{ siteID: number; date: string; available: number }> }) => {
-        if (controller.signal.aborted || !Array.isArray(body.availability)) return;
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(body.availability)) throw new Error("invalid_availability");
         const dates = [...new Set(body.availability.map((row) => row.date))];
         const sites = new Map(body.availability.filter((row) => row.date === requestedDate && row.available > 0).map((row) => [row.siteID, row.available]));
         setAvailability({ status: "ready", checkedDate: requestedDate, dates, sites });
@@ -142,7 +143,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
 
   const amenityFiltered = useMemo(() => items.flatMap((item) => {
     if(!spaItemMatchesSearch(item,spaSearchStateFromValues(undefined,spaAudience,selectedFilters)))return [];
-    const priced=pricedSpaSearchItem(item,spaAudience,requestedMinPrice,requestedMaxPrice,selectedFilters.includes("day-pass"));
+    const priced=pricedSpaSearchItem(item,spaAudience,requestedMinPrice,requestedMaxPrice,selectedFilters.includes("day-pass"),selectedFilters.includes("meal"));
     return priced?[priced]:[];
   }), [items, selectedFilters, spaAudience,requestedMinPrice,requestedMaxPrice]);
 

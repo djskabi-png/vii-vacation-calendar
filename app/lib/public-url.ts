@@ -1,10 +1,11 @@
 export const SITE_URL = "https://vii.spaplus.co";
 
-export function discoveryPlacePath(item: { id: string; spaDayPassOnly?: boolean }, date?: string) {
+export function discoveryPlacePath(item: { id: string; spaDayPassOnly?: boolean; spaMealOnly?: boolean }, date?: string) {
   const params = new URLSearchParams();
   if (date) params.set("date", date);
   if (item.spaDayPassOnly) params.set("spaFor", "day-pass");
-  return `/discover/place/${item.id}${params.size ? "?" + params : ""}${item.spaDayPassOnly ? "#spa-packages" : ""}`;
+  if (item.spaMealOnly) params.set("features", "meal");
+  return `/discover/place/${item.id}${params.size ? "?" + params : ""}${item.spaDayPassOnly || item.spaMealOnly ? "#spa-packages" : ""}`;
 }
 
 export function absoluteUrl(path: string) {

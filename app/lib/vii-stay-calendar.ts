@@ -203,6 +203,10 @@ export function verifiedShortStayMinimum(calendar: StayCalendar, from: string, t
   return assessCalendarStay(calendar, from, departure, room.roomID).allowed ? minimum : null;
 }
 
+export function canRequestCalendarStay(rules: StayRuleResult | null) {
+  return !rules || rules.allowed || rules.reason === "calendar_unknown";
+}
+
 export async function supplierStayCalendar(options: { siteID: number; from: string; till: string; token: string; publishedIds: ReadonlySet<number>; fetchImpl?: typeof fetch; timeoutMs?: number }) {
   const { siteID, from, till, token, publishedIds } = options;
   if (!integer(siteID, 1) || !publishedIds.has(siteID) || !validDate(from) || !validDate(till) || daysBetween(from, till) < 0 || daysBetween(from, till) > 365) throw Error("invalid_calendar");

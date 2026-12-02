@@ -32,7 +32,10 @@ export type DiscoveryItem = {
   priceLabel?: string;
   spaPackagePrices?: import('../lib/spa-search-prices').SpaPriceIndex;
   spaDayPassPrices?: import('../lib/spa-search-prices').SpaPriceIndex;
+  spaMealPrices?: import('../lib/spa-search-prices').SpaPriceIndex;
+  spaMealDayPassPrices?: import('../lib/spa-search-prices').SpaPriceIndex;
   spaDayPassOnly?: boolean;
+  spaMealOnly?: boolean;
   spaFacilityTerms?: string[];
   phone?: string;
   whatsapp?: string;

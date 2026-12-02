@@ -57,7 +57,7 @@ export const DeferredListingMap = dynamic(
   mode?: "vacation" | "events";
   single?: boolean;
   autoLoad?: boolean;
-  detailQuery?: string;
+  detailHrefForListing?: (slug: string) => string;
   priceById?: Record<string, MapPriceQuote>;
   onClose?: () => void;
   onVisibleCountChange?: (count: number) => void;

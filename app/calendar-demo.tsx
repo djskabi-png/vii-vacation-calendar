@@ -9,7 +9,7 @@ import type { FlexibleVacationSearch, FlexibleVacationStay } from "./lib/flexibl
 import { CalendarIcon } from "./components/site-icons";
 import { useOverlayScrollbar } from "./components/use-overlay-scrollbar";
 import { SearchWorldTabs } from "./components/world-switcher";
-import { assessCalendarStay, stayCalendarDay, type StayCalendar } from "./lib/vii-stay-calendar.ts";
+import { assessCalendarStay, canRequestCalendarStay, stayCalendarDay, type StayCalendar } from "./lib/vii-stay-calendar.ts";
 import { calendarMonthOffset } from "./lib/modern-date-model";
 
 export type CalendarMode = "home" | "business";
@@ -265,8 +265,8 @@ function CalendarMonth({
           const min = mode === "business" ? liveDay?.minimumNights ?? (!liveDay && illustrative ? minimumNights(date) : 1) : 1;
           const choosingCheckout = Boolean(checkIn && !checkOut && key > checkIn);
           const sourceAllowsDate = !liveCalendar || (choosingCheckout
-            ? assessCalendarStay(liveCalendar, checkIn!, key).allowed
-            : liveDay?.arrivalAllowed);
+            ? canRequestCalendarStay(assessCalendarStay(liveCalendar, checkIn!, key))
+            : !liveDay?.known || liveDay.arrivalAllowed);
           const canBeCheckout = Boolean(
             checkIn &&
             !checkOut &&
@@ -300,7 +300,7 @@ function CalendarMonth({
               {price && state.kind !== "past" ? <span className="demo-day-price">מ־<bdi dir="ltr">₪&nbsp;{price.toLocaleString("he-IL")}</bdi></span> : null}
               {mode === "business" && state.kind !== "past" && !state.unknown && (
                 <span className="demo-availability">
-                  {canBeCheckout ? "עזיבה" : state.kind === "busy" ? "תפוס" : businessKind === "single" ? "פנוי" : state.units === 1 ? "1 פנויה" : `${state.units} פנויות`}
+                  {canBeCheckout ? "עזיבה" : state.kind === "busy" ? "תפוס" : liveDay?.known && !liveDay.arrivalAllowed ? "אין כניסה בתאריך זה" : businessKind === "single" ? "פנוי" : state.units === 1 ? "1 פנויה" : `${state.units} פנויות`}
                 </span>
               )}
               {mode === "business" && min > 1 && !disabled && <span className="demo-minimum">מינ׳ {min}</span>}
@@ -415,7 +415,7 @@ export function CalendarDemo({
   // premature choice; on error dates remain selectable as unknown and the
   // authoritative stay quote validates them immediately after confirmation.
   const calendarBlocked = calendarRequired && calendarStatus === "loading";
-  const ready = !calendarBlocked && (flexible || Boolean(checkIn && checkOut && nights >= selectedMin && (!liveCalendar || assessCalendarStay(liveCalendar, checkIn, checkOut).allowed)));
+  const ready = !calendarBlocked && (flexible || Boolean(checkIn && checkOut && nights >= selectedMin && canRequestCalendarStay(selectedStayRules)));
   const effectiveResolver = availabilityResolver ?? ((date: Date) => sourceAvailability(date, mode, businessKind, liveCalendar ? stayCalendarDay(liveCalendar, keyOf(date)) : null, illustrative));
 
   useEffect(() => {
@@ -449,7 +449,10 @@ export function CalendarDemo({
   function chooseDate(date: Date) {
     const key = keyOf(date);
     if (calendarBlocked) return;
-    if (liveCalendar && (!checkIn || checkOut || key <= checkIn) && !stayCalendarDay(liveCalendar, key).arrivalAllowed) return;
+    if (liveCalendar && (!checkIn || checkOut || key <= checkIn)) {
+      const day = stayCalendarDay(liveCalendar, key);
+      if (day.known && !day.arrivalAllowed) return;
+    }
     if (!checkIn || checkOut) {
       setCheckIn(key);
       setCheckOut(null);
@@ -463,7 +466,7 @@ export function CalendarDemo({
       setNotice("תאריך ההגעה עודכן, עכשיו בחרו עזיבה");
       return;
     }
-    if (liveCalendar && !assessCalendarStay(liveCalendar, checkIn, key).allowed) return;
+    if (liveCalendar && !canRequestCalendarStay(assessCalendarStay(liveCalendar, checkIn, key))) return;
     if (mode === "business" && rangeHasBusyDate(checkIn, key, businessKind, effectiveResolver)) {
       setNotice("יש יום תפוס בתוך הטווח, בחרו טווח אחר");
       return;

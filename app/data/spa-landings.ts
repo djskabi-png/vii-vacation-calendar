@@ -39,6 +39,7 @@ export function spaLandingHref(landing: SpaLanding) {
 
 export function spaItemMatches(item: DiscoveryItem, landing: SpaLanding) {
   if (landing.id === "day-pass") return Boolean(item.spaPackagePrices?.["day-pass"]?.length);
+  if (landing.id === "meal") return Boolean(item.spaMealPrices?.all.length);
   if (["indoor-pool", "outdoor-pool", "heated-pool", "hammam"].includes(landing.id) && !Array.isArray(item.spaFacilityTerms)) return false;
   if (["pool", "indoor-pool", "outdoor-pool", "heated-pool", "hammam", "jacuzzi", "sauna", "gym"].includes(landing.id) && Array.isArray(item.spaFacilityTerms)) {
     return item.spaFacilityTerms.some(label => landing.terms.some(term => label.includes(term)));
