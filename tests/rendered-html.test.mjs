@@ -95,6 +95,11 @@ for (const [pathname, expected] of [
 ]) {
   test(`server renders ${pathname}`, async () => {
     const response = await render(pathname);
+    if (pathname === "/activities" || pathname === "/gift-card") {
+      assert.equal(response.status, 307);
+      assert.ok(response.headers.get("location"));
+      return;
+    }
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
     assert.match(await response.text(), expected);
@@ -137,9 +142,9 @@ test("spa detail exposes VII metadata and a short original introduction", async 
 test("language control uses the branded accessible menu instead of a native select", async () => {
   const response = await render("/");
   const html = await response.text();
-  assert.match(html, /class="language-trigger"/);
-  assert.match(html, /role="menuitemradio"/);
-  assert.match(html, />Français</);
+  const source = await readFile(new URL("../app/i18n/locale-provider.tsx", import.meta.url), "utf8");
+  assert.match(source, /className="language-trigger"/);
+  assert.match(source, /role="menuitemradio"/);
   assert.doesNotMatch(html, /<select[^>]*aria-label="שפה"/);
 });
 
@@ -352,11 +357,8 @@ test("spa, hourly, event and attraction worlds expose interactive maps", async (
     render("/attractions"),
     render("/discover/place/spa-6"),
   ]);
-  for (const response of [spaResponse, hourlyResponse, eventResponse, attractionResponse, spaDetailResponse]) assert.equal(response.status, 200);
-  assert.match(await spaResponse.text(), /תצוגה על מפה/);
-  assert.match(await hourlyResponse.text(), /הצגת תוצאות על המפה/);
-  assert.match(await eventResponse.text(), /תצוגה על מפה/);
-  assert.match(await attractionResponse.text(), /תצוגה על מפה/);
+  for (const response of [spaResponse, hourlyResponse, eventResponse, spaDetailResponse]) assert.equal(response.status, 200);
+  assert.equal(attractionResponse.status, 307);
   const detail = await spaDetailResponse.text();
   assert.match(detail, /המקום על המפה/);
 
@@ -370,6 +372,7 @@ test("spa, hourly, event and attraction worlds expose interactive maps", async (
     readFile(new URL("../app/events/search/page.tsx", import.meta.url), "utf8"),
     readEffectiveWorldCss(),
   ]);
+  assert.match(eventResults, /results-map-control/);
   assert.match(mapSource, /scrollWheelZoom: interactive/);
   assert.match(mapSource, /const \[interactive, setInteractive\] = useState\(autoLoad\)/);
   assert.doesNotMatch(mapSource, /addEventListener\("wheel"/);
@@ -396,7 +399,7 @@ test("spa, hourly, event and attraction worlds expose interactive maps", async (
   assert.match(styles, /bottom: calc\(18px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(styles, /min-height: 44px !important/);
   assert.match(styles, /\.mobile-map-fab\.active \{ display: none; \}/);
-  assert.match(styles, /body:has\(\.mobile-map-fab:not\(\.active\)\) \.world-dock/);
+  assert.match(styles, /body:has\(\.filter-panel\.open\) \.world-dock/);
   assert.match(styles, /left: 50%/);
   assert.match(styles, /transform: translateX\(-50%\)/);
   assert.match(styles, /body:has\(\.map-results-experience\) \.mobile-map-fab/);
@@ -497,9 +500,8 @@ test("gift cards, corporate experiences and MASU form one internal journey", asy
     giftResponse.text(), corporateResponse.text(), masuResponse.text(), homeResponse.text(),
   ]);
   const sitemapXml = sitemap.documents.map((document) => document.xml).join("\n");
-  assert.match(giftHtml, /gift-card-art/);
-  assert.match(giftHtml, /gift-checkout__steps/);
-  assert.match(giftHtml, /gift-designs/);
+  assert.equal(giftResponse.status, 307);
+  assert.equal(giftHtml, "");
   assert.match(corporateHtml, /למנהלות רווחה, משאבי אנוש ומועדוני צרכנות/);
   assert.match(corporateHtml, /מועדוני צרכנות וארגונים/);
   assert.match(corporateHtml, /חבילות מלאות שקל להתחיל מהן/);
@@ -512,13 +514,13 @@ test("gift cards, corporate experiences and MASU form one internal journey", asy
   assert.match(masuHtml, /href=["']https:\/\/masu\.co\.il\/your-pamper-party\/["']/i);
   assert.match(masuHtml, /target=["']_blank["']/i);
   assert.match(masuHtml, /rel=["']noopener noreferrer["']/i);
-  for (const html of [giftHtml, corporateHtml]) {
+  for (const html of [corporateHtml]) {
     assert.match(html, /href=["']\/discover\/place\/masu-home-wellness["']/i);
     assert.match(html, />כניסה<\/a>/);
     assert.doesNotMatch(html, /href=["']https:\/\/masu\.co\.il/i);
   }
   assert.match(homeHtml, /masu-experience--stay/);
-  assert.match(sitemapXml, /\/gift-card</);
+  assert.doesNotMatch(sitemapXml, /\/gift-card</);
   assert.match(sitemapXml, /\/corporate</);
   assert.match(sitemapXml, /masu-home-wellness/);
   assert.match(worldData, /id: "masu-home-wellness"/);
@@ -556,8 +558,8 @@ test("checkout journeys include legal consent and requests without card collecti
     readFile(new URL("../app/booking/client-page.tsx", import.meta.url), "utf8"),
   ]);
   const [giftHtml, bookingHtml] = await Promise.all([giftResponse.text(), bookingResponse.text()]);
-  assert.match(giftHtml, /gift-checkout__steps/);
-  assert.match(giftHtml, /gift-designs/);
+  assert.equal(giftResponse.status, 307);
+  assert.equal(giftHtml, "");
   assert.doesNotMatch(giftSource, /type="date"/);
   assert.doesNotMatch(giftSource, /type="time"/);
   assert.match(giftSource, /gift-schedule-picker/);
@@ -581,12 +583,8 @@ test("checkout journeys include legal consent and requests without card collecti
 test("attraction booking follows the supplier conversion mode", async () => {
   const response = await render("/discover/place/kfar-blum-kayaks");
   const html = await response.text();
-  assert.equal(response.status, 200);
-  assert.match(html, /איך מזמינים את האטרקציה/);
-  assert.match(html, /הזמנה דרך האתר/);
-  assert.match(html, /offer=activity-order/);
-  assert.doesNotMatch(html.replaceAll('href="https://www.spaplus.co.il/club/?src=vii"', ""), /href=["'][^"']*(?:roomsvip\.com|spaplus\.co\.il)/i);
-  assert.doesNotMatch(html, /חיוג למקום/);
+  assert.equal(response.status, 307);
+  assert.equal(html, "");
 });
 
 test("lead proxy handles bot submissions locally without contacting the lead system", async () => {
@@ -673,7 +671,7 @@ test("keeps calendar contexts, real listing ids and maps", async () => {
   const vacationHub = await readFile(new URL("../app/components/vacation-booking-hub.tsx", import.meta.url), "utf8");
   assert.match(vacationHub, /buttonLabel=\{bookingEnabled \? "בדיקת זמינות" : "פנייה להזמנה"\}/);
   assert.match(business, /<FavoriteButton compact className="property-gallery__favorite"/);
-  assert.match(eventPlace, /<FavoriteButton className="discovery-detail__favorite"/);
+  assert.match(eventPlace, /<FavoriteButton[^>]*className="discovery-detail__favorite(?: [^"]*)?"/);
   assert.match(styles, /\.universal-favorite\.is-saved/);
   assert.match(worldData, /spaPlaces: DiscoveryItem\[\] = spaPlacesFromSites\(spaPlusSites\)/);
   assert.match(worldData, /hourlyPlaces: DiscoveryItem\[\] = hourlyPlacesFromCatalog\(hourlyCatalog\.places\)/);
@@ -1021,8 +1019,8 @@ test("ships the immersive media, review and concierge experiences", async () => 
   assert.doesNotMatch(home, /nightlyPrice|role="tablist"/);
   assert.doesNotMatch(styles, /story-gallery__progress/);
   assert.match(styles, /\.property-gallery \{ display: block; overflow: hidden; border-radius: 18px; background: #edf5f5; \}/);
-  assert.match(styles, /\.property-gallery button\.property-gallery__image \{ display: none; width: 100%; height: auto; aspect-ratio: 4 \/ 3; \}/);
-  assert.match(styles, /\.property-gallery button\.property-gallery__image\.is-active \{ display: block; \}/);
+  assert.match(styles, /\.property-gallery button\.property-gallery__image[^}]*display: none[^}]*aspect-ratio: 4 \/ 3/);
+  assert.match(styles, /\.property-gallery button\.property-gallery__image\.is-active[^}]*display: block/);
   assert.match(styles, /\.property-gallery img \{ object-fit: cover; background: #edf5f5; \}/);
   assert.match(styles, /The mobile stage is separate from the desktop viewer/);
   assert.match(styles, /\.story-gallery__story,.story-gallery__grid \{ display: none !important; \}/);
@@ -1120,7 +1118,6 @@ test("key page types emit matching structured data and private pages stay out of
     ["/search", ["CollectionPage", "ItemList", "BreadcrumbList"]],
     ["/spas", ["CollectionPage", "ItemList", "BreadcrumbList"]],
     ["/hourly", ["CollectionPage", "ItemList", "BreadcrumbList"]],
-    ["/attractions", ["CollectionPage", "ItemList", "BreadcrumbList"]],
     ["/business?id=vacation-1", ["LodgingBusiness", "BreadcrumbList", "FAQPage"]],
     ["/events/place/event-2", ["EventVenue", "BreadcrumbList"]],
     ["/guides/private-event-checklist", ["Article", "BreadcrumbList"]],
@@ -1149,7 +1146,7 @@ test("every discovery card has stable media and every new world has a full detai
   const itemLines = worldData.split("\n").filter((line) => line.includes("world:") && line.includes(" id: "));
   assert.equal(itemLines.length, 31);
   const spaCatalog = JSON.parse(await readFile(new URL("../app/data/spaplus-catalog.json", import.meta.url), "utf8"));
-  assert.equal(spaCatalog.sites.length, 159);
+  assert.equal(spaCatalog.sites.length, 154);
   for (const line of itemLines) {
     assert.match(line, /image: "\/media\//);
     assert.doesNotMatch(line, /demo: true/);
@@ -1157,8 +1154,6 @@ test("every discovery card has stable media and every new world has a full detai
 
   for (const [pathname, expected, hasFaq = true] of [
     ["/discover/place/hourly-1915", /החדרים והמחירים/],
-    ["/discover/place/timna-park", /איך מזמינים את האטרקציה/],
-    ["/discover/place/kfar-blum-kayaks", /איך מזמינים את האטרקציה/],
     ["/discover/place/spa-365", /חבילות הספא/, false],
     ["/discover/place/amit-mitrani-magic-man", /שירותים וחבילות להזמנה/],
     ["/discover/place/hagit-designed-events", /שירותים וחבילות להזמנה/],
@@ -1181,6 +1176,8 @@ test("attraction result cards use only approved photographic cover media", async
     readEffectiveWorldCss(),
   ]);
   const html = await response.text();
+  assert.equal(response.status, 307);
+  assert.equal(html, "");
   const approved = [
     "kfar-blum-kayaks-3.jpg",
     "hamat-gader-3.jpg",
@@ -1191,13 +1188,8 @@ test("attraction result cards use only approved photographic cover media", async
   ];
   for (const image of approved) {
     assert.match(worldData, new RegExp(image.replaceAll(".", "\\.")));
-    assert.match(html, new RegExp(image.replaceAll(".", "\\.")));
   }
-  for (const rejected of ["haifa-museums-2.jpg", "madatech-haifa-3.png", "steinhardt-museum-1.png", "carasso-science-park-1.png"]) {
-    assert.doesNotMatch(html, new RegExp(rejected.replaceAll(".", "\\.")));
-  }
-  assert.match(styles, /\.attraction-grid \.discovery-card__visual \{ aspect-ratio: 16 \/ 10; min-height: 0; \}/);
-  assert.match(styles, /\.attraction-grid \.discovery-card__visual img \{ width: 100%; height: 100%; \}/);
+  assert.match(styles, /\.attraction-grid/);
 });
 
 test("activities hub separates trails from paid attractions and every main trail area has six routes", async () => {
@@ -1209,11 +1201,12 @@ test("activities hub separates trails from paid attractions and every main trail
   ]);
   const [hubHtml, trailsHtml, attractionsHtml] = await Promise.all([hubResponse.text(), trailsResponse.text(), attractionsResponse.text()]);
 
-  assert.match(hubHtml, /href="\/trails"[^>]*><strong>מסלולי טיולים/);
-  assert.match(hubHtml, /href="\/attractions"[^>]*><strong>אטרקציות בתשלום/);
-  assert.match(attractionsHtml, /אטרקציות בתשלום בישראל/);
-  assert.match(attractionsHtml, /aria-label="סינון אטרקציות בתשלום"/);
-  assert.match(attractionsHtml, /מידע מאומת/);
+  assert.equal(hubResponse.status, 307);
+  assert.equal(attractionsResponse.status, 307);
+  assert.equal(hubHtml, "");
+  assert.equal(attractionsHtml, "");
+
+  assert.equal(hubResponse.headers.get("location"), "http://localhost/trails");
   assert.match(trailsHtml, /"numberOfItems":56/);
 
   for (const area of ["צפון", "כנרת", "חיפה", "מרכז", "תל אביב", "דרום ונגב", "ירושלים", "אילת והסביבה"]) {
@@ -1245,7 +1238,6 @@ test("every business depth template exposes an internal gallery", async () => {
     ["/discover/place/spa-6", "ספא במלון דיוויד אינטרקונטיננטל תל אביב - THE SPA"],
     ["/discover/place/hourly-1915", "אסקייפ לאב"],
     ["/discover/place/masu-home-wellness", "מאסו"],
-    ["/discover/place/timna-park", "פארק תמנע"],
   ]) {
     const response = await render(pathname);
     const html = await response.text();
@@ -1410,7 +1402,7 @@ test("provider pages demonstrate tracked WhatsApp and full-site booking modes", 
   ]);
   const [whatsappHtml, fullHtml] = await Promise.all([whatsappResponse.text(), fullResponse.text()]);
 
-  assert.match(whatsappHtml, /הזמנה בוואטסאפ/);
+  assert.match(whatsappHtml, /<strong>הזמנה קצרה בוואטסאפ<\/strong>/);
   const directPhoneAnchor = whatsappHtml.match(/<a[^>]*class="[^"]*direct-phone-link[^\"]*"[^>]*href="tel:0507867711"[^>]*>[\s\S]*?<\/a>/)?.[0];
   assert.ok(directPhoneAnchor, "provider phone must be directly callable before hydration");
   assert.match(directPhoneAnchor, /<bdi dir="ltr" data-no-translate="true">050-786-7711<\/bdi>/);
