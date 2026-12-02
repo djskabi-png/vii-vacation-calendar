@@ -4,7 +4,7 @@ import { CurrencyText } from "./currency-text";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Check, ChevronDown, Coins, History, X } from "lucide-react";
+import { Check, ChevronDown, Coins, Heart, History, UserRound, UsersRound, Waves, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { vacationStayFromSearch } from "../lib/vacation-date-range";
@@ -58,7 +58,7 @@ import { OPEN_RESULT_SEARCH, usesHeaderSearchForResults } from "../lib/header-se
 import { destinationInventory, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
 import { builtInQuickDestination, type QuickChoice, type QuickChoiceWorld } from "../lib/quick-choices";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
-import { flexibleStayLabels } from "../i18n/inline-search-date-copy";
+import { flexibleStayLabels, inlineSearchDateCopy } from "../i18n/inline-search-date-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
 import { latinBusinessAlias, localizedBusinessText } from "../i18n/localized-business-content";
 import { useWorldAvailability } from "./world-availability-provider";
@@ -113,12 +113,12 @@ export function initialVacationParty(searchParams: { get(name: string): string |
   };
 }
 
-const SPA_AUDIENCES: Array<{ id: SpaAudience; label: string; description: string }> = [
-  { id: "single", label: "יחיד", description: "טיפול או חבילת ספא לאדם אחד" },
-  { id: "couple", label: "זוגי", description: "חוויה זוגית או שני טיפולים" },
-  { id: "group", label: "קבוצה", description: "שלושה משתתפים ומעלה" },
-  { id: "day-pass", label: "יום כיף (ללא טיפולים)", description: "כניסה למתקנים, מאדם אחד ומעלה" },
-];
+const SPA_AUDIENCES = [
+  { id: "single", label: "יחיד", description: "טיפול או חבילת ספא לאדם אחד", Icon: UserRound },
+  { id: "couple", label: "זוגי", description: "חוויה זוגית או שני טיפולים", Icon: Heart },
+  { id: "group", label: "קבוצה", description: "שלושה משתתפים ומעלה", Icon: UsersRound },
+  { id: "day-pass", label: "יום כיף (ללא טיפולים)", description: "כניסה למתקנים, מאדם אחד ומעלה", Icon: Waves },
+] as const;
 
 const searchDateSummaryCopy = {
   he: { events: "בחרו מועד", spa: "בחרו תאריך", stay: "בחרו תאריכים", withoutDate: "בלי תאריך כרגע" },
@@ -1299,8 +1299,20 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
 
   const guestPanel = guestOpen && (mode === "spa"
             ? <div className="search-popover spa-audience-picker" role="group" aria-label={translate(peopleLabel)}>
-                <button type="button" className={`spa-audience-clear ${spaAudience === null ? "selected" : ""}`} aria-pressed={spaAudience === null} onClick={() => selectSpaAudience(null)}>{translate("ללא העדפה")}</button>
-                <div>{SPA_AUDIENCES.map((option) => <button type="button" key={option.id} className={spaAudience === option.id ? "selected" : ""} aria-pressed={spaAudience === option.id} onClick={() => selectSpaAudience(option.id)}><span>{translate(option.label)}</span><small>{translate(option.description)}</small></button>)}</div>
+                <div className="spa-audience-picker__header">
+                  <button type="button" className="calendar-date-stage__skip" onClick={() => selectSpaAudience(null)}>{inlineSearchDateCopy[language].skip}</button>
+                </div>
+                <div className="spa-audience-picker__options">
+                  {SPA_AUDIENCES.map(({ id, label, description, Icon }) => (
+                    <button type="button" key={id} className={spaAudience === id ? "spa-audience-picker__option selected" : "spa-audience-picker__option"} aria-pressed={spaAudience === id} onClick={() => selectSpaAudience(id)}>
+                      <span className="spa-audience-picker__title">
+                        <Icon aria-hidden="true" />
+                        {translate(label)}
+                      </span>
+                      <small>{translate(description)}</small>
+                    </button>
+                  ))}
+                </div>
               </div>
             : mode === "vacation"
               ? <div className="search-popover vacation-party-picker" aria-label="בחירת הרכב אורחים וחדרים">
