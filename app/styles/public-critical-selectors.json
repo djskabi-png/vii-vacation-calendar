@@ -318,6 +318,7 @@
     ".home-hero .search-world-tabs",
     ".home-hero .search-world-tabs a",
     ".home-hero h1",
+    ".home-hero h1:lang(he)",
     ".home-hero__content",
     ".home-hero__content > p",
     ".home-hero__content > p, .home-vacation-discovery__intro p, .home-events-world__head p, .home-worlds .section-head p, .home-short-stay .section-head p, .home-trails .section-head p",

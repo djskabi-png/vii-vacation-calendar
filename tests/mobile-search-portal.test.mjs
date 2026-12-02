@@ -14,7 +14,9 @@ test("results expand directly below the header and keep calendars embedded",()=>
     assert.match(source, new RegExp(`<${picker}[^>]*\\bembedded\\b`));
   }
 });
-test("homepage uses the exact approved copy",()=>{
-  assert.match(home,/<h1>\{translate\("כל מה שעושים בחופש, במקום אחד"\)\}<\/h1>/);
+test("homepage uses the exact approved copy",async()=>{
+  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /<HomeSearchHero headline=\{translate\("החופש שלכם מתחיל כאן"\)\}/);
+  assert.match(home, /<h1>\{headline\}<\/h1>/);
   assert.match(home,/<p>\{translate\("נופש, ספא, אירועים ופעילויות\. מחפשים ומזמינים ישר כאן\."\)\}<\/p>/);
 });

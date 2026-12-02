@@ -71,7 +71,7 @@ test("all ten legacy editorial SEO titles use the same reviewed localized headli
 });
 
 for (const [pathname, expected] of [
-  ["/", /כל החופשה, במקום אחד/],
+  ["/", /<h1>החופש שלכם מתחיל כאן<\/h1>/],
   ["/search", /נופש ברחבי הארץ/],
   ["/business", /אחוזת דוריאל/],
   ["/events", /מוצאים מקום לחגוג בו/],
@@ -103,10 +103,10 @@ for (const [pathname, expected] of [
 
 test("homepage hero keeps one focused message and compact local spacing", async () => {
   const [page, css] = await Promise.all([
-    readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/home-search-hero.tsx", import.meta.url), "utf8"),
     readEffectiveWorldCss(),
   ]);
-  assert.match(page, /<h1>\{translate\("כל מה שעושים בחופש, במקום אחד"\)\}<\/h1>/);
+  assert.match(page, /<h1>\{headline\}<\/h1>/);
   assert.match(page, /<p>\{translate\("נופש, ספא, אירועים ופעילויות\. מחפשים ומזמינים ישר כאן\."\)\}<\/p>/);
   assert.doesNotMatch(page, /<span className="eyebrow">נופש, אירועים, ספא וחוויות<\/span>/);
   assert.match(css, /\.home-hero \{[^}]*min-height: 470px;[^}]*padding: 52px 0 42px;/);

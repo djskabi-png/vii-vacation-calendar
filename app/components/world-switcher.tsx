@@ -169,7 +169,11 @@ export function SearchWorldTabs({ active, location, onNavigate, onSelectWorld }:
           ? <button key={world.id} type="button" className={`search-world-choice${selected ? " active" : ""}`} aria-pressed={selected} onClick={() => onSelectWorld(worldId)}>{label}</button>
           : <Link key={world.id} href={href} prefetch={false} scroll={false} className={selected ? "active" : ""} aria-current={selected ? "page" : undefined} aria-busy={href === pendingHref || undefined} onClick={navigateWithinSearch(href)}>{label}</Link>;
       })}
-      <details ref={moreRef} className="search-world-tabs__more" open={moreOpen}>
+      <details ref={moreRef} className="search-world-tabs__more" open={moreOpen} onKeyDown={event => {
+        if (!moreOpen || event.key !== "Escape") return;
+        event.stopPropagation();
+        closeMoreAndRestoreFocus();
+      }}>
         <summary ref={moreSummaryRef} aria-busy={morePending || undefined} aria-label={`${translate("עוד")}, ${translate("עולמות נוספים")}`} aria-expanded={moreOpen} onClick={(event) => { event.preventDefault(); setMoreOpen((value) => !value); }}>
           <span className="search-world-tabs__icon search-world-tabs__icon--more" aria-hidden="true"><i /><i /><i /></span>
           <span>{translate("עוד")}</span>

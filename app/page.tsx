@@ -45,11 +45,11 @@ async function HomeOptionalWorlds() {
 }
 
 export default async function HomePage() {
-  const { language } = await serverPublicCopy();
+  const { language, translate } = await serverPublicCopy();
   return (
     <PageShell>
       <main id="main-content" className="home-page">
-        <HomeSearchHero>
+        <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")}>
           <Suspense fallback={null}><HomeManagedSearches language={language} /></Suspense>
         </HomeSearchHero>
 
