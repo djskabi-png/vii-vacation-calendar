@@ -125,8 +125,13 @@ export function resolvedBusinessFeatureGroups(
   acceptedGroups: LiveBusinessAmenityGroup[] | undefined,
 ): LiveBusinessAmenityGroup[] {
   const usableLiveGroups = liveGroups?.filter((group) => group.items.length) || [];
-  const liveTitles = new Set(usableLiveGroups.map(group => amenityKey(group.title)));
-  const merged = [...usableLiveGroups, ...(acceptedGroups || []).filter(group => group.items.length && !liveTitles.has(amenityKey(group.title)))];
+  const publishedByTitle = new Map(acceptedGroups?.map(group => [amenityKey(group.title), group]));
+  const reconciled = usableLiveGroups.map(group => {
+    const published = publishedByTitle.get(amenityKey(group.title));
+    return published && scopeRetention({ features: published.items }, { features: group.items }) ? published : group;
+  });
+  const liveTitles = new Set(reconciled.map(group => amenityKey(group.title)));
+  const merged = [...reconciled, ...(acceptedGroups || []).filter(group => group.items.length && !liveTitles.has(amenityKey(group.title)))];
   return acceptedGroups && scopeRetention({ featureGroups: acceptedGroups }, { featureGroups: merged }) ? acceptedGroups : merged;
 }
 

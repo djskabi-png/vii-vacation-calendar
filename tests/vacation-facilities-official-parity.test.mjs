@@ -329,3 +329,10 @@ test("public monitors require supplier and unit identity and fail for the right 
     }
   }
 });
+
+test("a partial refresh cannot briefly erase a populated property group while other groups load", () => {
+  const verified = [{ title: "מתחם חיצוני", items: ["בריכה", "פינת אוכל", "פינת ישיבה", "מדשאות", "מנגל"] },
+    { title: "מתחם פנימי", items: ["מטבח", "מזגן", "מסך", "מקרר", "תנור"] }];
+  const partial = [{ title: "מתחם חיצוני", items: ["פינת אוכל", "פינת ישיבה"] }];
+  assert.deepEqual(resolvedBusinessFeatureGroups(partial, verified), verified);
+});
