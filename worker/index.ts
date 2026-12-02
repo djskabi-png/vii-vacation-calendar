@@ -285,6 +285,17 @@ const worker = {
       return servePublicGalleryMedia(request, env.UPLOADS, env.ASSETS, env.DB);
     }
 
+    if (request.method === "GET" && url.pathname === "/api/vii/quick-choices") {
+      // This public projection depends only on D1, not the app router.
+      const { publicQuickChoicesResponse } = await import("../app/api/vii/quick-choices/route.ts");
+      const response = await publicQuickChoicesResponse(cloudflareDatabaseForEnv(env));
+      response.headers.set("X-VII-App-Build", publicCacheBuild);
+      response.headers.set("X-VII-Data-Origin", "cloudflare-d1");
+      return appendServerTiming(response, [
+        `vii-quick-choice;dur=${Math.round(performance.now() - workerStarted)}`,
+      ]);
+    }
+
     if (request.method === "GET" && url.pathname === "/api/vii/stay-calendar") {
       const routeStarted = performance.now();
       const { GET } = await import("../app/api/vii/stay-calendar/route.ts");

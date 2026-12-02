@@ -87,6 +87,10 @@ function loadQuickChoices() {
   return quickChoicesRequest;
 }
 
+export function warmQuickChoices() {
+  void loadQuickChoices().catch(() => undefined);
+}
+
 type VacationParty = {
   adults: number;
   children: number;
@@ -280,6 +284,9 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const [activeSuggestion, setActiveSuggestion] = useState<string | null>(null);
   const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
   const pickerCopy = destinationPickerCopy[language];
+  useEffect(() => {
+    if (homePreview) warmQuickChoices();
+  }, [homePreview]);
   useOverlayScrollbar(resultsRef, locationOpen);
   useOverlayScrollbar(searchLayoutRef, editingMobileDestination);
   useEffect(() => {
@@ -441,7 +448,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       editDestination();
       return;
     }
-    void loadQuickChoices().catch(() => undefined);
+    warmQuickChoices();
     setEditorExpanded(true);
     window.requestAnimationFrame(() => searchLayoutRef.current?.focus({ preventScroll: true }));
   }, [editDestination]);

@@ -16,7 +16,7 @@ import { AccessibilityWidget } from "./components/accessibility-widget";
 import { useAccountAccess } from "./components/account-access";
 import type { ManagedLink } from "./lib/content-studio";
 import { useWorldAvailability } from "./components/world-availability-provider";
-import { dateLabelFromSearch, initialVacationParty, SearchBox } from "./components/search-box";
+import { dateLabelFromSearch, initialVacationParty, SearchBox, warmQuickChoices } from "./components/search-box";
 import { SearchWorldTabs } from "./components/world-switcher";
 import { useOverlayScrollbar } from "./components/use-overlay-scrollbar";
 import { CalendarIcon, GiftIcon, PinIcon, SearchIcon } from "./components/site-icons";
@@ -309,6 +309,9 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
 
   const searchMode = activeWorld === "events" || activeWorld === "spa" || activeWorld === "hourly" ? activeWorld : "vacation";
   const directoryWorld = activeWorld === "providers" || activeWorld === "trails" || activeWorld === "corporate" ? activeWorld : null;
+  useEffect(() => {
+    if (showHeaderSearch && !directoryWorld) warmQuickChoices();
+  }, [showHeaderSearch, directoryWorld]);
   const searchWorld = headerWorldCompactLabel(searchPlace || directoryWorld ? activeWorld : searchMode, language);
   const searchTitle = searchPlace ? `${searchWorld}, ${searchPlace.name}` : directoryWorld ? searchWorld : headerSearchTitle(searchWorld, translate(searchDestination || "כל הארץ"), language);
   const dateCriteria = expectsResultSearch && ["from", "date", "dateMode"].some(key => searchParams.has(key))

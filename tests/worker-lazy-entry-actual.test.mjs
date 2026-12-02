@@ -9,6 +9,8 @@ import { servePublicGalleryMedia } from '../worker/public-gallery-media.ts';
 import galleryManifest from '../app/data/legacy-gallery-media.json' with {type:'json'};
 import { withServerRequestReads } from '../app/lib/server-request-reads.ts';
 import { GET as publicQualityKeys } from '../app/.well-known/vii-quality-jwks.json/route.ts';
+import { publicQuickChoicesResponse } from '../app/api/vii/quick-choices/route.ts';
+import { defaultQuickChoices } from '../app/lib/quick-choices.ts';
 import { rewriteCanonicalStream } from '../worker/stream-canonical.ts';
 import { rewriteOriginStream } from '../worker/stream-origin.ts';
 import { mayHaveLegacyRedirect } from '../app/lib/redirect-path-policy.ts';
@@ -20,14 +22,15 @@ const transform=context=>root=>{
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='vinext/server/app-router-entry') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadApp'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='./public-gallery-media.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadGallery'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/.well-known/vii-quality-jwks.json/route.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadQualityKeys'),undefined,[]);
+    if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/api/vii/quick-choices/route.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadQuickChoices'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/lib/legacy-route-map.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadLegacy'),undefined,[]);
     return ts.visitEachChild(node,visit,context);
   };
   return ts.visitNode(root,visit);
 };
 const executable=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},transformers:{before:[transform]}}).outputText.replace(/^export \{\};?\s*$/gm,'');
-function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter,loadLegacy=async()=>({legacyDisposition:()=>null,looksLikeUninventoriedLegacyPath:()=>false})}){
-  const dependencies={PUBLIC_CATALOG_NAVIGATION_HEADER,isCatalogNavigationHintCandidate,catalogPlaceWorld,loadApp,loadGallery:async()=>({servePublicGalleryMedia}),loadQualityKeys:async()=>({GET:publicQualityKeys}),cloudflareDatabaseForEnv:()=>undefined,deploymentMediaAliases:{},shouldCheckRedirect:()=>false,
+function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter,database=()=>undefined,loadLegacy=async()=>({legacyDisposition:()=>null,looksLikeUninventoriedLegacyPath:()=>false})}){
+  const dependencies={PUBLIC_CATALOG_NAVIGATION_HEADER,isCatalogNavigationHintCandidate,catalogPlaceWorld,loadApp,loadGallery:async()=>({servePublicGalleryMedia}),loadQualityKeys:async()=>({GET:publicQualityKeys}),loadQuickChoices:async()=>({publicQuickChoicesResponse}),cloudflareDatabaseForEnv:database,deploymentMediaAliases:{},shouldCheckRedirect:()=>false,
     mayHaveLegacyRedirect,loadLegacy,publicCachePolicy,
     readPublicCache:async(...args)=>{onCacheRead();return read(...args);},refreshPublicCacheAhead:()=> 'fresh',
     storePublicCache:response=>response,editorialWorldLinks:[],withServerRequestReads,rewriteCanonicalStream,rewriteOriginStream,HTMLRewriter:htmlRewriter};
@@ -35,6 +38,28 @@ function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter,lo
 }
 const ctx={waitUntil(){}};
 const request=path=>new Request(`https://vii.spaplus.co${path}`,{headers:{Accept:'text/html'}});
+
+test('the public quick list reads only published D1 choices without loading the app or serving stale values', async () => {
+  let reads = 0;
+  const choices = defaultQuickChoices();
+  choices[1].state = 'paused';
+  const DB = { prepare: () => ({ all: async () => {
+    reads++;
+    return { success: true, results: [{ world: 'vacation', revision: reads, choices: JSON.stringify(reads === 1 ? choices : []) }] };
+  } }) };
+  const worker = instance({ database: env => env.DB, loadApp: () => assert.fail('quick choices loaded the app') });
+  const path = '/api/vii/quick-choices';
+  const initial = await worker.fetch(request(path), { DB }, ctx);
+  assert.equal(initial.status, 200);
+  assert.equal(initial.headers.get('Cache-Control'), 'no-store');
+  assert.match(initial.headers.get('Server-Timing'), /^vii-quick-choice;dur=\d+$/);
+  assert.deepEqual((await initial.json()).worlds.vacation, choices.filter(choice => choice.state === 'active'));
+  const updated = await worker.fetch(request(path), { DB }, ctx);
+  assert.deepEqual((await updated.json()).worlds.vacation, []);
+  const unavailable = await worker.fetch(request(path), {}, ctx);
+  assert.equal(unavailable.status, 503);
+  assert.deepEqual(await unavailable.json(), { error: 'quick_choices_unavailable' });
+});
 
 test('actual Worker serves public quality verification keys even when generic app routing misses dot directories',async()=>{
   const oldSecret=process.env.VII_AUTH_SECRET;
