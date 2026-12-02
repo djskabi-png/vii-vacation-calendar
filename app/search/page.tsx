@@ -480,11 +480,16 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   );
   const requestedRooms = useMemo(() => vacationRoomsFromSearchParams(searchParams), [searchParams]);
   const supplierGuests = vacationRoomGuests(requestedRooms);
+  const hasSeparateWholePropertyParty = requestedRooms.length > 1;
   const wholePropertyRooms = useMemo(() => collapseVacationPartyRooms(requestedRooms), [requestedRooms]);
   const supplierSearch = useViiLiveSearch("vacations", selectedStay?.from || null, selectedStay?.till || null, supplierGuests, undefined, requestedRooms, undefined, onlineSearchRetry, false, undefined, Boolean(selectedStay));
-  const wholePropertySupplierSearch = useViiLiveSearch("vacations", selectedStay?.from || null, selectedStay?.till || null, supplierGuests, undefined, wholePropertyRooms, undefined, onlineSearchRetry, false, undefined, Boolean(selectedStay));
+  // Both inventory types can share the answer when there is only one room.
+  const separateWholePropertyStay = hasSeparateWholePropertyParty ? selectedStay : null;
+  const separateWholePropertySearch = useViiLiveSearch("vacations", separateWholePropertyStay?.from || null, separateWholePropertyStay?.till || null, supplierGuests, undefined, wholePropertyRooms, undefined, onlineSearchRetry, false, undefined, Boolean(separateWholePropertyStay));
+  const wholePropertySupplierSearch = hasSeparateWholePropertyParty ? separateWholePropertySearch : supplierSearch;
   const flexibleSupplierSearch = useViiFlexibleLiveSearch(flexibleCandidates, supplierGuests, requestedRooms, onlineSearchRetry);
-  const flexibleWholePropertySupplierSearch = useViiFlexibleLiveSearch(flexibleCandidates, supplierGuests, wholePropertyRooms, onlineSearchRetry);
+  const separateFlexibleWholePropertySearch = useViiFlexibleLiveSearch(hasSeparateWholePropertyParty ? flexibleCandidates : [], supplierGuests, wholePropertyRooms, onlineSearchRetry);
+  const flexibleWholePropertySupplierSearch = hasSeparateWholePropertyParty ? separateFlexibleWholePropertySearch : flexibleSupplierSearch;
   const wholePropertySlugs = useMemo(() => new Set(properties
     .filter(isWholePropertySupplierUnit)
     .map((property) => property.slug)), [properties]);

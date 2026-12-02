@@ -2,8 +2,35 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { canShowDatedSearchResult, datedSearchResultTier, hasConfirmedDatedAvailability, hasConfirmedEventAvailability } from "../app/lib/dated-availability-eligibility.ts";
+import { collapseVacationPartyRooms, vacationRoomGuests, vacationRoomsFromSearchParams } from "../app/lib/vacation-party.ts";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+
+test("a one-room party shares availability while a multi-room party still checks both inventory types", async () => {
+  const source = await read("app/search/page.tsx");
+  const segment = source.slice(source.indexOf("  const requestedRooms ="), source.indexOf("  const wholePropertySlugs ="));
+  const selectedStay = { from: "2026-12-09", till: "2026-12-10" };
+  const flexibleCandidates = [selectedStay];
+  function inspect(roomCount) {
+    const requested = { exact: [], flexible: [] };
+    const deps = {
+      searchParams: new URLSearchParams({ guests: "4", rooms: String(roomCount) }),
+      useMemo: evaluate => evaluate(),
+      vacationRoomsFromSearchParams, vacationRoomGuests, collapseVacationPartyRooms,
+      selectedStay, flexibleCandidates, onlineSearchRetry: 0,
+      useViiLiveSearch: (_world, from, _till, _guests, _hours, rooms) => from ? requested.exact.push(rooms) : null,
+      useViiFlexibleLiveSearch: (candidates, _guests, rooms) => candidates.length ? requested.flexible.push(rooms) : null,
+    };
+    const result = new Function(...Object.keys(deps), `${segment}
+      return [supplierSearch === wholePropertySupplierSearch, flexibleSupplierSearch === flexibleWholePropertySupplierSearch];
+    `)(...Object.values(deps));
+    return { requested, shared: result };
+  }
+  for (const requested of Object.values(inspect(1).requested)) assert.deepEqual(requested, [[{ adults: 4 }]]);
+  assert.deepEqual(inspect(1).shared, [true, true]);
+  for (const requested of Object.values(inspect(2).requested)) assert.deepEqual(requested, [[{ adults: 2 }, { adults: 2 }], [{ adults: 4 }]]);
+  assert.deepEqual(inspect(2).shared, [false, false]);
+});
 
 test("vacation dated eligibility accepts only an exact positive availability proof", () => {
   const selection = { from: "2026-11-10", till: "2026-11-12" };
