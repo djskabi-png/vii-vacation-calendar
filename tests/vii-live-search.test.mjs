@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { liveSupplierSearch, validDate } from "../app/lib/vii-live-search.ts";
 import { vacationRoomsFromSearchParams } from "../app/lib/vacation-party.ts";
+import { requestStageTiming } from "../app/lib/request-stage-timing.ts";
 
 test("live vacation search keeps available, unavailable and unknown distinct", async () => {
   const calls = [];
@@ -29,6 +30,27 @@ test("live vacation search keeps available, unavailable and unknown distinct", a
   assert.equal(result.results[0].priceGuests, 2);
   assert.equal(result.results[0].priceMode, "nightly_average");
   assert.equal(result.results[0].roomID, 11);
+});
+
+test("exact quote timing separates supplier availability from the room price basis without changing the offer", async () => {
+  const from = "2027-02-10", till = "2027-02-12";
+  const quotation = Promise.withResolvers();
+  const roomBasis = Promise.withResolvers();
+  let now = 0;
+  const timing = requestStageTiming(() => now);
+  const pending = liveSupplierSearch({
+    world: "vacations", from, till, guests: 4, token: "synthetic-test", publishedIds: new Set([1]), timing,
+    fetchImpl: url => url.endsWith("/vacations") ? roomBasis.promise : quotation.promise,
+  });
+  now = 40;
+  quotation.resolve(Response.json({ sites: [{ siteID: 1, available: true, onlineBooking: true, minTotal: 1200, cheapest: { from, till, rooms: [{ roomID: 11 }] } }] }));
+  await new Promise(resolve => setImmediate(resolve));
+  now = 400;
+  roomBasis.resolve(Response.json({ places: [{ siteID: 1, rooms: [{ roomID: 11, basisGuests: 6 }] }] }));
+  const { total, available, priceGuests } = (await pending).results[0];
+  assert.deepEqual({ total, available, priceGuests }, { total: 1200, available: true, priceGuests: 6 });
+  assert.match(timing.header(), /availability_supplier_quote;dur=40\.0/);
+  assert.match(timing.header(), /availability_room_basis;dur=400\.0/);
 });
 
 test("exact vacation search preserves confirmed availability when the supplier has no price", async () => {

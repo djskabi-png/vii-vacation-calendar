@@ -12,6 +12,36 @@ test("durable cache eviction SQL is portable to Aurora and D1", () => {
   assert.match(source, /LIMIT 512 OFFSET 512/);
 });
 
+test("an exact refresh saves the verified payload before returning and lets housekeeping finish in the background", async () => {
+  const { mf, db } = await d1();
+  const cleanup = Promise.withResolvers();
+  const background = [];
+  let pruned = false;
+  const delayedDb = { prepare(sql) {
+    const stmt = db.prepare(sql);
+    if (!sql.includes("OFFSET 512")) return stmt;
+    return { bind(...args) { return { async run() {
+      await cleanup.promise;
+      return stmt.bind(...args).run().then(result => { pruned = true; return result; });
+    } }; } };
+  } };
+  const key = ["exact-cleanup-test"];
+  try {
+    const receipt = await runWithExecutionContext({ waitUntil: promise => background.push(promise) }, () => cachedDiscovery({
+      key, db: delayedDb, load: async () => ({ results: [1] }), waitForRefresh: true, deferCleanup: true,
+    }));
+    assert.equal(receipt.cache.status, "refreshed");
+    assert.deepEqual((await readCachedDiscovery({ key, db })).value, { results: [1] });
+    assert.equal(background.length, 1);
+    assert.equal(pruned, false);
+  } finally {
+    cleanup.resolve();
+    await Promise.all(background);
+    await mf.dispose();
+  }
+  assert.equal(pruned, true);
+});
+
 test("local cache reuses fresh value and accepts successful empty result", async () => {
   let now = 1_000_000; let calls = 0;
   const load = async () => { calls++; return calls === 1 ? [] : [{ id: 2 }]; };

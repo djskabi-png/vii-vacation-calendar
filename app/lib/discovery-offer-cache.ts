@@ -1,12 +1,13 @@
 import type { D1Database } from "../../types/cloudflare-runtime";
 import { getRequestExecutionContext } from "vinext/shims/request-context";
+import type { requestStageTiming } from "./request-stage-timing.ts";
 
 export type DiscoveryCacheResult<T> = { value: T; cache: { status: "fresh" | "refreshed" | "stale"; checkedAt: string } };
 export class DiscoverySnapshotMissingError extends Error {
   readonly code = "discovery_snapshot_missing";
   constructor() { super("discovery_unavailable"); this.name = "DiscoverySnapshotMissingError"; }
 }
-type Options<T> = { key: readonly unknown[]; load: (previous?: T) => Promise<T>; db?: D1Database | null; now?: () => number; validate?: (value: unknown) => boolean; policy?: { freshMs: number; staleMs: number }; waitForRefresh?: boolean };
+type Options<T> = { key: readonly unknown[]; load: (previous?: T) => Promise<T>; db?: D1Database | null; now?: () => number; validate?: (value: unknown) => boolean; policy?: { freshMs: number; staleMs: number }; waitForRefresh?: boolean; deferCleanup?: boolean; timing?: ReturnType<typeof requestStageTiming> };
 type Row = { payload: string | null; checked_at: number; stale_until: number; retry_after: number; lease_until: number };
 const TABLE = "vii_discovery_offer_cache_v1";
 const FRESH = 900_000, STALE = 86_400_000, COOLDOWN = 120_000, LEASE = 60_000, MAX_BYTES = 1_048_576;
@@ -65,7 +66,8 @@ async function localRead<T>(key: string, options: Options<T>): Promise<Discovery
 }
 async function durableRead<T>(db: D1Database, key: string, options: Options<T>): Promise<DiscoveryCacheResult<T>> {
   const clock = options.now ?? Date.now;
-  let now = clock(), row = await read(db, key), value = parse(row, options, now);
+  const measure = options.timing?.measure ?? ((_name, work) => work());
+  let now = clock(), row = await measure("availability_cache_read", () => read(db, key)), value = parse(row, options, now);
   if (row && value !== undefined && now < row.checked_at + policy(options).freshMs) return result(value, row, "fresh");
   if (row && now < row.retry_after) return value !== undefined ? result(value, row, "stale") : unavailable();
   if (!row) {
@@ -73,36 +75,44 @@ async function durableRead<T>(db: D1Database, key: string, options: Options<T>):
     // failure placeholders grow without limit or evict an active lease owner.
     // Long-lived daily evidence must not be evicted by a burst of short-lived
     // date/party offers. Still bounded by the same 512-row admission ceiling.
-    await db.prepare(`DELETE FROM ${TABLE} WHERE cache_key IN (SELECT cache_key FROM ${TABLE} WHERE lease_until <= ? ORDER BY (stale_until > ? AND stale_until - checked_at > ?) DESC, checked_at DESC, cache_key LIMIT 512 OFFSET 511)`).bind(now, now, STALE).run();
-    await db.prepare(`INSERT OR IGNORE INTO ${TABLE} (cache_key) SELECT ? WHERE (SELECT COUNT(*) FROM ${TABLE}) < 512`).bind(key).run();
+    await measure("availability_cache_admission", async () => {
+      await db.prepare(`DELETE FROM ${TABLE} WHERE cache_key IN (SELECT cache_key FROM ${TABLE} WHERE lease_until <= ? ORDER BY (stale_until > ? AND stale_until - checked_at > ?) DESC, checked_at DESC, cache_key LIMIT 512 OFFSET 511)`).bind(now, now, STALE).run();
+      await db.prepare(`INSERT OR IGNORE INTO ${TABLE} (cache_key) SELECT ? WHERE (SELECT COUNT(*) FROM ${TABLE}) < 512`).bind(key).run();
+    });
   }
   const token = crypto.randomUUID();
-  const leased = await db.prepare(`UPDATE ${TABLE} SET lease_until = ?, lease_token = ? WHERE cache_key = ? AND lease_until <= ? AND retry_after <= ? AND checked_at = ?`).bind(now + LEASE, token, key, now, now, row?.checked_at ?? 0).run();
+  const leased = await measure("availability_cache_lease", () => db.prepare(`UPDATE ${TABLE} SET lease_until = ?, lease_token = ? WHERE cache_key = ? AND lease_until <= ? AND retry_after <= ? AND checked_at = ?`).bind(now + LEASE, token, key, now, now, row?.checked_at ?? 0).run());
   if (!leased.meta.changes) {
     if (row && value !== undefined) return result(value, row, "stale");
-    for (const delay of [100, 200, 400, 800, 1600, 3200, 6400, 6400]) {
-      row = await read(db, key); now = clock(); value = parse(row, options, now);
-      if (row && value !== undefined) return result(value, row, now < row.checked_at + policy(options).freshMs ? "fresh" : "stale");
-      if (!row || row.retry_after > now || row.lease_until <= now) return unavailable();
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-    return unavailable();
+    return measure("availability_cache_wait", async () => {
+      for (const delay of [100, 200, 400, 800, 1600, 3200, 6400, 6400]) {
+        row = await read(db, key); now = clock(); value = parse(row, options, now);
+        if (row && value !== undefined) return result(value, row, now < row.checked_at + policy(options).freshMs ? "fresh" : "stale");
+        if (!row || row.retry_after > now || row.lease_until <= now) return unavailable();
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+      return unavailable();
+    });
   }
+  const context = getRequestExecutionContext();
   const refresh = async (): Promise<DiscoveryCacheResult<T>> => { try {
     const fresh = await options.load(value), checked = clock(), encoded = payload(fresh, options);
-    const saved = await db.prepare(`UPDATE ${TABLE} SET payload = ?, checked_at = ?, stale_until = ?, retry_after = 0, lease_until = 0, lease_token = NULL WHERE cache_key = ? AND lease_token = ?`).bind(encoded, checked, checked + policy(options).staleMs, key, token).run();
+    const saved = await measure("availability_cache_write", () => db.prepare(`UPDATE ${TABLE} SET payload = ?, checked_at = ?, stale_until = ?, retry_after = 0, lease_until = 0, lease_token = NULL WHERE cache_key = ? AND lease_token = ?`).bind(encoded, checked, checked + policy(options).staleMs, key, token).run());
     if (!saved.meta.changes) {
       const current = await read(db, key), currentValue = parse(current, options, clock());
       return current && currentValue !== undefined ? result(currentValue, current, "fresh") : unavailable();
     }
-    await db.prepare(`DELETE FROM ${TABLE} WHERE cache_key IN (SELECT cache_key FROM ${TABLE} WHERE lease_until <= ? ORDER BY (stale_until > ? AND stale_until - checked_at > ?) DESC, checked_at DESC, cache_key LIMIT 512 OFFSET 512)`).bind(checked, checked, STALE).run().catch(() => {});
+    const cleanup = db.prepare(`DELETE FROM ${TABLE} WHERE cache_key IN (SELECT cache_key FROM ${TABLE} WHERE lease_until <= ? ORDER BY (stale_until > ? AND stale_until - checked_at > ?) DESC, checked_at DESC, cache_key LIMIT 512 OFFSET 512)`).bind(checked, checked, STALE).run().catch(() => {});
+    // Admission remains synchronous. After writing a verified quote, pruning
+    // the table is housekeeping and need not delay an exact search response.
+    if (options.deferCleanup && context) context.waitUntil(cleanup);
+    else await cleanup;
     return result(fresh, { payload: encoded, checked_at: checked, stale_until: checked + policy(options).staleMs, retry_after: 0, lease_until: 0 }, "refreshed");
   } catch {
     await db.prepare(`UPDATE ${TABLE} SET retry_after = ?, lease_until = 0, lease_token = NULL WHERE cache_key = ? AND lease_token = ?`).bind(clock() + COOLDOWN, key, token).run().catch(() => {});
     const current = await read(db, key), previous = parse(current, options, clock());
     return current && previous !== undefined ? result(previous, current, "stale") : unavailable();
   } };
-  const context = getRequestExecutionContext();
   if (row && value !== undefined && context && !options.waitForRefresh) {
     context.waitUntil(refresh().catch(() => {}));
     return result(value, row, "stale");

@@ -10,6 +10,7 @@ import { runtimeCatalogDatabase } from "../../../lib/published-supplier-ids.ts";
 import { EVENT_DISCOVERY_POLICY, eventDiscoveryKey, eventDiscoveryValidator, loadEventDiscovery, eventOffersForSlot, type EventDiscoverySnapshot } from "../../../lib/event-discovery-offers.ts";
 import { EVENT_DISCOVERY_VERSION } from "../../../lib/event-discovery-contract.ts";
 import { DATED_DISCOVERY_POLICY, EXACT_VACATION_DISCOVERY_HEADER, exactVacationDiscoveryKey, validDatedSnapshot } from "../../../lib/exact-vacation-discovery.ts";
+import { requestStageTiming } from "../../../lib/request-stage-timing.ts";
 
 const noStore = { "Cache-Control": "no-store" };
 type LiveSearchPayload = Awaited<ReturnType<typeof liveSupplierSearch>>;
@@ -43,8 +44,41 @@ export async function POST(request: Request) {
     return Response.json({ error: "invalid_search" }, { status: 400, headers: noStore });
   }
   const datedCacheKey = ["dated-search", world, ...(world === "events" ? [EVENT_DISCOVERY_VERSION] : []), body.from, body.till, Number(body.guests), world === "vacations" ? body.rooms ?? null : body.slot ?? "both", candidates.length ? candidates : null] as const;
-  const refreshExact = request.headers.get(EXACT_VACATION_DISCOVERY_HEADER) === "1" && exactVacationDiscoveryKey(body) !== null;
+  const exactKey = request.headers.get(EXACT_VACATION_DISCOVERY_HEADER) === "1" ? exactVacationDiscoveryKey(body) : null;
+  const stay = { from: body.from, till: body.till, guests: Number(body.guests), rooms: world === "vacations" && Array.isArray(body.rooms) ? body.rooms as Array<{ adults: number; children?: number; infants?: number }> : undefined };
   let preloadedCacheDb: Awaited<ReturnType<typeof runtimeCatalogDatabase>> | null = null;
+
+  if (exactKey) {
+    const timing = requestStageTiming();
+    try {
+      const db = await timing.measure("availability_database", runtimeCatalogDatabase);
+      // The edge has a fast snapshot check. A fallback only needs the cache's
+      // lease-aware read here, before looking up prerequisites for the supplier.
+      const dated = await timing.measure("availability_cache", () => cachedDiscovery<LiveSearchPayload>({
+        key: exactKey,
+        db,
+        load: async () => {
+          const [publishedIds, token] = await Promise.all([
+            timing.measure("availability_catalog", () => publishedSupplierIds("vacations", db ?? undefined)),
+            timing.measure("availability_token", supplierToken),
+          ]);
+          return liveSupplierSearch({ ...stay, world: "vacations", token, publishedIds, timing });
+        },
+        policy: DATED_DISCOVERY_POLICY,
+        validate: validDatedSnapshot,
+        waitForRefresh: true,
+        deferCleanup: true,
+        timing,
+      }));
+      return Response.json({ ...dated.value, cache: dated.cache }, {
+        headers: { ...noStore, "X-VII-Discovery-Cache": dated.cache.status, "Server-Timing": timing.header() },
+      });
+    } catch {
+      return Response.json({ error: "supplier_unavailable" }, {
+        status: 503, headers: { ...noStore, "Server-Timing": timing.header() },
+      });
+    }
+  }
 
   // A dated vacation snapshot is already public, validated discovery evidence.
   // Read it before loading supplier credentials and the publication inventory;
@@ -59,7 +93,7 @@ export async function POST(request: Request) {
         policy: DATED_DISCOVERY_POLICY,
         validate: validDatedSnapshot,
       }).catch(() => null);
-      if (accepted && (!refreshExact || accepted.cache.status === "fresh")) return Response.json({ ...accepted.value, cache: accepted.cache }, {
+      if (accepted) return Response.json({ ...accepted.value, cache: accepted.cache }, {
         headers: { ...noStore, "X-VII-Discovery-Cache": accepted.cache.status },
       });
     }
@@ -77,11 +111,8 @@ export async function POST(request: Request) {
     const discovery = world === "events" && body.includePlaces === true;
     if (discovery && (!Number.isSafeInteger(body.guests) || Number(body.guests) < 1 || Number(body.guests) > 1000 || body.till !== body.from || body.slot !== undefined && body.slot !== "morning" && body.slot !== "evening")) throw new Error("invalid_search");
     const load = () => liveSupplierSearch({
+      ...stay,
       world: world as LiveSearchWorld,
-      from: body.from as string,
-      till: body.till as string,
-      guests: Number(body.guests),
-      rooms: world === "vacations" && Array.isArray(body.rooms) ? body.rooms as Array<{ adults: number; children?: number }> : undefined,
       candidates: world === "vacations" && candidates.length ? candidates : undefined,
       slot: world === "events" ? body.slot as "morning" | "evening" | undefined : undefined,
       token,
@@ -107,7 +138,6 @@ export async function POST(request: Request) {
       load,
       policy: DATED_DISCOVERY_POLICY,
       validate: validDatedSnapshot,
-      waitForRefresh: refreshExact,
     }) : null;
     const result = discovery ? cached!.value : dated ? dated.value : await load();
     if (world === "events" && body.includePlaces === true) {

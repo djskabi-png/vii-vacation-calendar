@@ -171,6 +171,7 @@ export async function liveSupplierSearch(options: {
   fetchImpl?: typeof fetch;
   providerTimeoutMs?: number;
   includeEventSlots?: boolean;
+  timing?: ReturnType<typeof import("./request-stage-timing.ts").requestStageTiming>;
 }) {
   const { world, from, till, guests, publishedIds } = options;
   const days = daysBetween(from, till);
@@ -203,8 +204,11 @@ export async function liveSupplierSearch(options: {
     }
   }
   const fetchImpl = options.fetchImpl ?? fetch;
-  const basisPromise = world === "vacations" && options.includeVacationsRoomBasis !== false ? vacationRoomBasis(options.token, fetchImpl, !options.fetchImpl) : Promise.resolve(new Map() as RoomBasis);
-  const payloads = await Promise.all(bodies.map(async (body) => {
+  const measure = options.timing?.measure ?? ((_name, work) => work());
+  const basisPromise = world === "vacations" && options.includeVacationsRoomBasis !== false
+    ? measure("availability_room_basis", () => vacationRoomBasis(options.token, fetchImpl, !options.fetchImpl))
+    : Promise.resolve(new Map() as RoomBasis);
+  const payloads = await measure("availability_supplier_quote", () => Promise.all(bodies.map(async (body) => {
     const response = await fetchImpl(`${API_ROOT}/${world}/search`, {
       method: "POST",
       headers: { Authorization: `Bearer ${options.token}`, Accept: "application/json", "Content-Type": "application/json" },
@@ -216,7 +220,7 @@ export async function liveSupplierSearch(options: {
     const payload = object(await response.json());
     if (!Array.isArray(payload.sites)) throw new Error("invalid_supplier_response");
     return payload;
-  }));
+  })));
   const roomBasis = await basisPromise;
   const parsed = payloads.map((payload) => (payload.sites as unknown[]).flatMap<LiveSearchResult>((value) => {
     const site = object(value);
