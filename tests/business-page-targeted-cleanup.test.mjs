@@ -15,9 +15,9 @@ test("owner's public business phone is visible immediately through shared direct
 });
 
 test("date launcher uses one clear mobile hierarchy", () => {
-  assert.match(bookingHub, />בחרו תאריכים<\/strong>/);
+  assert.match(bookingHub, /<strong>\{translate\("בחרו תאריכים"\)\}<\/strong>/);
   assert.match(bookingHub, /"בדיקת זמינות"/);
-  assert.match(bookingHub, /\{hasDates \? <span className="vacation-booking-hub__launcher-action">עריכה<\/span> : null\}/);
+  assert.match(bookingHub, /\{hasDates \? <span className="vacation-booking-hub__launcher-action">\{translate\("עריכה"\)\}<\/span> : null\}/);
   assert.doesNotMatch(bookingHub, />בחירה<\/span>/);
   assert.doesNotMatch(bookingHub, /vacation-booking-hub__launcher-action-short/);
   assert.doesNotMatch(bookingHub, />פירוט<\/span>/);

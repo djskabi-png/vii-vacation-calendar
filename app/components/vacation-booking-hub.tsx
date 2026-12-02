@@ -267,36 +267,34 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
 
   return <section id="booking-summary" tabIndex={-1} className={`vacation-booking-hub vacation-booking-hub--${state}`} aria-labelledby="vacation-booking-title">
     <h2 id="vacation-booking-title" className="sr-only">{translate("בדיקת תאריכים והזמנה")}</h2>
-    {hasDates ? <div className="vacation-booking-hub__result">
-      <div className="vacation-booking-hub__result-copy" role="status">
-        <strong>{translate(statusSummary.title)}</strong>
-        {!directQuickBooking ? <small>{translate(statusSummary.text)}</small> : null}
-      </div>
-      {state === "available-price" && !minimumStayNotMet && totalPrice > 0 ? <div className="vacation-booking-hub__result-price">
-        <strong><bdi dir="ltr">₪&nbsp;{totalPrice.toLocaleString(numberLocale, { maximumFractionDigits: 2 })}</bdi></strong>
-        <small>{unitCopy.totalStay}{recommendation?.unitCount && recommendation.unitCount > 1 ? translate(" לכל ההרכב") : property.scenario === "multi" ? unitPriceCopy.stay : ""}</small>
+    <div className={hasDates ? "vacation-booking-hub__card" : undefined}>
+      <button
+        ref={launchRef}
+        type="button"
+        data-vii-calendar-launch={hasDates ? undefined : true}
+        className={`vacation-booking-hub__launcher vacation-booking-hub__launcher--${hasDates ? "selected" : "empty"}`}
+        onClick={() => hasDates ? setDialogOpen(true) : onOpenCalendar()}
+        aria-haspopup="dialog"
+        aria-label={hasDates ? `${translate("עריכת תאריכים וכמות אורחים")}, ${displayDates}, ${translate(`${guests} אורחים`)}` : translate("בחירת תאריכי צ׳ק-אין וצ׳ק-אאוט")}
+      >
+        <span className="vacation-booking-hub__launcher-icon" aria-hidden="true"><CalendarIcon /></span>
+        <span className="vacation-booking-hub__launcher-copy">
+          {hasDates ? <><strong>{displayDates}</strong><small>{translate(`${guests} אורחים`)}</small></> : <strong>{translate("בחרו תאריכים")}</strong>}
+        </span>
+        {hasDates ? <span className="vacation-booking-hub__launcher-action">{translate("עריכה")}</span> : null}
+      </button>
+      {hasDates ? <div className="vacation-booking-hub__result">
+        <div className="vacation-booking-hub__result-copy" role="status">
+          <strong>{directQuickBooking ? language === "he" ? "פנוי" : unitCopy.available : translate(statusSummary.title)}</strong>
+          {!directQuickBooking ? <small>{state === "available-no-price" && hasVerifiedUnitCatalog && availableUnitCount > 0 ? unitCopy.availableCount(availableUnitCount, totalUnitCount) : translate(statusSummary.text)}</small> : null}
+        </div>
+        {state === "available-price" && !minimumStayNotMet && totalPrice > 0 ? <div className="vacation-booking-hub__result-price">
+          <strong><bdi dir="ltr">₪&nbsp;{totalPrice.toLocaleString(numberLocale, { maximumFractionDigits: 2 })}</bdi></strong>
+          <small>{unitCopy.totalStay}{recommendation?.unitCount && recommendation.unitCount > 1 ? translate(" לכל ההרכב") : property.scenario === "multi" ? unitPriceCopy.stay : ""}</small>
+        </div> : null}
+        {directQuickBooking ? <Link className="button primary vacation-booking-hub__quick-book" href={bookingHref}>{translate("הזמנה מהירה")}</Link> : null}
       </div> : null}
-      {directQuickBooking ? <Link className="button primary vacation-booking-hub__quick-book" href={bookingHref}>{translate("הזמנה מהירה")}</Link> : null}
-    </div> : null}
-    <button
-      ref={launchRef}
-      type="button"
-      data-vii-calendar-launch={hasDates ? undefined : true}
-      className={`vacation-booking-hub__launcher vacation-booking-hub__launcher--${hasDates ? "selected" : "empty"}`}
-      onClick={() => hasDates ? setDialogOpen(true) : onOpenCalendar()}
-      aria-haspopup="dialog"
-      aria-label={hasDates ? `עריכת תאריכים וכמות אורחים, ${displayDates}, ${guests} אורחים` : "בחירת תאריכי צ׳ק-אין וצ׳ק-אאוט"}
-    >
-      <span className="vacation-booking-hub__launcher-icon"><CalendarIcon /></span>
-      <span className="vacation-booking-hub__launcher-copy">
-        {hasDates ? <><small>צ׳ק-אין וצ׳ק-אאוט</small><strong>{displayDates}</strong></> : <strong>בחרו תאריכים</strong>}
-      </span>
-      {hasDates ? <span className="vacation-booking-hub__launcher-meta">
-        <small>{guests} אורחים</small>
-        {state === "available-price" && !minimumStayNotMet ? <b><bdi dir="ltr">₪&nbsp;{nightlyPrice.toLocaleString(numberLocale, { maximumFractionDigits: 2 })}</bdi> {displayedAvailability?.priceMode === "nightly_average" ? restrictions.average : unitCopy.perNight}{recommendation?.unitCount === 1 && property.scenario === "multi" ? unitPriceCopy.night : ""}</b> : hasVerifiedUnitCatalog ? <b>{unitCopy.availableCount(availableUnitCount, totalUnitCount)}</b> : null}
-      </span> : null}
-        {hasDates ? <span className="vacation-booking-hub__launcher-action">עריכה</span> : null}
-    </button>
+    </div>
 
     {dialogOpen ? <div className="vacation-booking-dialog-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialogOpen(false); }}>
       <section ref={dialogRef} tabIndex={-1} className="vacation-booking-dialog" role="dialog" aria-modal="true" aria-busy={availabilityLoading} aria-labelledby="vacation-booking-dialog-title" aria-describedby="vacation-booking-dialog-description">
