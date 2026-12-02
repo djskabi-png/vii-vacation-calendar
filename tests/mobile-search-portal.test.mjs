@@ -8,7 +8,8 @@ test("results expand directly below the header and keep calendars embedded",()=>
   assert.match(source,/import \{ createPortal \} from "react-dom"/);
   assert.match(header,/<\/header>\s*\{showHeaderSearch && <div[^>]*data-vii-header-search-expansion/);
   assert.match(source,/headerTargets && editorExpanded && createPortal\(searchSurface, headerTargets\.editor\)/);
-  assert.doesNotMatch(source,/createPortal\(searchSurface, document\.body\)|aria-modal|document\.body\.style\.overflow/);
+  assert.doesNotMatch(source,/createPortal\(searchSurface, document\.body\)|document\.body\.style\.overflow/);
+  assert.match(source,/role=\{editingMobileDestination \? "dialog" : undefined\} aria-modal=\{editingMobileDestination \|\| undefined\}/);
   for (const picker of ["EventDatePicker", "SpaDatePicker", "CalendarDemo"]) {
     assert.match(source, new RegExp(`<${picker}[^>]*\\bembedded\\b`));
   }

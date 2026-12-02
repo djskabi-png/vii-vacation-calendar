@@ -4,7 +4,7 @@ import { CurrencyText } from "./currency-text";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { ArrowLeft, Check, ChevronDown, Coins, History, LocateFixed, X } from "lucide-react";
+import { Check, ChevronDown, Coins, History, LocateFixed, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { vacationStayFromSearch } from "../lib/vacation-date-range";
@@ -241,6 +241,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const priceOpen = activeStep === "price";
   const managedGeography = useManagedGeography(locationOpen);
   const locationInputRef = useRef<HTMLInputElement>(null);
+  const mobileLocationTriggerRef = useRef<HTMLButtonElement>(null);
   const searchLayoutRef = useRef<HTMLDivElement>(null);
   const stepAccentRef = useRef<HTMLSpanElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -254,6 +255,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
   const pickerCopy = destinationPickerCopy[language];
   useOverlayScrollbar(resultsRef, locationOpen);
+  useOverlayScrollbar(searchLayoutRef, editingMobileDestination);
   useEffect(() => {
     if (!locationOpen) return;
     if (mode !== "hourly") void calendarLoaders[mode]().catch(() => undefined);
@@ -335,7 +337,6 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       setLocating(false);
       setLocationStatus("");
       if (document.activeElement === locationInputRef.current) locationInputRef.current?.blur();
-      setEditingMobileDestination(false);
     }
     setEditorExpanded(true);
     setAdvancingStep(advancing ? step : null);
@@ -351,7 +352,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     const next = layout.querySelector(`[data-search-field="${advancingStep}"] > svg`);
     const previous = layout.querySelector(advancingStep === "guests"
       ? '[data-search-field="dates"] > svg'
-      : '.inline-search__location label > svg');
+      : editingMobileDestination ? '.inline-search__destination-trigger > svg' : '.inline-search__location label > svg');
     if (!next || !previous) return;
 
     const frame = layout.getBoundingClientRect();
@@ -372,7 +373,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       { transform: at(x, y, 1.3), opacity: 0 },
     ], { duration: 350, easing: "cubic-bezier(.22, .64, .3, 1)" });
     return () => motion.cancel();
-  }, [activeStep, advancingStep]);
+  }, [activeStep, advancingStep, editingMobileDestination]);
 
   useEffect(() => {
     if (locationOpen) return;
@@ -402,28 +403,38 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   }, []);
 
   useLayoutEffect(() => {
-    const layout = searchLayoutRef.current;
-    if (!focusedDestination || !layout) return;
+    const surface = searchSurfaceRef.current;
+    if (!editingMobileDestination || !surface) return;
     const breakpoint = window.matchMedia(mobileDestinationQuery);
     const viewport = window.visualViewport;
     if (!breakpoint.matches) {
       setEditingMobileDestination(false);
       return;
     }
+    let width = window.innerWidth;
+    let fullHeight = Math.max(window.innerHeight, viewport?.height ?? 0);
     const syncViewport = () => {
-      layout.style.setProperty("--destination-top", `${Math.max(0, viewport?.offsetTop ?? 0)}px`);
-      layout.style.setProperty("--destination-height", `${viewport?.height ?? window.innerHeight}px`);
+      const height = viewport?.height ?? window.innerHeight;
+      if (window.innerWidth !== width) {
+        width = window.innerWidth;
+        fullHeight = Math.max(window.innerHeight, height);
+      } else {
+        fullHeight = Math.max(fullHeight, height);
+      }
+      surface.style.setProperty("--destination-top", `${Math.max(0, viewport?.offsetTop ?? 0)}px`);
+      surface.style.setProperty("--destination-height", `${height}px`);
+      surface.toggleAttribute("data-mobile-keyboard", fullHeight - height > 100);
     };
     const syncBreakpoint = () => {
       if (!breakpoint.matches) setEditingMobileDestination(false);
       else syncViewport();
     };
-    // Keep the input mounted and focused while moving the surface above the page's stacking contexts.
-    if (typeof layout.showPopover === "function") {
-      layout.setAttribute("popover", "manual");
-      layout.showPopover();
+    if (typeof surface.showPopover === "function") {
+      surface.setAttribute("popover", "manual");
+      surface.showPopover();
     }
     syncViewport();
+    surface.querySelector<HTMLButtonElement>(".inline-search__mobile-close")?.focus({ preventScroll: true });
     viewport?.addEventListener("resize", syncViewport);
     viewport?.addEventListener("scroll", syncViewport);
     window.addEventListener("resize", syncViewport);
@@ -433,22 +444,23 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       viewport?.removeEventListener("scroll", syncViewport);
       window.removeEventListener("resize", syncViewport);
       breakpoint.removeEventListener("change", syncBreakpoint);
-      if (typeof layout.hidePopover === "function" && layout.matches(":popover-open")) layout.hidePopover();
-      layout.removeAttribute("popover");
-      layout.style.removeProperty("--destination-top");
-      layout.style.removeProperty("--destination-height");
+      if (typeof surface.hidePopover === "function" && surface.matches(":popover-open")) surface.hidePopover();
+      surface.removeAttribute("popover");
+      surface.removeAttribute("data-mobile-keyboard");
+      surface.style.removeProperty("--destination-top");
+      surface.style.removeProperty("--destination-height");
     };
-  }, [focusedDestination]);
+  }, [editingMobileDestination]);
 
   useEffect(() => {
     const browser = window as SearchLocationWindow;
     const intent = browser.__viiEarlySearchLocation;
     const input = locationInputRef.current;
-    if (!intent || !input || intent.button !== input) return;
+    if (!intent || (intent.button !== input && intent.button !== mobileLocationTriggerRef.current)) return;
     delete browser.__viiEarlySearchLocation;
     if (intent.url !== location.pathname + location.search || Date.now() - intent.at >= 15_000) return;
     handledLocationIntent.current = intent.event;
-    if (input.value !== input.defaultValue) setLocationQuery(input.value);
+    if (intent.button === input && input.value !== input.defaultValue) setLocationQuery(input.value);
     editDestination();
   }, [editDestination, pathname]);
   useEffect(() => {
@@ -477,8 +489,8 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     if (openDatesRequest && mode === "vacation") openEditor("dates");
   }, [openDatesRequest, mode, openEditor]);
   useEffect(() => {
-    if (openLocationRequest) openEditor("location");
-  }, [openLocationRequest, openEditor]);
+    if (openLocationRequest) editDestination();
+  }, [openLocationRequest, editDestination]);
   const dateSummaryParams = {
     get: (name: string) => mode === "spa" && name === "date" ? spaDate.date
       : mode === "events" && name === "from" ? eventDateRange.from
@@ -592,7 +604,9 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     setLocationQuery("");
     setLocationStatus("");
     setActiveSuggestion(null);
-    setActiveStep(null);
+    locationInputRef.current?.blur();
+    setActiveStep(editingMobileDestination ? "location" : null);
+    if (editingMobileDestination) searchSurfaceRef.current?.querySelector<HTMLButtonElement>(".inline-search__mobile-close")?.focus({ preventScroll: true });
   }
 
   function selectEditorWorld(world: SearchMode) {
@@ -972,6 +986,17 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   }
 
   function dismissFromKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (editingMobileDestination && event.key === "Tab") {
+      const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), a[href], input:not(:disabled), summary'
+      )].filter(control => control.tabIndex >= 0 && control.getClientRects().length);
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (first && last && (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }
     if (event.key !== "Escape" || event.defaultPrevented) return;
     if (locationOpen && showHistory) {
       event.preventDefault();
@@ -979,9 +1004,9 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       historyButtonRef.current?.focus({ preventScroll: true });
       return;
     }
-    if (focusedDestination) {
+    if (editingMobileDestination) {
       event.preventDefault();
-      leaveDestination();
+      dismissSearch();
       return;
     }
     if (activeStep) {
@@ -1004,8 +1029,13 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       cancelEditor();
       headerTargets?.summary.closest("button")?.focus({ preventScroll: true });
     } else {
-      closeEditor();
-      window.requestAnimationFrame(() => searchLayoutRef.current?.focus({ preventScroll: true }));
+      if (editingMobileDestination) cancelEditor();
+      else closeEditor();
+      window.requestAnimationFrame(() => {
+        const trigger = mobileLocationTriggerRef.current;
+        if (trigger?.getClientRects().length) trigger.focus({ preventScroll: true });
+        else searchLayoutRef.current?.focus({ preventScroll: true });
+      });
     }
   }
 
@@ -1240,15 +1270,16 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const showDateSummary = !calendarOpen || (visibleDates !== defaultDateLabel(mode, dateDisplayLanguage) && !(mode === "spa" && spaDate.withoutDate));
   const hasParty = mode === "vacation" ? vacationParty.adults !== 2 || vacationParty.children > 0 || vacationParty.infants > 0 || vacationParty.pets > 0 || vacationParty.rooms > 1
     : mode === "spa" ? spaAudience !== null : guests > 0;
-  const searchSurface = (
-    <div ref={searchSurfaceRef} className="inline-search" data-search-surface="inline" data-header-editor={headerEditor || undefined} data-mode={mode} onKeyDown={dismissFromKeyboard}>
-      {showWorlds && <SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeEditor} onSelectWorld={headerEditor || editorExpanded ? selectEditorWorld : undefined} />}
-      <div ref={searchLayoutRef} id={searchEditorId} tabIndex={-1} className="inline-search__layout" data-search-step={activeStep ?? undefined} data-step-advance={advancingStep !== null && activeStep === advancingStep || undefined} data-mobile-location={focusedDestination || undefined} role="search" aria-label={translate(mode === "events" ? "חיפוש מקום לאירוע" : mode === "spa" ? "חיפוש מתחם ספא" : isHourly ? "חיפוש חדרים לפי שעה" : "חיפוש חופשה")} onBlur={(event) => {
-        if (focusedDestination && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) leaveDestination();
-      }}>
-          {advancingStep && activeStep === advancingStep && <span ref={stepAccentRef} className="inline-search__step-accent" aria-hidden="true" />}
+  const editorLabel = translate(mode === "events" ? "חיפוש מקום לאירוע" : mode === "spa" ? "חיפוש מתחם ספא" : isHourly ? "חיפוש חדרים לפי שעה" : "חיפוש חופשה");
+  const closeLabel = { he: "סגירת החיפוש", en: "Close search", ru: "Закрыть поиск", fr: "Fermer la recherche" }[language];
+  const locationField = (
           <div className="inline-search__field inline-search__location" data-open={locationOpen || undefined}>
-            {focusedDestination && <button type="button" className="inline-search__destination-back" onClick={leaveDestination} aria-label={{ he: "חזרה לחיפוש", en: "Back to search", ru: "Назад к поиску", fr: "Retour à la recherche" }[language]}><ArrowLeft aria-hidden="true" /></button>}
+            {!focusedDestination && <button ref={mobileLocationTriggerRef} type="button" data-vii-search-location className="inline-search__destination-trigger" aria-haspopup="dialog" onClick={(event) => {
+              if (handledLocationIntent.current === event.nativeEvent) return;
+              const browser = window as SearchLocationWindow;
+              if (browser.__viiEarlySearchLocation?.event === event.nativeEvent) delete browser.__viiEarlySearchLocation;
+              editDestination();
+            }}><PinIcon /><span><small>{translate(locationLabel)}</small><strong>{translate(displayedLocation)}</strong></span></button>}
             <label htmlFor={`destination-${id}`}>
               {focusedDestination ? <SearchIcon /> : <PinIcon />}
               <span>
@@ -1272,15 +1303,24 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
                   editDestination();
                 }}
                 onFocus={(event) => {
-                  if (window.matchMedia(mobileDestinationQuery).matches) editDestination();
-                  else if (!locationOpen && !hasLocationQuery) event.currentTarget.select();
+                  if (!locationOpen && !hasLocationQuery) event.currentTarget.select();
                 }}
                 onKeyDown={handleLocationKeys} />
               </span>
             </label>
             {(hasLocationQuery || nearbySelection || !isWholeCountrySelection(locationValue)) && clearField(locationOpen && hasLocationQuery ? pickerCopy.clear : clearLabels.destination, clearDestination)}
           </div>
-          {locationOpen && <div className="inline-search__panel" data-step="location">{locationPanel}</div>}
+  );
+  const locationChoices = locationOpen && <div className="inline-search__panel" data-step="location">{locationPanel}</div>;
+  const searchSurface = (
+    <div ref={searchSurfaceRef} className="inline-search" data-search-surface="inline" data-header-editor={headerEditor || undefined} data-mode={mode} data-mobile-editor={editingMobileDestination || undefined} role={editingMobileDestination ? "dialog" : undefined} aria-modal={editingMobileDestination || undefined} aria-label={editingMobileDestination ? editorLabel : undefined} onKeyDown={dismissFromKeyboard}>
+      {editingMobileDestination && <button type="button" className="inline-search__mobile-close" aria-label={closeLabel} onClick={dismissSearch}><X aria-hidden="true" /></button>}
+      {showWorlds && <SearchWorldTabs active={activeWorld} location={locationValue} onNavigate={closeEditor} onSelectWorld={headerEditor || editorExpanded ? selectEditorWorld : undefined} />}
+      <div ref={searchLayoutRef} id={searchEditorId} tabIndex={-1} className="inline-search__layout" data-search-step={activeStep ?? undefined} data-step-advance={advancingStep !== null && activeStep === advancingStep || undefined} data-mobile-location={focusedDestination || undefined} role="search" aria-label={editorLabel}>
+          {advancingStep && activeStep === advancingStep && <span ref={stepAccentRef} className="inline-search__step-accent" aria-hidden="true" />}
+          {focusedDestination
+            ? <section className="inline-search__destination-card" aria-label={translate(locationLabel)}><h2>{translate(locationLabel)}</h2>{locationField}{locationChoices}</section>
+            : <>{locationField}{locationChoices}</>}
           {isHourly ? <div className="inline-search__field-wrap inline-search__dates" data-open={priceOpen || undefined}><button id={priceOptionsId} data-vii-hourly-price data-search-field="price" type="button" className="inline-search__field" aria-expanded={priceOpen} aria-controls={priceOpen ? `options-${priceOptionsId}` : undefined} onClick={(event) => {
             if (handledPriceIntent.current === event.nativeEvent) return;
             const browser = window as HourlyPriceWindow;
@@ -1325,8 +1365,8 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
           </>}
           {priceOpen && <div className="inline-search__panel" data-step="price">{pricePanel}</div>}
           <div className="inline-search__actions" hidden={calendarOpen}>
-            {(headerEditor || (homePreview && editorExpanded)) && <button type="button" className="inline-search__close"
-              aria-label={{ he: "סגירת החיפוש", en: "Close search", ru: "Закрыть поиск", fr: "Fermer la recherche" }[language]}
+            {!editingMobileDestination && (headerEditor || (homePreview && editorExpanded)) && <button type="button" className="inline-search__close"
+              aria-label={closeLabel}
               onClick={dismissSearch}><X aria-hidden="true" /></button>}
             {headerEditor && enabled("gift-card") && <Link className="search-gift-card-link" prefetch={false} href={localizedPath("/gift-card", language)} onClick={closeEditor} aria-label={translate("קנה שובר מתנה")}><GiftIcon /><span>{translate("קנה שובר מתנה")}</span></Link>}
             {(headerEditor || editorExpanded) && <button type="button" className="inline-search__reset" onClick={clearSearch}>{{ he: "ניקוי הכול", en: "Clear all", ru: "Сбросить всё", fr: "Tout effacer" }[language]}</button>}
