@@ -7,9 +7,10 @@ const business = readFileSync(new URL("../app/business/client-page.tsx", import.
 const bookingHub = readFileSync(new URL("../app/components/vacation-booking-hub.tsx", import.meta.url), "utf8");
 const styles = readEffectiveWorldCss();
 
-test("owner's public business phone is visible immediately through shared direct dialing", () => {
+test("owner's public business phone uses direct dialing when contact visibility allows it", () => {
   assert.doesNotMatch(business, /phoneRevealed|setPhoneRevealed|הצגת מספר/);
-  assert.match(business, /<DirectPhoneLink phone=\{property.contact\?\.phone\}/);
+  assert.match(business, /const phoneHref = contactVisibility\.phone && property\.contact\?\.phone/);
+  assert.match(business, /\{phoneHref \? <DirectPhoneLink phone=\{contactVisibility\.phone \? property\.contact\?\.phone : undefined\}/);
   assert.match(business, /className="property-phone-action"/);
   assert.match(business, /placement: "property_detail"/);
 });
