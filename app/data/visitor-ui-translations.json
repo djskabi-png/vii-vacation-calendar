@@ -643,6 +643,8 @@
   "קצרו את התיאור או את כתובת האתר ונסו שוב.": {"en":"Shorten the description or website address and try again.","fr":"Raccourcissez la description ou l’adresse du site, puis réessayez.","ru":"Сократите описание или адрес сайта и повторите попытку."},
   "כל מה שמילאתם נשאר בטופס. אפשר לנסות שוב בעוד רגע.": {"en":"Your details are still in the form. Try again in a moment.","fr":"Vos informations sont toujours dans le formulaire. Réessayez dans un instant.","ru":"Заполненные данные остались в форме. Повторите попытку через несколько секунд."},
   "החיפוש מתעכב": {"en":"The search is taking longer than expected","fr":"La recherche prend plus de temps que prévu","ru":"Поиск занимает больше времени, чем обычно"},
+  "אין הגעה": {"en":"No check-in","fr":"Pas d’arrivée","ru":"Заезд недоступен"},
+  "מינ׳ = מינימום לילות בהגעה": {"en":"Min = minimum nights for this check-in date","fr":"Min. = nombre minimum de nuits à cette date d’arrivée","ru":"Мин. = минимальное число ночей на дату заезда"},
   "מוצגים מקומות נוספים באזור": {"en":"Showing more places nearby","fr":"D’autres établissements à proximité sont affichés","ru":"Показаны и другие места поблизости"},
   "חדר שינה אחד ביחידה": {"en":"One bedroom in the unit","fr":"Une chambre dans l’hébergement","ru":"Одна спальня в номере"},
   "חדרי שינה ביחידה": {"en":"Bedrooms in the unit","fr":"Chambres dans l’hébergement","ru":"Спальни в номере"},

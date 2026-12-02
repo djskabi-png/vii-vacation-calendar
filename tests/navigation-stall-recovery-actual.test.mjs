@@ -26,7 +26,9 @@ test('a slow search offers retry without replaying an in-flight request and back
  f.start('/vacations/center?adults=4');
  assert.ok(f.ctx.active);
  assert.equal(f.tasks.size,1);
- f.fire(4000);
+ assert.equal(f.ctx.retryHref,null);
+ assert.equal([...f.tasks.values()][0].ms,NAVIGATION_RECOVERY_DELAY_MS);
+ f.fire();
  assert.equal(f.ctx.retryHref,'https://vii.spaplus.co/vacations/center?adults=4');
  assert.deepEqual(f.replaced,[]);
  f.events.get('popstate')();
