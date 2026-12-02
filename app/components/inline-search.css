@@ -648,6 +648,7 @@ button.inline-search__field { cursor: pointer; }
 
 .calendar-date-stage__flex {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 4px 0 10px;
   font-size: var(--search-control-size);
@@ -734,6 +735,7 @@ button.inline-search__field { cursor: pointer; }
 @media (max-width: 560px) {
   .calendar-date-stage__months {
     grid-template-columns: repeat(6, minmax(clamp(63px, 17vw, 76px), 1fr));
+    min-inline-size: 0;
     max-inline-size: 100%;
     padding-block: 2px 5px;
     border-radius: 12px;
