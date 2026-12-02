@@ -13,18 +13,56 @@ test("partial supplier metadata does not hide verified shared facilities or resu
   assert.deepEqual(preserveVerifiedPlaceFacilities(withCurrentPool, archived), withCurrentPool);
 });
 
-test("official list facilities are read when the single-place API has only metadata", async () => {
+test("description fragments keep the supplier taxonomy label without changing full or hidden descriptions", () => {
+  const index = buildSergeyAmenityIndex({
+    amenity_categories: [{ categoryID: 1, categoryName: "מתחם חיצוני" }],
+    amenities: [{ id: 10, title: "בריכת שחייה מחוממת ומקורה", categoryID: 1 }],
+  });
+  const groups = sergeyAmenityGroups([
+    { id: 10, description: "ומגודרת" },
+    { id: 10, description: "בגודל 10X4" },
+    { id: 10, description: "בריכת שחייה פרטית" },
+    { id: 10, description: "בחודשי הקיץ", shown: false },
+  ], index);
+  assert.deepEqual(groups, [{ title: "מתחם חיצוני", items: [
+    "בריכת שחייה מחוממת ומקורה - ומגודרת",
+    "בריכת שחייה מחוממת ומקורה - בגודל 10X4",
+    "בריכת שחייה פרטית",
+  ] }]);
+});
+
+test("verified omissions restore property facilities next to context and defer to current named groups", () => {
+  const metadata = [{ title: "בסביבת המקום", items: ["בית כנסת"] }];
+  const restored = preserveVerifiedPlaceFacilities(metadata, [], "vacation-1");
+  assert.deepEqual(restored[0], metadata[0]);
+  assert.ok(restored.find(group => group.title === "מתחם חיצוני").items.includes("בריכת שחייה מחוממת ומקורה"));
+  assert.deepEqual(preserveVerifiedPlaceFacilities(metadata, [], "vacation-123456"), metadata);
+
+  const current = [...metadata, { title: "מתחם חיצוני", items: ["בריכת שחייה עונתית"] }];
+  assert.deepEqual(preserveVerifiedPlaceFacilities(current, [], "vacation-1"), current);
+  const fragment = [{ title: "מתחם חיצוני", items: ["ומגודרת", "ג'קוזי ספא"] }];
+  const expanded = preserveVerifiedPlaceFacilities(fragment, [], "vacation-2340");
+  assert.deepEqual(expanded[0].items, ["בריכת שחייה מחוממת ומקורה - ומגודרת", "ג'קוזי ספא"]);
+  assert.deepEqual(preserveVerifiedPlaceFacilities(expanded, [], "vacation-2340"), expanded);
+});
+
+test("official list facilities are read when the single-place API has only metadata and nearby places", async () => {
   const fixture = async (url) => {
     const path = new URL(url).pathname;
-    if (path.endsWith("/1853")) return Response.json({ id: 1853, active: true, shared_amenities: [1] });
+    if (path.endsWith("/1853")) return Response.json({ id: 1853, active: true, shared_amenities: [1, 3] });
     if (path.endsWith("/types")) return Response.json({
-      amenity_categories: [{ categoryID: 1, categoryName: "כללי" }, { categoryID: 2, categoryName: "מתחם חיצוני" }],
-      amenities: [{ id: 1, categoryID: 1, title: "מכבדים שוברי מילואים" }, { id: 2, categoryID: 2, title: "בריכה חדשה מהספק" }],
+      amenity_categories: [{ categoryID: 1, categoryName: "כללי" }, { categoryID: 2, categoryName: "מתחם חיצוני" }, { categoryID: 3, categoryName: "בסביבת המקום" }],
+      amenities: [{ id: 1, categoryID: 1, title: "מכבדים שוברי מילואים" }, { id: 2, categoryID: 2, title: "בריכה חדשה מהספק" },
+        { id: 3, categoryID: 3, title: "בית כנסת" }, { id: 4, categoryID: 3, title: "גן שעשועים" }],
     });
-    return Response.json({ places: [{ siteID: 1853, shared_amenities: [2] }] });
+    return Response.json({ places: [{ siteID: 1853, shared_amenities: [2, 4] }] });
   };
   const result = await fetchLiveBusinessAmenities({ supplierId: 1853, token: "fixture", fetchImpl: fixture });
-  assert.deepEqual(result.groups, [{ title: "כללי", items: ["מכבדים שוברי מילואים"] }, { title: "מתחם חיצוני", items: ["בריכה חדשה מהספק"] }]);
+  assert.deepEqual(result.groups, [
+    { title: "כללי", items: ["מכבדים שוברי מילואים"] },
+    { title: "בסביבת המקום", items: ["בית כנסת"] },
+    { title: "מתחם חיצוני", items: ["בריכה חדשה מהספק"] },
+  ]);
 });
 
 test("official category and item order wins over shuffled shared amenity input", () => {
@@ -306,7 +344,7 @@ test("Rafael restores verified place facilities when Biz reports only the observ
 test("public monitors require supplier and unit identity and fail for the right fact in the wrong scope", async () => {
   const { executeQualityCheck, qualityRegistry } = await import("../app/lib/quality-platform.ts");
   const checks = qualityRegistry.filter(row => row.checkId.startsWith("api.amenities."));
-  assert.equal(checks.length, 5);
+  assert.equal(checks.length, 7);
   for (const check of checks) {
     const expected = check.amenityScopes;
     const room = expected.room;
@@ -318,7 +356,7 @@ test("public monitors require supplier and unit identity and fail for the right 
     const payload = { entry: { supplierId: expected.supplierId, detail: property } };
     const execute = data => executeQualityCheck(check, "https://vii.test", async () => Response.json(data));
     assert.equal((await execute(payload)).status, "passed", check.checkId);
-    assert.equal((await execute({ entry: { ...payload.entry, supplierId: 1 } })).status, "failed");
+    assert.equal((await execute({ entry: { ...payload.entry, supplierId: 999999 } })).status, "failed");
     if (room) {
       const wrongRoom = { ...property, rooms: [{ ...property.rooms[0], id: room.id + 1 }] };
       assert.equal((await execute({ entry: { ...payload.entry, detail: wrongRoom } })).status, "failed");

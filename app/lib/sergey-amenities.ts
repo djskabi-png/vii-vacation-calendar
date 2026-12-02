@@ -77,9 +77,12 @@ function normalizedAmenity(value: unknown, index: SergeyAmenityIndex, sourceOrde
   const item = record(value);
   const amenityId = id(typeof value === "number" || typeof value === "string" ? value : item.id ?? item.amenityID ?? item.amenityId);
   const definition = index.amenities.get(amenityId);
+  const title = canonicalSergeyAmenityLabel(definition?.title);
+  const description = canonicalSergeyAmenityLabel(item.description);
+  const isQualifier = /^(?:(?:בגודל|במידות|בחודשי|בהזמנת)(?=\s|:)|ל[-־]?\d|ו?מגודר(?:ת)?[.!]?$)/.test(description);
   return {
     id: amenityId,
-    label: canonicalSergeyAmenityLabel(item.description) || canonicalSergeyAmenityLabel(definition?.title),
+    label: title && isQualifier ? title + " - " + description : description || title,
     category: definition?.category || "מתקנים",
     categoryOrder: definition?.categoryOrder ?? Number.MAX_SAFE_INTEGER,
     orderInCategory: definition?.orderInCategory ?? Number.MAX_SAFE_INTEGER,

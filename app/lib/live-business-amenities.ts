@@ -1,6 +1,7 @@
 import { scopeRetention } from "./catalog-amenity-continuity.ts";
 import { buildSergeyAmenityIndex, sergeyAmenityGroups } from "./sergey-amenities.ts";
 import { correctLegacyPlaceFeatureText, legacyPlaceFeatureGroups } from "../data/legacy-place-feature-groups.ts";
+import verifiedVacationFacilities from "../data/verified-vacation-facility-reconciliation.json" with { type: "json" };
 import { cachedAmenityTaxonomy, cachedBusinessAmenities, cachedSharedAmenityList } from "./business-amenities-cache.ts";
 import { runtimeCatalogDatabase } from "./published-supplier-ids.ts";
 import { readSupplierCatalogEntry, readSupplierCatalogState } from "./supplier-catalog-store.ts";
@@ -17,6 +18,7 @@ export type LiveBusinessAmenities = {
 
 const legacyFacilityTopics = new Set(["מתחם חיצוני", "מתחם פנימי", "מטבח מאובזר", "חדרי הרחצה", "חדרי רחצה", "לציבור הדתי", "במיוחד לילדים", "מתחם ספא", "משחקי שולחן", "משחקי ילדים"]);
 const administrativeTopics = new Set(["מידע", "כללי", "קהל יעד"]);
+const contextualTopics = new Set(["בסביבת המקום", "נוף", "כלול באירוח", "ניתן להזמין"]);
 // Both BizOnline feeds were inspected on 2026-12-02. They carry only these
 // shared labels for Rafael, while the original VII property's separate
 // "מאפייני המתחם" block still verifies the migrated facilities.
@@ -24,6 +26,33 @@ const verifiedPartialSharedFacilities = new Map([
   ["vacation-2004", new Set(["פינת אוכל", "פינת ישיבה", "נוף גלילי משגע"])],
 ]);
 const amenityKey = (label: string) => label.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
+type VerifiedSourceFacilities = {
+  missingGroups: LiveBusinessAmenityGroup[];
+  qualifiers: { title: string; fragment: string; label: string }[];
+};
+const verifiedSourcePlaces: Record<string, VerifiedSourceFacilities> = verifiedVacationFacilities.places;
+
+function restoreVerifiedSourceFacilities(groups: LiveBusinessAmenityGroup[], verified: VerifiedSourceFacilities) {
+  const restored = groups.map(group => {
+    const corrections = verified.qualifiers.filter(item => item.title === group.title);
+    if (!corrections.length) return group;
+    const items = group.items.map(item => corrections.find(correction => amenityKey(correction.fragment) === amenityKey(item))?.label || item);
+    return { ...group, items: [...new Set(items)] };
+  });
+  const groupKey = (title: string) => title === "חדרי הרחצה" ? "חדרי רחצה" : amenityKey(title);
+  const presentGroups = new Set(restored.filter(group => group.items.length).map(group => groupKey(group.title)));
+  const presentLabels = new Set(restored.flatMap(group => group.items.map(amenityKey)));
+  for (const group of verified.missingGroups) {
+    const key = groupKey(group.title);
+    if (presentGroups.has(key)) continue;
+    const items = group.items.filter(item => !presentLabels.has(amenityKey(item)));
+    if (!items.length) continue;
+    restored.push({ title: group.title, items });
+    presentGroups.add(key);
+    for (const item of items) presentLabels.add(amenityKey(item));
+  }
+  return restored;
+}
 
 export function withWholePropertyFacilities(
   shared: LiveBusinessAmenityGroup[],
@@ -68,6 +97,11 @@ function hasFacilityGroups(groups: LiveBusinessAmenityGroup[]) {
   return groups.some(group => group.items.length && !administrativeTopics.has(group.title.trim()));
 }
 
+function hasOnSiteFacilityGroups(groups: LiveBusinessAmenityGroup[]) {
+  return groups.some(group => group.items.length &&
+    !administrativeTopics.has(group.title.trim()) && !contextualTopics.has(group.title.trim()));
+}
+
 /** Partial provider metadata can coexist with previously verified facilities.
  * Capacity, audience and offers are never taken from the historical fallback. */
 export function preserveVerifiedPlaceFacilities(
@@ -75,6 +109,11 @@ export function preserveVerifiedPlaceFacilities(
   migrated: LiveBusinessAmenityGroup[] = [],
   slug?: string,
 ): LiveBusinessAmenityGroup[] {
+  // A public place source verified against the incomplete supplier projection.
+  // Complete supplier groups take precedence as soon as they are available.
+  const verified = slug ? verifiedSourcePlaces[slug] : undefined;
+  if (verified) return restoreVerifiedSourceFacilities(groups, verified);
+
   const fallback = migrated.filter(group => legacyFacilityTopics.has(group.title.trim()) && group.items.length);
   if (!hasFacilityGroups(groups)) return [...groups, ...fallback];
 
@@ -220,7 +259,7 @@ export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl 
     const taxonomy = await cachedAmenityTaxonomy({ token, db, fetchImpl, now, sourceRevision: revision });
     const index = buildSergeyAmenityIndex(taxonomy.value);
     const detailGroups = sergeyAmenityGroups(detail.shared_amenities, index);
-    if (hasFacilityGroups(detailGroups)) return { groups: detailGroups, source: "biz-shared-amenities" };
+    if (hasOnSiteFacilityGroups(detailGroups)) return { groups: detailGroups, source: "biz-shared-amenities" };
 
   // Biz may publish the shared place taxonomy in the list contract before the
   // detail contract catches up. The list still carries official amenity IDs;
@@ -229,7 +268,13 @@ export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl 
     const list = await cachedSharedAmenityList({ token, db, fetchImpl, now, sourceRevision: revision })
       .catch(error => { if (!detailGroups.length) throw error; return null; });
     const listGroups = sergeyAmenityGroups(list?.value[String(supplierId)], index);
-    if (hasFacilityGroups(listGroups)) return { groups: [...detailGroups, ...listGroups.filter(group => !administrativeTopics.has(group.title))], source: "biz-shared-amenities" };
+    if (hasOnSiteFacilityGroups(listGroups)) {
+      const detailTitles = new Set(detailGroups.map(group => amenityKey(group.title)));
+      return {
+        groups: [...detailGroups, ...listGroups.filter(group => !administrativeTopics.has(group.title) && !detailTitles.has(amenityKey(group.title)))],
+        source: "biz-shared-amenities",
+      };
+    }
     if (detailGroups.length || listGroups.length) return { groups: detailGroups.length ? detailGroups : listGroups, source: "biz-shared-amenities" };
     const migratedGroups = acceptedDetailAuthoritative ? [] : legacyPlaceFeatureGroups(`vacation-${supplierId}`) || [];
     if (migratedGroups.length) return { groups: migratedGroups, source: "migrated-vii-place-amenities" };
