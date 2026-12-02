@@ -37,7 +37,6 @@
 .spa-package-deals__controls button:disabled { opacity:1; color:#526f7c; cursor:default; }
 .spa-package-deals__controls button:focus-visible,.spa-deal-card a:focus-visible { outline:3px solid var(--action-blue); outline-offset:3px; }
 .spa-package-deals__context { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; color:#526f7c; font-size:.88rem; margin-block:0 10px; }
-.spa-package-deals__context:has(> .sr-only:only-child) { margin:0; }
 .spa-package-deals__context p { margin:0; }
 .spa-package-deals .event-rail { display:flex; gap:16px; align-items:stretch; overflow-x:auto; overflow-y:hidden; scroll-snap-type:inline mandatory; scrollbar-width:none; padding-bottom:4px; }
 .spa-package-deals .event-rail::-webkit-scrollbar { display:none; }

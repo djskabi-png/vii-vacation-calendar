@@ -23,60 +23,39 @@ const placeNames: Record<Exclude<SiteLanguage, "he">, Record<string, string>> = 
   fr: { "תל אביב": "Tel-Aviv", "ירושלים": "Jérusalem", "נהריה": "Nahariya", "חיפה": "Haïfa", "רגבה": "Regba", "כמון": "Kamon", "רמת גן": "Ramat Gan", "אילת": "Eilat", "הרצליה": "Herzliya", "אשדוד": "Ashdod", "אשקלון": "Ashkelon", "טבריה": "Tibériade", "נתניה": "Netanya", "פתח תקווה": "Petah Tikva", "ראשון לציון": "Rishon LeZion", "רחובות": "Rehovot", "באר שבע": "Beer-Sheva", "ים המלח": "Mer Morte", "מרכז": "Centre d'Israël", "צפון": "Nord d'Israël", "דרום ונגב": "Sud d'Israël et Néguev", "ירושלים והסביבה": "Jérusalem et environs", "אילת והערבה": "Eilat et Arava", "גליל מערבי": "Galilée occidentale", "חיפה והקריות": "Haïfa et environs" },
 };
 
-const worldCopy: Record<Exclude<SiteLanguage, "he">, Record<DiscoveryItem["world"], { description: string; chips: string[] }>> = {
-  en: {
-    corporate: { description: "Corporate events and employee experiences with clear service details and booking options.", chips: ["Corporate events", "Employee experiences", "Booking options"] },
-    spa: { description: "Spa venue with treatments, packages and facilities presented here for easy comparison and booking.", chips: ["Spa treatments", "Packages", "Booking options"] },
-    hourly: { description: "Private short-stay accommodation with clear stay options and booking information.", chips: ["Private stay", "Flexible hours", "Booking options"] },
-    providers: { description: "Professional service for holidays and events, with service details and a direct booking route.", chips: ["Professional service", "Events", "Direct booking"] },
-    activities: { description: "An experience to add to your visit, with practical information and booking options in one place.", chips: ["Experience", "Nearby", "Visitor information"] },
-  },
-  ru: {
-    corporate: { description: "Корпоративные мероприятия и программы для сотрудников с понятными условиями и вариантами бронирования.", chips: ["Корпоративные мероприятия", "Программы для сотрудников", "Бронирование"] },
-    spa: { description: "Спа-центр с процедурами, пакетами и удобствами для простого сравнения и бронирования.", chips: ["Спа-процедуры", "Пакеты", "Варианты бронирования"] },
-    hourly: { description: "Приватное размещение на несколько часов с понятными вариантами пребывания и бронирования.", chips: ["Приватность", "Гибкие часы", "Бронирование"] },
-    providers: { description: "Профессиональная услуга для отдыха и мероприятий с подробностями и прямым способом заказа.", chips: ["Профессиональная услуга", "Мероприятия", "Прямой заказ"] },
-    activities: { description: "Впечатление для вашей поездки с полезной информацией и вариантами заказа в одном месте.", chips: ["Впечатление", "Рядом", "Информация"] },
-  },
-  fr: {
-    corporate: { description: "Événements d’entreprise et expériences pour les équipes, avec des informations claires et des options de réservation.", chips: ["Événements d’entreprise", "Expériences d’équipe", "Réservation"] },
-    spa: { description: "Un spa avec soins, forfaits et équipements présentés ici pour comparer et réserver facilement.", chips: ["Soins spa", "Forfaits", "Options de réservation"] },
-    hourly: { description: "Un hébergement privé de courte durée avec des formules claires et des options de réservation.", chips: ["Séjour privé", "Horaires flexibles", "Réservation"] },
-    providers: { description: "Un service professionnel pour les séjours et événements, avec les détails et un parcours de réservation direct.", chips: ["Service professionnel", "Événements", "Réservation directe"] },
-    activities: { description: "Une expérience à ajouter à votre séjour, avec les informations pratiques et les options de réservation au même endroit.", chips: ["Expérience", "À proximité", "Informations"] },
-  },
+const worldNameFallback: Record<Exclude<SiteLanguage, "he">, Record<DiscoveryItem["world"], string>> = {
+  en: { corporate: "Corporate events", spa: "Spa", hourly: "Short stays", providers: "Services", activities: "Activities" },
+  ru: { corporate: "Корпоративные мероприятия", spa: "Спа", hourly: "Кратковременное проживание", providers: "Услуги", activities: "Развлечения" },
+  fr: { corporate: "Événements d’entreprise", spa: "Spa", hourly: "Courts séjours", providers: "Services", activities: "Activités" },
 };
 
 const interfaceCopy = {
-  en: { details: "View details", from: "From", israel: "Israel", demo: "Demo profile", system: "Curated suggestion", noPrice: "Price not supplied" },
-  ru: { details: "Подробнее", from: "От", israel: "Израиль", demo: "Демо-профиль", system: "Рекомендация V", noPrice: "Цена не указана" },
-  fr: { details: "Voir les détails", from: "À partir de", israel: "Israël", demo: "Profil de démonstration", system: "Suggestion V", noPrice: "Prix non fourni" },
-} satisfies Record<Exclude<SiteLanguage, "he">, Record<string, string>>;
+  en: { details: "View details", from: "From", israel: "Israel" },
+  ru: { details: "Подробнее", from: "От", israel: "Израиль" },
+  fr: { details: "Voir les détails", from: "À partir de", israel: "Israël" },
+} as const;
 
-function localizedPrice(label: string | undefined, language: Exclude<SiteLanguage, "he">, details: string) {
-  if (!label) return details;
-  const amount = label.match(/[\d,.]+/)?.[0];
-  return amount ? `${interfaceCopy[language].from} ₪${amount}` : details;
+function localizedPrice(label: string | undefined, language: SiteLanguage, translate: (value: string) => string) {
+  const translated = localizedBusinessText(label, language, translate, "");
+  if (translated || !label || language === "he") return translated;
+  const amount = /(?:₪\s*([\d,.]+)|([\d,.]+)\s*(?:₪|ש["״]ח))/.exec(label);
+  return amount ? `${interfaceCopy[language].from} ₪${amount[1] || amount[2]}` : "";
 }
 
 export function DiscoveryCard({ item, mapActive = false, onActiveChange }: { item: DiscoveryItem; mapActive?: boolean; onActiveChange?: (active: boolean) => void }) {
   const { language, translate } = useSiteLanguage();
-  const localized = language === "he" ? null : worldCopy[language][item.world];
   const ui = language === "he" ? null : interfaceCopy[language];
   const location = language === "he" ? item.location : placeNames[language][item.location] || ui!.israel;
   const area = language === "he" ? item.area : placeNames[language][item.area] || ui!.israel;
   // Generated dictionaries load after hydration. Business identity must not
   // change between SSR and the browser, so use only a verified Latin alias or
   // a localized neutral fallback on these discovery cards.
-  const localizedName = localizedBusinessText(item.name, language, translate, latinBusinessAlias(item.name) || `${localized?.chips[0] || ui?.details || item.name} · ${location}`, true);
-  const description = (localized?.description || item.description).replace(/ש["״]ח/g, "₪");
-  const features = item.world === "hourly"
-    ? localizedBusinessList(item.cardHighlights?.slice(0, 3) || [], language, translate)
-    : localized?.chips || item.features.slice(0, 3);
+  const worldName = language === "he" ? item.name : worldNameFallback[language][item.world];
+  const localizedName = localizedBusinessText(item.name, language, translate, latinBusinessAlias(item.name) || `${worldName} · ${location}`, true);
+  const description = localizedBusinessText(item.description, language, translate, "").replace(/ש["״]ח/g, "₪");
+  const features = localizedBusinessList((item.world === "hourly" ? item.cardHighlights || [] : item.features).slice(0, 3), language, translate);
   const details = ui?.details || "צפייה במקום";
-  const price = item.world === "hourly" && !item.priceLabel
-    ? translate("למחיר, פנו למקום")
-    : language === "he" ? item.priceLabel || item.duration || details : localizedPrice(item.priceLabel || item.duration, language, details);
+  const price = localizedPrice(item.priceLabel, language, translate) || localizedBusinessText(item.duration, language, translate, "");
   const visiblePrice = <CurrencyText text={price} />;
 
   if (!item.image && item.world !== "hourly") return null;
@@ -113,16 +92,12 @@ export function DiscoveryCard({ item, mapActive = false, onActiveChange }: { ite
     <div className="discovery-card__body">
       <span className="discovery-card__meta"><PinIcon />{location}<small>{area}</small></span>
       <h3><Link className="discovery-card__stretched-link" href={detailsHref} target="_blank" rel="noopener noreferrer" onClick={(event) => openPlaceInSameTabOnMobile(event, detailsHref)}>{localizedName}<span className="sr-only"></span></Link></h3>
-      <p><CurrencyText text={description} /></p>
+      {description ? <p><CurrencyText text={description} /></p> : null}
       {features.length > 0 && <HorizontalChipRail className="discovery-card__chips" labels={features} ariaLabel={{he:"מאפיינים מרכזיים",en:"Key features",ru:"Основные удобства",fr:"Caractéristiques principales"}[language]} />}
-      <footer className={item.world === "hourly" ? "discovery-card__hourly-footer" : undefined}>
-        {item.world === "hourly" ? <>
-          <div className="preview-card-price-row"><strong>{visiblePrice}</strong></div>
+      {item.world === "hourly" ? <footer className="discovery-card__hourly-footer">
+          {price ? <div className="preview-card-price-row"><strong>{visiblePrice}</strong></div> : null}
           <CardContactActions key={item.id} world="hourly" placeId={item.id} placeName={localizedName} phone={item.phone} whatsapp={item.whatsapp} serviceName={item.name} />
-        </> : <>
-        <strong>{visiblePrice}</strong>
-        </>}
-      </footer>
+        </footer> : price ? <footer><strong>{visiblePrice}</strong></footer> : null}
     </div>
   </article>;
 }

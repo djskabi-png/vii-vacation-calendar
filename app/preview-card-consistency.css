@@ -10,7 +10,7 @@
   font-size: var(--preview-title-size);
   line-height: var(--preview-title-line);
   font-weight: 800;
-  min-block-size: 2.8em;
+  min-block-size: 0;
   max-block-size: 2.8em;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -19,7 +19,6 @@
   -webkit-line-clamp: 2;
 }
 .event-result-card__title a { color: inherit; text-decoration: none; }
-.event-result-card .event-result-card__title { min-block-size: 0; }
 .event-result-card__title a:hover { color: var(--teal-dark, #076a76); }
 .event-result-card__title:focus-within { outline: 2px solid #087b89; outline-offset: 2px; }
 
@@ -60,7 +59,6 @@
 .event-result-card__location span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .event-result-card .event-capacity { margin: 0; min-block-size: 0; font-size: .8rem; line-height: 1.4; }
 .event-result-card__offer { min-block-size: 0; font-size: .75rem; line-height: 1.5; }
-.event-result-card__offer:empty { display: none; }
 .event-result-card .event-live-status { margin: 0; font-size: inherit; line-height: inherit; overflow-wrap: anywhere; }
 .event-result-card .event-card__actions { margin-top: 4px; min-block-size: 0; align-content: start; }
 .event-result-card .stay-card__contact { min-width: 0; min-height: 40px; padding: 8px; }
@@ -104,18 +102,28 @@
 .result-cards .stay-card__body { flex: 1; display: flex; flex-direction: column; }
 .result-cards .stay-card__footer { margin-top: auto; }
 .stay-card__title > div { min-width: 0; flex: 1; }
+.stay-card__actions:empty,
+.stay-card__footer:not(:has(.stay-card__commercial-summary, .stay-card__actions > *)),
+.discovery-card .discovery-card__body > footer:empty,
+.world-popular-searches:empty { display: none; }
+.stay-card--result .stay-card__footer { padding-block-start: 9px; }
+.stay-card--result .stay-card__footer:not(:has(.stay-card__commercial-summary)) { padding-block-start: 7px; border-block-start: 0; }
 .discovery-card .discovery-card__body > p {
-  min-block-size: 3.1em;
+  min-block-size: 0;
   max-block-size: 3.1em;
+  margin-block-end: 8px;
   line-height: 1.55;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.discovery-card .discovery-card__chips { min-block-size: 64px; align-content: start; }
+.discovery-card .discovery-card__chips { min-block-size: 0; align-content: start; }
+.discovery-card .discovery-card__body > footer { padding-block-start: 9px; }
 .discovery-card .discovery-card__body h3 { margin-block: 10px 8px; }
 .trail-card .trail-card__body h3 { align-self: start; margin-block: 15px 9px; }
+.trail-grid.results-view .trail-card__body { grid-template-rows: auto auto 1fr auto auto; }
+.trail-grid.results-view .trail-card :is(p, .trail-card__footer) { min-block-size: 0; }
 
 @media (max-width: 620px) {
   .event-list.results-view--list > .event-result-card { display: flex; flex-direction: column; gap: 0; padding: 0; }

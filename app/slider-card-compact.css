@@ -30,7 +30,7 @@
   margin: 0;
   font-size: 1rem;
   line-height: 1.4;
-  min-block-size: 2.8em;
+  min-block-size: 0;
   max-block-size: 2.8em;
 }
 [data-horizontal-rail] .stay-card .stay-card__title p { margin: 3px 0 0; font-size: .76rem; line-height: 1.4; }
@@ -63,7 +63,7 @@
 [data-horizontal-rail] .discovery-card .discovery-card__visual--contain { padding: 14px; }
 [data-horizontal-rail] .discovery-card .discovery-card__body > p {
   margin: 0;
-  min-block-size: 2.8em;
+  min-block-size: 0;
   max-block-size: 2.8em;
   min-height: 0;
   line-height: 1.4;

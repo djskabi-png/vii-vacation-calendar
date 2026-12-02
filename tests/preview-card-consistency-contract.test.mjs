@@ -32,6 +32,13 @@ test('cards stretch but mixed heading and toolbar rows are not forced to card he
  assert.match(css,/event-card__actions \{ margin-top: 4px; min-block-size: 0/);
  assert.doesNotMatch(css,/stay-card__date-status[^}]*overflow:\s*hidden/s);
 });
+test('optional rows only occupy space when they contain offer text, chips or actions',()=>{
+ assert.match(card,/\{offer \? <div className="event-result-card__offer">\{offer\}<\/div> : null\}/);
+ assert.match(css,/\.stay-card__actions:empty/);
+ assert.match(css,/\.discovery-card \.discovery-card__body > footer:empty/);
+ assert.match(css,/\.discovery-card \.discovery-card__chips \{ min-block-size: 0/);
+ assert.doesNotMatch(read('app/slider-card-compact.css'),/min-block-size:\s*2\.8em/);
+});
 test('event interactions and selected detail context remain intact',()=>{
  for(const value of ['<PreviewCardGallery','<FavoriteButton','<EventCardContactActions','data-map-place-id','onPointerEnter','onFocusCapture','href={href}'])assert.ok(card.includes(value));
  assert.match(read('app/events/search/page.tsx'),/eventOfferHref\(place, new URLSearchParams/);

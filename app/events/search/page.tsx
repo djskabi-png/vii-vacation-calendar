@@ -256,8 +256,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
   }, [eventFrom, router, searchParams]);
   const supplierStatus = (slug: string) => {
     if (!eventFrom || !eventTo || !guests || !/^event-\d+$/.test(slug)) return null;
-    if (supplierSearch.status === "loading") return liveCopy.checking;
-    if (supplierSearch.status === "error") return liveCopy.error;
+    if (supplierSearch.status !== "ready") return null;
     const result = supplierSearch.results[Number(slug.slice(6))];
     if (result?.available === false) return liveCopy.unavailable;
     if (result?.available === true && result.total && result.from && result.slot) return `${liveCopy.available(result.total, 0, result.from, result.start || "")} · ${slotCopy[result.slot]}`;
