@@ -40,10 +40,13 @@ test("selected-date card copy is localized in every supported language", async (
   const card = await readFile(new URL("app/components/property-card.tsx", root), "utf8");
   for (const phrase of [
     "Contact the property for availability and price",
-    "No dates selected",
     "Уточните наличие и цену у объекта",
-    "Даты не выбраны",
     "Contactez l'établissement pour la disponibilité et le prix",
-    "Aucune date sélectionnée",
   ]) assert.match(card, new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+});
+
+test("undated vacation cards omit the empty availability notice in every language", async () => {
+  const card = await readFile(new URL("app/components/property-card.tsx", root), "utf8");
+  assert.doesNotMatch(card, /noDates|לא נבחרו תאריכים|No dates selected|Даты не выбраны|Aucune date sélectionnée/);
+  assert.match(card, /!promotional && resolvedAvailability \? <div className="stay-card__date-status"/);
 });
