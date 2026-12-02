@@ -290,6 +290,19 @@ test("a named supplier sleeping space stays out of the single-property facilitie
   ]);
 });
 
+test("a parenthesized bedroom qualifier stays with the room and out of the property's shared facilities", async () => {
+  const { verifiedBedroomGroupsFromRoom } = await import("../app/lib/verified-sleeping-rooms.ts");
+  const bedroom = { title: "חדר שינה 1 ( סוויטת הורים )", items: ["מיטה זוגית", "מסך LCD", "חדר רחצה פרטי"] };
+  const lounge = { title: "מתחם פנימי", items: ["סלון מעוצב"] };
+  const room = { id: 42, name: "וילה", bedrooms: 1, quantity: 1, featureGroups: [bedroom, lounge], features: [...bedroom.items, ...lounge.items] };
+  const shared = [{ title: "מתחם חיצוני", items: ["בריכת שחייה"] }];
+  assert.deepEqual(verifiedBedroomGroupsFromRoom(room), [bedroom]);
+  assert.deepEqual(withWholePropertyFacilities(shared, { scenario: "single", units: 1 }, [room]), [...shared, lounge]);
+  assert.deepEqual(propertyAmenityGroupsForDisplay([bedroom, ...shared], [], []), shared);
+  assert.deepEqual(propertyAmenityGroupsForDisplay([bedroom], room.features, []), [{ title: "מתקנים", items: lounge.items }]);
+  assert.deepEqual(preserveVerifiedPlaceFacilities([bedroom, ...shared]), shared);
+});
+
 test("Rafael restores verified place facilities when Biz reports only the observed partial shared inventory", async () => {
   const fixture = {
     shared_amenities: [1, 2, 3, 4],

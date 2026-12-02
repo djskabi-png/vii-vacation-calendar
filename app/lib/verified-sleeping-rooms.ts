@@ -27,9 +27,9 @@ function comparableSleepingTitle(value: string) {
 
 export function isVerifiedBedroomGroup(title: string) {
   const normalized = comparableSleepingTitle(title);
-  return /^חדר שינה(?:\s+\d+)?(?:\s*[-–—:]\s*.+)?$/.test(normalized)
+  return /^חדר שינה(?:\s+\d+)?(?:\s*(?:[-–—:]\s*.+|\([^()]+\)))?$/.test(normalized)
     || /^חדר שינה נוסף(?:\s*\(\s*[^()]+\s*\))?$/.test(normalized)
-    || /^חדר\s+\d+(?:\s*[-–—:]\s*.+)?$/.test(normalized)
+    || /^חדר\s+\d+(?:\s*(?:[-–—:]\s*.+|\([^()]+\)))?$/.test(normalized)
     || /^bedroom(?:\s+\d+)?(?:\s*[-–—:]\s*.+)?$/.test(normalized)
     || /^chambre(?:\s+\d+)?(?:\s*[-–—:]\s*.+)?$/.test(normalized)
     || /^спальня(?:\s+\d+)?(?:\s*[-–—:]\s*.+)?$/.test(normalized);

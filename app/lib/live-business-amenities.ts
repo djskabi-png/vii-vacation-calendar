@@ -102,13 +102,20 @@ function hasOnSiteFacilityGroups(groups: LiveBusinessAmenityGroup[]) {
     !administrativeTopics.has(group.title.trim()) && !contextualTopics.has(group.title.trim()));
 }
 
+function withoutBedroomGroups(groups: LiveBusinessAmenityGroup[]) {
+  return groups.some(group => isVerifiedBedroomGroup(group.title))
+    ? groups.filter(group => !isVerifiedBedroomGroup(group.title))
+    : groups;
+}
+
 /** Partial provider metadata can coexist with previously verified facilities.
  * Capacity, audience and offers are never taken from the historical fallback. */
 export function preserveVerifiedPlaceFacilities(
-  groups: LiveBusinessAmenityGroup[],
+  sourceGroups: LiveBusinessAmenityGroup[],
   migrated: LiveBusinessAmenityGroup[] = [],
   slug?: string,
 ): LiveBusinessAmenityGroup[] {
+  const groups = withoutBedroomGroups(sourceGroups);
   // A public place source verified against the incomplete supplier projection.
   // Complete supplier groups take precedence as soon as they are available.
   const verified = slug ? verifiedSourcePlaces[slug] : undefined;
@@ -156,7 +163,8 @@ export async function acceptedBusinessAmenities(
   const rooms = Array.isArray(detail.rooms) ? detail.rooms as SupplierPlaceDetail["rooms"] : undefined;
   const accepted = withWholePropertyFacilities(correctLegacyPlaceFeatureText(`vacation-${supplierId}`, groups), summary, rooms);
   if (accepted.length) return { groups: preserveVerifiedPlaceFacilities(accepted, migrated, `vacation-${supplierId}`), source: "accepted-vii-place-amenities" };
-  return migrated?.length ? { groups: migrated, source: "migrated-vii-place-amenities" } : null;
+  const migratedShared = withoutBedroomGroups(migrated || []);
+  return migratedShared.length ? { groups: migratedShared, source: "migrated-vii-place-amenities" } : null;
 }
 
 export function resolvedBusinessFeatureGroups(
@@ -191,9 +199,10 @@ export function propertyAmenityGroupsForDisplay(
     const total = /^כמות אורחים מקסימלית במתחם\s*:?\s*(\d+)(?=\s|[,()]|$)/.exec(key(item))?.[1];
     return total ? `${capacityTitle}: ${total}` : item;
   };
-  const withTopics = groups.filter((group) => key(group.title) && group.items.some((item) => key(item)));
+  const withTopics = withoutBedroomGroups(groups).filter((group) => key(group.title) && group.items.some((item) => key(item)));
   if (withTopics.length) return withTopics.map(group => ({ ...group, items: group.items.map(placeAmenity) }));
-  const seen = new Set(separatelyDisplayed.map(key));
+  const bedroomItems = groups.filter(group => isVerifiedBedroomGroup(group.title)).flatMap(group => group.items);
+  const seen = new Set([...separatelyDisplayed, ...bedroomItems].map(key));
   const items = flatFeatures.map(placeAmenity).filter((feature) => {
     const identity = key(feature);
     if (!identity || seen.has(identity)) return false;
@@ -240,8 +249,8 @@ export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl 
     if (!published) return { groups: [], source: "biz-shared-amenities" };
     try {
       const groups: unknown = published.featureGroups ? JSON.parse(published.featureGroups) : [];
-      if (Array.isArray(groups)) publishedGroups = groups.filter(group => group && typeof group.title === "string"
-        && Array.isArray(group.items) && group.items.every((item: unknown) => typeof item === "string"));
+      if (Array.isArray(groups)) publishedGroups = withoutBedroomGroups(groups.filter(group => group && typeof group.title === "string"
+        && Array.isArray(group.items) && group.items.every((item: unknown) => typeof item === "string")));
     } catch { /* Malformed stored groups cannot become a fallback. */ }
     const checked=typeof published.checkedAt==='string'?Date.parse(published.checkedAt):NaN;
     const attempted=typeof published.attemptedAt==='string'?Date.parse(published.attemptedAt):NaN;
@@ -281,7 +290,7 @@ export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl 
     return { groups: [], source: "biz-shared-amenities" };
   }});
   const result = cached.value;
-  if (result.source === "migrated-vii-place-amenities") return { ...result, groups: correctLegacyPlaceFeatureText(`vacation-${supplierId}`, result.groups) };
+  if (result.source === "migrated-vii-place-amenities") return { ...result, groups: withoutBedroomGroups(correctLegacyPlaceFeatureText(`vacation-${supplierId}`, result.groups)) };
   if (!result.groups.length) return result;
   const groups = preserveVerifiedPlaceFacilities(result.groups, legacyPlaceFeatureGroups(`vacation-${supplierId}`), `vacation-${supplierId}`);
   if (scopeRetention({ featureGroups: publishedGroups }, { featureGroups: groups })) {
