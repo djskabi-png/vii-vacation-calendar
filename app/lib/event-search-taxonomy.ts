@@ -1,11 +1,13 @@
+import supplierEventAmenityLabels from "../data/event-search-amenity-labels.json" with { type: "json" };
 import type { EventPlace } from "../data/site-data.ts";
+import { normalizedAmenityLabel } from "./supplier-amenity-filters.ts";
 import { matchesSearchLocation } from "../data/search-taxonomy.ts";
 import { legacyEventVenueTypes, matchesLegacyEventArea } from "./legacy-event-type-memberships.ts";
 import { canonicalSearchLocation } from "./geographic-names.ts";
 import { completePlaceSearchResults, nearbyEventResults } from "./nearby-recommendations.ts";
 import type { PublicGeographyNode } from "./geography-search.ts";
 
-type EventSearchSource = Pick<EventPlace, "name" | "description" | "features" | "audiences" | "type" | "eventTypes">;
+type EventSearchSource = Pick<EventPlace, "name" | "description" | "features" | "audiences" | "type" | "eventTypes" | "eventFacilityLabels" | "searchFilterIds">;
 type FacetDefinition = { label: string; pattern: RegExp };
 const eventVenueTypeAliases = new Map([
   ["לופט", "לופטים"], ["וילה", "וילות"], ["מתחם אירוח", "מתחמי אירוח"],
@@ -72,7 +74,7 @@ export const legacyEventFacilities: FacetDefinition[] = [
   { label: "בריכה מחוממת ומקורה", pattern: /בריכ[^.]{0,45}(?:מחוממ|מקור)|(?:מחוממ|מקור)[^.]{0,45}בריכ/ },
   { label: "ג׳קוזי ספא", pattern: /ג[׳'’]?קוזי|גקוזי/ },
   { label: "סאונה", pattern: /סאונה/ },
-  { label: "פינת מנגל", pattern: /מנגל|ברביקיו|\bbbq\b/i },
+  { label: "פינת מנגל", pattern: /מנגל|ברביקיו|^(?:פינת )?bbq\b/i },
   { label: "חצר או גינה", pattern: /חצר|גינה|מדשא/ },
   { label: "מערכת הגברה", pattern: /הגבר|מערכת שמע|סאונד/ },
   { label: "ערכת קריוקי", pattern: /קריוקי/ },
@@ -112,9 +114,9 @@ export function normalizeEventOccasion(value: string | null) {
   return eventOccasionAliases.get(label) || label;
 }
 
-export function matchesEventOccasion(place: Pick<EventPlace, "eventTypes" | "name" | "description" | "features" | "audiences" | "type">, selection: string) {
+export function matchesEventOccasion(place: EventSearchSource, selection: string) {
   const requested = normalizeEventOccasion(selection);
-  const values = [...place.eventTypes, ...eventSearchOccasions(place)];
+  const values = eventSearchOccasions(place);
   return requested === "הכל" || values.some((value) => normalizeEventOccasion(value) === requested);
 }
 
@@ -124,25 +126,50 @@ export function orderedEventFacetValues(values: Iterable<string>, preferredOrder
   return [...ordered, ...Array.from(remaining).sort((left, right) => left.localeCompare(right, "he"))];
 }
 
-function searchableText(place: EventSearchSource) {
-  return [place.name, place.description, ...(place.features || []), ...(place.audiences || []), ...(place.eventTypes || [])].join(" ");
-}
+const eventNoiseLabels = new Set(["ללא הגבלת רעש", "ללא הגבלות רעש", "ללא הגבלת רעש כלל", "אין הגבלת רעש", "ללא מגבלות רעש"]);
 
-function matchingLabels(definitions: readonly FacetDefinition[], text: string) {
-  return definitions.filter((definition) => definition.pattern.test(text)).map((definition) => definition.label);
-}
+const restrictedAmenity = /^(?:לא|אין|בלי|ללא|נוף|גישה ל|אזור)\s|\b(?:optional|nearby)\b|(?:בתשלום נפרד|מחוץ למתחם|לא כלול|ללא גישה)/i;
 
 export function eventSearchVenueType(place: EventSearchSource) {
   if (place.type && place.type !== "מקום לאירועים") return place.type;
   return venueTypes.find((definition) => definition.pattern.test(place.name))?.label || "מתחמי אירועים";
 }
 
+function eventFacetLabels(place: Pick<EventSearchSource, "features" | "eventFacilityLabels" | "searchFilterIds">) {
+  const supplierLabels = supplierEventAmenityLabels as Record<string, string>;
+  return [...new Set([...(place.eventFacilityLabels ?? place.features ?? []),
+    ...(place.searchFilterIds || []).flatMap((id) => supplierLabels[id] ?? []),
+  ].map(normalizedAmenityLabel))];
+}
+
 export function eventSearchOccasions(place: EventSearchSource) {
-  return [...new Set([...(place.eventTypes || []), ...matchingLabels(legacyEventOccasions, searchableText(place))])];
+  const known = new Set(legacyEventOccasions.map(({ label }) => label));
+  const labels = eventFacetLabels(place);
+  const fromFacilities = labels.map(normalizeEventOccasion).filter((label) => known.has(label));
+  return [...new Set([...(place.eventTypes || []), ...fromFacilities])];
 }
 
 export function eventSearchFacilities(place: EventSearchSource) {
-  return matchingLabels(legacyEventFacilities, searchableText(place));
+  const labels = eventFacetLabels(place);
+  const result = new Set<string>();
+  for (const label of labels) {
+    if (eventNoiseLabels.has(label)) {
+      result.add("ללא הגבלת רעש");
+      continue;
+    }
+    if (restrictedAmenity.test(label)) continue;
+    for (const facility of legacyEventFacilities) {
+      if (facility.label === "ללא הגבלת רעש") continue;
+      if (facility.label === "בריכה מחוממת ומקורה") {
+        if (/^בריכ/.test(label) && /מחוממ/.test(label) && /מקור/.test(label) && !/(?:ללא|בלי|לא)\s+(?:חימום|קירוי|מחוממת|מקורה)/.test(label)) result.add(facility.label);
+      } else if (normalizedAmenityLabel(facility.label) === label || facility.pattern.exec(label)?.index === 0) result.add(facility.label);
+    }
+  }
+  return [...result];
+}
+
+export function eventHasNoNoiseLimit(place: { features?: readonly string[]; eventFacilityLabels?: readonly string[] }) {
+  return (place.eventFacilityLabels ?? place.features ?? []).some((label) => eventNoiseLabels.has(normalizedAmenityLabel(label)));
 }
 
 export function eventSearchTaxonomy(place: EventSearchSource) {

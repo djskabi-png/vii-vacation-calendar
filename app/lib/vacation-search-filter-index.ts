@@ -1,6 +1,6 @@
 import { hasVerifiedAccessibilityFeature } from "../data/accessibility-data.ts";
 import type { Property } from "../data/site-data.ts";
-import { validCanonicalAmenityFilter } from "./supplier-amenity-filters.ts";
+import { filterIdsFromStructuredAmenityLabels, normalizedAmenityLabel, validCanonicalAmenityFilter } from "./supplier-amenity-filters.ts";
 
 const vacationAccommodationTypeTerms: Record<string, readonly string[]> = {
   "בקתות עץ": ["בקתת עץ", "בקתות עץ"],
@@ -28,13 +28,13 @@ export function matchesVacationAccommodationType(property: Property, selectedTyp
 
 const vacationSearchFilterTerms: Record<string, readonly string[]> = {
   accessible: ["נגיש"],
-  pets: ["בעלי חיים", "חיות מחמד"],
+  pets: ["מקבלים בעלי חיים", "מקבלים חיות מחמד", "חיות מחמד מתקבלות"],
   "business-license": ["רישיון עסק"],
   "free-parking": ["חניה חינם"],
-  "private-units": ["יחידות"],
+  "private-units": ["יחידות פרטיות"],
   isolated: ["מבודד", "מבודדת"],
   "religious-complex": ["שומרי שבת"],
-  pool: ["בריכה"],
+  pool: ["בריכה", "בריכת שחייה", "בריכה פרטית", "בריכה מחוממת", "בריכה מקורה", "בריכה חיצונית", "בריכה מחוממת ומקורה", "בריכה מגודרת", "בריכת ילדים", "בריכת זרמים"],
   "covered-heated-pool": ["בריכה מחוממת ומקורה"],
   "children-pool": ["בריכת ילדים"],
   sauna: ["סאונה"],
@@ -77,36 +77,29 @@ const vacationSearchFilterTerms: Record<string, readonly string[]> = {
 };
 
 export function vacationSearchFilterIdsFromText(values: readonly string[]) {
-  const searchable = values.join(" ").toLocaleLowerCase("he");
-  return Object.entries(vacationSearchFilterTerms)
-    .filter(([id, terms]) => id === "accessible"
+  const labels = new Set(values.map((label) => normalizedAmenityLabel(label).toLocaleLowerCase("he")));
+  const ids = new Set(filterIdsFromStructuredAmenityLabels(values));
+  for (const [id, terms] of Object.entries(vacationSearchFilterTerms)) {
+    if (id === "accessible"
       ? hasVerifiedAccessibilityFeature(values)
-      : terms.some((term) => searchable.includes(term.toLocaleLowerCase("he"))))
-    .map(([id]) => id);
+      : terms.some((term) => labels.has(normalizedAmenityLabel(term).toLocaleLowerCase("he")))) ids.add(id);
+  }
+  return [...ids];
 }
 
 export function vacationSearchFilterIds(property: Property) {
-  // Supplier filters describe the complete amenity tree. Display features are
-  // deliberately truncated, so rebuilding solely from them loses valid facts.
+  // An explicit supplier projection, including [], wins over legacy labels.
   if (Array.isArray(property.searchFilterIds)) return [...new Set(property.searchFilterIds.filter((id) =>
     Object.hasOwn(vacationSearchFilterTerms, id) || validCanonicalAmenityFilter(id)))];
-  const derived = vacationSearchFilterIdsFromText([
-    ...property.features, property.description, property.type, property.location, property.area,
-  ]);
-  return derived;
+  return vacationSearchFilterIdsFromText(property.features || []);
 }
 
 export function matchesVacationSearchFilter(property: Property, id: string) {
   if (Array.isArray(property.searchFilterIds)) return property.searchFilterIds.includes(id);
-  if (id === "accessible") return hasVerifiedAccessibilityFeature(property.features);
-  const terms = vacationSearchFilterTerms[id];
-  if (!terms) return false;
-  const searchable = [property.description, property.type, property.location, property.area, ...property.features].join(" ").toLocaleLowerCase("he");
-  return terms.some((term) => searchable.includes(term.toLocaleLowerCase("he")));
+  return vacationSearchFilterIds(property).includes(id);
 }
 
 /** Pet search is opt-in and must be backed by an explicit supplier amenity. */
 export function acceptsPets(property: Property) {
-  if (Array.isArray(property.searchFilterIds)) return property.searchFilterIds.includes("pets");
-  return vacationSearchFilterIdsFromText([...(property.features || []), property.description || ""]).includes("pets");
+  return matchesVacationSearchFilter(property, "pets");
 }

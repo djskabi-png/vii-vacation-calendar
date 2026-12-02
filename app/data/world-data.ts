@@ -3,7 +3,7 @@ import verifiedCatalog from "./verified-catalog.json";
 import { spaViiCopyOrNull } from "./spa-vii-copy";
 import hourlyCatalog from "./sergey-hourly-catalog.json";
 import { spaPlusArea, spaPlusAudience, spaPlusSites, type SpaPlusSite } from "./spaplus";
-import { spaSourceServiceTerms } from "./spa-landings.ts";
+import { hourlySearchOffers, lowestHourlyOfferPrice, type HourlySearchOffer } from "../lib/hourly-search-offers.ts";
 import { verifiedSpaMapLocation } from "../lib/spa-map-location.ts";
 import { supplierContactNumber } from "../lib/supplier-contact";
 import type { WorldId } from "./world-navigation";
@@ -37,6 +37,12 @@ export type DiscoveryItem = {
   spaDayPassOnly?: boolean;
   spaMealOnly?: boolean;
   spaFacilityTerms?: string[];
+  spaServiceTerms?: string[];
+  spaServiceOffers?: import("../lib/spa-search-prices").SpaServiceOffer[];
+  spaSelectedServices?: import("./spa-landings").SpaPackageService[];
+  spaRequestedDate?: string;
+  spaSelectedAudience?: "single" | "couple" | "group";
+  hourlyOffers?: HourlySearchOffer[];
   phone?: string;
   whatsapp?: string;
   contactName?: string;
@@ -60,9 +66,8 @@ type HourlyCatalogPlace = (typeof hourlyCatalog.places)[number] & { highlights?:
 export const hourlyPlacesFromCatalog = (places: HourlyCatalogPlace[]): DiscoveryItem[] => places.map((place) => {
   const { images } = hourlyPlaceGallery(place);
   const features = [...new Set([...(place.features || []), ...place.rooms.flatMap((room) => room.features)])];
-  const oneHourPrices = place.rooms.flatMap((room) => room.rates.filter((rate) => rate.duration === "שעה")
-    .flatMap((rate) => [rate.weekday, rate.weekend]).filter((price): price is number => typeof price === "number" && price > 0));
-  const startingPrice = oneHourPrices.length ? Math.min(...oneHourPrices) : null;
+  const hourlyOffers = hourlySearchOffers(place);
+  const startingPrice = lowestHourlyOfferPrice(hourlyOffers, "oneHourPrice");
   return {
     id: place.id,
     world: "hourly",
@@ -71,6 +76,7 @@ export const hourlyPlacesFromCatalog = (places: HourlyCatalogPlace[]): Discovery
     area: place.area,
     description: safeHourlyDescription(place).replace(/ש[״"]ח/g, "₪") || "לפרטים נוספים ולתיאום שהייה, פנו למקום.",
     features: features.slice(0, 12),
+    hourlyOffers,
     cardHighlights: place.highlights,
     image: images[0],
     images,

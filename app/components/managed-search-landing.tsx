@@ -19,6 +19,7 @@ import type { SearchOpportunity } from "../lib/search-opportunities.ts";
 import { breadcrumbSchema, collectionSchema, faqSchema } from "../lib/seo";
 import { WorldLanding } from "./world-landing";
 import EventSearchPage from "../events/search/page";
+import { eventHasNoNoiseLimit, matchesEventOccasion, matchesEventVenueType } from "../lib/event-search-taxonomy";
 import { matchesEventAttendance } from "../lib/event-discovery-contract";
 import styles from "../find/[slug]/search-landing.module.css";
 import { PublishedCatalogSeed } from "../lib/published-catalog-seed";
@@ -26,10 +27,10 @@ import { PublishedCatalogSeed } from "../lib/published-catalog-seed";
 type Result = { id: string; name: string; location: string; area: string; description: string; image?: string; images: string[]; href: string };
 
 function filterEvent(place: EventPlace, location: string, filters: Record<string, string | number | boolean>) {
-  return matchesSearchLocation(place, location) && (typeof filters.type !== "string" || place.type === filters.type) &&
-    (typeof filters.eventType !== "string" || place.eventTypes.includes(filters.eventType)) &&
+  return matchesSearchLocation(place, location) && (typeof filters.type !== "string" || matchesEventVenueType(place, filters.type)) &&
+    (typeof filters.eventType !== "string" || matchesEventOccasion(place, filters.eventType)) &&
     (typeof filters.guests !== "number" || matchesEventAttendance(place, filters.guests)) &&
-    (filters.noise !== true || place.features.some((feature) => feature.includes("ללא הגבלת רעש")));
+    (filters.noise !== true || eventHasNoNoiseLimit(place));
 }
 
 async function resultsFor(world: string, location: string, filters: Record<string, string | number | boolean>, fallbackMode?: "nearby"): Promise<{ items: Result[]; expanded: boolean }> {

@@ -2,7 +2,7 @@ import type { DiscoveryItem } from "./world-data";
 import { matchesSearchLocation, isWholeCountrySelection } from "./search-taxonomy.ts";
 import { canonicalSearchLocation } from "../lib/geographic-names.ts";
 import { orderedPlaceLocations } from "../lib/place-breadcrumb-locations.ts";
-import { getSpaLanding, spaItemMatches, spaLandingHref, spaLandings, type SpaLanding } from "./spa-landings.ts";
+import { getSpaLanding, spaItemMatches, selectedSpaPackageServices, spaLandingHref, spaLandings, type SpaLanding } from "./spa-landings.ts";
 import { pricedSpaSearchItem } from "../lib/spa-search-prices.ts";
 import { searchLocationSlug, searchLocationFromSlug } from "./world-search-landings.ts";
 import approvedLocations from "./approved-world-locations.json" with { type: "json" };
@@ -162,23 +162,23 @@ export function localizedSpaSearchSource(value: string, language: SpaSearchLangu
   return description ? spaSearchDescription(state, language) : spaSearchTitle(state, language);
 }
 
+export function spaSelectedAudience(state: SpaSearchState): SpaSearchAudienceId | "" {
+  return state.audience?.id || (state.features.some((feature) => feature.id === "couples") ? "couple" : "");
+}
+
 export function spaItemMatchesSearch(item: DiscoveryItem, state: SpaSearchState) {
   if (state.region && !matchesSearchLocation(item, state.region.label)) return false;
   if (state.features.some((feature) => !spaItemMatches(item, feature))) return false;
-  if (state.features.some((feature) => feature.id === "meal")) {
-    const dayPassOnly = state.features.some((feature) => feature.id === "day-pass");
-    return Boolean(pricedSpaSearchItem(item, state.audience?.id || "", 0, Infinity, dayPassOnly, true));
+  const selectedIds = state.features.map((feature) => feature.id);
+  const services = selectedSpaPackageServices(selectedIds);
+  const audience = spaSelectedAudience(state);
+  if (selectedIds.includes("couples") && audience !== "couple") return false;
+  if (services.length || selectedIds.includes("meal")) {
+    return Boolean(pricedSpaSearchItem(item, audience, 0, Infinity, selectedIds.includes("day-pass"), selectedIds.includes("meal"), services));
   }
   if (state.audience?.id === "day-pass") return Boolean(item.spaPackagePrices?.["day-pass"]?.length);
-  if (state.audience && state.features.some((feature) => feature.id === "day-pass")) {
-    return Boolean(item.spaDayPassPrices?.[state.audience.id]?.length);
-  }
-  if (state.audience) {
-    const audienceFeature = state.audience.sourceAudience === "זוג" ? "חבילות זוגיות"
-      : state.audience.sourceAudience === "יחיד" ? "חבילות ליחיד"
-      : state.audience.sourceAudience === "קבוצה" ? "חבילות לקבוצות" : "חבילות יום כיף";
-    if (!item.features.includes(audienceFeature)) return false;
-  }
+  if (audience && selectedIds.includes("day-pass")) return Boolean(item.spaDayPassPrices?.[audience]?.length);
+  if (audience && !item.spaPackagePrices?.[audience]?.length) return false;
   return true;
 }
 

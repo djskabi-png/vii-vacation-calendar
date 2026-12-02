@@ -272,12 +272,12 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
   };
   const types = useMemo(() => ["הכל", ...orderedEventFacetValues(eventPlaces.flatMap(eventVenueTypes), eventVenueTypeOrder)], [eventPlaces]);
   const eventTypes = useMemo(() => ["הכל", ...orderedEventFacetValues(eventPlaces.flatMap((place) => place.eventTypes), eventOccasionOrder)], [eventPlaces]);
-  const facilities = useMemo(() => ["הכל", ...orderedEventFacetValues(eventPlaces.flatMap((place) => place.features), eventFacilityOrder)], [eventPlaces]);
+  const facilities = useMemo(() => ["הכל", ...orderedEventFacetValues(eventPlaces.flatMap((place) => place.eventFacilityLabels ?? place.features), eventFacilityOrder)], [eventPlaces]);
   const matchesHardFilters = (place: EventPlace) => matchesEventVenueType(place, type)
     && matchesEventOccasion(place, eventType)
     && eventMatchesFeatureSelection(place, facility)
     && matchesEventAttendance(place, guests)
-    && (!noNoiseLimit || place.features.some((feature) => feature.includes("ללא הגבלת רעש")))
+    && (!noNoiseLimit || eventMatchesFeatureSelection(place, "ללא הגבלת רעש"))
     && (!accessibleOnly || matchesVacationSearchFilter(place, "accessible"));
   const filtered = useMemo(() => {
     return eventPlaces.filter((place) => matchesEventSearchLocation(place, area) && matchesHardFilters(place));

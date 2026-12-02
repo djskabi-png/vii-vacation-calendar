@@ -3,10 +3,11 @@ import test from "node:test";
 
 import catalog from "../app/data/sergey-public-catalog.json" with { type: "json" };
 import { eventFacilityOrder, eventOccasionOrder, eventSearchFacilities, eventSearchOccasions, eventSearchVenueType, eventVenueTypeOrder, legacyEventFacilities, legacyEventOccasions, orderedEventFacetValues } from "../app/lib/event-search-taxonomy.ts";
+import { projectSergeyPublicCatalogValue } from "../app/lib/sergey-public-catalog-projection.ts";
 import { publicEventSearchPlaces } from "../app/lib/public-event-search.ts";
 
 const events = catalog.places.filter((place) => place.world === "events");
-const projected = publicEventSearchPlaces(events);
+const projected = publicEventSearchPlaces(events.map(projectSergeyPublicCatalogValue));
 
 test("event search exposes truthful non-empty venue, occasion and facility facets", () => {
   const types = new Set(projected.map((place) => place.type));
@@ -21,10 +22,10 @@ test("event search exposes truthful non-empty venue, occasion and facility facet
 });
 
 test("legacy reference labels are canonical and matching is evidence based", () => {
-  const fixture = { name: "וילה למסיבות וימי הולדת", description: "מתאימה לאירועי חברה עם בריכה מחוממת, ג׳קוזי ועמדת DJ", features: ["מערכת הגברה", "פינת BBQ", "חניה פרטית"], audiences: [], type: "מקום לאירועים", eventTypes: [] };
+  const fixture = { name: "וילה למסיבות וימי הולדת", description: "מתאימה לאירועי חברה עם בריכה מחוממת, ג׳קוזי ועמדת DJ", features: ["מערכת הגברה", "פינת BBQ", "חניה פרטית", "נוף לבריכה"], audiences: ["מסיבות"], type: "מקום לאירועים", eventTypes: ["ימי הולדת"], searchFilterIds: ["amenity-109"] };
   assert.equal(eventSearchVenueType(fixture), "וילות");
-  assert.deepEqual(eventSearchOccasions(fixture), ["מסיבות", "ימי הולדת", "אירועי חברה"]);
-  assert.deepEqual(eventSearchFacilities(fixture), ["בריכת שחייה", "בריכה מחוממת ומקורה", "ג׳קוזי ספא", "פינת מנגל", "מערכת הגברה", "עמדת דיג׳יי", "חניה פרטית"]);
+  assert.deepEqual(eventSearchOccasions(fixture), ["ימי הולדת", "חתונות"]);
+  assert.deepEqual(new Set(eventSearchFacilities(fixture)), new Set(["פינת מנגל", "מערכת הגברה", "חניה פרטית"]));
   assert.equal(new Set(legacyEventOccasions.map((item) => item.label)).size, legacyEventOccasions.length);
   assert.equal(new Set(legacyEventFacilities.map((item) => item.label)).size, legacyEventFacilities.length);
 });

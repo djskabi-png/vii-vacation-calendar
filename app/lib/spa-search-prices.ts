@@ -1,9 +1,18 @@
 import type { DiscoveryItem } from '../data/world-data';
 import { isSpaDayPassPackage, spaPlusAudience } from '../data/spa-audience.ts';
 import type { SpaPlusPackage } from '../data/spaplus';
+import type { SpaPackageService } from "../data/spa-landings.ts";
 import type { SpaSearchAudienceId } from '../data/spa-search-landings';
 
 export type SpaPriceIndex = { all:number[] } & Partial<Record<SpaSearchAudienceId,number[]>>;
+export type SpaServiceOffer = {
+  services: SpaPackageService[];
+  price: number;
+  audience: ReturnType<typeof spaPlusAudience>;
+  meal: boolean;
+  dayPass: boolean;
+};
+
 const audienceKeys={יחיד:'single',זוג:'couple',קבוצה:'group'} as const;
 export function spaPackagePriceIndex(packages:SpaPlusPackage[]):SpaPriceIndex {
   const index:SpaPriceIndex={all:[]};
@@ -18,7 +27,19 @@ export function spaPackagePriceIndex(packages:SpaPlusPackage[]):SpaPriceIndex {
   return index;
 }
 
-export function pricedSpaSearchItem(item:DiscoveryItem,audience:SpaSearchAudienceId|'',min=0,max=Infinity,dayPassOnly=false,mealOnly=false):DiscoveryItem|null {
+export function pricedSpaSearchItem(item:DiscoveryItem,audience:SpaSearchAudienceId|'',min=0,max=Infinity,dayPassOnly=false,mealOnly=false,services:readonly SpaPackageService[]=[]):DiscoveryItem|null {
+  if (services.length) {
+    const requiresDayPass = dayPassOnly || audience === "day-pass";
+    const prices = (item.spaServiceOffers || []).filter((offer) =>
+      services.every((service) => offer.services.includes(service))
+      && (!requiresDayPass || offer.dayPass)
+      && (!mealOnly || offer.meal)
+      && (!audience || audience === "day-pass" || (offer.audience in audienceKeys && audienceKeys[offer.audience as keyof typeof audienceKeys] === audience))
+      && offer.price >= min && offer.price <= max).map((offer) => offer.price);
+    if (!prices.length) return null;
+    return { ...item, spaSelectedServices: [...services], ...(requiresDayPass ? { spaDayPassOnly: true } : {}),
+      ...(mealOnly ? { spaMealOnly: true } : {}), priceLabel: 'החל מ ₪ ' + Math.min(...prices).toLocaleString('he-IL') };
+  }
   const index = mealOnly
     ? (dayPassOnly ? item.spaMealDayPassPrices : item.spaMealPrices)
     : (dayPassOnly ? item.spaDayPassPrices : item.spaPackagePrices);

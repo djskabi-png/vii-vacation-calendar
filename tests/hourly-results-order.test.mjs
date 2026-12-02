@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import { orderDiscoveryResults, orderGroupedDiscoveryResults } from "../app/lib/discovery-result-sort.ts";
 import { completePlaceSearchResults, nearbySearchRecommendations, PLACE_SEARCH_MINIMUM_RESULTS } from "../app/lib/nearby-recommendations.ts";
+import { matchingHourlyOffers, lowestHourlyOfferPrice } from "../app/lib/hourly-search-offers.ts";
 import { matchesSearchLocation } from "../app/data/search-taxonomy.ts";
 
 import { turboOrder } from "../app/lib/promotion-result-policy.ts";
@@ -12,7 +13,7 @@ import { turboOrder } from "../app/lib/promotion-result-policy.ts";
 const model = { id: (item) => item.id, name: (item) => item.name, price: (item) => item.price };
 const key = (item) => item.id;
 
-function actualResultItems(source, vars, name = "resultItems") {
+function actualResultItems(source, vars, name = "rankedItems") {
   const file = ts.createSourceFile("hourly-results.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let arrow;
   const visit = (node) => {
@@ -25,7 +26,7 @@ function actualResultItems(source, vars, name = "resultItems") {
   visit(file);
   assert.ok(arrow, "resultItems useMemo initializer exists");
   const js = ts.transpileModule(`const __fn = ${arrow};`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-  const context = { turboOrder, promotionFlags: () => null, ...vars, completePlaceSearchResults, orderDiscoveryResults, orderGroupedDiscoveryResults, nearbySearchRecommendations, PLACE_SEARCH_MINIMUM_RESULTS, matchesSearchLocation };
+  const context = { turboOrder, promotionFlags: () => null, ...vars, completePlaceSearchResults, orderDiscoveryResults, orderGroupedDiscoveryResults, nearbySearchRecommendations, PLACE_SEARCH_MINIMUM_RESULTS, matchesSearchLocation, matchingHourlyOffers, lowestHourlyOfferPrice };
   vm.createContext(context);
   vm.runInContext(`${js}\nresult = __fn();`, context);
   return context.result;
@@ -89,16 +90,17 @@ test("actual hourly default preserves the authoritative nearby distance ranking 
 
 test("actual hourly initializer keeps hard-filter eligibility and recommended nearby grouping", () => {
   const source = fs.readFileSync(new URL("../app/components/hourly-results.tsx", import.meta.url), "utf8");
-  const common = { description: "", features: ["pool"], area: "מרכז", lat: 32.32, lng: 34.85 };
+  const common = { description: "בריכה", features: ["בריכה"], area: "מרכז", lat: 32.32, lng: 34.85 };
   const items = [
-    { ...common, id: "eligible", name: "Eligible", location: "נתניה", price: 200 },
-    { ...common, id: "eligible-near", name: "Eligible neighbor", location: "כפר יונה", price: 100, lng: 34.93 },
-    { ...common, id: "excluded-price", name: "Too expensive", location: "נתניה", price: 800 },
-    { ...common, id: "excluded-feature", name: "No pool", location: "כפר יונה", price: 1, features: [] },
+    { ...common, id: "eligible", name: "Eligible", location: "נתניה", price: 200, hourlyOffers: [{ featureIds: ["pool"], twoHourPrice: 200 }] },
+    { ...common, id: "eligible-near", name: "Eligible neighbor", location: "כפר יונה", price: 100, lng: 34.93, hourlyOffers: [{ featureIds: ["pool"], twoHourPrice: 100 }] },
+    { ...common, id: "excluded-price", name: "Too expensive", location: "נתניה", price: 800, hourlyOffers: [{ featureIds: [], twoHourPrice: 100 }, { featureIds: ["pool"], twoHourPrice: 800 }] },
+    { ...common, id: "excluded-feature", name: "No pool", location: "כפר יונה", price: 1, hourlyOffers: [{ featureIds: [], twoHourPrice: 1 }] },
   ];
-  const vars = { items, location: "נתניה", maximumPrice: 250, features: ["pool"], featureFilters: [{ id: "pool", terms: ["pool"] }], twoHourPrice: item => item.price, managedGeography: [], sort: "recommended", documentSeed: "hard-filter", sortModel: model };
-  const filtered = actualResultItems(source, vars, "filtered");
-  const nearbyRecovery = actualResultItems(source, { ...vars, filtered }, "nearbyRecovery");
+  const vars = { items, location: "נתניה", maximumPrice: 250, features: ["pool"], managedGeography: [], sort: "recommended", documentSeed: "hard-filter", sortModel: model };
+  const eligible = actualResultItems(source, vars, "eligible");
+  const filtered = actualResultItems(source, { ...vars, eligible }, "filtered");
+  const nearbyRecovery = actualResultItems(source, { ...vars, eligible, filtered }, "nearbyRecovery");
   const result = actualResultItems(source, { ...vars, filtered, nearbyRecovery });
   assert.deepEqual(result.map(key), ["eligible", "eligible-near"]);
   assert.equal(new Set(result.map(key)).size, result.length);

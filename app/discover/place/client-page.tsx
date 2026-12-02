@@ -23,6 +23,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DiscoveryCard } from "../../components/discovery-card";
 import { ListingAccessibility } from "../../components/listing-accessibility";
 import { PageShell } from "../../components/page-shell";
+import { selectedSpaPackageServices, spaPackageHasService } from "../../data/spa-landings";
 import { getSpaDetails, type SpaDetails, type SpaPackage } from "../../data/spa-details";
 import { getProviderDetails, type ProviderDetails, type ProviderService } from "../../data/provider-details";
 import { getHourlyDetails, type HourlyDetails } from "../../data/hourly-details";
@@ -187,8 +188,15 @@ function SpaContent({ details }: { details: SpaDetails }) {
   const requestedDate = searchParams.get("date") || "";
   const selectedPackage = searchParams.get("package");
   const dayPassOnly = searchParams.get("spaFor") === "day-pass";
-  const mealOnly = searchParams.get("features") === "meal";
-  const packages = details.packages.filter((pack) => (!dayPassOnly || pack.isDayPass) && (!mealOnly || pack.includesMeal));
+  const featureIds = (searchParams.get("features") || "").split(",");
+  const mealOnly = featureIds.includes("meal");
+  const services = selectedSpaPackageServices(featureIds);
+  const audienceParam = searchParams.get("spaAudience");
+  const selectedAudience = audienceParam === "single" ? "יחיד" : audienceParam === "couple" ? "זוג" : audienceParam === "group" ? "קבוצה" : undefined;
+  const packageFilterActive = dayPassOnly || mealOnly || services.length > 0 || Boolean(selectedAudience);
+  const packages = details.packages.filter((pack) => (!dayPassOnly || pack.isDayPass) && (!mealOnly || pack.includesMeal)
+    && (!selectedAudience || pack.audience === selectedAudience)
+    && services.every((service) => spaPackageHasService(pack, service)));
   const dayPassCopy = {
     he: { title: "חבילות יום כיף", all: "לכל חבילות הספא", empty: "אין כרגע חבילות יום כיף במקום הזה." },
     en: { title: "Spa day passes", all: "View all spa packages", empty: "This venue currently has no spa day passes." },
@@ -197,7 +205,8 @@ function SpaContent({ details }: { details: SpaDetails }) {
   }[language];
   const allPackagesParams = new URLSearchParams(searchParams.toString());
   allPackagesParams.delete("spaFor");
-  if (mealOnly) allPackagesParams.delete("features");
+  allPackagesParams.delete("spaAudience");
+  if (mealOnly || services.length) allPackagesParams.delete("features");
   const allPackagesHref = `${pathname}${allPackagesParams.size ? "?" + allPackagesParams : ""}#spa-packages`;
   const sourceFallback = { he: "מידע נוסף נמסר ישירות מהמקום.", en: "Additional information is supplied directly by the spa.", ru: "Дополнительная информация предоставлена непосредственно спа-центром.", fr: "Les informations complémentaires sont fournies directement par le spa." }[language];
   const addressFallback = { he: "הכתובת המלאה מופיעה בפרטי המקום.", en: "The full address appears in the venue details.", ru: "Полный адрес указан в информации о спа-центре.", fr: "L’adresse complète figure dans les informations du spa." }[language];
@@ -251,7 +260,7 @@ function SpaContent({ details }: { details: SpaDetails }) {
         {details.suitableFor.length > 0 && <div><small>{translate("מתאים עבור")}</small><strong>{details.suitableFor.map(translate).join(" · ")}</strong></div>}
       </aside>
     </section>
-    {packages.length || dayPassOnly || mealOnly ? <section className="section section-tint" id="spa-packages">
+    {packages.length || packageFilterActive ? <section className="section section-tint" id="spa-packages">
       <div className="shell">
         <div className="section-head spa-packages-head">
           <div>
@@ -259,7 +268,7 @@ function SpaContent({ details }: { details: SpaDetails }) {
             <h2>{dayPassOnly ? dayPassCopy.title : translate("חבילות הספא")}</h2>
             {!dayPassOnly && <p>{translate("בחרו את החבילה שמתאימה לכם ובדקו מועד פנוי לפני ההזמנה.")}</p>}
           </div>
-          {(dayPassOnly || mealOnly) && <Link href={allPackagesHref} prefetch={false}>{dayPassCopy.all}</Link>}
+          {packageFilterActive && <Link href={allPackagesHref} prefetch={false}>{dayPassCopy.all}</Link>}
         </div>
         {packages.length > 0 ? <>
           <div className="spa-packages-grid">{packages.map((pack) => <SpaPackageCard key={pack.id} pack={pack} onBook={(selected) => setBooking(selected.id)} requestedDate={pack.id === selectedPackage && validSpaDealDate(requestedDate) ? requestedDate : undefined} />)}</div>

@@ -1,8 +1,8 @@
 import taxonomy from "../data/vacation-amenity-taxonomy.json" with { type: "json" };
 
 export const supplierAmenityFilters = taxonomy.items;
-const normalized = (value: string) => value.normalize("NFKC").replace(/[׳’‘]/g, "'").replace(/[״“”]/g, '"').replace(/\s+/g, " ").trim();
-export const amenityBaseLabel = (value: string) => normalized(value).split(/\s+[-–—]\s+/u)[0];
+export const normalizedAmenityLabel = (value: string) => value.normalize("NFKC").replace(/[׳’‘]/g, "'").replace(/[״“”]/g, '"').replace(/\s+/g, " ").trim();
+export const amenityBaseLabel = (value: string) => normalizedAmenityLabel(value).split(/\s+[-–—]\s+/u)[0];
 const knownIds = new Set(taxonomy.items.flatMap((item) => [item.filterId, ...item.implies]));
 export function validCanonicalAmenityFilter(id: string) {
   return knownIds.has(id) || /^amenity-[1-9]\d*$/.test(id);
@@ -25,7 +25,7 @@ export function filterIdsFromStructuredAmenityLabels(labels: readonly string[], 
   const result = new Set<string>();
   for (const label of labels) {
     const base = amenityBaseLabel(label);
-    let matches = taxonomy.items.filter((item) => normalized(item.title) === base);
+    let matches = taxonomy.items.filter((item) => normalizedAmenityLabel(item.title) === base);
     if (matches.length > 1) {
       const scoped = matches.filter((item) => item.category === category);
       if (scoped.length) matches = scoped;
@@ -53,7 +53,7 @@ export function filterIdsFromSupplierAmenityIds(values: unknown, index: { amenit
       visited.add(current.id);
       result.add(`amenity-${current.id}`);
       const known = taxonomy.items.find((item) => item.id === current!.id
-        && [current!.title, current!.filterTitle].some((title) => normalized(title) === normalized(item.title)));
+        && [current!.title, current!.filterTitle].some((title) => normalizedAmenityLabel(title) === normalizedAmenityLabel(item.title)));
       if (known) for (const alias of identities(known)) result.add(alias);
       current = current.parentId ? index.amenities.get(current.parentId) : undefined;
     }

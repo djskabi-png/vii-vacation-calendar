@@ -11,7 +11,7 @@ import { MapIcon } from "../site-header";
 import { SelectedResultFilters } from "./selected-result-filters";
 import { ModernSelect } from "./modern-select";
 import { useMapViewState } from "./map-view-state";
-import { verifiedHourlyPrice } from "../data/hourly-details";
+import { hourlyFeatureFilters as featureFilters, lowestHourlyOfferPrice, matchingHourlyOffers } from "../lib/hourly-search-offers";
 import { hourlySearchHref, mergeSearchHref } from "../data/world-search-landings";
 import { matchesSearchLocation } from "../data/search-taxonomy";
 import { localizedPath } from "../i18n/locale-routing";
@@ -32,18 +32,7 @@ import { discoverySortLabel, discoverySortOptions, orderGroupedDiscoveryResults,
 import { MapSplitResultList } from "./map-split-result-list";
 import { managedSearchParams } from "../lib/managed-search-params";
 
-const featureFilters = [
-  { id: "parking", label: "חניה", terms: ["חניה"] },
-  { id: "independent", label: "כניסה עצמאית", terms: ["כניסה עצמאית", "ללא מפגש"] },
-  { id: "jacuzzi", label: "ג׳קוזי", terms: ["ג׳קוזי", "ג'קוזי", "ג’קוזי"] },
-  { id: "pool", label: "בריכה", terms: ["בריכה"] },
-];
-
 const hourlyPriceOptions = [0, 250, 400, 600] as const;
-
-function twoHourPrice(item: DiscoveryItem) {
-  return verifiedHourlyPrice(item.id, "שעתיים") ?? Number.POSITIVE_INFINITY;
-}
 
 export function HourlyResults({ items, initialLocation, initialFilters }: { items: DiscoveryItem[]; initialLocation?: string; initialFilters?: Record<string, string | number | boolean> }) {
   const router = useRouter();
@@ -84,7 +73,7 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
   const [maximumPrice, setMaximumPrice] = useState(hourlyPriceOptions.includes(requestedPrice as typeof hourlyPriceOptions[number]) ? requestedPrice : 0);
   const [features, setFeatures] = useState<string[]>(requestedFeatures);
   const nearby = useNearbySort();
-  const sortModel = useMemo(() => ({ promotionWeight:(item:DiscoveryItem)=>promotionWeight(item.id), distance: nearby.distance, id: (item: DiscoveryItem) => item.id, name: (item: DiscoveryItem) => item.name, price: (item: DiscoveryItem) => verifiedHourlyPrice(item.id, "שעה"), rating: (item: DiscoveryItem) => item.rating, priority: (item: DiscoveryItem) => Number.isFinite(twoHourPrice(item)) && item.image ? 0 : Number.isFinite(twoHourPrice(item)) ? 1 : 2 }), [nearby.origin,promotionWeight]);
+  const sortModel = useMemo(() => ({ promotionWeight:(item:DiscoveryItem)=>promotionWeight(item.id), distance: nearby.distance, id: (item: DiscoveryItem) => item.id, name: (item: DiscoveryItem) => item.name, price: (item: DiscoveryItem) => lowestHourlyOfferPrice(matchingHourlyOffers(item.hourlyOffers || [], features, maximumPrice), maximumPrice ? "twoHourPrice" : "oneHourPrice"), rating: (item: DiscoveryItem) => item.rating, priority: (item: DiscoveryItem) => lowestHourlyOfferPrice(item.hourlyOffers || [], "twoHourPrice") === undefined ? 2 : item.image ? 0 : 1 }), [nearby.origin, promotionWeight, features, maximumPrice]);
   const sortOptions = useMemo(() => discoverySortOptions(items, sortModel, language), [items, language, sortModel]);
   const [sort, setSort] = useState<DiscoverySortKey>(sortOptions.some((option) => option.value === requestedSort) ? requestedSort as DiscoverySortKey : "recommended");
   const { mapOpen, mapInteractive, openMap, closeMap } = useMapViewState();
@@ -100,16 +89,15 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
     [items],
   );
 
-  const filtered = useMemo(() => items.filter((item) => {
-    const locationMatches = location === "כל הארץ" || matchesSearchLocation(item, location);
-    const priceMatches = maximumPrice === 0 || twoHourPrice(item) <= maximumPrice;
-    const searchable = `${item.description} ${item.features.join(" ")}`;
-    const featuresMatch = features.every((featureId) => {
-      const filter = featureFilters.find((entry) => entry.id === featureId);
-      return filter ? filter.terms.some((term) => searchable.includes(term)) : true;
-    });
-    return locationMatches && priceMatches && featuresMatch;
-  }), [features, items, location, maximumPrice]);
+  const eligible = useMemo(() => items.flatMap((item) => {
+    if (!features.length && !maximumPrice) return [item];
+    const offers = matchingHourlyOffers(item.hourlyOffers || [], features, maximumPrice);
+    if (!offers.length) return [];
+    const price = lowestHourlyOfferPrice(offers, maximumPrice ? "twoHourPrice" : "oneHourPrice");
+    const duration = maximumPrice ? "שעתיים" : "שעה";
+    return [{ ...item, priceLabel: price === undefined ? undefined : duration + " החל מ ₪ " + price }];
+  }), [features, items, maximumPrice]);
+  const filtered = useMemo(() => eligible.filter((item) => location === "כל הארץ" || matchesSearchLocation(item, location)), [eligible, location]);
   const nearbyRecovery = useMemo(() => {
     if (filtered.length >= PLACE_SEARCH_MINIMUM_RESULTS || location === "כל הארץ") return [];
     const anchors = items.filter((item) => matchesSearchLocation(item, location) && Number.isFinite(item.lat) && Number.isFinite(item.lng));
@@ -117,14 +105,8 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
       lat: anchors.reduce((sum, item) => sum + (item.lat as number), 0) / anchors.length,
       lng: anchors.reduce((sum, item) => sum + (item.lng as number), 0) / anchors.length,
     } : {};
-    const eligible = items.filter((item) => {
-      const priceMatches = maximumPrice === 0 || twoHourPrice(item) <= maximumPrice;
-      const searchable = `${item.description} ${item.features.join(" ")}`;
-      const featuresMatch = features.every((featureId) => featureFilters.find((filter) => filter.id === featureId)?.terms.some((term) => searchable.includes(term)) ?? true);
-      return priceMatches && featuresMatch;
-    });
     return nearbySearchRecommendations(eligible, location, managedGeography, { key: (item) => item.id, origin: { location, area: location, ...center }, expandToNearest: true });
-  }, [features, filtered, items, location, managedGeography, maximumPrice]);
+  }, [eligible, filtered.length, items, location, managedGeography]);
   const rankedItems = useMemo(() => {
     const ordered = orderGroupedDiscoveryResults(filtered, completePlaceSearchResults(filtered, nearbyRecovery, (item) => item.id), sort, `${documentSeed}:hourly-search`, sortModel, (item) => item.id);
     const exact = new Set(filtered.map(item=>item.id));

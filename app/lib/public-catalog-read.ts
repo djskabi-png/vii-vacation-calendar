@@ -274,9 +274,7 @@ export function projectPublicCatalogWithEditorial(world: SupplierCatalogWorld, e
 /** The canonical SSR projection for public search snapshots. */
 export async function projectPublicSearchCatalogEntries(world: "vacations" | "events", entries: unknown[], published: { key: string; content: EditorialContent }[]) {
   const summaries = await publicSummaries(world, entries);
-  // Display descriptions intentionally omit supplier marketing and prices.
-  // Search must derive its existing facilities/occasions before that rewrite.
-  // Retain only semantic labels here, never the raw description in the DTO.
+  // Keep supplier facets separate from public copy and editorial card highlights.
   const sourceFacets = world === "events" ? new Map(entries.filter(publicCatalogEntryAllowed).map(value => {
     const place = projectSergeyPublicCatalogValue(value) as EventPlace;
     return [catalogIdentity(world, place), eventSearchTaxonomy(place)] as const;
@@ -285,7 +283,7 @@ export async function projectPublicSearchCatalogEntries(world: "vacations" | "ev
     const place = value as EventPlace;
     const facets = sourceFacets.get(catalogIdentity(world, place));
     return facets ? { ...place,
-      features: [...new Set([...place.features, ...facets.features])],
+      eventFacilityLabels: facets.features,
       eventTypes: [...new Set([...place.eventTypes, ...facets.eventTypes])],
     } : place;
   }) : summaries;

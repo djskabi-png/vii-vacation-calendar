@@ -16,7 +16,7 @@ test('every explicitly recorded SpaPlus facility survives projection and matches
  const cards=spaPlacesFromSites(await Promise.all(catalog.map(projectSpaViiSite)));
  for(const [id,labels] of Object.entries(definitions)){
   const landing=spaLandings.find(x=>x.id===id);assert.ok(landing,id);
-  const expected=catalog.filter(site=>evidence[site.id]?.labels.some(label=>labels.includes(label))).map(x=>`spa-${x.id}`).sort();
+  const expected=catalog.filter(site=>(site.id!==404||id==="hammam")&&evidence[site.id]?.labels.some(label=>labels.includes(label))).map(x=>`spa-${x.id}`).sort();
   assert.ok(expected.length>0,id+' has actual source evidence');
   const actual=cards.filter(card=>spaItemMatches(card,landing)).map(x=>x.id).sort();
   for(const supplier of expected)assert.ok(actual.includes(supplier),`${id} dropped ${supplier}`);

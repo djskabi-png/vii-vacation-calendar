@@ -882,6 +882,7 @@
         "app/lib/supplier-catalog-diagnostics.ts",
         "app/lib/live-business-amenities.ts",
         "app/lib/vacation-search-filter-index.ts",
+        "app/lib/supplier-amenity-filters.ts",
         "app/mcp/route.ts",
         "app/lib/provider-catalog-inspection.ts",
         "app/lib/use-published-catalog.ts",
@@ -1178,6 +1179,7 @@
         "app/hourly/",
         "app/worlds/hourly/",
         "app/lib/hourly-place-gallery.ts",
+        "app/lib/hourly-search-offers.ts",
         "app/components/hourly-results.tsx"
       ]
     },
@@ -1202,6 +1204,7 @@
       "ownerBox": "providers",
       "match": [
         "app/providers/",
+        "app/data/provider-categories.ts",
         "app/components/provider-results.tsx",
         "app/lib/provider-search-state.ts",
         "tests/provider-results-state.actual.test.mjs",

@@ -38,7 +38,7 @@ test('actual David and Kempinski cards use their selected couple package prices'
  }
 });
 test('audience search uses source package categories rather than promotional words',()=>{
- const card={name:'ספא לקבוצות',features:['חבילות ליחיד'],searchTerms:['מתאים גם לאירוח קבוצות'],location:'ירושלים',area:'ירושלים והסביבה',description:''};
+ const card={name:'ספא לקבוצות',features:['חבילות לקבוצות'],spaPackagePrices:{all:[200],single:[200]},searchTerms:['מתאים גם לאירוח קבוצות'],location:'ירושלים',area:'ירושלים והסביבה',description:''};
  assert.equal(spaItemMatchesSearch(card,spaSearchStateFromValues('ירושלים','group')),false);
  assert.equal(spaItemMatchesSearch(card,spaSearchStateFromValues('ירושלים','single')),true);
 });

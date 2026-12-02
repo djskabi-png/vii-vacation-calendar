@@ -41,21 +41,9 @@ function positive(value: unknown) {
   return Number.isSafeInteger(value) && (value as number) > 0 ? value as number : 0;
 }
 
-function accommodationType(name: string, rooms: Record<string, unknown>[], highlights: string[], features: string[], amenityIndex: SergeyAmenityIndex) {
-  const explicit = rooms.map((room) => sergeyRoomType(room.roomType, amenityIndex)).find(Boolean);
-  if (explicit) return explicit;
-  const searchable = `${name} ${rooms.map((room) => text(room.roomName)).join(" ")} ${highlights.join(" ")} ${features.slice(0, 8).join(" ")}`;
-  if (/וילה/.test(searchable)) return "וילה";
-  if (/בקת/.test(searchable)) return "בקתות עץ";
-  if (/סוויט/.test(searchable)) return "סוויטות";
-  if (/דיר/.test(searchable)) return "דירות נופש";
-  if (/צימר/.test(searchable)) return "צימרים";
-  return "מתחם אירוח";
-}
-
-function accommodationTypes(name: string, rooms: Record<string, unknown>[], highlights: string[], features: string[], amenityIndex: SergeyAmenityIndex) {
+function accommodationTypes(rooms: Record<string, unknown>[], amenityIndex: SergeyAmenityIndex) {
   const explicit = unique(rooms.map((room) => sergeyRoomType(room.roomType, amenityIndex)));
-  return explicit.length ? explicit : [accommodationType(name, rooms, highlights, features, amenityIndex)];
+  return explicit.length ? explicit : ["מתחם אירוח"];
 }
 
 function coordinates(gps: unknown) {
@@ -157,7 +145,7 @@ function normalizePlace(world: World, supplierId: number, rawValue: unknown,
       })),
     sourceUrl: raw.page_url,
   } : undefined;
-  const vacationTypes = world === "vacations" ? accommodationTypes(name, rooms, highlights, searchableFeatures, amenityIndex) : [];
+  const vacationTypes = world === "vacations" ? accommodationTypes(rooms, amenityIndex) : [];
   const eventTypes = world === "events" ? unique(rooms.map((room) => sergeyRoomType(room.roomType, amenityIndex))) : [];
   const summary = {
     supplierId,
@@ -201,7 +189,7 @@ function normalizePlace(world: World, supplierId: number, rawValue: unknown,
     ...(score ? { score } : {}),
     ...(reviewCount ? { reviews: reviewCount } : {}),
     ...(phone || whatsapp ? { contact: { ...(phone ? { phone } : {}), ...(whatsapp ? { whatsapp } : {}) } } : {}),
-    ...(world === "events" ? { eventTypes: [] } : {}),
+    ...(world === "events" ? { eventTypes: [], eventFacilityLabels: searchableFeatures } : {}),
   };
   if (!publicCatalogEntryAllowed(summary)) throw new Error("supplier_fixture_not_public");
   return { supplierId, summary, detail };

@@ -10,8 +10,9 @@ import { DeferredDiscoveryMap, preloadListingMap } from "./deferred-listing-map"
 import Link from "next/link";
 import { spaLandings } from "../data/spa-landings";
 import { useMapViewState } from "./map-view-state";
-import { spaSearchHref, spaSearchStateFromValues, spaItemMatchesSearch, type SpaSearchAudienceId } from "../data/spa-search-landings";
+import { spaSearchHref, spaSearchStateFromValues, spaItemMatchesSearch, spaSelectedAudience, type SpaSearchAudienceId } from "../data/spa-search-landings";
 import { discoveryPlacePath } from "../lib/public-url";
+import { selectedSpaPackageServices } from "../data/spa-landings";
 import { pricedSpaSearchItem, spaPriceQuery } from "../lib/spa-search-prices";
 import "../worlds/spa/styles/spa-search-prices.css";
 import { localizedPath } from "../i18n/locale-routing";
@@ -118,9 +119,13 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
         if (!Array.isArray(body.availability)) throw new Error("invalid_availability");
         const dates = [...new Set(body.availability.map((row) => row.date))];
         const sites = new Map(body.availability.filter((row) => row.date === requestedDate && row.available > 0).map((row) => [row.siteID, row.available]));
+        window.clearTimeout(timer);
         setAvailability({ status: "ready", checkedDate: requestedDate, dates, sites });
       })
-      .catch(() => { if (active) setAvailability({ status: "unavailable", checkedDate: requestedDate, dates: [], sites: new Map() }); })
+      .catch(() => {
+        window.clearTimeout(timer);
+        if (active) setAvailability({ status: "unavailable", checkedDate: requestedDate, dates: [], sites: new Map() });
+      })
       .finally(() => window.clearTimeout(deadline));
     return () => { active = false; window.clearTimeout(timer); window.clearTimeout(deadline); controller.abort(); };
   }, [requestedDate, availabilityRetry]);
@@ -141,11 +146,18 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
   }, [location, searchParams, selectedFilters, spaAudience]);
 
 
-  const amenityFiltered = useMemo(() => items.flatMap((item) => {
-    if(!spaItemMatchesSearch(item,spaSearchStateFromValues(undefined,spaAudience,selectedFilters)))return [];
-    const priced=pricedSpaSearchItem(item,spaAudience,requestedMinPrice,requestedMaxPrice,selectedFilters.includes("day-pass"),selectedFilters.includes("meal"));
-    return priced?[priced]:[];
-  }), [items, selectedFilters, spaAudience,requestedMinPrice,requestedMaxPrice]);
+  const amenityFiltered = useMemo(() => {
+    const state = spaSearchStateFromValues(undefined, spaAudience, selectedFilters);
+    const services = selectedSpaPackageServices(selectedFilters);
+    const audience = spaSelectedAudience(state);
+    return items.flatMap((item) => {
+      if (!spaItemMatchesSearch(item, state)) return [];
+      const priced = pricedSpaSearchItem(item, audience, requestedMinPrice, requestedMaxPrice,
+        selectedFilters.includes("day-pass"), selectedFilters.includes("meal"), services);
+      return priced ? [{ ...priced, spaRequestedDate: requestedDate || undefined,
+        spaSelectedAudience: audience && audience !== "day-pass" ? audience : undefined }] : [];
+    });
+  }, [items, selectedFilters, spaAudience, requestedMinPrice, requestedMaxPrice, requestedDate]);
 
   const dateCovered = availability.status === "ready" && availability.checkedDate === requestedDate && availability.dates.includes(requestedDate);
   const checkingDate = Boolean(requestedDate) && (availability.checkedDate !== requestedDate || availability.status === "idle" || availability.status === "loading");

@@ -1,3 +1,4 @@
+import { normalizedAmenityLabel } from "../lib/supplier-amenity-filters.ts";
 import type { DiscoveryItem } from "./world-data";
 
 type SpaLandingDefinition = {
@@ -37,28 +38,55 @@ export function spaLandingHref(landing: SpaLanding) {
   return `/spas/${landing.slug}`;
 }
 
+const spaFacilityLabels: Partial<Record<SpaLanding["id"], readonly string[]>> = {
+  pool: ["בריכה", "בריכות", "בריכת שחייה", "בריכת ילדים", "בריכה חיצונית", "בריכה חיצונית מחוממת", "בריכה פנימית", "בריכה מקורה", "בריכה מחוממת", "בריכה מחוממת ומקורה"],
+  "indoor-pool": ["בריכה פנימית", "בריכה מקורה", "בריכה מחוממת ומקורה"],
+  "outdoor-pool": ["בריכה חיצונית", "בריכה חיצונית מחוממת"],
+  "heated-pool": ["בריכה מחוממת", "בריכה מחוממת ומקורה", "בריכה חיצונית מחוממת"],
+  hammam: ["חמאם טורקי"],
+  jacuzzi: ["ג׳קוזי", "ג׳קוזי פרטי", "ג׳קוזי ספא", "חדר פרטי עם ג׳קוזי", "סוויטה פרטית עם ג׳קוזי"],
+  sauna: ["סאונה", "סאונות", "סאונה יבשה", "סאונה רטובה"],
+  gym: ["חדר כושר"],
+};
+
+const facilityLabelSets = Object.fromEntries(Object.entries(spaFacilityLabels).map(([id, labels]) => [
+  id, new Set(labels.map(normalizedAmenityLabel)),
+]));
+
 export function spaItemMatches(item: DiscoveryItem, landing: SpaLanding) {
   if (landing.id === "day-pass") return Boolean(item.spaPackagePrices?.["day-pass"]?.length);
   if (landing.id === "meal") return Boolean(item.spaMealPrices?.all.length);
-  if (["indoor-pool", "outdoor-pool", "heated-pool", "hammam"].includes(landing.id) && !Array.isArray(item.spaFacilityTerms)) return false;
-  if (["pool", "indoor-pool", "outdoor-pool", "heated-pool", "hammam", "jacuzzi", "sauna", "gym"].includes(landing.id) && Array.isArray(item.spaFacilityTerms)) {
-    return item.spaFacilityTerms.some(label => landing.terms.some(term => label.includes(term)));
-  }
-  const text = `${item.name} ${item.filterText ?? item.description} ${item.features.join(" ")} ${(item.searchTerms || []).join(" ")}`;
-  if (landing.id === "lodging") return spaHasLodging(text);
-  if (landing.id === "hourly-room") return spaHasHourlyRoom(text);
-  return landing.terms.some((term) => text.includes(term));
+  if (landing.id === "couples") return Boolean(item.spaPackagePrices?.couple?.length);
+  if (landing.id === "lodging" || landing.id === "hourly-room") return item.spaServiceTerms?.includes(landing.id === "lodging" ? "לינה" : "חדר לפי שעה") === true;
+  const facilityLabels = facilityLabelSets[landing.id];
+  if (facilityLabels) return item.spaFacilityTerms?.some((label) => facilityLabels.has(normalizedAmenityLabel(label))) === true;
+  // This API has no venue-type field. Recognize explicit supplier names only.
+  if (landing.id === "hotel") return /(?<![א-ת])(?:מלון|במלון|בית מלון)(?![א-ת])|\bhotel\b/i.test(item.name);
+  if (landing.id === "boutique") return /(?<![א-ת])(?:בוטיק|ספא פרטי)(?![א-ת])|\bboutique\b/i.test(item.name);
+  return false;
 }
 
 export function spaHasLodging(text: string) {
-  const positive = text.replace(/(?:ללא|בלי|אין|לא כולל(?:ת|ים|ות)?|אינה כוללת|אינן כוללות|אינם כוללים)\s+(?:אפשרות\s+)?לינה/g, "").replace(/לינה\s+(?:לא|אינה)\s+כלולה/g, "");
+  const positive = text.replace(/(?:ללא|בלי|אין|לא כולל(?:ת|ים|ות)?|אינה כוללת|אינן כוללות|אינם כוללים|ניתן להוסיף|אפשר להוסיף|תוספת)\s+(?:אפשרות\s+)?לינה/g, "").replace(/לינה\s+(?:(?:לא|אינה)\s+כלולה|בתוספת(?:\s+תשלום)?|בתשלום)/g, "");
   return /(?<![א-ת])(?:לינה|ללון)(?![א-ת])/.test(positive);
 }
 export function spaHasHourlyRoom(text: string) {
-  const positive = text.replace(/(?:ללא|בלי|אין)\s+חדר[^.,;\n]{0,60}/g, "");
-  return /(?:חדר(?:ים)?|סוויטה)\s+(?:(?:פרטי|לשימוש יומי|אירוח)\s+)?(?:למשך\s+)?(?:[1-9]\d?\s*שעות|שעתיים|לשעה|לפי שעה)/.test(positive);
+  const positive = text.replace(/(?:ללא|בלי|אין|ניתן להוסיף|אפשר להוסיף|תוספת)\s+חדר[^.,;\n]{0,60}/g, "");
+  return /(?:חדר(?:ים)?|סוויטה)\s+(?:(?:פרטי|לשימוש יומי|יומי|התרעננות|אירוח)\s+)?(?:למשך\s+|ל[\s־-]*)?(?:[1-9]\d?\s*שעות|שעתיים|לשעה|לפי שעה)/.test(positive);
 }
-export function spaSourceServiceTerms(source: { shortDescription?: string; about?: unknown; packages: { title: string }[] }) {
-  const text = [source.shortDescription, typeof source.about === "string" ? source.about : Array.isArray(source.about) ? source.about.filter(part => typeof part === "string").join(" ") : "", ...source.packages.map(pack => pack.title)].join(" ");
-  return [...(spaHasLodging(text) ? ["לינה"] : []), ...(spaHasHourlyRoom(text) ? ["חדר לפי שעה"] : [])];
+export type SpaPackageService = "lodging" | "hourly-room";
+
+export function spaPackageHasService(pack: { title: string }, service: SpaPackageService) {
+  return service === "lodging" ? spaHasLodging(pack.title) : spaHasHourlyRoom(pack.title);
+}
+
+export function selectedSpaPackageServices(filters: readonly string[]): SpaPackageService[] {
+  return filters.filter((id): id is SpaPackageService => id === "lodging" || id === "hourly-room");
+}
+
+export function spaSourceServiceTerms(source: { packages: readonly { title: string }[] }) {
+  return [
+    ...(source.packages.some((pack) => spaPackageHasService(pack, "lodging")) ? ["לינה"] : []),
+    ...(source.packages.some((pack) => spaPackageHasService(pack, "hourly-room")) ? ["חדר לפי שעה"] : []),
+  ];
 }

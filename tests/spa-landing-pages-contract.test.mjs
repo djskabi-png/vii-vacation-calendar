@@ -35,5 +35,5 @@ test("all curated spa landing pages are included in the sitemap", () => {
 
 test("spa audience search uses the active catalog card instead of bundling stale spa details", () => {
   assert.doesNotMatch(searchLandings, /from "\.\/spa-details"/);
-  assert.match(searchLandings, /item\.features\.includes\(audienceFeature\)/);
+  assert.match(searchLandings, /item\.spaPackagePrices\?\.\[audience\]/);
 });

@@ -27,5 +27,5 @@ test('leaving or replacing a dated search cannot apply a late failure',async()=>
 test('successful availability clears its deadline and preserves selected date',async()=>{
   const h=harness(true);await flush();
   assert.equal(h.states.at(-1).status,'ready');assert.equal(h.states.at(-1).checkedDate,'2026-11-06');
-  assert.equal([...h.timers.values()].some(t=>t.ms>0),false);h.cleanup();
+  assert.equal(h.timers.size,0,'the deferred loading state must never overwrite a fast response');h.cleanup();
 });

@@ -3,9 +3,9 @@ import type { SpaPlusSite } from "../data/spaplus.ts";
 import { isSpaDayPassPackage, spaPackageIncludesMeal, spaPlusAudience } from "../data/spa-audience.ts";
 import { spaPlusArea } from "../data/spa-regions.ts";
 import { spaViiCopyOrNull } from "../data/spa-vii-copy.ts";
-import { spaSourceServiceTerms } from "../data/spa-landings.ts";
+import { spaPackageHasService, spaSourceServiceTerms } from "../data/spa-landings.ts";
 import { verifiedSpaMapLocation } from "./spa-map-location.ts";
-import { spaPackagePriceIndex } from "./spa-search-prices.ts";
+import { spaPackagePriceIndex, type SpaServiceOffer } from "./spa-search-prices.ts";
 
 const spaAreaCoordinates: Record<string, { lat: number; lng: number }> = {
   "נהריה": { lat: 33.006, lng: 35.095 },
@@ -37,6 +37,14 @@ export const spaPlacesFromSites = (sites: SpaPlusSite[]): DiscoveryItem[] => sit
     ? spaPackagePriceIndex(mealPackages.filter(isSpaDayPassPackage))
     : undefined;
   const prices = priceIndex.all;
+  const optionalFacilities = (site.optionalFeatures || []).filter((feature) => feature?.sourceQuote
+    && (!feature.packageId || site.packages.some((pack) => String(pack.id) === feature.packageId || String(pack.supplierPackageId) === feature.packageId)));
+  const spaServiceTerms = spaSourceServiceTerms(site);
+  const spaServiceOffers = site.packages.flatMap((pack): SpaServiceOffer[] => {
+    const services = (["lodging", "hourly-room"] as const).filter((service) => spaPackageHasService(pack, service));
+    if (!services.length || !Number.isFinite(pack.price) || pack.price <= 0) return [];
+    return [{ services, price: pack.price, audience: spaPlusAudience(pack), meal: spaPackageIncludesMeal(pack), dayPass: isSpaDayPassPackage(pack) }];
+  });
   const verifiedCoordinates = verifiedSpaMapLocation(site);
   const coordinates = verifiedCoordinates || spaAreaCoordinates[site.city];
   const approvedCopy = spaViiCopyOrNull(site.id);
@@ -50,7 +58,7 @@ export const spaPlacesFromSites = (sites: SpaPlusSite[]): DiscoveryItem[] => sit
     description: site.shortDescription || approvedCopy?.cardSummary || `${site.title}, מתחם ספא ב${site.city || "ישראל"}.`,
     filterText: approvedCopy?.filterText || [site.title, site.city, ...site.packages.map((pack) => pack.title)].filter(Boolean).join(" "),
     features: [...new Set([...audiences.map((audience) => `חבילות ${audience === "זוג" ? "זוגיות" : audience === "יחיד" ? "ליחיד" : audience === "קבוצה" ? "לקבוצות" : "יום כיף"}`), ...factualFeatures])],
-    searchTerms: [...site.packages.map((pack) => pack.title), ...factualFeatures, ...(site.optionalFeatures || []).filter(feature=>feature && typeof feature.label==='string').map(feature=>feature.label), ...spaSourceServiceTerms(site)],
+    searchTerms: [...site.packages.map((pack) => pack.title), ...factualFeatures, ...(site.optionalFeatures || []).filter(feature=>feature && typeof feature.label==='string').map(feature=>feature.label), ...spaServiceTerms],
     image: site.image || undefined,
     // The place gallery is supplier-owned venue media. Package photos stay on
     // their package cards and must not inflate or change the representative
@@ -64,7 +72,9 @@ export const spaPlacesFromSites = (sites: SpaPlusSite[]): DiscoveryItem[] => sit
     spaDayPassPrices: dayPassPrices,
     spaMealPrices: mealPrices,
     spaMealDayPassPrices: mealDayPassPrices,
-    spaFacilityTerms: [...new Set([...factualFeatures, ...(site.optionalFeatures || []).map(feature=>feature.label)])],
+    spaFacilityTerms: [...new Set([...factualFeatures, ...optionalFacilities.map((feature) => feature.label)])],
+    spaServiceTerms,
+    spaServiceOffers,
     phone: site.phone || undefined,
     sourceUrl: site.bookingUrl || undefined,
     sourceName: "ספא פלוס",

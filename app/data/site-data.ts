@@ -824,7 +824,7 @@ export const properties: Property[] = sergeyPublicCatalog.places
     features: publicFeatureLabels(place.features, { maxGuests: place.guests }),
   })) as unknown as Property[];
 
-export type EventPlace = Listing & { eventTypes: string[]; sourcePropertySlug?: string };
+export type EventPlace = Listing & { eventTypes: string[]; eventFacilityLabels?: string[]; sourcePropertySlug?: string };
 
 const eventPlaceCatalog: EventPlace[] = [
   {

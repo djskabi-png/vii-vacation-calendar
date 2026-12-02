@@ -121,6 +121,7 @@ export function providerMatchesCategory(item: DiscoveryItem, category: ProviderC
   if (!selected || selected.id === "all") return true;
   const assigned = providerCategoryAssignments[item.id];
   if (assigned) return assigned.includes(selected.id);
-  const text = `${item.name} ${(item.searchTerms || []).join(" ")} ${item.area} ${item.description} ${item.features.join(" ")}`.toLocaleLowerCase("he");
-  return selected.tokens.some((token) => text.includes(token.toLocaleLowerCase("he")));
+  // Managed profiles already have a dedicated service category field.
+  const categoryLabel = item.area?.trim();
+  return categoryLabel === selected.id || categoryLabel === selected.label;
 }
