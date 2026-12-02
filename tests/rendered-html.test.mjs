@@ -310,9 +310,10 @@ test("vacation search uses a curated geography and descriptive breadcrumbs", asy
   assert.doesNotMatch(taxonomy, /4 יחידות לזוגות ומשפחות/);
 });
 
-test("search submissions navigate to the selected result set without a document reload", async () => {
-  const [source, feedback, shell, styles] = await Promise.all([
+test("search submissions keep client navigation and use its shared progress indicator", async () => {
+  const [source, progress, feedback, shell, styles] = await Promise.all([
     readFile(new URL("../app/components/search-box.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/navigation-progress.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/components/global-action-feedback.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/components/page-shell.tsx", import.meta.url), "utf8"),
     readEffectiveWorldCss(),
@@ -320,8 +321,11 @@ test("search submissions navigate to the selected result set without a document 
   assert.match(source, /router\.push\(target\)/);
   assert.doesNotMatch(source, /window\.location\.assign\(target\)/);
   assert.match(source, /isSearching/);
-  assert.match(source, /מחפשים\.\.\./);
   assert.match(source, /aria-busy=\{isSearching\}/);
+  assert.match(source, /new CustomEvent\(NAVIGATION_START_EVENT, \{ detail: \{ href: target, retry: "manual" \} \}\)/);
+  assert.doesNotMatch(source, /inline-search__spinner|data-global-feedback/);
+  assert.match(progress, /!retryHref && <span className="navigation-progress__bar"/);
+  assert.match(progress, /active && retryHref && <span className="navigation-progress__panel"/);
   assert.match(feedback, /showIfStillWaiting/);
   assert.match(feedback, /delay = 500/);
   assert.doesNotMatch(feedback, /copy\.page/);
