@@ -3803,8 +3803,14 @@ body:has(.filter-panel.open) .mobile-map-fab { display: none; }
 .special-search-panel .search-world-tabs { width: 100%; margin: 0 0 10px; }
 .special-search-local { min-height: 58px; padding: 9px 14px; display: flex; align-items: center; justify-content: space-between; gap: 14px; border: 1px solid rgba(8,126,139,.14); border-radius: 14px; color: var(--ink); background: var(--mist); }
 .special-search-local + .special-search-local { margin-block-start: 8px; }
-.special-search-local--form .provider-search { flex: 1; min-inline-size: 0; }
-.special-search-local--form button { flex: none; }
+.special-search-local--form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.special-search-local--form .provider-search { min-inline-size: 0; }
+.special-search-local--form .provider-search input { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; }
+.special-search-local--form button { min-block-size: 48px; }
 .special-search-local:hover { border-color: rgba(8,126,139,.3); background: #e5f6f6; }
 .special-search-local:focus-visible { outline: 3px solid rgba(8,126,139,.2); outline-offset: 2px; }
 .special-search-local > span { min-width: 0; display: grid; gap: 2px; }
