@@ -63,6 +63,8 @@
         "api.catalog.spa",
         "api.vacation.amenity-groups",
         "api.amenities.vacation.shared",
+        "api.amenities.vacation.shared-context",
+        "api.amenities.vacation.shared-qualifier",
         "api.amenities.vacation.unit",
         "api.amenities.events",
         "api.amenities.hourly",
@@ -859,6 +861,7 @@
       "ownerBox": "catalog-source",
       "match": [
         "app/api/catalog/",
+        "app/api/vii/starting-prices/route.ts",
         "app/api/vii/place-detail/",
         "app/components/use-deferred-supplier-detail.ts",
         "app/data/",
@@ -942,6 +945,7 @@
         "app/components/accessibility-widget.tsx",
         "app/page.tsx",
         "app/components/site-footer.tsx",
+        "app/components/site-icons.tsx",
         "app/components/breadcrumb-trail.tsx",
         "app/lib/public-chrome-client.ts",
         "app/lib/world-surface-contract.ts",
@@ -1341,6 +1345,7 @@
       "match": [
         "worker/public-response-cache.ts",
         "worker/public-cache-work.ts",
+        "worker/gallery-transform-cache.ts",
         "shared/public-document-clock.ts",
         "shared/public-business-context.ts",
         "shared/catalog-place-fresh-read.ts",

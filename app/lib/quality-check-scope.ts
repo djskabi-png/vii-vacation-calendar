@@ -32,6 +32,8 @@ const scope = (boxId: string, requirementId: string, depth: QualityCheckScopeMet
 
 const metadataEntries: Array<[string, QualityCheckScopeMetadata]> = [
   ["api.amenities.vacation.shared", scope("vacations", "V09", "medium")],
+  ["api.amenities.vacation.shared-context", scope("vacations", "V09", "medium", ["api.amenities.vacation.shared"])],
+  ["api.amenities.vacation.shared-qualifier", scope("vacations", "V09", "medium", ["api.amenities.vacation.shared"])],
   ["api.amenities.vacation.unit", scope("vacations", "V09", "medium")],
   ["api.amenities.events", scope("events", "V09", "medium")],
   ["api.amenities.hourly", scope("hourly", "V09", "medium")],

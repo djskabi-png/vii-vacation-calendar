@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { absoluteUrl } from "../app/lib/public-url.ts";
+import { whatsappMessageDate } from "../app/lib/whatsapp-message-date.ts";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -45,7 +46,8 @@ test("the server owns the verified SMS notification request", async () => {
   assert.match(source, /sourceBrand: "VII"/);
   const localSave = source.indexOf("await saveWhatsAppLead(payload, localReference)");
   const secretCheck = source.indexOf("const secret = process.env.VII_LEADS_SECRET");
-  const upstreamCall = source.indexOf("const response = await fetch(upstream");
+  const upstreamCall = source.indexOf("const response = await forwardLead(upstream");
+  assert.ok(secretCheck > -1 && upstreamCall > secretCheck);
   assert.ok(localSave > -1 && localSave < secretCheck && localSave < upstreamCall, "WhatsApp enquiries must be persisted before optional notification delivery");
   assert.match(source, /return json\(\{ success: true, reference: localReference, upstreamDelivered: false \}\)/);
 });
@@ -154,12 +156,12 @@ test("isolated enquiry handler preserves optional context and opens WhatsApp eve
   const handler = source.slice(source.indexOf("  async function submit("), source.indexOf("\n  return <>"))
     .replace("event: FormEvent<HTMLFormElement>", "event")
     .replace(/ as \{ success\?: boolean; reference\?: string \}/, "");
-  const run = new Function("deps", `const {setState,setOpen,stateRef,submissionId,setSubmissionId,crypto,FormData,labels,world,placeId,placeName,serviceName,window,fetch,localizedPlaceName,trackWhatsAppLeadSaved,trackWhatsAppHandoff,businessPhone,whatsappNumber,absoluteUrl,includeServiceInMessage} = deps; ${handler}; return submit({preventDefault(){},currentTarget:{}});`);
+  const run = new Function("deps", `const {setState,setOpen,stateRef,submissionId,setSubmissionId,crypto,FormData,labels,world,placeId,placeName,serviceName,window,fetch,localizedPlaceName,trackWhatsAppLeadSaved,trackWhatsAppHandoff,businessPhone,whatsappNumber,whatsappMessageDate,absoluteUrl,includeServiceInMessage} = deps; ${handler}; return submit({preventDefault(){},currentTarget:{}});`);
   for (const mode of ["success", "error", "handoff-error", "retry", "popup-blocked", "generic", "event", "event-vacation", "hourly", "busy"]) {
     const calls = [], states = [], navigations = [];
     const payloads = [];
     const deps = {
-      absoluteUrl,
+      absoluteUrl, whatsappMessageDate,
       stateRef: {current: mode === "busy" ? "submitting" : "idle"}, setOpen: value => calls.push(`open:${value}`), submissionId: mode === "retry" ? "stable-id" : "", setSubmissionId: id => calls.push(`id:${id}`),
       crypto: { randomUUID: () => "new-id" }, setState: state => states.push(state),
       FormData: class { get(key) { return {name:"Test User",phone:"0500000000",requested_date:"2026-12-10",requested_till:"2026-12-12",guests:"6",company_site:""}[key]; } },
@@ -190,7 +192,7 @@ test("isolated enquiry handler preserves optional context and opens WhatsApp eve
     assert.equal(payload.privacyAccepted, true);
     assert.equal(payload.submissionId, mode === "retry" ? "stable-id" : "new-id");
     assert.equal(navigations.length, 1);
-    assert.match(decodeURIComponent(navigations[0]), /2026-12-10[\s\S]*2026-12-12[\s\S]*6/);
+    assert.match(draft, /\u206610\.12\.2026\u2069[\s\S]*\u206612\.12\.2026\u2069[\s\S]*6/);
     if (mode === "error") { assert.ok(!calls.includes("tracked")); }
     else {
       assert.equal(payloads[1].submissionId, mode === "retry" ? "stable-id" : "new-id");
@@ -233,7 +235,7 @@ test("event detail keeps calling separate from supplier WhatsApp", async () => {
     read("app/events/place/client-page.tsx"),
     readEffectiveWorldCss(),
   ]);
-  assert.match(source, /const ownerPhone = place\.contact\?\.phone/);
+  assert.match(source, /const ownerPhone = contactVisibility\.phone \? place\.contact\?\.phone : undefined/);
   assert.match(source, /<DirectPhoneLink phone=\{ownerPhone\}/);
   assert.match(source, /placement: "event_detail"/);
   assert.match(source, /ownerWhatsapp \? <WhatsAppLeadButton/);
@@ -255,8 +257,8 @@ test("vacation and event detail pages expose WhatsApp in their primary action ar
   assert.match(business, /<VacationBookingHub/);
   assert.match(vacationHub, /<WhatsAppLeadButton world="vacation"/);
   assert.match(vacationHub, /unavailable \|\| !hasDates/);
-  assert.match(eventPlace, /const ownerWhatsapp = place\.contact\?\.whatsapp;/);
-  assert.match(business, /const ownerWhatsapp = property\.contact\?\.whatsapp;/);
+  assert.match(eventPlace, /const ownerWhatsapp = contactVisibility\.whatsapp \? place\.contact\?\.whatsapp : undefined;/);
+  assert.match(business, /const ownerWhatsapp = contactVisibility\.whatsapp \? property\.contact\?\.whatsapp : undefined;/);
   assert.match(eventPlace, /ownerWhatsapp \? <WhatsAppLeadButton world="events"/);
   assert.match(eventPlace, /buttonClassName="property-whatsapp-action"/);
 });

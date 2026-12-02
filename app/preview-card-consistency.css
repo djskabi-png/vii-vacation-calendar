@@ -1,5 +1,6 @@
 /* Preview typography is independent of page/section heading scales. */
 :root { --preview-title-size: 1.125rem; --preview-title-line: 1.4; }
+.event-result-card .event-result-card__title { min-block-size: 0; }
 .event-result-card .event-result-card__title,
 .stay-card .stay-card__title h3,
 .discovery-card .discovery-card__body h3,

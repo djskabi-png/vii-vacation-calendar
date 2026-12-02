@@ -39,8 +39,9 @@ test("sitemaps and autocomplete consume the complete accepted inventory", () => 
     assert.match(sitemap, new RegExp(`worldLocationInventory\\("${world}"\\)`));
   }
   const searchBox = read("app/components/search-box.tsx");
-  assert.match(searchBox, /placeInventory\.flatMap\(\(place\) => \[place\.area, place\.location\]\)/);
-  assert.match(searchBox, /catalogDestinations/);
+  assert.match(searchBox, /areas: placeInventory\.map\(place => place\.area\)\.filter\(Boolean\)/);
+  assert.match(searchBox, /locations: placeInventory\.map\(place => place\.location\)\.filter\(Boolean\)/);
+  assert.match(searchBox, /destinationInventory\(managedGeography,[^\n]+\.\.\.catalogGeography\.areas\]\), catalogGeography\.locations\)/);
 });
 
 test("vacation location pages include canonical metadata, useful copy and FAQ", () => {

@@ -37,5 +37,5 @@ test('readiness changes the React shell without overwriting Leaflet-owned canvas
   assert.equal(loadingCanvas.props.className, readyCanvas.props.className);
   assert.equal(readyCanvas.props.className, 'listing-map');
   const css = readEffectiveWorldCss();
-  assert.match(css, /\.listing-map-shell\[data-map-ready="true"\]\s*>\s*\.listing-map\s*\{\s*opacity:\s*1/);
+  assert.match(css, /\.listing-map-shell\[data-map-ready="true"\]\s*>\s*\.listing-map\s*,\s*\.listing-map-shell\[data-map-progressive="true"\]\s*>\s*\.listing-map\s*\{\s*opacity:\s*1/);
 });

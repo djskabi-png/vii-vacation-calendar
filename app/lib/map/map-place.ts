@@ -1,4 +1,4 @@
-import { discoveryPlacePath } from "../public-url";
+import { discoveryPlacePath } from "../public-url.ts";
 import type { EventPlace, Listing } from "../../data/site-data";
 import type { DiscoveryItem } from "../../data/world-data";
 import type { Trail } from "../../data/trail-data";

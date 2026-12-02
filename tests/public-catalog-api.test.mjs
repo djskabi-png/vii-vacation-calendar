@@ -179,7 +179,7 @@ test("search paints bounded snapshots and replaces them with the accepted catalo
   assert.match(hook, /if \(!hasAcceptedContent\.current\) setItems\(\[\]\);\s*setError\(!hasAcceptedContent\.current\)/);
   assert.match(hook, /hasAcceptedContent\.current = true/);
   assert.match(hook, /requestIdleCallback/);
-  assert.match(vacation, /!catalogLoading && !catalogError && \(mapOpen && mapVisibleIds \? displayedResults\.length === 0 : resultSet\.length === 0\)/);
+  assert.match(vacation, /!resultsPending && !onlineOnly && undatedSearch && !catalogError && \(mapOpen && mapVisibleIds \? displayedResults\.length === 0 : resultSet\.length === 0\)/);
   assert.match(events, /!catalogLoading && !catalogError && displayed\.length === 0/);
   assert.match(vacation, /inventory=\{properties\}/);
   assert.match(events, /inventory=\{eventPlaces\}/);

@@ -65,8 +65,8 @@ test("restored mobile tabs reset only the document viewport", () => {
 });
 
 test("desktop resize releases every mobile-only viewport lock", () => {
-  assert.match(search, /matchMedia\("\(min-width: 821px\)"\)/);
-  assert.match(search, /if \(event\.matches\) closeMobileSearch\(\)/);
+  assert.match(search, /const breakpoint = window\.matchMedia\(mobileDestinationQuery\)/);
+  assert.match(search, /if \(!breakpoint\.matches\) setEditingMobileDestination\(false\)/);
   assert.match(mapViewState, /matchMedia\("\(min-width: 1101px\)"\)/);
   assert.match(mapViewState, /if \(event\.matches\) unlockPage\(\)/);
   assert.match(guard, /function releaseStaleViewportLocks/);
@@ -82,7 +82,9 @@ test("search restores a readable vacation date label from the submitted range", 
   assert.match(search, /searchParams\.get\("till"\)/);
   assert.match(search, /activeRouteLanguage\(language\)/);
   assert.match(search, /languageFromPathname\(window\.location\.pathname\)/);
-  assert.match(search, /setDates\(dateLabelFromSearch\(searchParams, mode, languageFromPathname\(window\.location\.pathname\)\)\)/);
-  assert.match(search, /const committedLocation = requestedLocation[\s\S]*?isWholeCountrySelection\(requestedLocation\)[\s\S]*?: \(!clear && initialLocation\) \|\| "כל הארץ"/);
+  assert.match(search, /const visibleDates = dateOverride \?\? dateLabelFromSearch\(dateSummaryParams, mode, dateDisplayLanguage\)/);
+  assert.match(search, /vacationDateRange\.from[\s\S]*?name === "till" \? vacationDateRange\.till/);
+  assert.match(search, /<strong title=\{visibleDates\}>/);
+  assert.match(search, /const committedLocation = recent \? recent\.location : requestedLocation[\s\S]*?isWholeCountrySelection\(requestedLocation\)[\s\S]*?: \(!clear && initialLocation\) \|\| "כל הארץ"/);
   assert.match(search, /setLocationValue\(committedLocation\)/);
 });

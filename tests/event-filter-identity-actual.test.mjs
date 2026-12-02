@@ -40,7 +40,7 @@ function selectHarness(){
  let cursor=0;const state=[];const react={useId:()=> 'test',useRef:()=>({current:null}),useEffect:()=>{},useLayoutEffect:()=>{},useState:initial=>{const i=cursor++;if(!(i in state))state[i]=initial;return[state[i],v=>state[i]=typeof v==='function'?v(state[i]):v]}};
  const currency={};const currencySource=ts.transpileModule(readFileSync(new URL('../app/components/currency-text.tsx',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  new Function('require','exports',currencySource)(id=>id==='../lib/currency-label'?{currencyLabelParts}:require(id),currency);
- const exports={};new Function('require','exports',source)(id=>id==='react'?react:id==='./currency-text'?currency:require(id),exports);
+ const exports={};new Function('require','exports',source)(id=>id==='react'?react:id==='./currency-text'?currency:id==='./use-overlay-scrollbar'?{useOverlayScrollbar:()=>{}}:require(id),exports);
  const render=props=>{cursor=0;return exports.ModernSelect(props)};return{render};
 }
 function nodes(tree){return !tree||typeof tree!=='object'?[]:[tree,...[tree.props?.children].flat(Infinity).flatMap(nodes)]}

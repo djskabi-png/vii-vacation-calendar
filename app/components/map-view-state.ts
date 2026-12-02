@@ -45,7 +45,10 @@ function hasFreshOpenIntent() {
 }
 
 function scrollDesktopMapIntoView(behavior: ScrollBehavior) {
-  const target = document.querySelector<HTMLElement>(".airbnb-map-split__map, .event-map-pane, .map-results-experience");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion) behavior = "auto";
+  const target = document.querySelector<HTMLElement>(".map-results-experience")
+    ?? document.querySelector<HTMLElement>(".airbnb-map-split__map, .event-map-pane");
   if (!target) return;
   const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - 92);
   window.scrollTo({ top, behavior });

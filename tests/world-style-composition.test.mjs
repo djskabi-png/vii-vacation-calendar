@@ -8,9 +8,6 @@ test('provider controls leave the reviewed shared and world styles intact after 
   const sources=worldStyleSources();
   const css=fs.readFileSync('app/globals.css','utf8');
   assert.ok(css.startsWith('@import "./public-fonts.css";'));
-  // Freeze the cumulative accepted parent ea93a9ac, including its font, map,
-  // SPA and unit-card repairs. QA850 independently compared its Git bytes and
-  // every world-owned source before advancing this previously stale freeze.
   const mapFix='.listing-map-shell.single-map,\n.discovery-location .listing-map-shell.single-map { height: 300px; min-height: 300px; }\n.listing-map-shell.single-map .listing-map { height: 100%; min-height: 0; }';
   const normalized=css.replace(/\r\n/g,'\n');
   assert.equal(normalized.split(mapFix).length,2,'the precise audited map repair is present once');
@@ -28,16 +25,13 @@ test('provider controls leave the reviewed shared and world styles intact after 
   assert.doesNotMatch(providerBlock[0],/\.(?:spa|hourly|vacation|event)[\w-]*\s*[{,.#>]/,'provider repair must not add rules for other worlds');
   assert.match(providerBlock[0],/\.provider-results \.provider-toolbar\.is-open/);
   for(const addition of unitAdditions)assert.equal(normalized.split(addition).length,2);
-  const actual=composeWorldStyles(normalized.replace(providerBlock[0],''),sources).replace(/\r\n/g,'\n');
-  // The unified release intentionally adds the reviewed account, navigation,
-  // mobile rhythm, footer, responsive gallery-action rules and the shared
-  // viewport collision guard for compact select menus while preserving every
-  // world-owned slot.
-  // Freeze that cumulative cascade so later edits cannot silently disturb it.
-  // The candidate adds booking date layout, share options, gallery text
-  // wrapping, hourly amenity groups, spa spacing and the search disclosures.
-  // The public palette reuses the established blue actions and selected-tab state.
-  const expected='626fea88fa0eaa4de6b695e463763d8799aa4d10245fadf4d3cb3160550a5feb';
+  const bookingValidation=normalized.match(/\.booking-form__actions \.button\.primary:disabled \{[^}]*\}\n\.booking-form__field-error \{[^}]*\}\n/g);
+  assert.equal(bookingValidation?.length,1);
+  assert.match(bookingValidation[0],/cursor: not-allowed;/);
+  const actual=composeWorldStyles(normalized.replace(providerBlock[0],'').replace(bookingValidation[0],''),sources).replace(/\r\n/g,'\n');
+  // Freeze the current public predecessor (2290743e) apart from the two
+  // asserted, isolated additions above, including every world-owned source.
+  const expected='16a1259198bc677122519ec85f47847b15e1456aac5cca9432783a15c508e382';
   assert.equal(sources.manifest.baselineSource,'81f03b74022e01fabe433381bc1fbd9b2d0e23e0');
   assert.equal(createHash('sha256').update(actual).digest('hex'),expected);
   assert.deepEqual(new Set(sources.manifest.slots.map(s=>s.world)),new Set(['spa','events','hourly','vacations']));

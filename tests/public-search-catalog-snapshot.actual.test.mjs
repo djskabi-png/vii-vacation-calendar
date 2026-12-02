@@ -10,14 +10,14 @@ function makeDb({ count = 2, malformed = false, ids = [7001, 7002], invalidIds =
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(`CREATE TABLE supplier_catalog_state (world TEXT PRIMARY KEY, active_run_id TEXT, active_count INTEGER, accepted_at TEXT);
     CREATE TABLE supplier_catalog_runs (id TEXT PRIMARY KEY, world TEXT, source TEXT, status TEXT, started_at TEXT);
-    CREATE TABLE supplier_catalog_entries (supplier_id INTEGER, run_id TEXT, world TEXT, summary_json TEXT);
+    CREATE TABLE supplier_catalog_entries (supplier_id INTEGER, run_id TEXT, world TEXT, summary_json TEXT, detail_json TEXT);
     CREATE TABLE vii_content_items (id TEXT PRIMARY KEY, content_type TEXT, entity_key TEXT, world TEXT, locale TEXT, status TEXT, scheduled_at TEXT, version INTEGER, published_version INTEGER);
     CREATE TABLE vii_content_versions (item_id TEXT, version INTEGER, content_json TEXT);`);
   const run = "snapshot-run";
   sqlite.prepare("INSERT INTO supplier_catalog_state VALUES (?, ?, ?, ?)").run("events", run, count, "2026-11-08T00:00:00Z");
   for (const id of (invalidIds ? [0, 7002] : ids)) {
     const summary = JSON.stringify({ supplierId: id, world: "events", sourceUrl: `https://example.test/event-${id}`, name: `Supplier ${id}`, description: "תיאור", location: "צפון", area: "צפון", type: "לופט", slug: `event-${id}`, image: "/a.jpg", images: ["/a.jpg", "/b.jpg"], units: [{ id: `unit-${id}` }], guests: 20, lat: 32.1, lng: 34.8, features: [], audiences: [], badges: [], eventTypes: [] });
-    sqlite.prepare("INSERT INTO supplier_catalog_entries VALUES (?, ?, ?, ?)").run(id, run, "events", malformed && id === 7002 ? "{" : summary);
+    sqlite.prepare("INSERT INTO supplier_catalog_entries (supplier_id, run_id, world, summary_json) VALUES (?, ?, ?, ?)").run(id, run, "events", malformed && id === 7002 ? "{" : summary);
   }
   const editorial = JSON.stringify({ title: "שם עריכתי", summary: "תיאור עריכתי", body: "", metaTitle: "", metaDescription: "", imageAlt: "", links: [], attributes: {} });
   sqlite.prepare("INSERT INTO vii_content_items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run("events:7001:he", "events", "7001", "events", "he", "published", null, 1, 1);
@@ -123,7 +123,8 @@ test("vacation cards use verified shared fallback features without adding unveri
       update.run(JSON.stringify({ ...JSON.parse(row.summary_json), world: "vacations", slug: `vacation-${id}`, features }), id);
     }
     const response = await catalogResponse(new Request("https://vii.spaplus.co/api/catalog?world=vacations&view=search"), db);
-    const { entries } = await response.json();
+    const { entries, source } = await response.json();
+    assert.equal(source, "runtime", "amenity parity must exercise the accepted generation, not the bundled fallback");
     const byId = new Map(entries.map(entry => [entry.supplierId, entry.summary]));
     assert.deepEqual(byId.get(432).features, ["מדשאות", "פינות שיזוף", "ריהוט גן חיצוני"]);
     assert.equal(byId.get(432).highlights, undefined);

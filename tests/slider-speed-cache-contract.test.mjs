@@ -78,7 +78,8 @@ test("visible slider images are high priority while deferred rails preserve geom
   assert.match(home, /Reserve every snap area at once/);
   assert.match(pacing, /schedulePacedRailRender/);
   assert.match(activation, /observeSectionActivation\(element, \(\) => setActive\(true\), undefined, rootMargin\)/);
-  for (const source of [home, spa, events]) assert.match(source, /useSectionActivation\([^\n]+"900px 0px"\)/);
+  assert.match(home, /useSectionActivation\([^\n]+"200px 0px"\)/);
+  for (const source of [spa, events]) assert.match(source, /useSectionActivation\([^\n]+"900px 0px"\)/);
 });
 
 test("holiday tabs retain verified cards while bounded browser priming shares in-flight work", async () => {

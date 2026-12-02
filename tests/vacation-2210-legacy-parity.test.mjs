@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { isVerifiedBedroomGroup } from "../app/lib/verified-sleeping-rooms.ts";
 
 const root = new URL("../", import.meta.url);
 
@@ -32,9 +33,11 @@ test("the place page keeps current supplier groups authoritative and hydrates on
 
 test("descriptive bedroom names stay in where-you-sleep and missing unit media is explicit without borrowing a property image", async () => {
   const source = await readFile(new URL("app/business/client-page.tsx", root), "utf8");
-  const mapper = await readFile(new URL("app/lib/verified-sleeping-rooms.ts", root), "utf8");
   const styles = await readFile(new URL("app/globals.css", root), "utf8");
-  assert.match(mapper, /\^חדר שינה\(\?:\\s\+\\d\+\)\?\(\?:\\s\*\[-–—:\]\\s\*\.\+\)\?\$/);
+  for (const title of ["חדר שינה", "חדר שינה 2 - הורים", "חדר שינה 2 (קומה ראשונה)", "חדר שינה נוסף"]) {
+    assert.equal(isVerifiedBedroomGroup(title), true, title);
+  }
+  assert.equal(isVerifiedBedroomGroup("ריהוט לחדר שינה"), false);
   assert.match(source, /room-card__image room-card__image--missing room-card__image--unavailable" role="img"/);
   assert.doesNotMatch(source, /room-card__image room-card__image--missing" type="button"/);
   assert.doesNotMatch(source, /room-card__image room-card__image--missing"><img/);
