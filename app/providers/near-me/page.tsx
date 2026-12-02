@@ -16,7 +16,7 @@ export default async function NearbyProvidersPage() {
   return <>
     <StructuredData data={breadcrumbSchema([{ name: "ראשי", path: "/" }, { name: "ספקים", path: "/providers" }, { name: page.title, path: page.path }])} />
     <StructuredData data={collectionSchema(page.title, page.description, page.path, providers.map((item) => ({ name: item.name, path: `/discover/place/${item.id}`, image: item.image })))} />
-    <WorldLanding world="providers" title={page.title} managedTitle={page.title} description={page.description} items={providers} providerCategory="all" breadcrumbItems={[{ name: "ראשי", path: "/" }, { name: "ספקים", path: "/providers" }, { name: page.title, path: page.path }]} managedBody={page.body} managedFaq={nearbyPageFaq("providers")} />
+    <WorldLanding world="providers" title={page.title} managedTitle={page.title} description={page.description} items={providers} providerCategory="all" hidePopularSearches breadcrumbItems={[{ name: "ראשי", path: "/" }, { name: "ספקים", path: "/providers" }, { name: page.title, path: page.path }]} managedBody={page.body} managedFaq={nearbyPageFaq("providers")} />
     <StructuredData data={faqSchema(nearbyPageFaq("providers"))} />
   </>;
 }

@@ -165,7 +165,7 @@ export async function WorldLanding({
         </section>
       </>}
       {!hasTransactionalLandingState ? <div className="shell world-popular-searches"><ManagedHomeQuickSearches world={world === "activities" ? "attractions" : world} /></div> : null}
-      {world === "providers" && <SpecialWorldSearch active="providers" targetId="world-results" description="שם, שירות או תחום" showPopular={false} nearbyHref={await serverLocalePath("/providers/near-me")} />}
+      {world === "providers" && <SpecialWorldSearch active="providers" targetId="world-results" description="שם, שירות או תחום" showPopular={false} nameSearchLabel="חיפוש ספק" nearbyHref={hidePopularSearches ? undefined : await serverLocalePath("/providers/near-me")} />}
       {beforeResults}
       <section id="world-results" className={world === "spa" && !beforeResults ? "section shell spa-results--after-search" : "section shell"}>
         {world !== "providers" && (world !== "spa" && world !== "hourly" && <div className="section-head world-results-title"><div><h2>{collectionTitle}</h2></div>{sourceNote && <p className="source-note">{sourceNote}</p>}</div>)}

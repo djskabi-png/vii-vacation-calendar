@@ -10,14 +10,19 @@ type SpecialWorldSearchProps = {
   initialArea?: string;
   showPopular?: boolean;
   nearbyHref?: string;
+  nameSearchLabel?: string;
 };
 
-export function SpecialWorldSearch({ active, targetId, description, initialArea, showPopular = true, nearbyHref }: SpecialWorldSearchProps) {
+export function SpecialWorldSearch({ active, targetId, description, initialArea, showPopular = true, nearbyHref, nameSearchLabel }: SpecialWorldSearchProps) {
   return <section className="special-search-rail"><div className="shell">
     <details className="special-search-disclosure">
       <SpecialSearchSummary description={description} initialArea={initialArea} />
       <div className="special-search-panel">
         <SearchWorldTabs active={active} />
+        {nameSearchLabel && <form className="special-search-local special-search-local--form" action={`#${targetId}`}>
+          <label className="provider-search"><TranslatedText text={nameSearchLabel} /><input name="q" type="search" /></label>
+          <button className="button primary" type="submit"><TranslatedText text="חיפוש" /></button>
+        </form>}
         <a className="special-search-local" href={`#${targetId}`}>
           <span><TranslatedText as="strong" text="שינוי המסננים בעמוד הזה" /><TranslatedText as="small" text={description} /></span>
           <b aria-hidden="true">↓</b>
