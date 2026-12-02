@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { StayOption } from "../data/site-data";
 import { useSiteLanguage } from "../i18n/locale-provider";
-import { FeatureIcon } from "./feature-icon";
+import { UnifiedAmenityList } from "./unified-amenity-list";
 import { ResilientImage } from "./resilient-image";
 import { useOverlayScrollbar } from "./use-overlay-scrollbar";
 
@@ -47,12 +47,6 @@ export function UnitDetailsDialog({ propertyName, room, open, onClose, onOpenGal
   }, [onClose, open]);
 
   if (!open || !room) return null;
-  const groupedFeatures = new Set((room.featureGroups || []).flatMap((group) => group.items));
-  const ungroupedFeatures = room.features.filter((feature) => !groupedFeatures.has(feature));
-  const groups = [
-    ...(room.featureGroups || []),
-    ...(ungroupedFeatures.length ? [{ title: translate(room.featureGroups?.length ? "מאפיינים נוספים ביחידה" : "כל מה שיש ביחידה"), items: ungroupedFeatures }] : []),
-  ].filter((group) => group.items.length);
   const builtArea = room.builtArea || room.area;
   const guestLabels = { he: ["מבוגרים", "ילדים"], en: ["Adults", "Children"], ru: ["Взрослые", "Дети"], fr: ["Adultes", "Enfants"] }[language];
   const guestBreakdown = room.showKidsAndAdults
@@ -67,7 +61,9 @@ export function UnitDetailsDialog({ propertyName, room, open, onClose, onOpenGal
         <span>לכל תמונות היחידה</span>
       </button> : null}
       <div className="unit-details-dialog__intro">{room.description || !room.supplierRoomID ? <p>{room.description || `${room.name} היא יחידת אירוח נפרדת ב${propertyName}.`}</p> : null}<div>{room.bedrooms > 0 ? <span>{room.bedrooms === 1 ? translate("חדר שינה אחד") : `${room.bedrooms} ${translate("חדרי שינה")}`}</span> : null}<span>{translate("עד")} {room.guests} {translate("אורחים")}</span>{guestBreakdown ? <span>{guestBreakdown}</span> : null}{builtArea ? <span>{translate("שטח בנוי")} {builtArea} {translate("מ״ר")}</span> : null}{room.totalArea ? <span>{translate("שטח כללי")} {room.totalArea} {translate("מ״ר")}</span> : null}{room.basisGuests ? <span>{translate("מחיר הבסיס עד")} {room.basisGuests} {translate("אורחים")}</span> : null}</div></div>
-      <div className="unit-details-dialog__groups">{groups.map((group) => <section key={group.title}><h3>{group.title}</h3><div>{group.items.map((item) => <span key={item}><FeatureIcon label={item} className="property-highlight-icon" /><b>{item}</b></span>)}</div></section>)}</div>
+      {room.features?.length || room.featureGroups?.some(group => group.items.length) ? (
+        <UnifiedAmenityList items={room.features} groups={room.featureGroups} className="unit-details-dialog__groups" showAll />
+      ) : null}
     </section>
   </div>;
 }

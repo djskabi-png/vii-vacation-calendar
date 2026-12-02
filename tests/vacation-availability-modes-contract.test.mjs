@@ -38,7 +38,7 @@ test("unit cards keep compact facts, a distinct sleeping explanation and place s
   assert.ok(statusPosition > 0 && actionPosition > statusPosition);
   assert.match(page, /room-card__facts[\s\S]*פרטי היחידה/);
   assert.match(page, /className="room-card__area"/);
-  assert.doesNotMatch(page, /className="room-card__amenities"/);
+  assert.match(page, /<UnifiedAmenityList items={room.features} groups={room.featureGroups}/);
   assert.match(page, /unavailableReason === "min_nights"/);
   assert.match(page, /נדרשים לפחות \$\{roomAvailability\.minimumNights\} לילות/);
   assert.doesNotMatch(page, /כל פרטי היחידה \+/);

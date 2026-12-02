@@ -16,10 +16,7 @@ test("sleeping details start with two rows and can expand independently", async 
 
 test("unit details preserve all grouped and ungrouped amenities", async () => {
   const source = await read("app/components/unit-details-dialog.tsx");
-  assert.match(source, /groupedFeatures/);
-  assert.match(source, /ungroupedFeatures/);
-  assert.match(source, /מאפיינים נוספים ביחידה/);
-  assert.match(source, /<FeatureIcon label=\{item\}/);
+  assert.match(source, /<UnifiedAmenityList items={room.features} groups={room.featureGroups}[^>]*showAll/);
 });
 
 test("broken unit media never leaves an empty image frame", async () => {

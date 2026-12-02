@@ -25,9 +25,13 @@ export function UnifiedAmenityList({ items = [], groups = [], className = "", gr
   const listId = useId();
   const normalizedGroups = useMemo(() => {
     const seen = new Set<string>();
+    const untitledItems: string[] = [];
     const accepted = groups.flatMap((group) => {
       const title = group.title.trim();
-      if (!title) return [];
+      if (!title) {
+        untitledItems.push(...group.items);
+        return [];
+      }
       const groupSeen = preserveGroupMembership ? new Set<string>() : seen;
       const acceptedItems = group.items.flatMap((item) => {
         const value = item.trim().replace(/\s+/g, " ");
@@ -39,7 +43,7 @@ export function UnifiedAmenityList({ items = [], groups = [], className = "", gr
       });
       return acceptedItems.length ? [{ title, items: acceptedItems }] : [];
     });
-    const ungrouped = items.flatMap((item) => {
+    const ungrouped = [...items, ...untitledItems].flatMap((item) => {
       const value = item.trim().replace(/\s+/g, " ");
       const key = normalizedKey(value);
       if (!key || seen.has(key)) return [];

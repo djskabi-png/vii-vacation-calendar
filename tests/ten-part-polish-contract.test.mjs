@@ -30,7 +30,7 @@ test("context-free booking routes recover into a useful world chooser", () => {
 });
 
 test("room cards avoid repeating amenities and show verified size when supplied", () => {
-  assert.doesNotMatch(business, /className="room-card__amenities"/);
+  assert.match(business, /<UnifiedAmenityList items={room.features} groups={room.featureGroups}/);
   assert.match(business, /className="room-card__area"/);
   assert.match(business, /property\.scenario === "single" \? "גודל המתחם" : "גודל היחידה"/);
   assert.match(business, /room\.builtArea \|\| room\.area \|\| room\.totalArea/);
