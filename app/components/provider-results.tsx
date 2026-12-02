@@ -20,6 +20,7 @@ import { useDocumentSeed } from "./use-document-seed";
 import { useStableResultOrder } from "./use-stable-result-order";
 import { discoverySortLabel, discoverySortOptions, numericPriceLabel, orderDiscoveryResults, type DiscoverySortKey } from "../lib/discovery-result-sort";
 import { providerGeographicServiceAreas, providerServesRegion } from "../lib/provider-service-areas";
+import { normalizeGeographicName } from "../lib/geographic-names";
 
 const joinCopy: Record<SiteLanguage, { slot: string; title: string; description: string; action: string }> = {
   he: { slot: "מקום לספק הבא", title: "העסק שלכם יכול להיות כאן", description: "נותנים שירות לנופש או לאירועים? הציגו את העסק שלכם למי שמחפש ספק מתאים.", action: "פרטי הצטרפות כספק" },
@@ -70,14 +71,14 @@ export function ProviderResults({ items, category = "all" }: { items: DiscoveryI
   const [sort, setSort] = useState<DiscoverySortKey>(sortOptions.some((option) => option.value === requestedSort) ? requestedSort as DiscoverySortKey : "recommended");
   const regions = useMemo(() => ["כל הארץ", ...Array.from(new Set(items.flatMap((item) => providerGeographicServiceAreas(item.serviceAreas?.length ? item.serviceAreas : [item.area])).filter((area) => area !== "כל הארץ" && area !== "בכל הארץ")))], [items]);
   const rankedItems = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase("he");
+    const normalized = normalizeGeographicName(query);
     const matches = items.filter((item) => {
       const text = `${item.name} ${(item.searchTerms || []).join(" ")} ${item.area} ${item.description} ${item.features.join(" ")}`;
-      const matchesQuery = !normalized || text.toLocaleLowerCase("he").includes(normalized);
+      const matchesQuery = !normalized || normalizeGeographicName(text).includes(normalized);
       const matchesRegion = providerServesRegion(item.serviceAreas?.length ? item.serviceAreas : [item.area], region);
       return matchesQuery && matchesRegion;
     });
-    return orderDiscoveryResults(matches, sort, `${documentSeed}:provider-search:${category}`, { ...sortModel, priority: item => (normalized && !item.name.toLocaleLowerCase("he").includes(normalized) ? 2 : 0) + (item.image ? 0 : 1) });
+    return orderDiscoveryResults(matches, sort, `${documentSeed}:provider-search:${category}`, { ...sortModel, priority: item => (normalized && !normalizeGeographicName(item.name).includes(normalized) ? 2 : 0) + (item.image ? 0 : 1) });
   }, [category, documentSeed, items, query, region, sort, sortModel]);
 
   function updateUrl(updates: Record<string, string>, replace = false) {

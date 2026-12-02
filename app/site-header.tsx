@@ -5,7 +5,7 @@ import { publicChrome } from "./lib/public-chrome-client.ts";
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LanguageSwitcher, useSiteLanguage } from "./i18n/locale-provider";
@@ -17,6 +17,7 @@ import { useAccountAccess } from "./components/account-access";
 import type { ManagedLink } from "./lib/content-studio";
 import { useWorldAvailability } from "./components/world-availability-provider";
 import { dateLabelFromSearch, initialVacationParty, SearchBox } from "./components/search-box";
+import { SearchWorldTabs } from "./components/world-switcher";
 import { useOverlayScrollbar } from "./components/use-overlay-scrollbar";
 import { CalendarIcon, GiftIcon, PinIcon, SearchIcon } from "./components/site-icons";
 import { hasInPageSearchSurface, OPEN_RESULT_SEARCH, showsHeaderSearch, usesHeaderSearchForResults } from "./lib/header-search-visibility";
@@ -38,6 +39,7 @@ type HeaderIntentWindow = Window & { __viiEarlyHeaderSearch?: { url: string; at:
 export type HeaderSearchPlace = { name: string; location: string };
 
 export function SiteHeader({ variant = "vacation", searchPlace, searchDestination }: { variant?: WorldId; searchPlace?: HeaderSearchPlace; searchDestination?: string }) {
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchPending, setSearchPending] = useState(false);
@@ -305,8 +307,9 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
   ) : null;
 
   const searchMode = activeWorld === "events" || activeWorld === "spa" || activeWorld === "hourly" ? activeWorld : "vacation";
-  const searchWorld = headerWorldCompactLabel(searchPlace ? activeWorld : searchMode, language);
-  const searchTitle = searchPlace ? `${searchWorld}, ${searchPlace.name}` : headerSearchTitle(searchWorld, translate(searchDestination || "כל הארץ"), language);
+  const directoryWorld = activeWorld === "providers" || activeWorld === "trails" || activeWorld === "corporate" ? activeWorld : null;
+  const searchWorld = headerWorldCompactLabel(searchPlace || directoryWorld ? activeWorld : searchMode, language);
+  const searchTitle = searchPlace ? `${searchWorld}, ${searchPlace.name}` : directoryWorld ? searchWorld : headerSearchTitle(searchWorld, translate(searchDestination || "כל הארץ"), language);
   const dateCriteria = expectsResultSearch && ["from", "date", "dateMode"].some(key => searchParams.has(key))
     ? dateLabelFromSearch(searchParams, searchMode, language, false) : "";
   const party = initialVacationParty(searchParams, Number(searchParams.get("guests")) || 2);
@@ -316,13 +319,36 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
     ? [dateCriteria, translate(`${party.adults + party.children} אורחים`)].filter(Boolean).join(" · ")
     : searchMode === "hourly" ? maxPrice > 0 ? `₪ ${maxPrice}` : translate("ללא הגבלת מחיר")
       : [dateCriteria, searchMode === "events" && participants > 0 ? translate(`${participants} משתתפים`) : ""].filter(Boolean).join(" · ") || translate("בחרו תאריך");
-  const searchSummary = searchPlace?.location ?? criteria;
+  const directoryLabel = directoryWorld === "providers" ? "חיפוש ספק" : directoryWorld === "trails" ? "חיפוש מסלול" : "בונים הצעה";
+  const directoryPath = directoryWorld === "providers" ? "/providers" : "/trails";
+  const directoryAnchor = directoryWorld === "providers" ? "#world-results" : "#trail-search";
+  const searchSummary = searchPlace?.location ?? (directoryWorld ? translate(directoryLabel) : criteria);
   const closeSearch = useCallback(() => {
     setSearchOpen(false);
     window.requestAnimationFrame(() => searchButtonRef.current?.focus({ preventScroll: true }));
   }, []);
   const searchOverlay = showHeaderSearch && searchOpen
-    ? <SearchBox mode={searchMode} forceExpanded showWorlds initialLocation={searchDestination} onEditorClose={closeSearch} />
+    ? directoryWorld
+      ? <section className="special-search-panel" aria-label={translate(directoryLabel)} onKeyDown={event => {
+          if (event.key === "Escape" && !event.defaultPrevented) closeSearch();
+        }}>
+          <SearchWorldTabs active={directoryWorld} onNavigate={closeSearch} />
+          {directoryWorld === "corporate" ? <>
+            <Link className="special-search-local" href={localizedPath("/corporate", language) + "#corporate-contact"} onClick={closeSearch}>{translate("בונים הצעה")}</Link>
+            {enabled("events") && <Link className="special-search-local" href={localizedPath("/events/near-me", language)} onClick={closeSearch}>{translate("מקומות לאירועים קרובים אליי")}</Link>}
+          </> : <form className="special-search-local special-search-local--form" action={localizedPath(directoryPath, language)} onSubmit={event => {
+            event.preventDefault();
+            const text = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+            const query = new URLSearchParams(text ? { q: text } : {});
+            router.push(localizedPath(directoryPath, language) + (query.size ? "?" + query : "") + directoryAnchor);
+            closeSearch();
+          }}>
+            <label className="provider-search"><span>{translate(directoryLabel)}</span><input name="q" type="search" placeholder={translate(directoryWorld === "providers" ? "שם, שירות או תחום" : "לדוגמה: כנרת, מפל, חוף")} /></label>
+            <button className="button primary" type="submit">{translate("חיפוש")}</button>
+          </form>}
+          {directoryWorld !== "corporate" && <Link className="special-search-local" href={localizedPath(directoryPath + "/near-me", language)} onClick={closeSearch}>{translate("קרוב אליי")}</Link>}
+        </section>
+      : <SearchBox mode={searchMode} forceExpanded showWorlds initialLocation={searchDestination} onEditorClose={closeSearch} />
     : null;
 
   return (

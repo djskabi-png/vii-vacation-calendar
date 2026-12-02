@@ -1,4 +1,5 @@
 import { canonicalSearchLocation, locationMatchesQuery, normalizeGeographicName } from "./geographic-names.ts";
+import type { PlaceSearchResult } from "../data/search-place-inventory.ts";
 import type { SearchMode } from "../data/search-taxonomy.ts";
 import type { PublicGeographyNode } from "./geography-search.ts";
 
@@ -35,6 +36,24 @@ export function matchingDestinations(inventory: readonly Destination[], query: s
   return inventory.filter(item => locationMatchesQuery(item.value, query) || [item.value, ...item.aliases, translate(item.value)].some(label => normalizeGeographicName(label).includes(target)))
     .sort((a, b) => score(a) - score(b) || a.value.localeCompare(b.value, "he"))
     .slice(0, DESTINATION_PAGE_SIZE);
+}
+
+export function matchingNamedPlaces(inventory: readonly PlaceSearchResult[], query: string, limit: number, translate: (text: string) => string): PlaceSearchResult[] {
+  const target = normalizeGeographicName(query);
+  if (!target || limit <= 0) return [];
+  const labels = (value: string) => [normalizeGeographicName(value), normalizeGeographicName(translate(value))];
+  const score = (place: PlaceSearchResult) => {
+    const names = labels(place.name);
+    if (names.includes(target)) return 0;
+    if (names.some(name => name.startsWith(target))) return 1;
+    if (names.some(name => name.includes(target))) return 2;
+    return [...labels(place.location), ...labels(place.area)].some(label => label.includes(target)) ? 3 : 4;
+  };
+  return inventory.map(place => ({ place, score: score(place) }))
+    .filter(match => match.score < 4)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, limit)
+    .map(match => match.place);
 }
 
 export const RECENT_SEARCHES_KEY = "vii-recent-searches-v1";

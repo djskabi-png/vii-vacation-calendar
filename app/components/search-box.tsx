@@ -50,10 +50,11 @@ import { eventSearchHref, hourlySearchHref, mergeSearchHref } from "../data/worl
 import "./inline-search.css";
 import { trackSearchSubmitted } from "../lib/analytics";
 import type { PlaceSearchResult } from "../data/search-place-inventory";
+import { discoveryJson } from "../lib/discovery-client-cache";
 import { useManagedGeography } from "./use-managed-geography";
 import { headerSearchTitle, headerWorldCompactLabel } from "../data/world-switcher-labels";
 import { OPEN_RESULT_SEARCH, usesHeaderSearchForResults } from "../lib/header-search-visibility";
-import { destinationInventory, matchingDestinations, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
+import { destinationInventory, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { flexibleStayLabels } from "../i18n/inline-search-date-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
@@ -200,8 +201,8 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     setHeaderTargets(summary && editor ? { summary, editor } : null);
   }, [compactResults, pathname]);
   const destinationOptions = useMemo(() => searchLocationOptions(mode), [mode]);
-  const [placeInventoryResult, setPlaceInventoryResult] = useState<{ mode: SearchMode; places: PlaceSearchResult[] } | null>(null);
-  const [placeInventoryError, setPlaceInventoryError] = useState(false);
+  const [placeInventoryResult, setPlaceInventoryResult] = useState<{ mode: SearchMode; places: PlaceSearchResult[] | null; attempt: number } | null>(null);
+  const [placeInventoryRetry, setPlaceInventoryRetry] = useState(0);
   const [locationValue, setLocationValue] = useState(() => {
     const requestedLocation = searchParams.get("location");
     return requestedLocation
@@ -267,25 +268,33 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
 
   const hasLocationQuery = locationQuery.trim().length > 0;
   const showLocationMatches = locationOpen && hasLocationQuery && !showHistory;
-  const placeInventoryLoading = showLocationMatches && placeInventoryResult?.mode !== mode;
-  const placeInventory = placeInventoryResult?.mode === mode ? placeInventoryResult.places : [];
+  const currentPlaceInventory = placeInventoryResult?.mode === mode && placeInventoryResult.attempt === placeInventoryRetry ? placeInventoryResult : null;
+  const placeInventoryLoading = showLocationMatches && !currentPlaceInventory;
+  const placeInventoryError = showLocationMatches && currentPlaceInventory?.places === null;
+  const placeInventory = currentPlaceInventory?.places ?? [];
   useEffect(() => {
-    if (!showLocationMatches || placeInventoryResult?.mode === mode) return;
+    if (!showLocationMatches) return;
     const controller = new AbortController();
     const world = { vacation: "vacations", events: "events", spa: "spa", hourly: "rooms" }[mode];
-    setPlaceInventoryError(false);
-    void fetch(`/api/catalog?world=${world}&view=lookup`, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("catalog_unavailable");
-        const payload = await response.json() as { places?: PlaceSearchResult[] };
-        if (!Array.isArray(payload.places)) throw new Error("catalog_unavailable");
-        if (!controller.signal.aborted) setPlaceInventoryResult({ mode, places: payload.places });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) { setPlaceInventoryResult({ mode, places: [] }); setPlaceInventoryError(true); }
-      });
+    void discoveryJson<{ world: string; places: PlaceSearchResult[] }>(`/api/catalog?world=${world}&view=lookup`, "search-place-lookup-v1", {
+      signal: controller.signal,
+      freshMs: 60_000,
+      staleMs: 60_000,
+      timeoutMs: 8_000,
+      retries: 0,
+      validateResponse: value => {
+        const payload = value as { world?: string; places?: unknown } | null;
+        return payload?.world === world && Array.isArray(payload.places) && payload.places.every(place =>
+          place && ["id", "name", "location", "area", "kind", "href"].every(key => typeof place[key] === "string"),
+        );
+      },
+    }).then(payload => {
+      if (!controller.signal.aborted) setPlaceInventoryResult({ mode, attempt: placeInventoryRetry, places: payload.places });
+    }).catch(() => {
+      if (!controller.signal.aborted) setPlaceInventoryResult({ mode, attempt: placeInventoryRetry, places: null });
+    });
     return () => controller.abort();
-  }, [mode, placeInventoryResult, showLocationMatches]);
+  }, [mode, placeInventoryRetry, showLocationMatches]);
   const [locationStatus, setLocationStatus] = useState("");
   const [locating, setLocating] = useState(false);
   const nearbyRequestRef = useRef(0);
@@ -758,6 +767,8 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       // redundant query produced a duplicate parameter URL instead of the
       // approved indexable destination.
       nearbyDestination.searchParams.delete("sort");
+      nearbyDestination.searchParams.delete("location");
+      if (mode === "vacation" && nearbyDestination.searchParams.get("guests") === "2") nearbyDestination.searchParams.delete("guests");
       destination = `${nearbyDestination.pathname}${nearbyDestination.search}`;
     }
     try {
@@ -948,15 +959,12 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const headerParty = isHourly
     ? (maximumPrice > 0 ? <CurrencyText text={hourlyPrice} /> : translate("ללא הגבלת מחיר"))
     : searchParty;
-  const normalizedLocationQuery = locationQuery.trim().toLocaleLowerCase();
   const catalogDestinations = useMemo(() => placeInventory.flatMap((place) => [place.area, place.location]).filter(Boolean), [placeInventory]);
   const destinations = useMemo(() => locationOpen
     ? destinationInventory(managedGeography, uniqueSearchLocations([...destinationOptions, ...vacationLocationGroups.flatMap(group => [...group.options]), ...catalogDestinations]))
     : [], [locationOpen, catalogDestinations, managedGeography, destinationOptions]);
   const matchingLocations = matchingDestinations(destinations, locationQuery, translate);
-  const visibleNamedPlaces = normalizedLocationQuery
-    ? placeInventory.filter((place) => [place.name, place.location, place.area, translate(place.name), translate(place.location), translate(place.area)].some((value) => value.toLocaleLowerCase().includes(normalizedLocationQuery))).slice(0, Math.max(3, DESTINATION_PAGE_SIZE - matchingLocations.length))
-    : [];
+  const visibleNamedPlaces = useMemo(() => matchingNamedPlaces(placeInventory, locationQuery, Math.max(3, DESTINATION_PAGE_SIZE - matchingLocations.length), translate), [placeInventory, locationQuery, matchingLocations.length, translate]);
   const visibleDestinations = matchingLocations.slice(0, DESTINATION_PAGE_SIZE - visibleNamedPlaces.length);
   const suggestionIds = [
     ...visibleDestinations.map(place => `${suggestionsId}-destination-${place.key}`),
@@ -1192,7 +1200,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
                 </Link>;
               })}
               </div>
-              {placeInventoryError ? <p role="alert">{translate("לא ניתן לטעון את המקומות כרגע.")}</p> : null}
+              {placeInventoryError && <div className="inline-search__lookup-error"><p role="alert">{translate("לא ניתן לטעון את המקומות כרגע.")}</p><button className="inline-search__quick-toggle" type="button" onClick={() => setPlaceInventoryRetry(attempt => attempt + 1)}>{translate("ניסיון חוזר")}</button></div>}
               {!placeInventoryLoading && !placeInventoryError && visibleDestinations.length === 0 && visibleNamedPlaces.length === 0 ? <p>{translate("לא מצאנו יעד או מקום מתאים.")}</p> : null}
             </>
           ) : (

@@ -6,6 +6,7 @@ import { BreadcrumbTrail } from "./breadcrumb-trail";
 import { PageShell } from "./page-shell";
 import { DiscoveryCard } from "./discovery-card";
 import { SearchBox } from "./search-box";
+import { SpecialWorldSearch } from "./special-world-search";
 import type { SearchMode } from "../data/search-taxonomy";
 import type { DiscoveryItem, WorldId } from "../data/world-data";
 import { HourlyResults } from "./hourly-results";
@@ -22,6 +23,7 @@ import { activityRegion, activityType } from "../lib/activity-discovery-taxonomy
 import { RegionalAvailability } from "./regional-availability";
 import { SpaCatalogCount } from "./spa-catalog-context";
 import { headers } from "next/headers";
+import { serverLocalePath } from "../i18n/server-public-copy";
 import { StructuredData } from "./structured-data";
 import { readWorldAvailability } from "../lib/world-availability";
 import { faqSchema } from "../lib/seo";
@@ -163,6 +165,7 @@ export async function WorldLanding({
         </section>
       </>}
       {!hasTransactionalLandingState ? <div className="shell world-popular-searches"><ManagedHomeQuickSearches world={world === "activities" ? "attractions" : world} /></div> : null}
+      {world === "providers" && <SpecialWorldSearch active="providers" targetId="world-results" description="שם, שירות או תחום" showPopular={false} nearbyHref={await serverLocalePath("/providers/near-me")} />}
       {beforeResults}
       <section id="world-results" className={world === "spa" && !beforeResults ? "section shell spa-results--after-search" : "section shell"}>
         {world !== "providers" && (world !== "spa" && world !== "hourly" && <div className="section-head world-results-title"><div><h2>{collectionTitle}</h2></div>{sourceNote && <p className="source-note">{sourceNote}</p>}</div>)}

@@ -12,6 +12,7 @@ import { ResultsFilterDisclosure, SelectedResultFilters } from "../components/se
 import { MapIcon } from "../site-header";
 import { ProgressiveResults } from "../components/progressive-results";
 import { completeNearbyResults, nearbyRegionCenters } from "../lib/nearby-recommendations";
+import { normalizeGeographicName } from "../lib/geographic-names";
 import { NearbySearchNotice } from "../components/nearby-search-notice";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { ModernSelect } from "../components/modern-select";
@@ -95,6 +96,7 @@ export function TrailsExplorer({ items = trails, initialFilters }: { items?: Tra
   const [selectedNatures, setSelectedNatures] = useState(() => selectedValues(searchParams.get("nature") || initialFilters?.nature || null, natureOptions));
   const [selectedDifficulties, setSelectedDifficulties] = useState(() => selectedValues(searchParams.get("difficulty") || initialFilters?.difficulty || null, difficultyOptions));
   const [query, setQuery] = useState(searchParams.get("q") || initialFilters?.q || "");
+  const normalizedQuery = normalizeGeographicName(query);
   const nearby = useNearbySort();
   const { distance: nearbyDistance } = nearby;
   const sortModel = useMemo(() => ({ distance: (trail: Trail) => nearbyDistance(nearbyRegionCenters[trail.mainArea]), id: (trail: Trail) => trail.slug, name: (trail: Trail) => trail.name }), [nearbyDistance]);
@@ -120,24 +122,24 @@ export function TrailsExplorer({ items = trails, initialFilters }: { items?: Tra
     return (selectedRegions.length === 0 || selectedRegions.includes(trail.mainArea))
       && (selectedNatures.length === 0 || selectedNatures.some((item) => trail.nature.includes(item)))
       && (selectedDifficulties.length === 0 || selectedDifficulties.includes(trail.difficulty))
-      && (!query.trim() || searchable.includes(query.trim()));
-  }), [items, selectedRegions, selectedNatures, selectedDifficulties, query]);
+      && (!normalizedQuery || normalizeGeographicName(searchable).includes(normalizedQuery));
+  }), [items, selectedRegions, selectedNatures, selectedDifficulties, normalizedQuery]);
   const nearbyRecovery = useMemo(() => {
     if (filtered.length >= 3 || selectedRegions.length === 0) return [];
     const eligible = items.filter((trail) => {
       if (selectedNatures.length && !selectedNatures.some((item) => trail.nature.includes(item))) return false;
       if (selectedDifficulties.length && !selectedDifficulties.includes(trail.difficulty)) return false;
-      if (query.trim() && !`${trail.name} ${trail.mainArea} ${trail.region} ${trail.areaTags.join(" ")} ${trail.nature.join(" ")}`.includes(query.trim())) return false;
+      if (normalizedQuery && !normalizeGeographicName(`${trail.name} ${trail.mainArea} ${trail.region} ${trail.areaTags.join(" ")} ${trail.nature.join(" ")}`).includes(normalizedQuery)) return false;
       return true;
     });
     return nearbyTrails(selectedRegions[0], "", eligible.length, { inventory: eligible });
-  }, [filtered, items, query, selectedDifficulties, selectedNatures, selectedRegions]);
+  }, [filtered, items, normalizedQuery, selectedDifficulties, selectedNatures, selectedRegions]);
   const rankedTrails = useMemo(() => {
     const complete = completeNearbyResults(filtered, nearbyRecovery, (trail) => trail.slug);
     if (sort === "distance-asc") return [...complete].sort((first, second) => compareKnownNumbers(trailDistance(first), trailDistance(second), "asc") || first.name.localeCompare(second.name, "he"));
     if (sort === "difficulty-asc") return [...complete].sort((first, second) => difficultyRank[first.difficulty] - difficultyRank[second.difficulty] || compareKnownNumbers(trailDistance(first), trailDistance(second), "asc") || first.name.localeCompare(second.name, "he"));
-    return orderDiscoveryResults(complete, sort, `${documentSeed}:trail-search`, { ...sortModel, priority: trail => query.trim() && !trail.name.includes(query.trim()) ? 1 : 0 });
-  }, [documentSeed, filtered, nearbyRecovery, query, sort, sortModel]);
+    return orderDiscoveryResults(complete, sort, `${documentSeed}:trail-search`, { ...sortModel, priority: trail => normalizedQuery && !normalizeGeographicName(trail.name).includes(normalizedQuery) ? 1 : 0 });
+  }, [documentSeed, filtered, nearbyRecovery, normalizedQuery, sort, sortModel]);
   const resultTrails = useStableResultOrder(rankedTrails, JSON.stringify([selectedRegions, selectedNatures, selectedDifficulties, query, sort]), "slug", sort === "recommended" || sort === "popular");
   const displayedTrails = useMemo(() => {
     if (!mapOpen || !mapVisibleIds) return resultTrails;
