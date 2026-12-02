@@ -1106,7 +1106,7 @@ html:has(.inline-search[data-mobile-editor]) { overflow: hidden; }
 .inline-search__destination-card .inline-search__destination-toolbar h3 { padding-inline: 4px; }
 .inline-search__destination-card :is(.inline-search__destination-panel, .inline-search__destination-scroll) { border-radius: 16px; }
 .inline-search__destination-card .inline-search__destination-scroll {
-  max-block-size: clamp(90px, calc(var(--destination-height, 100dvh) - 350px), 405px);
+  max-block-size: clamp(78px, calc(var(--destination-height, 100dvh) - 452px), 370px);
   scrollbar-color: #8ba4af transparent;
 }
 .inline-search__destination-card .inline-search__destination-group > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }

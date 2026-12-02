@@ -1045,6 +1045,17 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     ru: { more: "Больше направлений", less: "Меньше направлений" },
     fr: { more: "Plus de destinations", less: "Moins de destinations" },
   }[language];
+  const moreDestinations = <button type="button" className="inline-search__quick-toggle" aria-expanded={quickExpanded} aria-controls={extraDestinationsId}
+    onClick={() => {
+      setQuickExpanded(!quickExpanded);
+      if (focusedDestination && !quickExpanded) window.requestAnimationFrame(() => {
+        const list = resultsRef.current;
+        const extra = list?.querySelector(".inline-search__quick-extra");
+        if (list && extra) list.scrollBy({ top: extra.getBoundingClientRect().top - list.getBoundingClientRect().top, behavior: "instant" });
+      });
+    }}>
+    {quickExpanded ? quickDisclosure.less : quickDisclosure.more}<ChevronDown aria-hidden="true" />
+  </button>;
   const quickOption = (place: string) => {
     const selected = !nearbySelection && place === locationValue;
     return <button type="button" key={place} className="inline-search__option" aria-pressed={selected} onClick={() => chooseLocation(place)}>
@@ -1202,10 +1213,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
                   </button>
                   {QUICK_DESTINATIONS.slice(0, 3).map(quickOption)}
                 </div>
-                <button type="button" className="inline-search__quick-toggle" aria-expanded={quickExpanded} aria-controls={extraDestinationsId}
-                  onClick={() => setQuickExpanded(expanded => !expanded)}>
-                  {quickExpanded ? quickDisclosure.less : quickDisclosure.more}<ChevronDown aria-hidden="true" />
-                </button>
+                {!focusedDestination && moreDestinations}
                 <div id={extraDestinationsId} className="inline-search__quick-extra" hidden={!quickExpanded}>
                   {QUICK_DESTINATIONS.slice(3).map(quickOption)}
                 </div>
@@ -1213,6 +1221,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
             </div>
           )}
     </div>
+    {focusedDestination && !showHistory && !hasLocationQuery && moreDestinations}
   </div>;
 
   const pricePanel = priceOpen && <div id={`options-${priceOptionsId}`} className="search-popover search-price-list" role="group" aria-label={translate("מחיר לשעתיים עד")}>
