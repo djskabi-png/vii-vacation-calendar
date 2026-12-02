@@ -235,3 +235,19 @@ test("the initial supplier page uses accepted place groups instead of transient 
   assert.match(source, /const flatSharedFeatures = supplierSiteID \? supplierDetail\?\.features \|\| \[\] : property\.features/);
   assert.match(source, /propertyAmenityGroupsForDisplay\(\s*featureGroups,\s*flatSharedFeatures/);
 });
+
+test("a named supplier sleeping space stays out of the single-property facilities section", () => {
+  const shared = [{ title: "מתחם חיצוני", items: ["בריכה"] }];
+  const room = {
+    id: 3423, name: "צימר ויקטוריה", bedrooms: 1, quantity: 1,
+    features: ["מיטה זוגית", "מסך LCD", "חניה פרטית"],
+    featureGroups: [
+      { title: "צימר ויקטוריה", items: ["מיטה זוגית", "מסך LCD"] },
+      { title: "כללי", items: ["חניה פרטית"] },
+    ],
+  };
+  assert.deepEqual(withWholePropertyFacilities(shared, { scenario: "single", units: 1 }, [room]), [
+    ...shared,
+    { title: "כללי", items: ["חניה פרטית"] },
+  ]);
+});

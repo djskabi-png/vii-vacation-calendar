@@ -26,10 +26,11 @@ const key = item => item.trim().replace(/\s+/g," ").toLocaleLowerCase("he-IL");
 const allFacts = room => new Set([...(room.features || []),...(room.featureGroups || []).flatMap(group => group.items)].map(key).filter(Boolean));
 const listedFacts = node => new Set([...node.querySelectorAll("li > span:last-child")].map(el => key(el.textContent)));
 
-test("both unit entry points receive the same complete supplier inventory", () => {
+test("the full supplier inventory is available via unit details without a duplicate unit card panel", () => {
   const business = read("app/business/client-page.tsx");
   const dialog = read("app/components/unit-details-dialog.tsx");
-  assert.match(business, /<UnifiedAmenityList items=\{room\.features\} groups=\{room\.featureGroups\} groupHeading="h4" \/>/);
+  assert.doesNotMatch(business, /room-card__amenities|<UnifiedAmenityList items=\{room\.features\}/);
+  assert.match(business, /className="room-card__more"[^\n]+כל פרטי היחידה/);
   assert.match(dialog, /<UnifiedAmenityList items=\{room\.features\} groups=\{room\.featureGroups\}[^>]*showAll/);
 });
 

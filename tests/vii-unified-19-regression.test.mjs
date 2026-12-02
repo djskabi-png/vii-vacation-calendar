@@ -18,7 +18,7 @@ test("unit, sleeping, taxonomy and identical inventory remain separate and verif
   assert.match(detail, /sergeyRoomType\(room\.roomType/);
   assert.match(page, /featureGroups/);
   assert.doesNotMatch(page, /features\.filter\(\(item\) => \/בריכ/);
-  assert.match(page, /roomSleepingGroups/);
+  assert.match(page, /sleepingPreviewGroups/);
   assert.match(page, /<RoomSleepingPreview/);
   assert.match(page, /availableIdenticalUnits/);
   assert.match(page, /\{availableIdenticalUnits\} מתוך \{room\.quantity\}/);

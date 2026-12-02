@@ -41,6 +41,6 @@ test("vacation units and verified bedrooms remain separate visible sections", ()
   assert.match(business, /roomQuantity === 1 \? "יחידת אירוח אחת"/);
   assert.match(business, /units-total--single/);
   assert.match(business, /room\.featureGroups/);
-  assert.match(business, /verifiedBedroomGroupsFromRoom/);
+  assert.match(business, /verifiedSleepingRoomsFromProperty\(\{ rooms: \[room\]/);
   assert.match(business, /<VerifiedSleepingDetails placeName=\{localizedPropertyName\} rooms=\{verifiedSleepingRooms\} \/>/);
 });

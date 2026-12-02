@@ -6,7 +6,7 @@ import { readSupplierCatalogEntry, readSupplierCatalogState } from "./supplier-c
 import type { D1Database } from "../../types/cloudflare-runtime";
 import type { SupplierPlaceDetail } from "../data/supplier-place-detail";
 import type { SiteLanguage } from "../i18n/locale-routing";
-import { isVerifiedBedroomGroup, verifiedBedroomGroupsFromRoom } from "./verified-sleeping-rooms.ts";
+import { isVerifiedBedroomGroup, namedSleepingSpaceFromRoom, verifiedBedroomGroupsFromRoom } from "./verified-sleeping-rooms.ts";
 
 export type LiveBusinessAmenityGroup = { title: string; items: string[] };
 export type LiveBusinessAmenities = {
@@ -28,10 +28,11 @@ export function withWholePropertyFacilities(
       || !room || !Number.isSafeInteger(room.id) || Number(room.id) <= 0 || room.quantity !== 1) return shared;
 
   const roomGroups = room.featureGroups || [];
-  const bedrooms = new Set(verifiedBedroomGroupsFromRoom({ bedrooms: room.bedrooms, featureGroups: roomGroups }));
+  const bedrooms = new Set(verifiedBedroomGroupsFromRoom(room));
+  const namedSleepingSpace = namedSleepingSpaceFromRoom(room);
   const assigned = new Set(roomGroups.flatMap(group => group.items.map(amenityKey)));
   const flatFacilities = (room.features || []).filter(item => !assigned.has(amenityKey(item)));
-  const facilities = roomGroups.filter(group => !bedrooms.has(group) && !isVerifiedBedroomGroup(group.title))
+  const facilities = roomGroups.filter(group => group !== namedSleepingSpace && !bedrooms.has(group) && !isVerifiedBedroomGroup(group.title))
     .concat(flatFacilities.length ? [{ title: "מתקנים", items: flatFacilities }] : []);
   const result = shared.map(group => ({ ...group, items: [...group.items] }));
   const byTitle = new Map(result.map(group => [amenityKey(group.title), group]));

@@ -15,7 +15,7 @@ test("actual unit preview uses supplied ungrouped bed facts and keeps the declar
   let initializer; const visit=n=>{if(ts.isVariableDeclaration(n)&&n.name.getText(ast)==="sleepingPreviewGroups")initializer=n.initializer;ts.forEachChild(n,visit);};visit(ast);
   assert.ok(initializer,"unit preview must use current supplier sleeping facts");
   const code=ts.transpileModule("const result="+initializer.getText(ast)+";",{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
-  const groups=Function("room","roomSleepingGroups","verifiedSleepingRoomsFromProperty",code+";return result;")(room,verifiedBedroomGroupsFromRoom(room),verifiedSleepingRoomsFromProperty);
+  const groups=Function("room","verifiedSleepingRoomsFromProperty",code+";return result;")(room,verifiedSleepingRoomsFromProperty);
   assert.ok(groups.flatMap(g=>g.items).includes("מיטה זוגית"));
   assert.ok(groups.flatMap(g=>g.items).includes("ספה נפתחת"));
   const componentSource=await readFile(new URL("../app/components/room-sleeping-preview.tsx",import.meta.url),"utf8");
@@ -204,4 +204,42 @@ test("every vacation supplier room with a verified bedroom count produces where-
   }).length);
 
   assert.deepEqual(missing.map(({ placeId, room }) => `${placeId}:${room.id}`), []);
+});
+
+test("Rafael's named supplier spaces expose every room fact, without other unit or complex amenities", async () => {
+  const catalog = JSON.parse(await readFile(new URL("../app/data/sergey-place-details.json", import.meta.url), "utf8"));
+  const { rooms } = catalog.details["vacation-2004"];
+  assert.deepEqual(rooms.map(room => room.id), [3421, 3422, 3423]);
+
+  for (const room of rooms) {
+    const namedSpace = room.featureGroups.find(group => group.title === room.name);
+    assert.ok(namedSpace);
+    const sourceRoom = {
+      ...room,
+      featureGroups: [{ title: "מתחם חיצוני", items: ["בריכת שחייה מחוממת ומקורה"] }, ...room.featureGroups],
+    };
+    const sleeping = verifiedSleepingRoomsFromProperty({ scenario: "multi", rooms: [sourceRoom] });
+    assert.deepEqual(sleeping.map(({ name, details, bedroomCount }) => ({ name, details, bedroomCount })), [{
+      name: namedSpace.title,
+      details: namedSpace.items,
+      bedroomCount: 1,
+    }]);
+    assert.ok(sleeping[0].details.includes("מיטה זוגית"));
+    assert.ok(sleeping[0].details.includes("מסך LCD"));
+  }
+});
+
+test("mixed supplier sleeping facts survive a fallback where no space has an exact unit title", () => {
+  const rooms = verifiedSleepingRoomsFromProperty({
+    scenario: "single",
+    rooms: [{
+      name: "סוויטה",
+      quantity: 1,
+      bedrooms: 1,
+      featureGroups: [{ title: "מפרט הצימר", items: ["מיטה זוגית", "בריכה"] }],
+      features: ["ספה נפתחת", "מקפיא"],
+    }],
+  });
+
+  assert.deepEqual(rooms[0].details, ["מיטה זוגית", "ספה נפתחת"]);
 });

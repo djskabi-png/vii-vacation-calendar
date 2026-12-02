@@ -80,6 +80,15 @@ export function verifiedBedroomGroupsFromRoom(room: Pick<SleepingSourceRoom, "be
     : selected.map(({ group }) => group);
 }
 
+export function namedSleepingSpaceFromRoom(room: Pick<SleepingSourceRoom, "name" | "featureGroups">) {
+  const name = typeof room.name === "string" ? comparableSleepingTitle(room.name) : "";
+  if (!name) return undefined;
+  return room.featureGroups?.find((group) =>
+    group && typeof group.title === "string" && comparableSleepingTitle(group.title) === name
+    && Array.isArray(group.items) && group.items.some(isVerifiedSleepingFact),
+  );
+}
+
 function bedroomCountLabel(count: number) {
   return count === 1 ? "חדר שינה אחד" : `${count} חדרי שינה`;
 }
@@ -123,20 +132,21 @@ export function verifiedSleepingRoomsFromProperty({ rooms, galleryGroups = [], s
       }];
     }
 
-    const groupedSleepingFacts = [...new Set((room.featureGroups || []).flatMap((group) => group.items || []).filter(isVerifiedSleepingFact))];
-    const sleepingFacts = [...new Set((room.features || []).filter(isVerifiedSleepingFact))];
+    const namedSpace = namedSleepingSpaceFromRoom(room);
+    const groupedSleepingFacts = (room.featureGroups || []).flatMap((group) => group.items || []).filter(isVerifiedSleepingFact);
+    const flatSleepingFacts = (room.features || []).filter(isVerifiedSleepingFact);
     // A supplier can confirm the sleeping arrangement without declaring a
     // bedroom count. Show those verified facts, but never invent a room.
     if (!bedroomCount && !groupedSleepingFacts.length) return [];
     // Do not manufacture a confirmation sentence when the supplier supplied
     // no room-level sleeping fact. The room can still be represented by its
     // verified bedroom count, while the absence of bed data remains explicit.
-    const details = groupedSleepingFacts.length ? groupedSleepingFacts : sleepingFacts;
+    const details = namedSpace?.items ?? [...new Set([...groupedSleepingFacts, ...flatSleepingFacts])];
     return [{
       key: `${roomIndex}-verified-bedroom-summary`,
-      name: bedroomCount ? bedroomCountLabel(bedroomCount) : "סידור השינה ביחידה",
-      unitName: scenario === "multi" ? room.name : undefined,
-      details,
+      name: namedSpace?.title || (bedroomCount ? bedroomCountLabel(bedroomCount) : "סידור השינה ביחידה"),
+      unitName: scenario === "multi" && !namedSpace ? room.name : undefined,
+      details: [...new Set(details)],
       galleryImage: room.images?.[0],
       bedroomCount,
       totalUnits,
