@@ -53,13 +53,10 @@ export async function GET(request: Request) {
   if (![2, 6, 20].includes(guests) || !holidayParts.includes(part as HolidayPart)) return Response.json({ error: "invalid_selection" }, { status: 400, headers });
   if ((params.has("from") || params.has("till")) && (!validDate(params.get("from")) || !validDate(params.get("till")) || part !== "all")) return Response.json({ error: "invalid_stay" }, { status: 400, headers });
   try {
-    const databasePromise = timing.measure("database", () => runtimeCatalogDatabase());
-    const [db, index, token] = await Promise.all([
-      databasePromise,
-      databasePromise.then(db => timing.measure("catalog_index", () => publicDiscoveryCatalogIndex("vacations", db))),
+    const [db, token] = await Promise.all([
+      timing.measure("database", () => runtimeCatalogDatabase()),
       timing.measure("token", () => supplierToken()),
     ]);
-    const { places: names, publishedIds: publicSiteIds } = index;
     const now = new Date();
     const holidays = await timing.measure("calendar", () => getDiscoveryHolidays(token, now));
     // A direct dated search resolves the holiday and its discovery snapshot in
@@ -71,6 +68,9 @@ export async function GET(request: Request) {
     if (!holiday) throw new Error("invalid_holiday");
     const id = holiday.id;
     if (params.has("from") && (params.get("from")! < holiday.from || params.get("till")! > holiday.till || Date.parse(params.get("till")!) - Date.parse(params.get("from")!) !== holiday.nights * 86_400_000)) throw new Error("invalid_stay");
+    // Ordinary dated searches wait for the calendar match before requesting
+    // availability. Only a matching holiday needs the catalog index.
+    const { places: names, publishedIds: publicSiteIds } = await timing.measure("catalog_index", () => publicDiscoveryCatalogIndex("vacations", db));
     // Cache hits only require publication identities. Gallery/room enrichment
     // belongs to the lease-owned refresh, never to every visitor's cache read.
     const resolveCatalog = async (ids: number[]) => discoveryVacationCatalog(await publicCatalogSummaries<DiscoveryVacationPlace>("vacations"))(ids);

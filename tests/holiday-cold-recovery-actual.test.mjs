@@ -54,6 +54,33 @@ test('the repaired effect observes the server-owned cold refresh inside the visi
 test('an endlessly pending provider terminates with no invented offers and no unbounded GET loop',async()=>{
  const result=await simulate(source,Infinity);assert.equal(result.status,'error');assert.equal(result.data,null);assert.ok(result.now<=DISCOVERY_RECOVERY_BUDGET_MS);assert.ok(result.calls.length<=6);
 });
+
+test("a regular dated search resolves without reading the holiday catalog or loading offers", async () => {
+  const text = fs.readFileSync(new URL("../app/api/vii/home-holiday-deals/route.ts", import.meta.url), "utf8");
+  const js = ts.transpileModule(text.replace(/^import .*;\r?$/gm, ""), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const stages = [];
+  const dependencies = {
+    requestStageTiming: () => ({
+      measure: async (stage, run) => { stages.push(stage); return run(); },
+      header: () => stages.join(","),
+    }),
+    holidayParts: ["all"],
+    validDate: date => Boolean(date),
+    runtimeCatalogDatabase: async () => ({}),
+    supplierToken: async () => "",
+    getDiscoveryHolidays: async () => [],
+    holidayForRequestedStay: () => null,
+    publicDiscoveryCatalogIndex: () => assert.fail("ordinary dates must not read the holiday catalog"),
+  };
+  const exports = {};
+  new Function(...Object.keys(dependencies), "exports", js)(...Object.values(dependencies), exports);
+  const response = await exports.GET(new Request("https://example.test/?matchFrom=2026-12-09&matchTill=2026-12-10"));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { matched: false, deals: [], availabilityStatus: "not_applicable" });
+  assert.deepEqual(stages, ["database", "token", "calendar"]);
+});
 test('a network failure gets bounded observation retries and then restores an actionable error',async()=>{
  const result=await simulate(source,0,{networkError:true});assert.equal(result.status,'error');assert.ok(result.calls.length>=2&&result.calls.length<=6);assert.ok(result.now<=DISCOVERY_RECOVERY_BUDGET_MS);
 });
