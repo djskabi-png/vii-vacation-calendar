@@ -926,7 +926,7 @@
 /* VII_FRAGMENT_END VACATIONS_217 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_218 */
-.property-content > .vacation-booking-hub .vacation-booking-hub__launcher-row { gap: 8px; }
+.vacation-booking-hub:focus-visible { outline: 2px solid var(--action-blue); outline-offset: 4px; }
 /* VII_FRAGMENT_END VACATIONS_218 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_219 */
@@ -934,11 +934,27 @@
 /* VII_FRAGMENT_END VACATIONS_219 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_220 */
-.vacation-booking-hub__launcher-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 10px; }
+.vacation-booking-hub__result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px clamp(14px, 2vw, 26px);
+  margin-block-end: 10px;
+  padding: 14px clamp(12px, 2vw, 22px);
+  border: 1px solid var(--action-blue-border);
+  border-radius: 16px;
+  background: var(--action-blue-surface);
+}
+.vacation-booking-hub__result-copy { flex: 1 1 10rem; }
+.vacation-booking-hub__result-copy,
+.vacation-booking-hub__result-price { display: grid; gap: 3px; }
+.vacation-booking-hub__result-copy strong { font-size: 1.05rem; color: var(--ink); }
+.vacation-booking-hub__result-price strong { color: var(--action-blue-hover); font-size: clamp(1.35rem, 2.2vw, 1.7rem); line-height: 1.1; }
+.vacation-booking-hub__result small { color: var(--ink-soft); font-size: .8rem; }
 /* VII_FRAGMENT_END VACATIONS_220 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_221 */
-.vacation-booking-hub__quick-book { min-width: 146px; min-height: 86px; text-decoration: none; }
+.vacation-booking-hub__quick-book { min-width: 146px; min-height: 48px; text-decoration: none; }
 /* VII_FRAGMENT_END VACATIONS_221 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_222 */
@@ -1535,7 +1551,7 @@ body:has(.vacation-booking-dialog-layer) .detail-sticky-wrap { display: none; }
 /* VII_FRAGMENT_END VACATIONS_325 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_326 */
-.vacation-booking-hub__launcher-row { grid-template-columns: 1fr; gap: 8px; }
+.vacation-booking-hub__result-copy { flex-basis: 8rem; }
 /* VII_FRAGMENT_END VACATIONS_326 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_327 */

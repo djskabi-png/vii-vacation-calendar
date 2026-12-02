@@ -9,7 +9,7 @@ import { SpaAppointmentPicker } from "../components/spa-appointment-picker";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { localizedPath } from "../i18n/locale-routing";
 import { AccountFormPrompt, useAccountAccess } from "../components/account-access";
-import { BookingSchedulePicker } from "../components/booking-schedule-picker";
+import { BookingSchedulePicker, DEFAULT_STAY_ARRIVAL_PREFERENCE, stayArrivalPreferenceLabel } from "../components/booking-schedule-picker";
 import { ViewedItemTracker } from "../components/viewed-item-tracker";
 import { useLegacyAvailability } from "../components/use-legacy-availability";
 import { useViiStayQuote } from "../components/use-vii-stay-quote";
@@ -97,7 +97,7 @@ export default function BookingPageClient(props: Props) {
   const [spaAppointmentReady, setSpaAppointmentReady] = useState(false);
   const [arrival, setArrival] = useState(props.initialFrom || "");
   const [departure, setDeparture] = useState(props.initialTill || "");
-  const [preferredTime, setPreferredTime] = useState("");
+  const [preferredTime, setPreferredTime] = useState(props.world === "vacation" && props.action !== "manage" ? DEFAULT_STAY_ARRIVAL_PREFERENCE : "");
   const [scheduleError, setScheduleError] = useState("");
   const [guests, setGuests] = useState(() => props.world === "spa" ? props.offerAudience === "יחיד" ? "1" : props.offerAudience === "קבוצה" ? "3" : props.offerAudience === "זוג" ? "2" : props.initialGuests || "2" : props.initialGuests || "2");
   const [spaComposition, setSpaComposition] = useState("");
@@ -131,8 +131,9 @@ export default function BookingPageClient(props: Props) {
   const supplierCheckUnavailable = supplierQuote.status === "error" || (supplierQuote.status === "ready" && !supplierQuote.quote);
   const onlineReady = props.world !== "vacation" || (supplierSiteID ? supplierBookingReady : liveSourceEnabled ? liveBookingReady : Boolean(props.onlineReady));
   const usesSpaPayment = props.world === "spa" && !isManage;
+  const arrivalPreference = props.world === "vacation" ? stayArrivalPreferenceLabel(preferredTime) : undefined;
   const bookedDates = arrival || departure
-    ? <dl className="booking-dates"><BookingDateFields arrival={arrival} departure={departure} time={props.world === "spa" ? spaTime : preferredTime} language={language} stay={props.world === "vacation"} /></dl>
+    ? <dl className="booking-dates"><BookingDateFields arrival={arrival} departure={departure} time={props.world === "spa" ? spaTime : preferredTime} timeLabel={arrivalPreference ? translate(arrivalPreference) : undefined} language={language} stay={props.world === "vacation"} /></dl>
     : null;
   const localizedOfferIncludes = props.offerIncludes?.map((item) => translate(item));
   const paymentMethodLabel = paymentMethod === "pay_now" ? "תשלום בכרטיס עכשיו" : "תשלום במקום, כרטיס לביטחון";
@@ -308,7 +309,7 @@ export default function BookingPageClient(props: Props) {
       `שירות או חבילה: ${props.offerName}`,
       values.get("date") ? `תאריך: ${values.get("date")}` : "",
       values.get("till") ? `תאריך עזיבה: ${values.get("till")}` : "",
-      values.get("time") ? `שעה: ${values.get("time")}` : "",
+      values.get("time") ? `שעה: ${arrivalPreference || values.get("time")}` : "",
       values.get("guests") ? `כמות משתתפים: ${values.get("guests")}` : "",
       values.get("spaCompositionLabel") ? `הרכב המטופלים: ${values.get("spaCompositionLabel")}` : "",
       usesSpaPayment ? `אופן התשלום שנבחר: ${paymentMethodLabel}` : "",
@@ -319,13 +320,15 @@ export default function BookingPageClient(props: Props) {
 
     try {
       if (supplierSiteID && !isManage) {
+        const guestNotes = String(values.get("notes") || "");
+        const nonDefaultArrival = arrivalPreference && preferredTime !== DEFAULT_STAY_ARRIVAL_PREFERENCE ? `שעת הגעה משוערת: ${arrivalPreference}` : "";
         const response = await fetch("/api/vii/booking", {
           method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
           body: JSON.stringify({
             partnerRef: `VII-${id}`, siteID: Number(supplierSiteID), roomID,
             from: arrival, till: departure, guests: Number(guests), expectedTotal: currentTotal,
             party: supplierRooms[0],
-            guest: { firstName: nameParts[0], lastName: nameParts.slice(1).join(" "), phone: String(values.get("phone") || ""), email: String(values.get("email") || ""), remarks: String(values.get("notes") || "") },
+            guest: { firstName: nameParts[0], lastName: nameParts.slice(1).join(" "), phone: String(values.get("phone") || ""), email: String(values.get("email") || ""), remarks: [nonDefaultArrival, guestNotes].filter(Boolean).join("\n") },
             privacyAccepted: values.get("privacy") === "on", honey: values.get("company_site"),
           }),
         });

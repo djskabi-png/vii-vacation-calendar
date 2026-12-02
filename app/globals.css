@@ -1205,7 +1205,7 @@ a:focus-visible {
 }
 
 .mode-business .calendar-dialog-header {
-  background: linear-gradient(135deg, #fff 20%, #fff4eb 100%);
+  background: linear-gradient(135deg, #fff 20%, var(--action-blue-surface) 100%);
 }
 
 .calendar-dialog-header h2 {
@@ -1307,8 +1307,8 @@ a:focus-visible {
 }
 
 .mode-business .dialog-date-summary > div.selected {
-  border-color: var(--orange);
-  background: var(--orange-soft);
+  border-color: var(--action-blue-border);
+  background: var(--action-blue-surface);
 }
 
 .dialog-date-summary span {
@@ -1406,8 +1406,8 @@ a:focus-visible {
 }
 
 .mode-business .quick-date-buttons button:hover {
-  border-color: var(--orange);
-  color: var(--orange-dark);
+  border-color: var(--action-blue);
+  color: var(--action-blue-hover);
 }
 
 .month-nav {
@@ -1494,8 +1494,8 @@ a:focus-visible {
 }
 
 .mode-business .demo-day:hover:not(:disabled):not(.range-start):not(.range-end) {
-  border-color: var(--orange);
-  background: var(--orange-soft);
+  border-color: var(--action-blue-border);
+  background: var(--action-blue-surface);
 }
 
 .demo-day:disabled {
@@ -1525,7 +1525,7 @@ a:focus-visible {
 }
 
 .demo-minimum {
-  color: var(--orange-dark);
+  color: var(--action-blue-hover);
   font-size: 8px;
   font-weight: 800;
 }
@@ -1556,7 +1556,7 @@ a:focus-visible {
 }
 
 .mode-business .demo-day.inside-range {
-  background: #fff0e4;
+  background: var(--action-blue-surface-hover);
 }
 
 .demo-day.range-start,
@@ -1568,8 +1568,8 @@ a:focus-visible {
 
 .mode-business .demo-day.range-start,
 .mode-business .demo-day.range-end {
-  border-color: #713000;
-  background: #9b3f00;
+  border-color: var(--action-blue);
+  background: var(--action-blue);
 }
 
 .demo-day.range-start .demo-availability,
@@ -1614,7 +1614,7 @@ a:focus-visible {
 }
 
 .dialog-legend b {
-  color: var(--orange-dark);
+  color: var(--action-blue-hover);
   font-size: 10px;
 }
 
@@ -1752,8 +1752,12 @@ a:focus-visible {
 .confirm-dates {
   min-width: 170px;
   border: 0;
-  background: var(--orange);
+  background: var(--action-blue);
   color: #fff;
+}
+
+.mode-business .confirm-dates:hover:not(:disabled) {
+  background: var(--action-blue-hover);
 }
 
 .mode-home .confirm-dates {

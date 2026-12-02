@@ -5,13 +5,19 @@ import { CalendarIcon } from "../site-header";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { ModernSelect } from "./modern-select";
 
+export const DEFAULT_STAY_ARRIVAL_PREFERENCE = "check_in";
+
 const ARRIVAL_PREFERENCES = [
   { value: "", label: "ללא העדפה" },
-  { value: "check_in", label: "בשעת הצ׳ק־אין" },
+  { value: DEFAULT_STAY_ARRIVAL_PREFERENCE, label: "בשעת הצ׳ק־אין" },
   { value: "within_hour", label: "עד שעה אחרי הצ׳ק־אין" },
   { value: "later", label: "שעה עד שלוש שעות אחרי הצ׳ק־אין" },
   { value: "late", label: "הגעה מאוחרת יותר" },
 ];
+
+export function stayArrivalPreferenceLabel(value: string) {
+  return value ? ARRIVAL_PREFERENCES.find((option) => option.value === value)?.label : undefined;
+}
 
 const APPOINTMENT_PREFERENCES = [
   { value: "", label: "ללא העדפה" },

@@ -253,7 +253,7 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
     onGuestsChange(nextGuests);
   };
 
-  if (availabilityMode === "inquiry") return <section id="booking-summary" className="vacation-booking-hub vacation-booking-hub--inquiry-only" aria-labelledby="vacation-booking-title">
+  if (availabilityMode === "inquiry") return <section id="booking-summary" tabIndex={-1} className="vacation-booking-hub vacation-booking-hub--inquiry-only" aria-labelledby="vacation-booking-title">
     <div className="vacation-booking-hub__inquiry-copy">
       <span className="eyebrow">{inquiryCopy.eyebrow}</span>
       <h2 id="vacation-booking-title">{inquiryCopy.title}</h2>
@@ -265,10 +265,19 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
     </div>
   </section>;
 
-  return <section id="booking-summary" className={`vacation-booking-hub vacation-booking-hub--${state}`} aria-labelledby="vacation-booking-title">
-    <h2 id="vacation-booking-title" className="sr-only">בדיקת תאריכים והזמנה</h2>
-
-    <div className="vacation-booking-hub__launcher-row">
+  return <section id="booking-summary" tabIndex={-1} className={`vacation-booking-hub vacation-booking-hub--${state}`} aria-labelledby="vacation-booking-title">
+    <h2 id="vacation-booking-title" className="sr-only">{translate("בדיקת תאריכים והזמנה")}</h2>
+    {hasDates ? <div className="vacation-booking-hub__result">
+      <div className="vacation-booking-hub__result-copy" role="status">
+        <strong>{translate(statusSummary.title)}</strong>
+        {!directQuickBooking ? <small>{translate(statusSummary.text)}</small> : null}
+      </div>
+      {state === "available-price" && !minimumStayNotMet && totalPrice > 0 ? <div className="vacation-booking-hub__result-price">
+        <strong><bdi dir="ltr">₪&nbsp;{totalPrice.toLocaleString(numberLocale, { maximumFractionDigits: 2 })}</bdi></strong>
+        <small>{unitCopy.totalStay}{recommendation?.unitCount && recommendation.unitCount > 1 ? translate(" לכל ההרכב") : property.scenario === "multi" ? unitPriceCopy.stay : ""}</small>
+      </div> : null}
+      {directQuickBooking ? <Link className="button primary vacation-booking-hub__quick-book" href={bookingHref}>{translate("הזמנה מהירה")}</Link> : null}
+    </div> : null}
     <button
       ref={launchRef}
       type="button"
@@ -284,12 +293,10 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
       </span>
       {hasDates ? <span className="vacation-booking-hub__launcher-meta">
         <small>{guests} אורחים</small>
-        {nightlyPrice > 0 ? <b><bdi dir="ltr">₪&nbsp;{nightlyPrice.toLocaleString(numberLocale, { maximumFractionDigits: 2 })}</bdi> {displayedAvailability?.priceMode === "nightly_average" ? restrictions.average : unitCopy.perNight}{recommendation?.unitCount === 1 && property.scenario === "multi" ? unitPriceCopy.night : ""}</b> : <b>{hasVerifiedUnitCatalog ? unitCopy.availableCount(availableUnitCount, totalUnitCount) : summary.title}</b>}
+        {state === "available-price" && !minimumStayNotMet ? <b><bdi dir="ltr">₪&nbsp;{nightlyPrice.toLocaleString(numberLocale, { maximumFractionDigits: 2 })}</bdi> {displayedAvailability?.priceMode === "nightly_average" ? restrictions.average : unitCopy.perNight}{recommendation?.unitCount === 1 && property.scenario === "multi" ? unitPriceCopy.night : ""}</b> : hasVerifiedUnitCatalog ? <b>{unitCopy.availableCount(availableUnitCount, totalUnitCount)}</b> : null}
       </span> : null}
         {hasDates ? <span className="vacation-booking-hub__launcher-action">עריכה</span> : null}
     </button>
-    {directQuickBooking ? <Link className="button primary vacation-booking-hub__quick-book" href={bookingHref}>הזמנה מהירה</Link> : null}
-    </div>
 
     {dialogOpen ? <div className="vacation-booking-dialog-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialogOpen(false); }}>
       <section ref={dialogRef} tabIndex={-1} className="vacation-booking-dialog" role="dialog" aria-modal="true" aria-busy={availabilityLoading} aria-labelledby="vacation-booking-dialog-title" aria-describedby="vacation-booking-dialog-description">

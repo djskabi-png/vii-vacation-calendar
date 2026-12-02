@@ -120,6 +120,17 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const supplierDetail = useDeferredSupplierDetail(supplierDetailUrl, initialSupplierDetail);
   const { language, translate } = useSiteLanguage();
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const revealBookingOnClose = useRef(false);
+  useEffect(() => {
+    if (calendarOpen || !revealBookingOnClose.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      revealBookingOnClose.current = false;
+      const summary = document.getElementById("booking-summary");
+      summary?.scrollIntoView({ block: "start", behavior: "instant" });
+      summary?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [calendarOpen]);
   const openStayCalendar = useCallback(() => {
     delete (window as Window & { __viiEarlyCalendarIntent?: { url: string; at: number } }).__viiEarlyCalendarIntent;
     setCalendarOpen(true);
@@ -662,7 +673,15 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
 
       {calendarOpen && canCheckVacationDates && <CalendarDemo mode="business" businessKind={property.scenario} businessName={property.name} open initialSearch={{ from: dateRange.from || null, till: dateRange.till || null }} onClose={() => setCalendarOpen(false)} guests={guests} maxGuests={activeOffering.maxGuests || property.guests} onGuestsChange={setGuests} totalUnits={roomQuantity}
         liveCalendar={calendarForEditor} calendarRequired={Boolean(supplierSiteID)} calendarStatus={supplierCalendar.status === "phone_only" ? "error" : supplierCalendar.status} onRetryCalendar={supplierCalendar.retry} illustrative={Boolean(property.demoOperations?.fictional)}
-        availabilityResolver={property.demoOperations?.fictional ? demoAvailabilityForDate : undefined} priceResolver={property.demoOperations?.fictional ? (date) => demoNightlyPrice(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`, property.demoOperations!.weekdayNightlyPrice, property.demoOperations!.weekendNightlyPrice) : undefined} onConfirm={(result) => { const from = result.checkIn || ""; setDates(result.summary); setDateRange({ from, till: result.checkOut || "" }); setSelectedPrice(property.demoOperations?.fictional && from ? String(demoNightlyPrice(from, property.demoOperations.weekdayNightlyPrice, property.demoOperations.weekendNightlyPrice)) : ""); }} />}
+        availabilityResolver={property.demoOperations?.fictional ? demoAvailabilityForDate : undefined} priceResolver={property.demoOperations?.fictional ? (date) => demoNightlyPrice(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`, property.demoOperations!.weekdayNightlyPrice, property.demoOperations!.weekendNightlyPrice) : undefined}
+        onConfirm={(result) => {
+          const from = result.checkIn || "";
+          const till = result.checkOut || "";
+          revealBookingOnClose.current = Boolean(from && till);
+          setDates(result.summary);
+          setDateRange({ from, till });
+          setSelectedPrice(property.demoOperations?.fictional && from ? String(demoNightlyPrice(from, property.demoOperations.weekdayNightlyPrice, property.demoOperations.weekendNightlyPrice)) : "");
+        }} />}
 
       <GalleryExperience key={`${property.slug}-${galleryOpen ? `${galleryTab}-${galleryStart}-${galleryTopic || "all"}` : "closed"}`} property={localizedGalleryProperty} guestPhotos={property.guestPhotos} open={galleryOpen} initialIndex={galleryStart} initialTab={galleryTab} initialTopic={galleryTopic} onAddGuestContent={() => { closeGallery(); setReviewOpen(true); }} onSelectionChange={updateGallerySelection} onClose={closeGallery} />
       <UnitDetailsDialog propertyName={property.name} room={selectedRoomIndex === null ? null : property.roomOptions?.[selectedRoomIndex] || null} open={selectedRoomIndex !== null} onClose={closeUnitDetails} onOpenGallery={() => { if (selectedRoomIndex === null || !property.roomOptions) return; const unitTopic = unitGalleryTopicKey(property.roomOptions, selectedRoomIndex); closeUnitDetails(); window.setTimeout(() => openGallery("units", 0, unitTopic), 0); }} />

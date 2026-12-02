@@ -7,10 +7,11 @@ const bookingDateCopy = {
   fr: { arrival: "Date d’arrivée", departure: "Date de départ", date: "Date", time: "Heure" },
 } as const;
 
-export function BookingDateFields({ arrival, departure, time, language, stay }: {
+export function BookingDateFields({ arrival, departure, time, timeLabel, language, stay }: {
   arrival: string;
   departure: string;
   time: string;
+  timeLabel?: string;
   language: keyof typeof bookingDateCopy;
   stay: boolean;
 }) {
@@ -27,7 +28,7 @@ export function BookingDateFields({ arrival, departure, time, language, stay }: 
         <dd><time dateTime={value} dir="ltr">{value.split("-").reverse().join(".")}</time></dd>
       </div>
     ))}
-    {time ? <div><dt>{copy.time}</dt><dd><time dateTime={time} dir="ltr">{time}</time></dd></div> : null}
+    {timeLabel || time ? <div><dt>{copy.time}</dt><dd>{timeLabel || <time dateTime={time} dir="ltr">{time}</time>}</dd></div> : null}
   </>;
 }
 
