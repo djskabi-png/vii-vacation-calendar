@@ -11,6 +11,7 @@ import { trackWhatsAppHandoff, trackWhatsAppLeadSaved } from "../lib/analytics";
 import { useAccountAccess } from "./account-access";
 import { absoluteUrl } from "../lib/public-url";
 import { whatsappMessageDate } from "../lib/whatsapp-message-date";
+import { supplierWhatsAppNumber } from "../lib/supplier-contact";
 
 type Copy = {
   button: string;
@@ -130,6 +131,24 @@ export type WhatsAppLeadButtonProps = {
 export function WhatsAppLeadButton(props: WhatsAppLeadButtonProps) {
   const { whatsapp } = useContactVisibility(props.world, props.placeId);
   return whatsapp ? <WhatsAppContactButton {...props} /> : null;
+}
+
+export function DirectWhatsAppLink({ world, placeId, placeName, businessPhone, initialDate, initialTill, initialGuests, buttonLabel, buttonClassName }: Omit<WhatsAppLeadButtonProps, "serviceName" | "includeServiceInMessage">) {
+  const { whatsapp } = useContactVisibility(world, placeId);
+  const { language, translate } = useSiteLanguage();
+  const destination = supplierWhatsAppNumber(businessPhone);
+  if (!whatsapp || !destination) return null;
+  const labels = copy[language];
+  const message = [
+    labels.messageIntro(translate(placeName)),
+    initialDate ? `${labels.messageDate}: ${whatsappMessageDate(initialDate)}` : "",
+    initialTill ? `${labels.messageCheckout}: ${whatsappMessageDate(initialTill)}` : "",
+    initialGuests ? `${labels.messageGuests}: ${initialGuests}` : "",
+    labels.messageOutro,
+  ].filter(Boolean).join("\n");
+  return <a className={buttonClassName} href={`https://wa.me/${destination}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" onClick={() => trackWhatsAppHandoff({ world, placeId, placeName })}>
+    <WhatsAppIcon /><span>{buttonLabel || labels.button}</span>
+  </a>;
 }
 
 function WhatsAppContactButton({ world, placeId, placeName, businessPhone, serviceName = "", includeServiceInMessage = true, initialDate = "", initialTill = "", initialGuests = "", buttonLabel, buttonClassName = "button primary" }: WhatsAppLeadButtonProps) {

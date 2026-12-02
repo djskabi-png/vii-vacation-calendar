@@ -15,7 +15,7 @@ test("business calendar uses a bounded two-month desktop window and restores the
   assert.match(calendar, /desktopVisible=\{monthIndex === visibleMonthIndex \|\| monthIndex === visibleMonthIndex \+ 1\}/);
   assert.match(css, /@media \(min-width: 821px\)[\s\S]*\.calendar-dialog \.dialog-months > \.demo-month:not\(\.desktop-visible\) \{ display: none; \}/);
   assert.match(css, /\.calendar-dialog\.mode-business \.dialog-months > \.demo-month \+ \.demo-month,/);
-  assert.match(calendar, /<footer className="calendar-dialog-footer">\s+\{mode === "business" && ready && onGuestsChange \? <div className="calendar-dialog-guests"/);
+  assert.match(calendar, /<footer className="calendar-dialog-footer">\s+\{mode === "business" && onGuestsChange \? <div className="calendar-dialog-guests"/);
 });
 
 test("real listings never fall back to invented business availability", () => {

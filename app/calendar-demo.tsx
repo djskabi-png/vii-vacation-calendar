@@ -722,8 +722,8 @@ export function CalendarDemo({
         {compactSearch ? ready && <footer className="calendar-date-stage__actions">
           <button type="button" className="calendar-date-stage__next" onClick={confirm}>{copy.next}</button>
         </footer> : <footer className="calendar-dialog-footer">
-          {mode === "business" && ready && onGuestsChange ? <div className="calendar-dialog-guests" role="group" aria-label="כמות אורחים">
-            <div><span>כמות אורחים</span><strong aria-live="polite">{guests} אורחים</strong></div>
+          {mode === "business" && onGuestsChange ? <div className="calendar-dialog-guests" role="group" aria-label="כמות אורחים">
+            <div><span className={guests >= maxGuests ? "calendar-dialog-guests__limit" : undefined}>{guests >= maxGuests ? `${translate("עד")} ${maxGuests}` : translate("כמות אורחים")}</span><strong aria-live="polite">{translate(`${guests} אורחים`)}</strong></div>
             <div><button type="button" onClick={() => onGuestsChange(Math.max(1, guests - 1))} disabled={guests <= 1} aria-label="הפחתת אורח">−</button><button type="button" onClick={() => onGuestsChange(Math.min(maxGuests, guests + 1))} disabled={guests >= maxGuests} aria-label="הוספת אורח">+</button></div>
           </div> : null}
           <div className="dialog-status" aria-live="polite">

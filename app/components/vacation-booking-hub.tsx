@@ -7,12 +7,13 @@ import Link from "next/link";
 import type { Property, StayOption } from "../data/site-data";
 import type { ResolvedAvailability } from "./property-card";
 import { CalendarIcon } from "../site-header";
-import { WhatsAppLeadButton } from "./whatsapp-lead-button";
+import { DirectWhatsAppLink, WhatsAppLeadButton } from "./whatsapp-lead-button";
 import { ResilientImage } from "./resilient-image";
 import { DirectPhoneLink } from "./direct-phone-link";
 import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
 import { legacyAvailabilitySourceFor } from "../lib/legacy-availability-sources";
 import { recommendVacationUnits } from "../lib/vacation-party-recommendation.mjs";
+import { supplierPhoneLink, supplierWhatsAppNumber } from "../lib/supplier-contact";
 
 type VacationBookingHubProps = {
   property: Property;
@@ -20,6 +21,7 @@ type VacationBookingHubProps = {
   from: string;
   till: string;
   guests: number;
+  maxGuests: number;
   selectedPrice: string;
   availability: ResolvedAvailability | null;
   availabilityStatus?: "idle" | "loading" | "ready" | "error";
@@ -67,10 +69,10 @@ function localizedDateRange(from: string, till: string, fallback: string, langua
   return `${localizedShortDate(from, language)}${separator[language]}${localizedShortDate(till, language)}`;
 }
 
-function bookingState(hasDates: boolean, guests: number, property: Property, availability: ResolvedAvailability | null, nightlyPrice: number, availabilityMode: "live" | "demo" | "inquiry", availabilityStatus: VacationBookingHubProps["availabilityStatus"]): BookingState {
+function bookingState(hasDates: boolean, exceedsCapacity: boolean, availability: ResolvedAvailability | null, nightlyPrice: number, availabilityMode: "live" | "demo" | "inquiry", availabilityStatus: VacationBookingHubProps["availabilityStatus"]): BookingState {
   if (availabilityMode === "inquiry") return "inquiry-only";
   if (!hasDates) return "choose-dates";
-  if (property.capacityScope !== "unit" && guests > property.guests) return "too-many-guests";
+  if (exceedsCapacity) return "too-many-guests";
   if (availabilityStatus === "loading") return "checking";
   if (availabilityStatus === "error" && availability?.availability !== "available") return "check-error";
   if (!availability) return "no-data";
@@ -109,7 +111,7 @@ function unitBookingHref(baseHref: string, index: number, nightlyPrice?: number)
   return `${pathname}?${params.toString()}`;
 }
 
-export function VacationBookingHub({ property, dates, from, till, guests, selectedPrice, availability, availabilityStatus = "idle", availabilityMode, bookingEnabled = true, bookingHref, ownerWhatsapp, phone, phoneHref, illustrative = false, onOpenCalendar, onGuestsChange, onRetryAvailability }: VacationBookingHubProps) {
+export function VacationBookingHub({ property, dates, from, till, guests, maxGuests, selectedPrice, availability, availabilityStatus = "idle", availabilityMode, bookingEnabled = true, bookingHref, ownerWhatsapp, phone, phoneHref, illustrative = false, onOpenCalendar, onGuestsChange, onRetryAvailability }: VacationBookingHubProps) {
   const [failedUnitImages, setFailedUnitImages] = useState<Set<string>>(() => new Set());
   const { language, translate } = useSiteLanguage();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -127,7 +129,7 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
   const suppliedPrice = Number(selectedPrice) > 0 ? Number(selectedPrice) : 0;
   const rawNightlyPrice = displayedAvailability?.nightlyPrice || (illustrative || property.demoOperations?.fictional ? suppliedPrice : 0);
   const nightlyPrice = rawNightlyPrice;
-  const state = bookingState(hasDates, guests, property, displayedAvailability, nightlyPrice, availabilityMode, availabilityStatus);
+  const state = bookingState(hasDates, guests > maxGuests, displayedAvailability, nightlyPrice, availabilityMode, availabilityStatus);
   const minimumStayNotMet = Boolean(hasDates && displayedAvailability?.minimumNights && nights < displayedAvailability.minimumNights);
   const restrictions = {
     he: { minimum: (n: number) => `נדרשים לפחות ${n} לילות`, minimumUnknown: "קיימת מגבלת מינימום לילות", later: "בחרו תאריך עזיבה מאוחר יותר", closed: "אין כניסה בתאריך שבחרתם", another: "בחרו תאריך הגעה אחר", average: "בממוצע ללילה" },
@@ -186,6 +188,26 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
     ? { title: "פנוי בהרכב המומלץ", text: availabilityMode === "demo" ? "המחיר והזמינות מוצגים להמחשה בלבד" : "המחיר המאומת כולל את היחידות שבהמלצה" }
     : summary;
   const directQuickBooking = quickBooking && (!recommendation || recommendation.unitCount === 1);
+  const contactCopy = {
+    he: { price: "לקבלת מחיר ולהזמנה פונים ישירות למקום.", enquiry: "לבירור ולהזמנה פונים ישירות למקום.", unknown: "הזמינות טרם אושרה", whatsapp: "הזמנה בוואטסאפ", phone: "חיוג למקום" },
+    en: { price: "Contact the property for a price and to book.", enquiry: "Contact the property to enquire or book.", unknown: "Availability has not been confirmed", whatsapp: "Book on WhatsApp", phone: "Call the property" },
+    ru: { price: "Уточните цену и забронируйте напрямую у объекта.", enquiry: "Свяжитесь с объектом, чтобы уточнить условия и забронировать.", unknown: "Наличие пока не подтверждено", whatsapp: "Бронь через WhatsApp", phone: "Позвонить объекту" },
+    fr: { price: "Contactez l’établissement pour connaître le prix et réserver.", enquiry: "Contactez l’établissement pour vous renseigner ou réserver.", unknown: "La disponibilité reste à confirmer", whatsapp: "Réserver sur WhatsApp", phone: "Appeler l’établissement" },
+  }[language];
+  const directPhone = Boolean(phoneHref && supplierPhoneLink(phone));
+  const directWhatsApp = Boolean(supplierWhatsAppNumber(ownerWhatsapp));
+  const canContact = directPhone || directWhatsApp;
+  const contactState = state === "available-no-price" || state === "price-only" || state === "no-data" || state === "check-error" || state === "available-price" && !bookingEnabled;
+  const stayRestricted = minimumStayNotMet || displayedAvailability?.unavailableReason === "min_nights"
+    || displayedAvailability?.unavailableReason === "closed_to_arrival";
+  const showDirectContact = contactState && canContact && !availabilityLoading && !stayRestricted;
+  const contactActions = canContact ? <div className="vacation-booking-hub__contact-actions">
+    {directWhatsApp && ownerWhatsapp ? <DirectWhatsAppLink world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} initialDate={from} initialTill={till} initialGuests={guests} buttonLabel={contactCopy.whatsapp} buttonClassName="stay-card__contact stay-card__contact--whatsapp" /> : null}
+    {directPhone ? <DirectPhoneLink phone={phone} placeName={property.name} label={contactCopy.phone} className="stay-card__contact stay-card__contact--phone" tracking={{ placeId: property.slug, placeName: property.name, world: "vacation", placement: "property_detail" }} /> : null}
+  </div> : null;
+  const directContactDescription = state === "available-no-price" ? contactCopy.price : contactCopy.enquiry;
+  const statusTitle = state === "no-data" && !stayRestricted ? contactCopy.unknown : translate(statusSummary.title);
+  const statusDescription = showDirectContact ? directContactDescription : !contactState || stayRestricted ? translate(statusSummary.text) : "";
   const unitCopy = {
     he: { available: "פנויה בתאריכים שבחרתם", unavailable: "לא פנויה בתאריכים שבחרתם", confirm: "הזמינות תאושר מול המקום", inquiry: "זמינות ומחיר באישור המקום", inquiryHint: "הפנייה תישלח עם התאריכים וההרכב", error: "לא הצלחנו לבדוק כרגע", errorHint: "אפשר לנסות שוב או לפנות למקום", combination: "זמינה כחלק מהשילוב המומלץ", tooSmall: "היחידה אינה מספיקה לבדה להרכב", confirmPrice: "המחיר דורש אישור", otherDate: "אפשר לבדוק תאריך אחר", quick: "הזמנה מהירה של", checkOther: "בדיקת תאריך אחר", check: "בדיקת זמינות", checkDates: "בדיקת תאריכים ל", choose: "בחרו יחידה פנויה מהרשימה", enquire: "פנייה לבירור זמינות", call: "חיוג לבירור זמינות", retry: "בדיקה חוזרת", combinationCheck: "בדיקת שילוב יחידות", availableCount: (count: number, total: number) => `${count} מתוך ${total} יחידות פנויות`, perNight: "ללילה", totalStay: "לכל השהייה" },
     en: { available: "Available for your selected dates", unavailable: "Unavailable for your selected dates", confirm: "Availability will be confirmed with the property", inquiry: "Availability and price confirmed by the property", inquiryHint: "Your dates and party will be included", error: "We could not check right now", errorHint: "Try again or contact the property", combination: "Available as part of the recommended combination", tooSmall: "This unit cannot host the whole party alone", confirmPrice: "Price needs confirmation", otherDate: "You can check another date", quick: "Quick book", checkOther: "Check another date", check: "Check availability for", checkDates: "Check dates for", choose: "Choose an available unit from the list", enquire: "Enquire about availability", call: "Call about availability", retry: "Try again", combinationCheck: "Check a unit combination", availableCount: (count: number, total: number) => `${count} of ${total} units available`, perNight: "per night", totalStay: "for the entire stay" },
@@ -285,14 +307,15 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
       </button>
       {hasDates ? <div className="vacation-booking-hub__result">
         <div className="vacation-booking-hub__result-copy" role="status">
-          <strong>{directQuickBooking ? language === "he" ? "פנוי" : unitCopy.available : translate(statusSummary.title)}</strong>
-          {!directQuickBooking ? <small>{state === "available-no-price" && hasVerifiedUnitCatalog && availableUnitCount > 0 ? unitCopy.availableCount(availableUnitCount, totalUnitCount) : translate(statusSummary.text)}</small> : null}
+          <strong>{directQuickBooking ? language === "he" ? "פנוי" : unitCopy.available : statusTitle}</strong>
+          {!directQuickBooking && statusDescription ? <small>{statusDescription}</small> : null}
         </div>
         {state === "available-price" && !minimumStayNotMet && totalPrice > 0 ? <div className="vacation-booking-hub__result-price">
           <strong><bdi dir="ltr">₪&nbsp;{totalPrice.toLocaleString(numberLocale, { maximumFractionDigits: 2 })}</bdi></strong>
           <small>{unitCopy.totalStay}{recommendation?.unitCount && recommendation.unitCount > 1 ? translate(" לכל ההרכב") : property.scenario === "multi" ? unitPriceCopy.stay : ""}</small>
         </div> : null}
         {directQuickBooking ? <Link className="button primary vacation-booking-hub__quick-book" href={bookingHref}>{translate("הזמנה מהירה")}</Link> : null}
+        {showDirectContact ? contactActions : null}
       </div> : null}
     </div>
 
@@ -315,10 +338,10 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
               <b>{hasDates ? "עריכה" : "בחירה"}</b>
             </button>
             <div className="vacation-booking-dialog__guests" role="group" aria-label="כמות אורחים">
-              <span><small>כמות אורחים</small><strong aria-live="polite">{guests} אורחים</strong></span>
+              <span><small>{guests >= maxGuests ? `${translate("עד")} ${maxGuests}` : translate("כמות אורחים")}</small><strong aria-live="polite">{translate(`${guests} אורחים`)}</strong></span>
               <div>
                 <button type="button" onClick={() => changeGuests(Math.max(1, guests - 1))} disabled={guests <= 1} aria-label="הפחתת אורח">−</button>
-                <button type="button" onClick={() => changeGuests(property.capacityScope === "unit" ? guests + 1 : Math.min(property.guests, guests + 1))} disabled={property.capacityScope !== "unit" && guests >= property.guests} aria-label="הוספת אורח">+</button>
+                <button type="button" onClick={() => changeGuests(Math.min(maxGuests, guests + 1))} disabled={guests >= maxGuests} aria-label="הוספת אורח">+</button>
               </div>
             </div>
           </div>
@@ -326,9 +349,9 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
           {availabilityLoading ? <div className="vacation-booking-dialog__status vacation-booking-dialog__status--loading" role="status" aria-live="polite">
             <span aria-hidden="true"></span>
             <div><strong>מעדכנים זמינות</strong><small>המחיר והיחידות מתעדכנים לפי כמות האורחים</small></div>
-          </div> : state !== "no-data" ? <div className={`vacation-booking-dialog__status vacation-booking-dialog__status--${unavailable ? "unavailable" : quickBooking || state === "available-no-price" ? "available" : "confirm"}`} role="status" aria-live="polite">
+          </div> : state !== "no-data" || showDirectContact ? <div className={`vacation-booking-dialog__status vacation-booking-dialog__status--${unavailable ? "unavailable" : quickBooking || state === "available-no-price" ? "available" : "confirm"}`} role="status" aria-live="polite">
             <span aria-hidden="true"></span>
-            <div><strong>{statusSummary.title}</strong><small>{statusSummary.text}</small></div>
+            <div><strong>{statusTitle}</strong>{statusDescription ? <small>{statusDescription}</small> : null}</div>
             {nightlyPrice > 0 ? <b><bdi dir="ltr">₪&nbsp;{(totalPrice || nightlyPrice).toLocaleString(numberLocale)}</bdi></b> : null}
           </div> : null}
 
@@ -402,6 +425,7 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
           </div> : null}
           <div className="vacation-booking-dialog__footer-actions">
             {availabilityLoading ? <span className="vacation-booking-dialog__loading-note">מעדכנים זמינות</span>
+              : showDirectContact ? contactActions
               : state === "check-error" && onRetryAvailability ? <button className="button primary" type="button" onClick={onRetryAvailability}>בדיקה חוזרת</button>
               : state === "inquiry-only" && ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName="בקשת זמינות" initialDate={from} initialTill={till} initialGuests={guests} buttonLabel="שלחו הודעה בוואטסאפ" buttonClassName="stay-card__contact stay-card__contact--whatsapp vacation-booking-dialog__whatsapp" />
               : state === "inquiry-only" && phoneHref ? <a className="button primary" href={phoneHref}>חיוג לבירור זמינות</a>
@@ -413,7 +437,8 @@ export function VacationBookingHub({ property, dates, from, till, guests, select
               : unavailable || !hasDates ? <button className="button primary" type="button" onClick={openCalendar}>{hasDates ? "שינוי תאריכים" : "בחירת תאריכים"}</button>
                 : ownerWhatsapp ? <WhatsAppLeadButton world="vacation" placeId={property.slug} placeName={property.name} businessPhone={ownerWhatsapp} serviceName={bookingEnabled ? "בקשת זמינות" : "בקשת הזמנה"} initialDate={from} initialTill={till} initialGuests={guests} buttonLabel={bookingEnabled ? "בדיקת זמינות" : "פנייה להזמנה"} buttonClassName="stay-card__contact stay-card__contact--whatsapp vacation-booking-dialog__whatsapp" />
                   : phoneHref ? <a className="button primary" href={phoneHref}>חיוג למקום</a> : null}
-            {hasDates && !unavailable ? <button className="vacation-booking-dialog__change-date" type="button" onClick={openCalendar}>שינוי תאריכים</button> : null}
+            {showDirectContact && state === "check-error" && onRetryAvailability ? <button className="vacation-booking-dialog__change-date" type="button" onClick={onRetryAvailability}>בדיקה חוזרת</button> : null}
+            {hasDates && !unavailable && !showDirectContact ? <button className="vacation-booking-dialog__change-date" type="button" onClick={openCalendar}>שינוי תאריכים</button> : null}
           </div>
         </footer>
       </section>

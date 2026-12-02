@@ -10,3 +10,10 @@ export function supplierPhoneLink(value: unknown): { display: string; href: stri
   const digits = display.replace(/[^\d+]/g, "");
   return /^\+?\d{7,15}$/.test(digits) ? { display, href: `tel:${digits}` } : undefined;
 }
+
+export function supplierWhatsAppNumber(value: unknown): string | undefined {
+  const contact = supplierPhoneLink(value);
+  if (!contact) return undefined;
+  const digits = contact.href.slice(4).replace(/^\+/, "");
+  return digits.startsWith("0") ? `972${digits.slice(1)}` : digits;
+}

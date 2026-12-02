@@ -10385,7 +10385,7 @@ html[data-locale="fr"] :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, label, lege
   .calendar-dialog.mode-business .calendar-dialog-guests button { width: 40px; height: 40px; }
   .calendar-dialog.mode-business .calendar-dialog-guests > div:last-child { gap: 4px; }
   .calendar-dialog.mode-business .calendar-dialog-guests strong { font-size: .82rem; white-space: nowrap; }
-  .calendar-dialog.mode-business .calendar-dialog-guests > div:first-child span,
+  .calendar-dialog.mode-business .calendar-dialog-guests > div:first-child span:not(.calendar-dialog-guests__limit),
   .calendar-dialog.mode-business .business-calendar__long-dates,
   .calendar-dialog.mode-business .dialog-status > span { display: none; }
   .calendar-dialog.mode-business .business-calendar__short-dates { display: block; }

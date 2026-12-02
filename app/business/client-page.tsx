@@ -26,6 +26,7 @@ import { totalBedroomCountFromRooms, verifiedSleepingRoomsFromProperty } from ".
 import type { BusinessWorld, ListingFeatureGroup, Property } from "../data/site-data";
 import type { DiscoveryItem } from "../data/world-data";
 import { getListingOfferings } from "../lib/listing-offerings";
+import { vacationGuestCapacity } from "../lib/vacation-inventory";
 import { nearbyTrails, type Trail } from "../data/trail-data";
 import { nearbyRecommendations, nearbyRecommendationCopy } from "../lib/nearby-recommendations";
 import { HomeMobileRail } from "../components/home-mobile-rail";
@@ -269,6 +270,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
     ? worldSelection.world
     : initialActiveWorld;
   const activeOffering = offerings.find((offering) => offering.world === activeWorld) || offerings[0];
+  const vacationMaxGuests = vacationGuestCapacity(property);
   const hasSelectedDates = Boolean(dateRange.from && dateRange.till);
   const selectedStay = hasSelectedDates ? { from: dateRange.from, till: dateRange.till, guests } : null;
   const supplierSiteID = /^vacation-(\d+)$/.exec(property.slug)?.[1];
@@ -520,6 +522,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
               from={dateRange.from}
               till={dateRange.till}
               guests={guests}
+              maxGuests={vacationMaxGuests}
               selectedPrice={resolvedSelectedPrice}
               availability={effectiveVacationAvailability}
               availabilityStatus={supplierSiteID ? supplierQuote.status : vacationAvailabilityMode === "live" ? liveLegacyAvailability.status : vacationAvailabilityMode === "demo" ? "ready" : "idle"}
@@ -671,7 +674,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
         <SearchAfterResults world={activeWorld} discoveryOnly location={property.location} inventory={[property, ...(relatedProperties || [])].map(entry => ({ location: entry.location, area: entry.area, type: entry.type }))} />
       </main>
 
-      {calendarOpen && canCheckVacationDates && <CalendarDemo mode="business" businessKind={property.scenario} businessName={property.name} open initialSearch={{ from: dateRange.from || null, till: dateRange.till || null }} onClose={() => setCalendarOpen(false)} guests={guests} maxGuests={activeOffering.maxGuests || property.guests} onGuestsChange={setGuests} totalUnits={roomQuantity}
+      {calendarOpen && canCheckVacationDates && <CalendarDemo mode="business" businessKind={property.scenario} businessName={property.name} open initialSearch={{ from: dateRange.from || null, till: dateRange.till || null }} onClose={() => setCalendarOpen(false)} guests={guests} maxGuests={vacationMaxGuests} onGuestsChange={setGuests} totalUnits={roomQuantity}
         liveCalendar={calendarForEditor} calendarRequired={Boolean(supplierSiteID)} calendarStatus={supplierCalendar.status === "phone_only" ? "error" : supplierCalendar.status} onRetryCalendar={supplierCalendar.retry} illustrative={Boolean(property.demoOperations?.fictional)}
         availabilityResolver={property.demoOperations?.fictional ? demoAvailabilityForDate : undefined} priceResolver={property.demoOperations?.fictional ? (date) => demoNightlyPrice(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`, property.demoOperations!.weekdayNightlyPrice, property.demoOperations!.weekendNightlyPrice) : undefined}
         onConfirm={(result) => {
