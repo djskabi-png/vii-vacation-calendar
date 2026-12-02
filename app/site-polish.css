@@ -296,6 +296,10 @@ h1, h2, h3, h4 { letter-spacing: 0; }
   .home-page-section h2 { font-size: 1.42rem; }
 }
 
+@media (max-width: 700px), (max-height: 500px) and (max-width: 950px) and (hover: none) and (pointer: coarse) {
+  .home-hero__content > p { display: none; }
+}
+
 @media (max-width: 359px) {
   .home-hero h1:lang(he) { font-size: 1.625rem; }
 }
