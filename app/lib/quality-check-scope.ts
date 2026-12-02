@@ -31,6 +31,11 @@ const scope = (boxId: string, requirementId: string, depth: QualityCheckScopeMet
 });
 
 const metadataEntries: Array<[string, QualityCheckScopeMetadata]> = [
+  ["api.amenities.vacation.shared", scope("vacations", "V09", "medium")],
+  ["api.amenities.vacation.unit", scope("vacations", "V09", "medium")],
+  ["api.amenities.events", scope("events", "V09", "medium")],
+  ["api.amenities.hourly", scope("hourly", "V09", "medium")],
+  ["api.amenities.spa", scope("spa", "V09", "medium")],
   ["api.catalog-media.vacations", scope("catalog-source", "V07", "full", ["api.catalog.vacations"])],
   ["api.catalog-media.events", scope("catalog-source", "V07", "full", ["api.catalog.events"])],
   ["api.catalog-media.rooms", scope("catalog-source", "V07", "full", ["api.catalog.hourly"])],

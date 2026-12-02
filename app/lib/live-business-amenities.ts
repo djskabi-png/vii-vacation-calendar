@@ -1,3 +1,4 @@
+import { scopeRetention } from "./catalog-amenity-continuity.ts";
 import { buildSergeyAmenityIndex, sergeyAmenityGroups } from "./sergey-amenities.ts";
 import { correctLegacyPlaceFeatureText, legacyPlaceFeatureGroups } from "../data/legacy-place-feature-groups.ts";
 import { cachedAmenityTaxonomy, cachedBusinessAmenities, cachedSharedAmenityList } from "./business-amenities-cache.ts";
@@ -125,7 +126,8 @@ export function resolvedBusinessFeatureGroups(
 ): LiveBusinessAmenityGroup[] {
   const usableLiveGroups = liveGroups?.filter((group) => group.items.length) || [];
   const liveTitles = new Set(usableLiveGroups.map(group => amenityKey(group.title)));
-  return [...usableLiveGroups, ...(acceptedGroups || []).filter(group => group.items.length && !liveTitles.has(amenityKey(group.title)))];
+  const merged = [...usableLiveGroups, ...(acceptedGroups || []).filter(group => group.items.length && !liveTitles.has(amenityKey(group.title)))];
+  return acceptedGroups && scopeRetention({ featureGroups: acceptedGroups }, { featureGroups: merged }) ? acceptedGroups : merged;
 }
 
 export function propertyAmenityGroupsForDisplay(
@@ -180,16 +182,23 @@ export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl 
   const state = db ? await readSupplierCatalogState(db, "vacations") : null;
   const revision = state?.activeRunId || sourceRevision || "unknown";
   let acceptedDetailAuthoritative = false;
+  let publishedGroups: LiveBusinessAmenityGroup[] = [];
   if (db) {
     if (!state?.activeRunId) throw new Error("catalog_membership_unavailable");
     // Pin a single indexed membership read to the same generation used in the
     // cache key. A read error must never resurrect a withdrawn place's facts.
     const published = await db.prepare(`SELECT supplier_id,
       json_extract(detail_json, '$._viiCatalog.checkedAt') AS checkedAt,
-      json_extract(detail_json, '$._viiCatalog.attemptedAt') AS attemptedAt FROM supplier_catalog_entries
+      json_extract(detail_json, '$._viiCatalog.attemptedAt') AS attemptedAt,
+      json_extract(detail_json, '$.featureGroups') AS featureGroups FROM supplier_catalog_entries
       WHERE run_id = ? AND world = ? AND supplier_id = ? LIMIT 1`)
-      .bind(state.activeRunId, "vacations", supplierId).first<{ supplier_id: number; checkedAt?:string; attemptedAt?:string }>();
+      .bind(state.activeRunId, "vacations", supplierId).first<{ supplier_id: number; checkedAt?: string; attemptedAt?: string; featureGroups?: string }>();
     if (!published) return { groups: [], source: "biz-shared-amenities" };
+    try {
+      const groups: unknown = published.featureGroups ? JSON.parse(published.featureGroups) : [];
+      if (Array.isArray(groups)) publishedGroups = groups.filter(group => group && typeof group.title === "string"
+        && Array.isArray(group.items) && group.items.every((item: unknown) => typeof item === "string"));
+    } catch { /* Malformed stored groups cannot become a fallback. */ }
     const checked=typeof published.checkedAt==='string'?Date.parse(published.checkedAt):NaN;
     const attempted=typeof published.attemptedAt==='string'?Date.parse(published.attemptedAt):NaN;
     // A searchable ID index is not proof of complete shared-place groups.
@@ -224,5 +233,9 @@ export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl 
   const result = cached.value;
   if (result.source === "migrated-vii-place-amenities") return { ...result, groups: correctLegacyPlaceFeatureText(`vacation-${supplierId}`, result.groups) };
   if (!result.groups.length) return result;
-  return { ...result, groups: preserveVerifiedPlaceFacilities(result.groups, legacyPlaceFeatureGroups(`vacation-${supplierId}`), `vacation-${supplierId}`) };
+  const groups = preserveVerifiedPlaceFacilities(result.groups, legacyPlaceFeatureGroups(`vacation-${supplierId}`), `vacation-${supplierId}`);
+  if (scopeRetention({ featureGroups: publishedGroups }, { featureGroups: groups })) {
+    return { groups: publishedGroups, source: "accepted-vii-place-amenities" };
+  }
+  return { ...result, groups };
 }

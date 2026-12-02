@@ -10,6 +10,7 @@ import {
 import { approvedSpaCatalogTransition } from "./spa-catalog-approval.ts";
 import { legacyGalleryFilename, isQuarantinedGalleryMedia } from "./legacy-gallery-media.ts";
 import { validSupplierDetailProof } from "./supplier-detail-contract.ts";
+import { preserveCatalogAmenityScopes } from "./catalog-amenity-continuity.ts";
 import { reviewedInactiveTransition, explicitInactiveRemoval, type SourceInventoryProof } from "./reviewed-catalog-inventory.ts";
 
 type CatalogCandidate = { entries: SupplierCatalogEntry[]; fetchedAt: string; sourceInventory?:SourceInventoryProof; deferredDetailIds?:number[];deferredDetailIdsTruncated?:boolean };
@@ -235,7 +236,9 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
     if (!previous.length) throw new Error("missing_catalog_baseline");
     stage = "source_fetch";
     await checkpoint();
-    const candidate = await input.fetchCandidate(previous);
+    const rawCandidate = await input.fetchCandidate(previous);
+    const { entries: protectedEntries, retained } = preserveCatalogAmenityScopes(input.world, previous, rawCandidate.entries);
+    const candidate = { ...rawCandidate, entries: protectedEntries };
     stage = "candidate_validation";
     total = candidate.entries.length;
     if (!Number.isFinite(Date.parse(candidate.fetchedAt)) || Date.parse(candidate.fetchedAt) > now().getTime()) {
@@ -245,14 +248,15 @@ export async function runSupplierCatalogSync(db: D1Database, input: {
     await checkpoint();
     const diff = compareSupplierCatalogEntries(input.world, previous, candidate.entries);
     diagnostics = catalogInventoryDiagnostics(input.world, previous, candidate.entries, diff.changed);
+    if (retained.length) diagnostics = { ...diagnostics, amenityRetention: { total: retained.length, scopes: retained } };
     if(candidate.deferredDetailIds?.length)diagnostics={...diagnostics,deferredDetails:{supplierIds:candidate.deferredDetailIds,truncated:candidate.deferredDetailIdsTruncated===true}};
     if(candidate.sourceInventory && diff.removed.length && !explicitInactiveRemoval(previous,candidate.entries,candidate.sourceInventory))throw new Error("catalog_removal_requires_review");
     const authoritativeDetails = new Set<number>();
     const previousById = new Map(previous.map(entry => [entry.supplierId, entry]));
-    for (const entry of candidate.entries) if (await validSupplierDetailProof(entry.detailProof, entry, now(), previousById.get(entry.supplierId))) authoritativeDetails.add(entry.supplierId);
+    for (const entry of rawCandidate.entries) if (await validSupplierDetailProof(entry.detailProof, entry, now(), previousById.get(entry.supplierId))) authoritativeDetails.add(entry.supplierId);
     const allContentIssues=catalogContentIntegrityIssues(input.world,previous,candidate.entries);
     const replacedIds=new Set(allContentIssues.filter(issue=>authoritativeDetails.has(issue.supplierId)).map(issue=>issue.supplierId));
-    if(replacedIds.size)diagnostics={...diagnostics,contentReplacements:candidate.entries.filter(entry=>replacedIds.has(entry.supplierId)).map(entry=>({supplierId:entry.supplierId,created:entry.detailProof!.created,rawFingerprint:entry.detailProof!.rawFingerprint,normalizedFingerprint:entry.detailProof!.normalizedFingerprint,contract:entry.detailProof!.contract}))};
+    if(replacedIds.size)diagnostics={...diagnostics,contentReplacements:rawCandidate.entries.filter(entry=>replacedIds.has(entry.supplierId)).map(entry=>({supplierId:entry.supplierId,created:entry.detailProof!.created,rawFingerprint:entry.detailProof!.rawFingerprint,normalizedFingerprint:entry.detailProof!.normalizedFingerprint,contract:entry.detailProof!.contract}))};
     const contentIssues = allContentIssues.filter(issue => !authoritativeDetails.has(issue.supplierId));
     if (contentIssues.length) {
       diagnostics = { ...diagnostics, contentIntegrity: { total: contentIssues.length,

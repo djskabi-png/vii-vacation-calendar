@@ -1,3 +1,4 @@
+import { amenityLabels } from "./catalog-amenity-continuity.ts";
 import { executeCatalogMediaCheck } from "./quality-catalog-media.ts";
 import type { D1Database } from "../../types/cloudflare-runtime";
 import { initializeSchemaOnce } from "./schema-initializer.ts";
@@ -29,6 +30,7 @@ export type QualityCheck = {
   semanticContract?: typeof DISCOVERY_READINESS_VERSION;
   catalogMediaWorld?: "vacations" | "events" | "rooms" | "spa";
   vacationDetail?: { id: number; bedrooms: number; groupTitles?: readonly string[]; bed?: string };
+  amenityScopes?: { supplierId: number; property?: readonly string[]; room?: { id: number; group?: string; facts: readonly string[] } };
 };
 
 export type QualityNotificationEnvironment = {
@@ -104,6 +106,11 @@ export const qualityRegistry: readonly QualityCheck[] = [
 
   json({ checkId: "api.catalog.vacations", family: "catalog-apis", world: "vacations", route: "/api/catalog?world=vacations&view=search", severity: "critical", cadenceMinutes: 10, timeoutMs: 14_000, expected: "Vacation search catalog is valid JSON with entries", releaseBlocking: true, requiredAll: ["\"world\":\"vacations\"", "\"entries\":"] }),
   json({ checkId: "api.vacation.amenity-groups", family: "place-pages", world: "vacations", route: "/api/vii/business-amenities?id=2483&v=3", severity: "critical", cadenceMinutes: 60, timeoutMs: 14_000, expected: "Vacation place amenities preserve the official Biz groups or exact legacy VII place groups when Biz detail is empty", releaseBlocking: true, requiredAll: ["\"groups\":[", "מתחם חיצוני", "מתחם פנימי"] }),
+  json({ checkId: "api.amenities.vacation.shared", family: "place-pages", world: "vacations", route: "/api/vii/business-amenities?id=2004&v=3", severity: "critical", cadenceMinutes: 60, timeoutMs: 14_000, expected: "Rafael property-wide amenities survive the incomplete supplier projection", releaseBlocking: true, amenityScopes: { supplierId: 2004, property: ["בריכת שחייה מחוממת ומקורה", "פינת מנגל", "מטבח מאובזר"] } }),
+  json({ checkId: "api.amenities.vacation.unit", family: "place-pages", world: "vacations", route: "/api/catalog?world=vacations&id=2004", severity: "critical", cadenceMinutes: 60, timeoutMs: 12_000, expected: "Rafael Victoria details remain attached to its supplier room group", releaseBlocking: true, amenityScopes: { supplierId: 2004, room: { id: 3423, group: "צימר ויקטוריה", facts: ["מיטה זוגית", "מסך LCD"] } } }),
+  json({ checkId: "api.amenities.events", family: "place-pages", world: "events", route: "/api/catalog?world=events&id=1085", severity: "critical", cadenceMinutes: 60, timeoutMs: 12_000, expected: "Event property and unit amenities stay in their respective scopes", releaseBlocking: true, amenityScopes: { supplierId: 1085, property: ["מערכת הגברה"], room: { id: 2062, facts: ["בריכת זרמים"] } } }),
+  json({ checkId: "api.amenities.hourly", family: "place-pages", world: "hourly", route: "/api/catalog?world=rooms&id=475", severity: "critical", cadenceMinutes: 60, timeoutMs: 12_000, expected: "Hourly room amenities remain on the original unit", releaseBlocking: true, amenityScopes: { supplierId: 475, room: { id: 1143, facts: ["מיטה זוגית", "מטבחון"] } } }),
+  json({ checkId: "api.amenities.spa", family: "place-pages", world: "spa", route: "/api/catalog?world=spa&id=6", severity: "critical", cadenceMinutes: 60, timeoutMs: 12_000, expected: "Spa facilities remain at site scope independently of its packages", releaseBlocking: true, amenityScopes: { supplierId: 6, property: ["חדר כושר", "סאונה יבשה"] } }),
   json({ checkId: "api.catalog.events", family: "catalog-apis", world: "events", route: "/api/catalog?world=events&view=search", severity: "critical", cadenceMinutes: 10, timeoutMs: 14_000, expected: "Event search catalog is valid JSON with entries", releaseBlocking: true, requiredAll: ["\"world\":\"events\"", "\"entries\":"] }),
   json({ checkId: "api.catalog.hourly", family: "catalog-apis", world: "hourly", route: "/api/catalog?world=rooms", severity: "high", cadenceMinutes: 60, timeoutMs: 14_000, expected: "Hourly catalog is valid JSON with entries", releaseBlocking: true, requiredAll: ["\"world\":\"rooms\"", "\"entries\":"] }),
   json({ checkId: "api.catalog.spa", family: "catalog-apis", world: "spa", route: "/api/catalog?world=spa", severity: "high", cadenceMinutes: 60, timeoutMs: 14_000, expected: "Spa catalog is valid JSON with entries", releaseBlocking: true, requiredAll: ["\"world\":\"spa\"", "\"entries\":"] }),
@@ -243,6 +250,30 @@ async function missingVacationDetail(expected: NonNullable<QualityCheck["vacatio
   ];
 }
 
+function missingAmenityScopes(expected: NonNullable<QualityCheck["amenityScopes"]>, body: string) {
+  const data: unknown = JSON.parse(body);
+  const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const root = object(data);
+  const entry = object(root.entry);
+  if ((root.supplierId ?? entry.supplierId) !== expected.supplierId) return ["supplier_identity"];
+  const place = Array.isArray(root.groups)
+    ? { featureGroups: root.groups }
+    : object(entry.detail ?? entry.summary);
+  const missing = (facts: readonly string[], scope: Record<string, unknown>, name: string) => {
+    const observed = amenityLabels(scope);
+    return facts.filter(fact => !observed.has(fact.toLocaleLowerCase("he-IL"))).map(fact => name + ":" + fact);
+  };
+  const result = expected.property ? missing(expected.property, place, "property") : [];
+  if (!expected.room) return result;
+  const roomScope = expected.room;
+  const units = Array.isArray(place.rooms) ? place.rooms.map(object) : [];
+  const room = units.find(unit => unit.id === roomScope.id);
+  if (!room) return [...result, "unit_identity:" + roomScope.id];
+  const groups = Array.isArray(room.featureGroups) ? room.featureGroups.map(object) : [];
+  const scope = roomScope.group ? { featureGroups: groups.filter(group => group.title === roomScope.group) } : room;
+  return [...result, ...missing(roomScope.facts, scope, "unit:" + roomScope.id)];
+}
+
 export async function executeQualityCheck(check: QualityCheck, origin: string, fetcher: typeof fetch, signal?: AbortSignal) {
   if (check.catalogMediaWorld) return executeCatalogMediaCheck(check, origin, fetcher, signal);
   const started = Date.now();
@@ -266,6 +297,7 @@ export async function executeQualityCheck(check: QualityCheck, origin: string, f
       : check.contentKind === "xml" ? /xml/i.test(type) || /^\s*<\?xml|<urlset|<sitemapindex/i.test(body)
       : /html/i.test(type) || /<!doctype html|<html/i.test(body);
     const missingAll = (check.requiredAll || []).filter((token) => !body.includes(token));
+    if (check.amenityScopes && expectedType) missingAll.push(...missingAmenityScopes(check.amenityScopes, body));
     const hasAny = !check.requiredAny?.length || check.requiredAny.some((token) => body.includes(token));
     const forbidden = (check.forbidden || []).filter((token) => body.includes(token));
     const missingDetail = check.vacationDetail && response.ok && expectedType && !missingAll.length

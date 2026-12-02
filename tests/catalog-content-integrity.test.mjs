@@ -111,3 +111,38 @@ test("first supplier night rate may be added without a false integrity failure",
   const withNight = hourlyEntry();
   assert.deepEqual(catalogContentIntegrityIssues("rooms", [before], [withNight]), []);
 });
+
+test("large, nonempty scope losses retain the last accepted facts in all four supplier worlds", async () => {
+  const { preserveCatalogAmenityScopes } = await import("../app/lib/catalog-amenity-continuity.ts");
+  for (const world of ["vacations", "events", "rooms", "spa"]) {
+    const field = world === "vacations" || world === "events" ? "detail" : "summary";
+    const shared = { features: ["בריכה", "חניה", "מנגל", "ג'קוזי", "מדשאה"] };
+    const room = { id: 55, features: ["מיטה זוגית", "ספה נפתחת", "טלוויזיה"] };
+    const before = { supplierId: 17, summary: {}, [field]: { ...shared, rooms: [room] } };
+    const incoming = { supplierId: 17, summary: {}, [field]: {
+      features: ["חניה"], images: ["/new.jpg"], rooms: [
+        { id: 55, features: ["טלוויזיה"], rates: [200] },
+        { id: 56, features: ["מיטת יחיד"] },
+      ],
+    } };
+    const { entries, retained } = preserveCatalogAmenityScopes(world, [before], [incoming]);
+    assert.deepEqual(retained, [
+      { supplierId: 17, before: 5, received: 1 }, { supplierId: 17, roomId: 55, before: 3, received: 1 },
+    ], world);
+    assert.deepEqual(entries[0][field].features, shared.features);
+    assert.deepEqual(entries[0][field].rooms[0], { ...room, rates: [200] });
+    assert.deepEqual(entries[0][field].rooms[1], incoming[field].rooms[1]);
+    assert.deepEqual(entries[0][field].images, ["/new.jpg"]);
+    const normal = { ...incoming, [field]: { ...before[field], features: shared.features.slice(1) } };
+    assert.deepEqual(preserveCatalogAmenityScopes(world, [before], [normal]), { entries: [normal], retained: [] });
+  }
+});
+
+test("the amenity guard keeps stable spa IDs and never transfers features across room IDs", async () => {
+  const { preserveCatalogAmenityScopes } = await import("../app/lib/catalog-amenity-continuity.ts");
+  const before = { supplierId: 6, summary: { facilityIds: [1, 2, 3, 4], rooms: [{ id: 8, features: ["מזגן", "ספה"] }] } };
+  const incoming = { supplierId: 6, summary: { facilityIds: [1], rooms: [{ id: 9, features: [] }] } };
+  const { entries, retained } = preserveCatalogAmenityScopes("spa", [before], [incoming]);
+  assert.deepEqual(entries[0].summary, { facilityIds: [1, 2, 3, 4], rooms: [{ id: 9, features: [] }] });
+  assert.deepEqual(retained, [{ supplierId: 6, before: 4, received: 1 }]);
+});

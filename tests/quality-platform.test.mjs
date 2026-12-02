@@ -71,6 +71,14 @@ function fixture() {
 }
 
 const success = async (url, options) => {
+  const amenityCheck = qualityRegistry.find(check => check.amenityScopes && check.route === new URL(url).pathname + new URL(url).search);
+  if (amenityCheck) {
+    const { supplierId, property, room } = amenityCheck.amenityScopes;
+    return Response.json({ entry: { supplierId, detail: { features: property || [], rooms: room ? [{
+      id: room.id, features: room.facts,
+      featureGroups: room.group ? [{ title: room.group, items: room.facts }] : [],
+    }] : [] } } });
+  }
   if (url.includes("/api/vii/place-detail?world=vacations")) {
     const expected = qualityRegistry.find((check) => check.vacationDetail?.id === Number(new URL(url).searchParams.get("id"))).vacationDetail;
     return Response.json({ detail: { rooms: [{ bedrooms: expected.bedrooms, features: expected.bed ? [expected.bed] : [], featureGroups: (expected.groupTitles || []).map((title) => ({ title, items: ["verified fixture"] })) }] } });

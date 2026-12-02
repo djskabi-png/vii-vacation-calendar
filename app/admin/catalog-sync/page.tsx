@@ -64,6 +64,7 @@ function RunDiagnostics({ world, runId }: { world: World; runId: string }) {
     {state.loaded && !state.available ? <small>לא נשמר אבחון במשיכה זו</small> : null}
     {!value ? null : <>
     {value.deferredDetails?.supplierIds.length ? <p>נשמרו הפרטים התקינים הקודמים במקומות הבאים, כי רענון הפרטים לא הושלם: <span dir="ltr">{value.deferredDetails.supplierIds.join(", ")}{value.deferredDetails.truncated ? "..." : ""}</span></p> : null}
+    {value.amenityRetention ? <><p>הסנכרון שמר את המאפיינים הקודמים ב־{value.amenityRetention.total} מקומות או יחידות לאחר שהתקבלה רשימה מצומצמת מהספק.</p><ul>{value.amenityRetention.scopes.map(scope => <li key={`${scope.supplierId}-${scope.roomId}`}><span dir="ltr">{scope.supplierId}{scope.roomId ? ` / ${scope.roomId}` : ""}</span> · לפני כן: {scope.before} מאפיינים. בתשובת הספק: {scope.received}</li>)}</ul></> : null}
     {value.contentIntegrity ? <><p>נתונים שדורשים בדיקה: {value.contentIntegrity.total}{value.contentIntegrity.truncated ? " ומעלה" : ""}</p><ul>{value.contentIntegrity.issues.map((issue, index) => <li key={`${issue.supplierId}-${index}`}><span>מזהה מקום: </span><span dir="ltr">{issue.supplierId} · {issue.path} · {issue.reason}</span></li>)}</ul></> : null}
     {value.failure ? <p><strong>שלב הכשל:</strong> <code dir="ltr">{value.failure.stage}</code> · <strong>סוג:</strong> <code dir="ltr">{value.failure.category}</code> · <strong>משך:</strong> {(value.failure.elapsedMs / 1000).toLocaleString("he-IL", { maximumFractionDigits: 1 })} שניות{value.failure.total !== undefined ? <> · <strong>הושלמו:</strong> {value.failure.completed || 0} מתוך {value.failure.total}</> : null} · {value.failure.retryable ? "מתאים לניסיון חוזר" : "דורש תיקון לפני ניסיון נוסף"}</p> : null}
     {value.before !== undefined ? <p><span>{labels.places.plural} לפני:</span> {value.before} · <span>התקבלו מהספק:</span> {value.candidate}</p> : null}
@@ -345,7 +346,7 @@ export default function CatalogSyncPage() {
               run.changedCount, run.errorCode].map((value, index) =>
               <td key={index} style={{ padding: 10, borderBottom: "1px solid #edf0ef" }}>{value ?? ""}</td>)}
             <td style={{ padding: 10, borderBottom: "1px solid #edf0ef", minWidth: 200 }}>
-              {run.status === "failed" || run.status === "rejected" ? <RunDiagnostics world={run.world} runId={run.id} /> : "—"}
+              {run.status === "failed" || run.status === "rejected" || run.status === "accepted" ? <RunDiagnostics world={run.world} runId={run.id} /> : "—"}
             </td>
           </tr>)}</tbody>
         </table></div>

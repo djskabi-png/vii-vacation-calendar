@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { runSupplierCatalogSync, compareSupplierCatalogEntries } from "../app/lib/supplier-catalog-sync.ts";
-import { activateReadySupplierCatalogs, beginSupplierCatalogRun, finishSupplierCatalogRun, readSupplierCatalog, readSupplierCatalogDashboard } from "../app/lib/supplier-catalog-store.ts";
+import { activateReadySupplierCatalogs, beginSupplierCatalogRun, finishSupplierCatalogRun, readSupplierCatalog, readSupplierCatalogDashboard, readSupplierCatalogRunDiagnostics } from "../app/lib/supplier-catalog-store.ts";
 import { SupplierCatalogRedirectError } from "../app/lib/supplier-catalog-diagnostics.ts";
 import { catalogResponse } from "../app/api/catalog/route.ts";
 import { createSpaPlusCatalogClient } from "../app/lib/spaplus-catalog-client.ts";
@@ -577,5 +577,30 @@ test("partial vacation content rejection persists sanitized integrity diagnostic
       { supplierId: 77, path: "detail.rooms.40.images", reason: "collection_missing" },
     ]);
     assert.equal((await readSupplierCatalog(db, "vacations")), null);
+  } finally { db.close(); }
+});
+
+test("a bulk sync publishes other fresh fields while retaining and logging a suspicious amenity scope", async () => {
+  const db = await database();
+  const old = { supplierId: 21, summary: { name: "המקום" }, detail: {
+    features: ["בריכה", "מדשאה", "חניה"], rooms: [],
+  } };
+  const next = { ...old, summary: { name: "שם מעודכן" },
+    detail: { ...old.detail, features: ["חניה"] } };
+  const later = new Date(at().getTime() + 60_000);
+  try {
+    const run = (id, entry, time) => runSupplierCatalogSync(db, {
+      id, world: "vacations", source: "scheduled", baseline: [old], now: () => time,
+      fetchCandidate: async () => ({ entries: [entry], fetchedAt: time.toISOString() }),
+    });
+    assert.equal((await run("amenity-old", old, at())).status, "accepted");
+    assert.equal((await run("amenity-next", next, later)).status, "accepted");
+    assert.deepEqual((await readSupplierCatalog(db, "vacations")).entries, [
+      { ...next, detail: old.detail },
+    ]);
+    const runEntry = await readSupplierCatalogRunDiagnostics(db, "vacations", "amenity-next");
+    assert.deepEqual(runEntry.diagnostics.amenityRetention, {
+      total: 1, scopes: [{ supplierId: 21, before: 3, received: 1 }],
+    });
   } finally { db.close(); }
 });

@@ -61,7 +61,12 @@
         "api.catalog.events",
         "api.catalog.hourly",
         "api.catalog.spa",
-        "api.vacation.amenity-groups"
+        "api.vacation.amenity-groups",
+        "api.amenities.vacation.shared",
+        "api.amenities.vacation.unit",
+        "api.amenities.events",
+        "api.amenities.hourly",
+        "api.amenities.spa"
       ],
       "buildUnits": [
         "managed-site"
@@ -860,6 +865,7 @@
         "app/lib/sergey-rooms-catalog-client.ts",
         "app/lib/sergey-public-catalog-projection.ts",
         "app/lib/supplier-catalog-store.ts",
+        "app/lib/catalog-amenity-continuity.ts",
         "app/lib/published-supplier-ids.ts",
         "app/lib/bundled-published-supplier-ids.ts",
         "app/lib/accepted-bundled-catalog.ts",

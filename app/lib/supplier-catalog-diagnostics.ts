@@ -1,10 +1,12 @@
 import type { SupplierCatalogEntry, SupplierCatalogWorld } from "./supplier-catalog-store.ts";
+import type { AmenityRetention } from "./catalog-amenity-continuity.ts";
 
 export const catalogDiagnosticLimit = 100;
 export const spaEditorialDiagnosticFields = ["title", "titleEN", "address", "city", "shortDescription", "about", "opening"] as const;
 export type SpaEditorialDiagnosticField = typeof spaEditorialDiagnosticFields[number];
 export type CatalogSyncDiagnostics = {
   deferredDetails?: {supplierIds:number[];truncated:boolean};
+  amenityRetention?: { total: number; scopes: AmenityRetention[] };
   contentReplacements?: { supplierId:number; created:string; rawFingerprint:string; normalizedFingerprint:string; contract?:'vii-site-page-v1'|'vii-site-media-v1'|'vii-site-room-amenities-v1' }[];
   contentIntegrity?: {
     total: number;
@@ -80,6 +82,15 @@ export function sanitizeCatalogDiagnostics(value: unknown): CatalogSyncDiagnosti
   if(Array.isArray(input.contentReplacements))output.contentReplacements=input.contentReplacements.slice(0,48).map(object)
     .filter(row=>id(row.supplierId)&&typeof row.created==='string'&&Number.isFinite(Date.parse(row.created))&&typeof row.rawFingerprint==='string'&&/^[a-f0-9]{64}$/.test(row.rawFingerprint)&&typeof row.normalizedFingerprint==='string'&&/^[a-f0-9]{64}$/.test(row.normalizedFingerprint))
     .map(row=>({supplierId:row.supplierId as number,created:row.created as string,rawFingerprint:row.rawFingerprint as string,normalizedFingerprint:row.normalizedFingerprint as string,...(row.contract==='vii-site-page-v1'||(row.contract==='vii-site-media-v1'||row.contract==='vii-site-room-amenities-v1')?{contract:row.contract}:{} )}));
+  const amenities = object(input.amenityRetention);
+  if (count(amenities.total) && Array.isArray(amenities.scopes)) {
+    const scopes = amenities.scopes.slice(0, catalogDiagnosticLimit).map(object).flatMap(row =>
+      id(row.supplierId) && count(row.before) && count(row.received) && (row.roomId === undefined || id(row.roomId))
+        ? [{ supplierId: row.supplierId, before: row.before, received: row.received, ...(row.roomId === undefined ? {} : { roomId: row.roomId }) }]
+        : [],
+    );
+    output.amenityRetention = { total: amenities.total, scopes };
+  }
   const content = object(input.contentIntegrity);
   if (count(content.total) && Array.isArray(content.issues)) {
     const safePath = (value: unknown) => typeof value === "string" && /^detail\.(?:images|galleryGroups|features|featureGroups|rooms)(?:\.(?:images|features|featureGroups)|\.(?:[1-9][0-9]{0,8})\.(?:images|features|featureGroups))?$/.test(value) ? value : null;

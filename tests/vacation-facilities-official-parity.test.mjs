@@ -302,3 +302,30 @@ test("Rafael restores verified place facilities when Biz reports only the observ
   const recovered = [{ title: "מתחם חיצוני", items: ["בריכת שחייה עונתית", "פינת אוכל"] }];
   assert.equal(preserveVerifiedPlaceFacilities(recovered, verified, "vacation-2004"), recovered);
 });
+
+test("public monitors require supplier and unit identity and fail for the right fact in the wrong scope", async () => {
+  const { executeQualityCheck, qualityRegistry } = await import("../app/lib/quality-platform.ts");
+  const checks = qualityRegistry.filter(row => row.checkId.startsWith("api.amenities."));
+  assert.equal(checks.length, 5);
+  for (const check of checks) {
+    const expected = check.amenityScopes;
+    const room = expected.room;
+    const property = {
+      features: expected.property || [],
+      rooms: room ? [{ id: room.id, features: room.facts,
+        featureGroups: room.group ? [{ title: room.group, items: room.facts }] : [] }] : [],
+    };
+    const payload = { entry: { supplierId: expected.supplierId, detail: property } };
+    const execute = data => executeQualityCheck(check, "https://vii.test", async () => Response.json(data));
+    assert.equal((await execute(payload)).status, "passed", check.checkId);
+    assert.equal((await execute({ entry: { ...payload.entry, supplierId: 1 } })).status, "failed");
+    if (room) {
+      const wrongRoom = { ...property, rooms: [{ ...property.rooms[0], id: room.id + 1 }] };
+      assert.equal((await execute({ entry: { ...payload.entry, detail: wrongRoom } })).status, "failed");
+    }
+    if (expected.property) {
+      const wrongScope = { ...property, features: [], rooms: [...property.rooms, { id: 777, features: expected.property }] };
+      assert.equal((await execute({ entry: { ...payload.entry, detail: wrongScope } })).status, "failed");
+    }
+  }
+});

@@ -5,7 +5,8 @@ import { createSpaPlusCatalogClient } from "./spaplus-catalog-client.ts";
 import { runSupplierCatalogSync } from "./supplier-catalog-sync.ts";
 import { validateSpaEditorialCandidate } from "./spa-editorial-policy.ts";
 import { acceptSingleSupplierPlace, beginSupplierCatalogRun, finishSupplierCatalogRun, readSupplierCatalog, readSupplierCatalogEntry, readSupplierCatalogState, supplierCanonicalPath, type SupplierCatalogEntry, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
-import { catalogInventoryDiagnostics, sanitizeCatalogDiagnostics } from "./supplier-catalog-diagnostics.ts";
+import { catalogInventoryDiagnostics, sanitizeCatalogDiagnostics, type CatalogSyncDiagnostics } from "./supplier-catalog-diagnostics.ts";
+import { preserveCatalogAmenityScopes } from "./catalog-amenity-continuity.ts";
 import { legacyGalleryFilename } from "./legacy-gallery-media.ts";
 import {validSupplierDetailProof} from './supplier-detail-contract.ts';
 import { compareSupplierCatalogEntries, catalogContentIntegrityIssues, catalogRemovalWithinGuard } from "./supplier-catalog-sync.ts";
@@ -79,6 +80,7 @@ async function refreshSupplierPlace(db: D1Database, world: "vacations" | "events
     lockUntil: new Date(started.getTime() + 2 * 60_000).toISOString(),
   });
   if (!acquired) return { status: "skipped" as const, world, id };
+  let diagnostics: CatalogSyncDiagnostics | undefined;
   try {
     const state = await readSupplierCatalogState(db, world);
     const accepted = await readSupplierCatalogEntry(db, world, supplierId);
@@ -96,6 +98,11 @@ async function refreshSupplierPlace(db: D1Database, world: "vacations" | "events
     if (!await validSupplierDetailProof(replacement.detailProof, replacement, now(), previous)) {
       throw new Error("catalog_content_requires_review");
     }
+    const { retained } = preserveCatalogAmenityScopes(world, [previous], [replacement]);
+    if (retained.length) {
+      diagnostics = { amenityRetention: { total: retained.length, scopes: retained } };
+      throw new Error("catalog_content_requires_review");
+    }
     await validateCatalogMedia(world, [previous], [replacement], options, false);
     await acceptSingleSupplierPlace(db, { id, world, activeRunId: state.activeRunId, entry: replacement, finishedAt: now().toISOString() });
     return { status: "accepted" as const, id, world, supplierId, placePath: supplierCanonicalPath(world, supplierId) };
@@ -103,8 +110,8 @@ async function refreshSupplierPlace(db: D1Database, world: "vacations" | "events
     const message = error instanceof Error ? error.message : "";
     const errorCode = /^[a-z_]{1,100}$/.test(message) ? message : "supplier_sync_failed";
     const status = errorCode === "catalog_content_requires_review" ? "rejected" : "failed";
-    await finishSupplierCatalogRun(db, { id, world, status, errorCode, finishedAt: now().toISOString() });
-    return { status, id, world, errorCode } as const;
+    await finishSupplierCatalogRun(db, { id, world, status, errorCode, finishedAt: now().toISOString(), diagnostics });
+    return { status, id, world, errorCode, ...(diagnostics ? { diagnostics } : {}) } as const;
   }
 }
 
@@ -193,6 +200,7 @@ export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract
   const previousById = new Map(previous.map(entry => [entry.supplierId, entry]));
   for(const entry of candidate.entries)if(await validSupplierDetailProof(entry.detailProof,entry,options?.now?.()||new Date(),previousById.get(entry.supplierId)))authoritativeDetails.add(entry.supplierId);
   const contentIssues = catalogContentIntegrityIssues(world, previous, candidate.entries).filter(issue=>!authoritativeDetails.has(issue.supplierId));
+  const { retained } = preserveCatalogAmenityScopes(world, previous, candidate.entries);
   const imageIssueIds = new Set(contentIssues.filter((issue) => issue.path === "detail.images").map((issue) => issue.supplierId));
   const nextById = new Map(candidate.entries.map((entry) => [entry.supplierId, entry]));
   const selectedDetail = supplierId !== undefined ? nextById.get(supplierId) : undefined;
@@ -228,5 +236,6 @@ export async function inspectSupplierCatalogWorld(db: D1Database, world: Extract
   }, contentIssues: contentIssues.slice(0, 100), contentIssuesTruncated: contentIssues.length >= 100,
     missingMediaEvidence: missingMediaEvidence.slice(0, 10), missingMediaEvidenceTotal: missingMediaEvidence.length,
     missingMediaEvidenceTruncated: missingMediaEvidence.length > 10,
-    diagnostics: sanitizeCatalogDiagnostics(catalogInventoryDiagnostics(world, previous, candidate.entries, diff.changed)) };
+    diagnostics: sanitizeCatalogDiagnostics({ ...catalogInventoryDiagnostics(world, previous, candidate.entries, diff.changed),
+      ...(retained.length ? { amenityRetention: { total: retained.length, scopes: retained } } : {}) }) };
 }
