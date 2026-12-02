@@ -141,12 +141,15 @@ export function SpaDatePicker({
           <button type="button" role="tab" aria-selected={withoutDate} className={withoutDate ? "active" : ""} onClick={() => setWithoutDate(true)}>בלי תאריך כרגע</button>
         </div>}
 
+        {embedded && onSkip && <div className="calendar-date-stage__modes">
+          <button type="button" className="calendar-date-stage__skip" onClick={onSkip}>{inlineSearchDateCopy[language].skip}</button>
+        </div>}
+
         {!withoutDate ? <div className="spa-date-dialog__body">
           <div className="spa-calendar-toolbar">
             <button type="button" aria-label="החודש הקודם" disabled={monthOffset === 0} onClick={() => setMonthOffset((value) => Math.max(0, value - 1))}>→</button>
             <strong>{monthLabel(displayedMonth)}</strong>
             <button type="button" aria-label="החודש הבא" onClick={() => setMonthOffset((value) => value + 1)}>←</button>
-            {embedded && onSkip && <button type="button" className="calendar-date-stage__skip" onClick={onSkip}>{inlineSearchDateCopy[language].skip}</button>}
           </div>
           <section className="spa-calendar" aria-label={monthLabel(displayedMonth)}>
             <div className="spa-calendar__weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>

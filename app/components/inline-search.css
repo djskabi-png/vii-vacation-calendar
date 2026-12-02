@@ -639,6 +639,7 @@ button.inline-search__field { cursor: pointer; }
   font-weight: var(--search-medium);
 }
 .calendar-date-stage .calendar-date-stage__skip { align-self: stretch; text-align: end; color: var(--search-accent); }
+.calendar-date-stage__modes > .calendar-date-stage__skip { grid-column: 2; }
 .calendar-date-stage__skip:hover { background: var(--search-tint); }
 .calendar-date-stage__actions { display: flex; justify-content: flex-end; padding-block-start: 6px; border-block-start: 1px solid var(--search-line); }
 .calendar-date-stage .calendar-date-stage__next { padding-inline: 24px; background: var(--search-accent); color: #fff; font-size: var(--search-control-size); font-weight: var(--search-primary); }
@@ -760,25 +761,12 @@ button.inline-search__field { cursor: pointer; }
   gap: 5px;
 }
 .inline-search__panel .calendar-date-stage :is(.spa-calendar-toolbar, .event-calendar-toolbar) strong { font-size: var(--search-control-size); font-weight: var(--search-medium); }
-.inline-search__panel .calendar-date-stage :is(.spa-calendar-toolbar, .event-calendar-toolbar) button:not(.calendar-date-stage__skip) {
+.inline-search__panel .calendar-date-stage :is(.spa-calendar-toolbar, .event-calendar-toolbar) button {
   inline-size: 44px;
   block-size: 44px;
   border-color: var(--search-line);
   color: var(--search-accent);
 }
-.inline-search__panel .calendar-date-stage .spa-calendar-toolbar:has(.calendar-date-stage__skip) {
-  grid-template-columns: 44px minmax(0, 1fr) 44px auto;
-}
-.inline-search__panel .calendar-date-stage .spa-calendar-toolbar .calendar-date-stage__skip {
-  width: auto;
-  height: auto;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  font: inherit;
-  font-size: var(--search-caption-size);
-}
-.inline-search__panel .calendar-date-stage .spa-calendar-toolbar .calendar-date-stage__skip:hover { background: var(--search-tint); }
 .inline-search__panel .calendar-date-stage :is(.spa-calendar, .event-calendar) { padding: 0 3px; border: 0; }
 .inline-search__panel .calendar-date-stage :is(.spa-calendar__weekdays, .event-calendar__weekdays) { margin-block-end: 3px; }
 .inline-search__panel .calendar-date-stage :is(.spa-calendar__days, .event-calendar__days) { gap: 2px; }
