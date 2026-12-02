@@ -54,7 +54,7 @@ test('all four worlds load shared geography when the destination picker opens an
   assert.match(source,/aria-label=\{showHistory \? pickerCopy\.backToDestinations : undefined\}/);
   assert.match(source,/visibleRecent\.slice\(0, historyLimit\)\.map/);
   assert.match(source,/visibleRecent\.length > historyLimit && <button/);
-  assert.match(source,/quickExpanded \? QUICK_DESTINATIONS : QUICK_DESTINATIONS\.slice\(0, initialQuickDestinationCount\)/);
+  assert.match(source,/quickExpanded \? quickChoices : quickChoices\.slice\(0, initialQuickDestinationCount\)/);
 });
 test('progressive controls are fully localized',()=>{for(const lang of ['he','en','fr','ru']){const copy=destinationPickerCopy[lang];for(const [key,value] of Object.entries(copy))assert.ok(typeof value==='function'?value('X').includes('X'):value.trim().length,key);}});
 

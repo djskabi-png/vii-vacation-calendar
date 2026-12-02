@@ -1,4 +1,4 @@
-import { Pencil, BarChart3, BrainCircuit, Building2, CalendarSync, ExternalLink, FileSearch, Gauge, LibraryBig, ListChecks, MapPinned, Mail, MessageCircle, Route, Search, ShieldCheck, Sparkles, Star, TrendingUp } from "lucide-react";
+import { Pencil, BarChart3, BrainCircuit, Building2, CalendarSync, ExternalLink, FileSearch, Gauge, LibraryBig, ListChecks, MapPinned, Mail, MessageCircle, Route, Search, ShieldCheck, Sparkles, Star, TrendingUp, Zap } from "lucide-react";
 
 export const adminNavigationGroups = [
   { label: "מרכז שליטה", links: [
@@ -13,6 +13,7 @@ export const adminNavigationGroups = [
   { label: "תוכן וגילוי", links: [
     { href: "/admin/content-studio", label: "סטודיו תוכן", hint: "כל העולמות, מגזין, תפריטים ופוטר", icon: LibraryBig },
     { href: "/admin/content-studio?popularWorld=spa", label: "חיפושים נפוצים", hint: "הצעות החיפוש בכל עולם, סדר ותמונות", icon: Search },
+    { href: "/admin/quick-choices", label: "בחירה מהירה", hint: "יעדים וקיצורי דרך בחיפוש לפי עולם", icon: Zap },
     { href: "/admin/worlds", label: "הפעלת עולמות", hint: "הגדרת העולמות שמופיעים באתר", icon: Sparkles },
     { href: "/admin/search-analytics", label: "מודיעין חיפושים", hint: "ביקוש, אזורים ואפס תוצאות", icon: Search },
     { href: "/admin/content-queue", label: "תור עמודי חיפוש", hint: "טיוטות לעדכון ולאישור", icon: ListChecks },

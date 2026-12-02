@@ -4,7 +4,7 @@ import { CurrencyText } from "./currency-text";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Building2, Check, ChevronDown, Coins, Globe, History, LocateFixed, Map as AreaMapIcon, X } from "lucide-react";
+import { Check, ChevronDown, Coins, History, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { vacationStayFromSearch } from "../lib/vacation-date-range";
@@ -38,6 +38,7 @@ const calendarLoaders = { vacation: loadVacationDates, events: loadEventDates, s
 import { type WorldId } from "../data/world-data";
 import { isWholeCountrySelection, searchLocationOptions, vacationLocationGroups, type SearchMode } from "../data/search-taxonomy";
 import { CalendarIcon, GiftIcon, PeopleIcon, PinIcon, PlaceIcon, SearchIcon } from "./site-icons";
+import { QuickChoiceIcon } from "./quick-choice-icon";
 import { SearchWorldTabs } from "./world-switcher";
 import { useOverlayScrollbar } from "./use-overlay-scrollbar";
 import { useSiteLanguage } from "../i18n/locale-provider";
@@ -54,7 +55,8 @@ import { discoveryJson } from "../lib/discovery-client-cache";
 import { useManagedGeography } from "./use-managed-geography";
 import { headerSearchTitle, headerWorldCompactLabel } from "../data/world-switcher-labels";
 import { OPEN_RESULT_SEARCH, usesHeaderSearchForResults } from "../lib/header-search-visibility";
-import { destinationInventory, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type Destination, type RecentSearch } from "../lib/destination-picker";
+import { destinationInventory, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
+import { builtInQuickDestination, type QuickChoice, type QuickChoiceWorld } from "../lib/quick-choices";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { flexibleStayLabels } from "../i18n/inline-search-date-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
@@ -66,8 +68,7 @@ import { NAVIGATION_END_EVENT, NAVIGATION_RECOVERY_DELAY_MS, NAVIGATION_START_EV
 import { applyVacationBedroomSelection, MAX_VACATION_BEDROOMS, minimumVacationBedrooms } from "../lib/vacation-party";
 
 type SpaAudience = "single" | "couple" | "group" | "day-pass";
-const destinationIcons = { country: Globe, district: PinIcon, area: AreaMapIcon, city: Building2 } satisfies Record<Destination["level"], typeof PinIcon | typeof Globe>;
-const initialQuickDestinationCount = 3;
+const initialQuickDestinationCount = 4;
 
 type VacationParty = {
   adults: number;
@@ -248,11 +249,14 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const searchLayoutRef = useRef<HTMLDivElement>(null);
   const stepAccentRef = useRef<HTMLSpanElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const firstAddedDestinationRef = useRef<HTMLButtonElement>(null);
+  const firstAddedDestinationRef = useRef<HTMLElement>(null);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
   const handledLocationIntent = useRef<Event | null>(null);
   const [locationQuery, setLocationQuery] = useState("");
   const [quickExpanded, setQuickExpanded] = useState(false);
+  const [managedQuickChoices, setManagedQuickChoices] = useState<Record<QuickChoiceWorld, QuickChoice[]> | null>(null);
+  const [quickChoicesError, setQuickChoicesError] = useState(false);
+  const [quickRetry, setQuickRetry] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
   const [historyLimit, setHistoryLimit] = useState(RECENT_SEARCH_PAGE_SIZE);
   const [datePickerRevision, setDatePickerRevision] = useState(0);
@@ -266,6 +270,24 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     if (mode !== "hourly") void calendarLoaders[mode]().catch(() => undefined);
     try { setRecentSearches(readRecentSearches(localStorage)); } catch { /* Private browsing may block access to storage. */ }
   }, [locationOpen, mode]);
+  useEffect(() => {
+    if (!locationOpen) {
+      setManagedQuickChoices(null);
+      setQuickChoicesError(false);
+      return;
+    }
+    const controller = new AbortController();
+    setQuickChoicesError(false);
+    void discoveryJson<{ worlds: Record<QuickChoiceWorld, QuickChoice[]> }>("/api/vii/quick-choices", "quick-choices", {
+      cache: "no-store", persist: false, staleWhileRevalidate: false, freshMs: 0, staleMs: 0,
+      signal: controller.signal,
+    }).then(payload => {
+      if (!controller.signal.aborted) setManagedQuickChoices(payload.worlds);
+    }).catch(() => {
+      if (!controller.signal.aborted) setQuickChoicesError(true);
+    });
+    return () => controller.abort();
+  }, [locationOpen, quickRetry]);
   function recordRecentSearch(entry: RecentSearch) {
     try { setRecentSearches(rememberRecentSearch(localStorage, entry)); } catch { /* Keep navigation available. */ }
   }
@@ -1054,7 +1076,8 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     }
   }
 
-  const moreDestinations = !quickExpanded && <button type="button" className="inline-search__quick-toggle" aria-controls={extraDestinationsId}
+  const quickChoices = managedQuickChoices?.[mode] || [];
+  const moreDestinations = !quickExpanded && quickChoices.length > initialQuickDestinationCount && <button type="button" className="inline-search__quick-toggle" aria-controls={extraDestinationsId}
     onClick={() => {
       setQuickExpanded(true);
       window.requestAnimationFrame(() => {
@@ -1069,13 +1092,30 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     }}>
     {pickerCopy.moreDestinations}<ChevronDown aria-hidden="true" />
   </button>;
-  const quickOption = (place: string, index: number) => {
-    const selected = !nearbySelection && place === locationValue;
-    const level = fallbackDestinationLevel(place);
-    const Icon = destinationIcons[level];
-    return <button type="button" key={place} ref={index === initialQuickDestinationCount ? firstAddedDestinationRef : undefined}
-      className="inline-search__option" data-destination-level={level} aria-pressed={selected} onClick={() => chooseLocation(place)}>
-      <Icon aria-hidden="true" /><span>{translate(place)}</span>{selected && <Check className="inline-search__destination-selected" aria-hidden="true" />}
+  const quickOption = (choice: QuickChoice, index: number) => {
+    const place = builtInQuickDestination(choice.id);
+    const nearby = choice.id === "nearby" && !choice.href;
+    const label = choice.label === "קרוב אליי" ? pickerCopy.nearby : translate(choice.label);
+    const selected = !choice.href && (nearby ? nearbySelection : !nearbySelection && canonicalSearchLocation(place) === locationValue);
+    const level = place ? fallbackDestinationLevel(place) : undefined;
+    const content = <><QuickChoiceIcon name={choice.icon} /><span>{label}</span>{selected && <Check className="inline-search__destination-selected" aria-hidden="true" />}</>;
+    const ref = index === initialQuickDestinationCount ? (node: HTMLElement | null) => { firstAddedDestinationRef.current = node; } : undefined;
+    if (choice.href.startsWith("/")) return <Link key={choice.id} ref={ref} className="inline-search__option"
+      href={localizedPath(choice.href, language)} prefetch={false}>{content}</Link>;
+    if (choice.href) return <a key={choice.id} ref={ref} className="inline-search__option" href={choice.href}>{content}</a>;
+    return <button type="button" key={choice.id} ref={ref} className="inline-search__option"
+      data-destination-level={level} aria-pressed={selected} disabled={nearby && locating}
+      onPointerDown={nearby ? event => { nearbyPointerStarted.current = event.isTrusted && event.isPrimary && event.button === 0 ? event.timeStamp : null; } : undefined}
+      onPointerCancel={nearby ? () => { nearbyPointerStarted.current = null; } : undefined}
+      onClick={event => {
+        if (place) { chooseLocation(place); return; }
+        if (nearby) {
+          const startedHere = nearbyPointerStarted.current;
+          nearbyPointerStarted.current = null;
+          if (event.isTrusted && (event.detail === 0 || (startedHere !== null && event.timeStamp - startedHere < 2500))) void chooseNearbyLocation();
+        }
+      }}>
+      {content}
     </button>;
   };
   const visibleRecent = recentSearches.filter(({ mode: world }) => enabled(world));
@@ -1157,7 +1197,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
 
   const locationPanel = locationOpen && <div className="inline-search__destination-panel" role="region" aria-label={translate("חיפוש יעד")}>
     <div className="inline-search__destination-toolbar">
-      {(showHistory || !hasLocationQuery) && <h3>{showHistory ? pickerCopy.recent : pickerCopy.quick}</h3>}
+      {(showHistory || (!hasLocationQuery && quickChoices.length > 0)) && <h3>{showHistory ? pickerCopy.recent : pickerCopy.quick}</h3>}
       {visibleRecent.length > 0 && <button type="button" ref={historyButtonRef} className="inline-search__history-toggle"
         aria-controls={destinationContentId} aria-expanded={showHistory}
         aria-label={showHistory ? pickerCopy.backToDestinations : undefined} onClick={toggleHistory}>
@@ -1202,9 +1242,8 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
               <div id={suggestionsId} role="listbox" aria-label={translate("חיפוש יעד")} className="inline-search__matches">
               {visibleDestinations.map((place) => {
                 const optionId = `${suggestionsId}-destination-${place.key}`;
-                const Icon = destinationIcons[place.level];
                 return <button type="button" role="option" id={optionId} tabIndex={-1} key={place.key} className="inline-search__option" data-destination-level={place.level} aria-selected={activeSuggestion === optionId} onClick={() => chooseLocation(place.value)}>
-                  <Icon aria-hidden="true" /><span><strong>{translate(place.value)}</strong><small>{destinationKinds[place.level]}</small></span>
+                  <QuickChoiceIcon name={place.level} /><span><strong>{translate(place.value)}</strong><small>{destinationKinds[place.level]}</small></span>
                 </button>;
               })}
               {visibleNamedPlaces.map((place) => {
@@ -1226,19 +1265,10 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
             <div className="inline-search__discovery">
               <section className="inline-search__destination-group">
                 {locationStatus && <p role="status">{translate(locationStatus)}</p>}
+                {!managedQuickChoices && !quickChoicesError && <p role="status" aria-label={pickerCopy.quick}>{pickerCopy.loadingQuick}</p>}
+                {quickChoicesError && <div className="inline-search__lookup-error"><p role="alert">{pickerCopy.quickUnavailable}</p><button type="button" className="inline-search__quick-toggle" onClick={() => setQuickRetry(value => value + 1)}>{translate("ניסיון חוזר")}</button></div>}
                 <div id={extraDestinationsId}>
-                  <button type="button" className="inline-search__option" aria-pressed={nearbySelection} disabled={locating}
-                    onPointerDown={event => { nearbyPointerStarted.current = event.isTrusted && event.isPrimary && event.button === 0 ? event.timeStamp : null; }}
-                    onPointerCancel={() => { nearbyPointerStarted.current = null; }}
-                    onClick={event => {
-                      const startedHere = nearbyPointerStarted.current;
-                      nearbyPointerStarted.current = null;
-                      if (event.isTrusted && (event.detail === 0 || (startedHere !== null && event.timeStamp - startedHere < 2500))) void chooseNearbyLocation();
-                    }}>
-                    <LocateFixed aria-hidden="true" /><span>{pickerCopy.nearby}</span>
-                    {nearbySelection && <Check className="inline-search__destination-selected" aria-hidden="true" />}
-                  </button>
-                  {(quickExpanded ? QUICK_DESTINATIONS : QUICK_DESTINATIONS.slice(0, initialQuickDestinationCount)).map(quickOption)}
+                  {(quickExpanded ? quickChoices : quickChoices.slice(0, initialQuickDestinationCount)).map(quickOption)}
                 </div>
                 {!focusedDestination && moreDestinations}
               </section>
