@@ -938,6 +938,7 @@
         "app/lib/header-search-visibility.ts",
         "app/globals.css",
         "app/mobile-stability.css",
+        "app/site-polish.css",
         "app/lib/world-availability.ts",
         "app/api/content/world-availability/route.ts",
         "app/components/world-availability-provider.tsx",
