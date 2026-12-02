@@ -92,10 +92,10 @@ test('event nearby disclosure spans the full desktop results grid',()=>{
 test('new metro titles are localized and retain audience and feature constraints',()=>{
  const state=spaSearchStateFromValues('גוש דן','couple',['pool']);
  for(const language of ['en','fr','ru']) assert.doesNotMatch(spaSearchTitle(state,language),/[\u0590-\u05ff]|undefined/);
- const spa={id:'spa-1',location:'רמת גן',area:'מרכז',features:['חבילות זוגיות'],name:'Place',description:'בריכה',world:'spa'};
+ const spa={id:'spa-1',location:'רמת גן',area:'מרכז',features:['חבילות זוגיות'],name:'Place',description:'בריכה',spaFacilityTerms:['בריכה'],spaPackagePrices:{all:[100],couple:[100]},world:'spa'};
  assert.equal(spaItemMatchesSearch(spa,state),true);
- assert.equal(spaItemMatchesSearch({...spa,features:['חבילות ליחיד']},state),false);
- assert.equal(spaItemMatchesSearch({...spa,description:'ללא מתקנים'},state),false);
+ assert.equal(spaItemMatchesSearch({...spa,spaPackagePrices:{all:[100],single:[100]}},state),false);
+ assert.equal(spaItemMatchesSearch({...spa,spaFacilityTerms:[],description:'בריכה בתיאור בלבד'},state),false);
 });
 test('regional sliders choose local metro offers before nearby and never invent a place',()=>{
  const places=[{supplierId:1,location:'תל אביב',area:'מרכז',lat:32.08,lng:34.78},{supplierId:2,location:'בת ים',area:'מישור החוף והשפלה',lat:32.0,lng:34.75},{supplierId:3,location:'גבעתיים',area:'מישור החוף והשפלה',lat:32.07,lng:34.81},{supplierId:4,location:'אילת',lat:29.5,lng:34.9}];
@@ -108,8 +108,9 @@ test('spa UI and shared picker use the canonical boundary, preserve non-geograph
  const ui=read('app/components/world-map-results.tsx');
  assert.match(ui,/matchesSearchLocation\(item, location\)/);
  assert.doesNotMatch(ui,/item\.area === location \|\| item\.location === location/);
- assert.match(ui,/spaItemMatchesSearch\(item,spaSearchStateFromValues\(undefined,spaAudience,selectedFilters\)\)/);
- assert.equal(spaItemMatchesSearch({name:'Fixture',location:'ירושלים',area:'ירושלים והסביבה',features:['בריכה','סאונה יבשה','חבילות זוגיות'],spaFacilityTerms:['בריכה','סאונה יבשה']},spaSearchStateFromValues(undefined,'couple',['pool','sauna'])),true);
+ assert.match(ui,/const state = spaSearchStateFromValues\(undefined, spaAudience, selectedFilters\)/);
+ assert.match(ui,/spaItemMatchesSearch\(item, state\)/);
+ assert.equal(spaItemMatchesSearch({name:'Fixture',location:'ירושלים',area:'ירושלים והסביבה',features:['בריכה','סאונה יבשה','חבילות זוגיות'],spaFacilityTerms:['בריכה','סאונה יבשה'],spaPackagePrices:{all:[100],couple:[100]}},spaSearchStateFromValues(undefined,'couple',['pool','sauna'])),true);
  assert.equal(spaItemMatchesSearch({name:'Fixture',features:['בריכה','חבילות זוגיות'],spaFacilityTerms:['בריכה']},spaSearchStateFromValues(undefined,'couple',['pool','sauna'])),false);
  assert.match(ui,/availability\.sites\.has/);
  assert.match(read('app/components/search-box.tsx'),/destinationInventory\(managedGeography/);

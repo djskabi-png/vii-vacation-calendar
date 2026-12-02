@@ -37,18 +37,24 @@ function makeDb({ count = 2, malformed = false, ids = [7001, 7002], invalidIds =
 
 const request = () => new Request("https://vii.spaplus.co/api/catalog?world=events&view=search");
 
-test("supplier description-only facilities survive display and editorial shortening without exposing raw marketing", async () => {
+test("supplier facility fields survive editorial shortening without promoting descriptions to search facts", async () => {
   const { db, sqlite } = makeDb();
   try {
     const raw = JSON.parse(sqlite.prepare("SELECT summary_json FROM supplier_catalog_entries WHERE supplier_id=7001").get().summary_json);
     raw.description = "אירועי חברה ומסיבות עם בר אלכוהול. מחיר שיווקי 1,999 שקלים";
+    raw.eventFacilityLabels = ["בר אלכוהול", "אירועי חברה"];
     sqlite.prepare("UPDATE supplier_catalog_entries SET summary_json=? WHERE supplier_id=7001").run(JSON.stringify(raw));
+    const proseOnly = JSON.parse(sqlite.prepare("SELECT summary_json FROM supplier_catalog_entries WHERE supplier_id=7002").get().summary_json);
+    proseOnly.description = raw.description;
+    proseOnly.eventFacilityLabels = [];
+    sqlite.prepare("UPDATE supplier_catalog_entries SET summary_json=? WHERE supplier_id=7002").run(JSON.stringify(proseOnly));
     const snapshot = await readPublicSearchCatalogSnapshot(db, "events");
     const summary = snapshot.entries[0].summary;
     assert.ok(summary.features.includes("בר אלכוהול"));
     assert.equal(eventMatchesFeatureSelection(summary, "בר אלכוהול"), true);
     assert.equal(eventMatchesFeatureSelection(snapshot.entries[1].summary, "בר אלכוהול"), false);
     assert.ok(summary.eventTypes.includes("אירועי חברה"));
+    assert.equal(snapshot.entries[1].summary.eventTypes.includes("אירועי חברה"), false);
     assert.deepEqual(publicEventSearchPlaces([summary])[0], { ...summary, images: summary.images.slice(0, 5) }, "search projection is idempotent with bounded image metadata");
     const api = await (await catalogResponse(request(), db)).json();
     assert.deepEqual(api, JSON.parse(JSON.stringify(snapshot)));
