@@ -22,6 +22,19 @@ import { supplierPhoneLink } from "../lib/supplier-contact";
 import { bookingReturnHref } from "../lib/booking-return-href";
 import { CurrencyText } from "../components/currency-text";
 import { BookingDateFields } from "../components/booking-date-fields";
+import { bookingStayDates, bookingStayHistoryUrl } from "../lib/booking-stay-history.ts";
+
+const bookingFieldMessages = {
+  name: "יש להזין שם מלא.",
+  phone: "יש להזין מספר טלפון תקין.",
+  email: "יש להזין כתובת דואר אלקטרוני תקינה.",
+  privacy: "יש לאשר את התנאים כדי להמשיך.",
+} as const;
+type BookingField = keyof typeof bookingFieldMessages;
+
+function isBookingField(name: string): name is BookingField {
+  return Object.hasOwn(bookingFieldMessages, name);
+}
 
 type Props = {
   world: string;
@@ -87,6 +100,8 @@ export default function BookingPageClient(props: Props) {
   const paymentTriggerRef = useRef<HTMLButtonElement>(null);
   const paymentDialogRef = useRef<HTMLElement>(null);
   const paymentTitleId = useId();
+  const fieldErrorId = useId();
+  const scheduleHintId = useId();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [state, setState] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [reference, setReference] = useState("");
@@ -95,10 +110,11 @@ export default function BookingPageClient(props: Props) {
   const [unknownReference, setUnknownReference] = useState("");
   const [submissionId, setSubmissionId] = useState("");
   const [spaAppointmentReady, setSpaAppointmentReady] = useState(false);
-  const [arrival, setArrival] = useState(props.initialFrom || "");
-  const [departure, setDeparture] = useState(props.initialTill || "");
+  const [arrival, setArrival] = useState(() => props.world === "vacation" ? bookingStayDates(props.initialFrom).arrival : props.initialFrom || "");
+  const [departure, setDeparture] = useState(() => props.world === "vacation" ? bookingStayDates(props.initialFrom, props.initialTill).departure : props.initialTill || "");
   const [preferredTime, setPreferredTime] = useState(props.world === "vacation" && props.action !== "manage" ? DEFAULT_STAY_ARRIVAL_PREFERENCE : "");
   const [scheduleError, setScheduleError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<BookingField, string>>>({});
   const [guests, setGuests] = useState(() => props.world === "spa" ? props.offerAudience === "יחיד" ? "1" : props.offerAudience === "קבוצה" ? "3" : props.offerAudience === "זוג" ? "2" : props.initialGuests || "2" : props.initialGuests || "2");
   const [spaComposition, setSpaComposition] = useState("");
   const [spaTime, setSpaTime] = useState("");
@@ -130,6 +146,7 @@ export default function BookingPageClient(props: Props) {
   const supplierDatesComplete = countStayNights(arrival, departure) > 0;
   const supplierCheckUnavailable = supplierQuote.status === "error" || (supplierQuote.status === "ready" && !supplierQuote.quote);
   const onlineReady = props.world !== "vacation" || (supplierSiteID ? supplierBookingReady : liveSourceEnabled ? liveBookingReady : Boolean(props.onlineReady));
+  const stepOneDisabled = !interactive || (editableSupplierStay && !onlineReady);
   const usesSpaPayment = props.world === "spa" && !isManage;
   const arrivalPreference = props.world === "vacation" ? stayArrivalPreferenceLabel(preferredTime) : undefined;
   const bookedDates = arrival || departure
@@ -216,6 +233,46 @@ export default function BookingPageClient(props: Props) {
     return () => window.clearTimeout(timer);
   }, [account, props.demoProperty]);
 
+  useEffect(() => {
+    if (props.world !== "vacation" || isManage) return;
+    const pathname = window.location.pathname;
+    function restoreStay() {
+      if (window.location.pathname !== pathname) return;
+      const query = new URLSearchParams(window.location.search);
+      const restored = bookingStayDates(query.get("from") || "", query.get("till") || "");
+      setArrival(restored.arrival);
+      setDeparture(restored.departure);
+      setScheduleError("");
+      setStep(1);
+    }
+    window.addEventListener("popstate", restoreStay);
+    return () => window.removeEventListener("popstate", restoreStay);
+  }, [props.world, isManage]);
+
+  function changeDeparture(value: string) {
+    setDeparture(value);
+    setScheduleError("");
+    if (props.world !== "vacation" || isManage || !value) return;
+    const url = bookingStayHistoryUrl(window.location.href, arrival, value, Boolean(supplierSiteID));
+    if (url) window.history.pushState(window.history.state, "", url);
+  }
+
+  function bookingFieldError(control: HTMLInputElement) {
+    if (!isBookingField(control.name)) return "";
+    if (control.name === "name" && supplierSiteID && control.value.trim().split(/\s+/).length < 2) {
+      return translate("יש להזין שם פרטי ושם משפחה כדי להעביר את ההזמנה למקום.");
+    }
+    return control.validity.valid ? "" : translate(bookingFieldMessages[control.name]);
+  }
+
+  function fieldErrorAttributes(name: BookingField) {
+    return fieldErrors[name] ? { "aria-invalid": true, "aria-describedby": `${fieldErrorId}-${name}` } : {};
+  }
+
+  function fieldErrorMessage(name: BookingField) {
+    return fieldErrors[name] ? <span id={`${fieldErrorId}-${name}`} className="booking-form__field-error">{fieldErrors[name]}</span> : null;
+  }
+
   const closePayment = useCallback(() => {
     if (state === "submitting") return;
     setPaymentOpen(false);
@@ -255,6 +312,21 @@ export default function BookingPageClient(props: Props) {
   function validateStep(currentStep: 1 | 2) {
     if (editableSupplierStay && !onlineReady) return false;
     const section = formRef.current?.querySelector<HTMLElement>(`[data-booking-step="${currentStep}"]`);
+    if (currentStep === 2) {
+      const errors: Partial<Record<BookingField, string>> = {};
+      let firstInvalid: HTMLInputElement | undefined;
+      for (const control of section?.querySelectorAll<HTMLInputElement>("input") || []) {
+        const message = bookingFieldError(control);
+        if (!message || !isBookingField(control.name)) continue;
+        errors[control.name] = message;
+        firstInvalid ??= control;
+      }
+      setFieldErrors(errors);
+      if (firstInvalid) {
+        requestAnimationFrame(() => firstInvalid.focus());
+        return false;
+      }
+    }
     const controls = Array.from(section?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select") || []);
     const invalid = controls.find((control) => !control.checkValidity());
     if (invalid) {
@@ -507,32 +579,37 @@ export default function BookingPageClient(props: Props) {
               setGuests(String(selection.guests));
               setSpaComposition(selection.compositionLabel);
               setSpaTime(selection.time);
-            }} /> : <BookingSchedulePicker range={props.world === "vacation"} purpose={bookingSubject.purpose} arrival={arrival} departure={departure} time={preferredTime} onArrivalChange={(value) => { setArrival(value); setScheduleError(""); }} onDepartureChange={(value) => { setDeparture(value); setScheduleError(""); }} onTimeChange={(value) => { setPreferredTime(value); setScheduleError(""); }} />}
+            }} /> : <BookingSchedulePicker range={props.world === "vacation"} purpose={bookingSubject.purpose} arrival={arrival} departure={departure} time={preferredTime} onArrivalChange={(value) => { setArrival(value); setScheduleError(""); }} onDepartureChange={changeDeparture} onTimeChange={(value) => { setPreferredTime(value); setScheduleError(""); }} />}
             {props.world !== "spa" && scheduleError ? <p className="booking-form__schedule-error form-wide" role="alert">{translate(scheduleError)}</p> : null}
             {props.world !== "spa" ? <label>כמות אורחים או משתתפים<input name="guests" type="number" min="1" value={guests} onChange={(event) => setGuests(event.target.value)} required /></label> : null}
           </>}
-          {editableSupplierStay && !onlineReady ? <div className="booking-form__hint form-wide" role="status">
+          {editableSupplierStay && !onlineReady ? <div id={scheduleHintId} className="booking-form__hint form-wide" role="status">
             <p>{translate(!supplierDatesComplete ? "בחרו תאריך הגעה ועזיבה כדי לבדוק זמינות." : supplierQuote.status === "loading" ? "בודקים זמינות ומחיר עדכניים" : supplierCheckUnavailable ? "לא הצלחנו לאמת זמינות כרגע. אפשר לנסות שוב או לבחור תאריכים אחרים." : supplierPhoneOnly ? "היחידה פנויה בתאריכים האלה. אפשר להזמין ישירות מול המקום." : (supplierQuote.quote?.minimumNights || 0) > countStayNights(arrival, departure) ? `בתאריכים האלה נדרשים לפחות ${supplierQuote.quote?.minimumNights} לילות. אפשר לשנות את התאריכים בלוח.` : "היחידה אינה זמינה להזמנה מהירה בתאריכים האלה. אפשר לשנות את התאריכים בלוח.")}</p>
             {supplierCheckUnavailable && supplierDatesComplete ? <button className="button secondary" type="button" onClick={supplierQuote.retry}>{translate("לנסות שוב")}</button> : null}
             {supplierPhoneOnly && showSupplierPhone && supplierPhoneLink(props.phone) ? <DirectPhoneLink phone={props.phone} placeName={props.placeName} className="phone-reveal phone-reveal--visible" /> : null}
           </div> : null}
-          <div className="booking-form__actions form-wide"><button className="button primary" type="button" disabled={!interactive || (editableSupplierStay && !onlineReady)} onClick={() => nextStep(1)}>{interactive ? "המשך לפרטי המזמין" : translate("טוענים את טופס ההזמנה…")}</button></div>
+          <div className="booking-form__actions form-wide"><button className="button primary" type="button" disabled={stepOneDisabled} aria-describedby={editableSupplierStay && !onlineReady ? scheduleHintId : undefined} onClick={() => nextStep(1)}>{interactive ? "המשך לפרטי המזמין" : translate("טוענים את טופס ההזמנה…")}</button></div>
           {!isManage && props.world === "spa" && !spaAppointmentReady ? <p className="booking-form__hint form-wide" role="status">בחרו הרכב, תאריך ושעה כדי להמשיך.</p> : null}
         </section>
 
-        <section data-booking-step="2" hidden={step !== 2} aria-labelledby="booking-step-two-title">
+        <section data-booking-step="2" hidden={step !== 2} aria-labelledby="booking-step-two-title" onChange={(event) => {
+          const control = event.target;
+          if (!(control instanceof HTMLInputElement)) return;
+          const name = control.name;
+          if (isBookingField(name) && fieldErrors[name]) setFieldErrors((errors) => ({ ...errors, [name]: bookingFieldError(control) }));
+        }}>
           <header><span>שלב 2 מתוך 3</span><h2 id="booking-step-two-title">פרטי המזמין</h2></header>
           <div className="form-wide">{props.demoProperty ? <p>להמחשה השתמשו בפרטים פיקטיביים בלבד.</p> : <AccountFormPrompt />}</div>
-          <label>שם מלא<input name="name" autoComplete={props.demoProperty ? "off" : "name"} minLength={2} value={name} onChange={(event) => setName(event.target.value)} required /></label>
-          <label>טלפון<input name="phone" type="tel" inputMode="tel" autoComplete={props.demoProperty ? "off" : "tel"} minLength={7} value={phone} onChange={(event) => setPhone(event.target.value)} required /></label>
-          <label>דואר אלקטרוני<input name="email" type="email" autoComplete={props.demoProperty ? "off" : "email"} value={email} onChange={(event) => setEmail(event.target.value)} required={Boolean(supplierSiteID)} /></label>
+          <label>שם מלא<input name="name" autoComplete={props.demoProperty ? "off" : "name"} minLength={2} value={name} onChange={(event) => setName(event.target.value)} required {...fieldErrorAttributes("name")} />{fieldErrorMessage("name")}</label>
+          <label>טלפון<input name="phone" type="tel" inputMode="tel" autoComplete={props.demoProperty ? "off" : "tel"} minLength={7} value={phone} onChange={(event) => setPhone(event.target.value)} required {...fieldErrorAttributes("phone")} />{fieldErrorMessage("phone")}</label>
+          <label>דואר אלקטרוני<input name="email" type="email" autoComplete={props.demoProperty ? "off" : "email"} value={email} onChange={(event) => setEmail(event.target.value)} required={Boolean(supplierSiteID)} {...fieldErrorAttributes("email")} />{fieldErrorMessage("email")}</label>
           <label className="form-wide">{isManage ? "מה תרצו לעדכן?" : "בקשות מיוחדות"}<textarea name="notes" rows={4} maxLength={1500} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
           <label className="form-honey" aria-hidden="true">אתר החברה<input name="company_site" tabIndex={-1} autoComplete="off" /></label>
           {!isManage && props.cancellationTerms ? <details className="booking-place-policy form-wide">
             <summary>מדיניות הביטול של {props.placeName}</summary>
             <div><p><CurrencyText text={props.cancellationTerms} /></p></div>
           </details> : null}
-          {!props.demoProperty ? <label className="consent legal-consent form-wide"><input name="privacy" type="checkbox" required /><span>קראתי והסכמתי {props.cancellationTerms ? <>למדיניות הביטול של המקום, </> : null}ל<Link href="/legal/terms">תקנון האתר</Link> ול<Link href="/legal/privacy">מדיניות הפרטיות</Link>, ואני מאשר או מאשרת שימוש בפרטים לצורך הטיפול בהזמנה.</span></label> : null}
+          {!props.demoProperty ? <label className="consent legal-consent form-wide"><input name="privacy" type="checkbox" required {...fieldErrorAttributes("privacy")} /><span>קראתי והסכמתי {props.cancellationTerms ? <>למדיניות הביטול של המקום, </> : null}ל<Link href="/legal/terms">תקנון האתר</Link> ול<Link href="/legal/privacy">מדיניות הפרטיות</Link>, ואני מאשר או מאשרת שימוש בפרטים לצורך הטיפול בהזמנה.{fieldErrorMessage("privacy")}</span></label> : null}
           <div className="booking-form__actions form-wide"><button className="button secondary" type="button" onClick={() => setStep(1)}>חזרה</button><button className="button primary" type="button" onClick={() => nextStep(2)}>המשך לסיכום</button></div>
         </section>
 

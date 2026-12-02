@@ -1294,6 +1294,7 @@
         "app/calendar-demo.tsx",
         "app/components/booking-date-fields.tsx",
         "app/components/booking-schedule-picker.tsx",
+        "app/lib/booking-stay-history.ts",
         "app/booking/client-page.tsx",
         "app/booking/page.tsx",
         "app/components/detail-sticky-dock.tsx",

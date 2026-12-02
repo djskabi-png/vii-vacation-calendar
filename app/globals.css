@@ -7982,6 +7982,14 @@ button:is(.property-gallery__mobile-arrow,.story-gallery__tap):is(:active,.is-ac
 .booking-form--steps > section > header span { color: var(--teal-dark); font-size: .76rem; font-weight: 800; }
 .booking-form--steps > section > header h2 { margin: 5px 0 0; font-size: 1.65rem; }
 .booking-form__actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; }
+.booking-form__actions .button.primary:disabled {
+  background: var(--mist);
+  border-color: var(--line);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.booking-form__field-error { display: block; margin-block-start: .25rem; color: #852e27; font-size: .82rem; }
 .booking-review { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .booking-review article { display: grid; gap: 5px; padding: 16px; border: 1px solid #d8e7e9; border-radius: 16px; background: #f8fbfb; }
 .booking-review span,.booking-review small { color: var(--muted); font-size: .75rem; }
