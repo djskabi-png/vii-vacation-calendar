@@ -1163,7 +1163,7 @@ html:has(.inline-search[data-mobile-editor]) { overflow: hidden; }
   z-index: 4;
   display: flex;
   flex-wrap: nowrap;
-  justify-content: space-between;
+  justify-content: start;
   gap: 8px;
   margin-block-start: auto;
   padding: 6px 0 2px;
@@ -1171,12 +1171,12 @@ html:has(.inline-search[data-mobile-editor]) { overflow: hidden; }
   background: #edf5f6;
 }
 .inline-search[data-mobile-editor] .inline-search__actions[hidden] { display: none; }
-.inline-search[data-mobile-editor] .inline-search__reset { min-block-size: 44px; margin-inline-end: auto; }
+.inline-search[data-mobile-editor] .inline-search__reset { flex: 0 0 auto; min-block-size: 44px; }
 .inline-search[data-mobile-editor] .search-gift-card-link { display: none; }
 .inline-search[data-mobile-editor] .inline-search__layout .inline-search__submit {
-  flex: 0 0 auto;
-  min-inline-size: 112px;
-  min-block-size: 46px;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 48px;
   padding-inline: 16px;
   border-radius: 13px;
 }
