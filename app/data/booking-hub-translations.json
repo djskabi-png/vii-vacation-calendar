@@ -1,4 +1,7 @@
 {
+  "לקבלת מחיר ולהזמנה פונים ישירות למקום.": { "en": "Contact the property for a price and to book.", "ru": "Уточните цену и забронируйте напрямую у объекта.", "fr": "Contactez l’établissement pour connaître le prix et réserver." },
+  "לבירור ולהזמנה פונים ישירות למקום.": { "en": "Contact the property to enquire or book.", "ru": "Свяжитесь с объектом, чтобы уточнить условия и забронировать.", "fr": "Contactez l’établissement pour vous renseigner ou réserver." },
+  "הזמינות טרם אושרה": { "en": "Availability has not been confirmed", "ru": "Наличие пока не подтверждено", "fr": "La disponibilité reste à confirmer" },
   "פרטי הבקשה נשמרו. אישור המועד והמחיר יינתן בנפרד. לא בוצע חיוב.": { "en": "Your request has been saved. The date and price will be confirmed separately. You have not been charged.", "ru": "Ваш запрос сохранён. Дата и цена будут подтверждены отдельно. Оплата не списывалась.", "fr": "Votre demande a été enregistrée. La date et le prix seront confirmés séparément. Aucun paiement n’a été prélevé." },
   "מתאים להרכב של": { "en": "Suitable for a party of", "ru": "Подходит для группы из", "fr": "Convient à un groupe de" },
   "המקום מתאים לעד": { "en": "The property accommodates up to", "ru": "Размещение рассчитано максимум на", "fr": "Le lieu accueille jusqu’à" },
