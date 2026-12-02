@@ -51,12 +51,12 @@ import { eventSearchHref, hourlySearchHref, mergeSearchHref } from "../data/worl
 import "./inline-search.css";
 import { trackSearchSubmitted } from "../lib/analytics";
 import type { PlaceSearchResult } from "../data/search-place-inventory";
-import { discoveryJson } from "../lib/discovery-client-cache";
+import { discoveryJson, peekFreshDiscoveryJson } from "../lib/discovery-client-cache";
 import { useManagedGeography } from "./use-managed-geography";
 import { headerSearchTitle, headerWorldCompactLabel } from "../data/world-switcher-labels";
 import { OPEN_RESULT_SEARCH, usesHeaderSearchForResults } from "../lib/header-search-visibility";
 import { destinationInventory, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
-import { builtInQuickDestination, type QuickChoice, type QuickChoiceWorld } from "../lib/quick-choices";
+import { builtInQuickDestination, parseQuickChoices, quickChoiceWorlds, type QuickChoice, type QuickChoiceWorld } from "../lib/quick-choices";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { flexibleStayLabels, inlineSearchDateCopy } from "../i18n/inline-search-date-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
@@ -69,6 +69,23 @@ import { applyVacationBedroomSelection, MAX_VACATION_BEDROOMS, minimumVacationBe
 
 type SpaAudience = "single" | "couple" | "group" | "day-pass";
 const initialQuickDestinationCount = 4;
+const quickChoicesUrl = "/api/vii/quick-choices";
+const quickChoicesScope = "quick-choices";
+type PublishedQuickChoices = { worlds: Record<QuickChoiceWorld, QuickChoice[]> };
+let quickChoicesRequest: Promise<PublishedQuickChoices> | null = null;
+
+function loadQuickChoices() {
+  if (!quickChoicesRequest) {
+    quickChoicesRequest = discoveryJson<PublishedQuickChoices>(quickChoicesUrl, quickChoicesScope, {
+      cache: "no-store", freshMs: 30_000, staleMs: 30_000, timeoutMs: 3_200, retries: 0,
+      validateResponse(value) {
+        const worlds = (value as Partial<PublishedQuickChoices> | null)?.worlds;
+        return quickChoiceWorlds.every(world => parseQuickChoices(worlds?.[world])?.every(choice => choice.state === "active"));
+      },
+    }).finally(() => { quickChoicesRequest = null; });
+  }
+  return quickChoicesRequest;
+}
 
 type VacationParty = {
   adults: number;
@@ -276,17 +293,14 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       setQuickChoicesError(false);
       return;
     }
-    const controller = new AbortController();
+    let listening = true;
     setQuickChoicesError(false);
-    void discoveryJson<{ worlds: Record<QuickChoiceWorld, QuickChoice[]> }>("/api/vii/quick-choices", "quick-choices", {
-      cache: "no-store", persist: false, staleWhileRevalidate: false, freshMs: 0, staleMs: 0,
-      signal: controller.signal,
-    }).then(payload => {
-      if (!controller.signal.aborted) setManagedQuickChoices(payload.worlds);
+    void loadQuickChoices().then(payload => {
+      if (listening) setManagedQuickChoices(payload.worlds);
     }).catch(() => {
-      if (!controller.signal.aborted) setQuickChoicesError(true);
+      if (listening) setQuickChoicesError(true);
     });
-    return () => controller.abort();
+    return () => { listening = false; };
   }, [locationOpen, quickRetry]);
   function recordRecentSearch(entry: RecentSearch) {
     try { setRecentSearches(rememberRecentSearch(localStorage, entry)); } catch { /* Keep navigation available. */ }
@@ -427,6 +441,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       editDestination();
       return;
     }
+    void loadQuickChoices().catch(() => undefined);
     setEditorExpanded(true);
     window.requestAnimationFrame(() => searchLayoutRef.current?.focus({ preventScroll: true }));
   }, [editDestination]);
@@ -1086,7 +1101,9 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     }
   }
 
-  const quickChoices = managedQuickChoices?.[mode] || [];
+  const publishedQuickChoices = managedQuickChoices
+    || (locationOpen ? peekFreshDiscoveryJson<PublishedQuickChoices>(quickChoicesUrl, quickChoicesScope)?.worlds : null);
+  const quickChoices = publishedQuickChoices?.[mode] || [];
   const moreDestinations = !quickExpanded && quickChoices.length > initialQuickDestinationCount && <button type="button" className="inline-search__quick-toggle" aria-controls={extraDestinationsId}
     onClick={() => {
       setQuickExpanded(true);
@@ -1248,7 +1265,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
             </section>
           ) : hasLocationQuery ? (
             <>
-              {placeInventoryLoading ? <p role="status">{translate("מחפשים מקומות...")}</p> : null}
+              {placeInventoryLoading && visibleDestinations.length === 0 ? <p role="status">{translate("מחפשים מקומות...")}</p> : null}
               <div id={suggestionsId} role="listbox" aria-label={translate("חיפוש יעד")} className="inline-search__matches">
               {visibleDestinations.map((place) => {
                 const optionId = `${suggestionsId}-destination-${place.key}`;
@@ -1275,7 +1292,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
             <div className="inline-search__discovery">
               <section className="inline-search__destination-group">
                 {locationStatus && <p role="status">{translate(locationStatus)}</p>}
-                {!managedQuickChoices && !quickChoicesError && <p role="status" aria-label={pickerCopy.quick}>{pickerCopy.loadingQuick}</p>}
+                {!publishedQuickChoices && !quickChoicesError && <p role="status" aria-label={pickerCopy.quick}>{pickerCopy.loadingQuick}</p>}
                 {quickChoicesError && <div className="inline-search__lookup-error"><p role="alert">{pickerCopy.quickUnavailable}</p><button type="button" className="inline-search__quick-toggle" onClick={() => setQuickRetry(value => value + 1)}>{translate("ניסיון חוזר")}</button></div>}
                 <div id={extraDestinationsId}>
                   {(quickExpanded ? quickChoices : quickChoices.slice(0, initialQuickDestinationCount)).map(quickOption)}
