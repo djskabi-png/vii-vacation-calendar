@@ -952,6 +952,7 @@
         "app/api/content/world-availability/route.ts",
         "app/components/world-availability-provider.tsx",
         "app/components/direct-phone-link.tsx",
+        "app/lib/supplier-contact.ts",
         "app/lib/contact-visibility.ts",
         "app/lib/contact-visibility-store.ts",
         "app/lib/deployment-media-aliases.generated.ts",
