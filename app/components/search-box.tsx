@@ -1340,18 +1340,18 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
           </div>;
 
   const guestPanel = guestOpen && (mode === "spa"
-            ? <div className="search-popover spa-audience-picker" role="group" aria-label={translate(peopleLabel)}>
+            ? <div className="spa-audience-picker" role="group" aria-label={translate(peopleLabel)}>
                 <div className="spa-audience-picker__header">
                   <button type="button" className="calendar-date-stage__skip" onClick={() => selectSpaAudience(null)}>{inlineSearchDateCopy[language].skip}</button>
                 </div>
                 <div className="spa-audience-picker__options">
                   {SPA_AUDIENCES.map(({ id, label, description, Icon }) => (
                     <button type="button" key={id} className={spaAudience === id ? "spa-audience-picker__option selected" : "spa-audience-picker__option"} aria-pressed={spaAudience === id} onClick={() => selectSpaAudience(id)}>
-                      <span className="spa-audience-picker__title">
-                        <Icon aria-hidden="true" />
-                        {translate(label)}
+                      <Icon className="spa-audience-picker__icon" aria-hidden="true" />
+                      <span className="spa-audience-picker__copy">
+                        <strong>{translate(label)}</strong>
+                        <small>{translate(description)}</small>
                       </span>
-                      <small>{translate(description)}</small>
                     </button>
                   ))}
                 </div>
