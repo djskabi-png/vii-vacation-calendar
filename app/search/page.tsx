@@ -398,6 +398,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const routerSearchQuery = searchParams.toString();
   const [searchQueryOverride, setSearchQueryOverride] = useState<string | null>(null);
   const searchQuery = searchQueryOverride ?? routerSearchQuery;
+  const [appliedSearchQuery, setAppliedSearchQuery] = useState<string | null>(null);
   const initialParams = useMemo(() => managedSearchParams(searchQuery, landing?.initialFilters), [searchQuery, landing?.initialFilters]);
   const [onlineOnly, setOnlineOnly] = useState(initialParams.get("online") === "1");
   const [pendingQuickFilter, setPendingQuickFilter] = useState<string | null>(null);
@@ -761,6 +762,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
       setSelectedExtras(vacationFeatureSelection(params).extras.filter((id) => legacyExtraFilters.some((item) => item.id === id)));
       setOnlineOnly(params.get("online") === "1");
       setSort(VACATION_SORT_VALUES.includes((params.get("sort") || nearby.defaultSort) as (typeof VACATION_SORT_VALUES)[number]) ? params.get("sort") || nearby.defaultSort : "recommended");
+      setAppliedSearchQuery(searchQuery);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [nearby.defaultSort, VACATION_PRICE_MAX, landing, landingType, language, properties, router, searchQuery, supplierTypeFilterAvailable]);
@@ -854,7 +856,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     if (selectedStay && /^vacation-\d+$/.test(slug)) {
       const selectedSupplierSearch = wholePropertySlugs.has(slug) ? wholePropertySupplierSearch : supplierSearch;
       if (selectedSupplierSearch.status === "loading") return { quote: null, status: "loading" };
-      if (selectedSupplierSearch.status === "error") return { quote: null, status: "error" };
+      if (selectedSupplierSearch.status === "error" || selectedSupplierSearch.stale) return { quote: null, status: "error" };
       const result = selectedSupplierSearch.results[Number(slug.slice("vacation-".length))];
       if (!result) return { quote: { from: selectedStay.from, till: selectedStay.till, availability: "unknown", showSelectedDates: true }, status: "ready" };
       const from = result.from || selectedStay.from;
@@ -1116,8 +1118,14 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const visibleResultCount = resultWindow.key === resultWindowKey ? resultWindow.count : initialResultWindow;
   const visibleResults = mapOpen ? displayedResults : displayedResults.slice(0, visibleResultCount);
   const inventorySummary = useMemo(() => vacationInventorySummary(displayedResults, language), [displayedResults, language]);
-  const detailHref = (slug: string) => {
-    const stay = selectedStayFor(slug);
+  // Show real catalog matches while exact availability is pending. A
+  // price/online restriction cannot safely use this preliminary result set.
+  const previewStay = datedAvailabilityPending && !holidaySearchId && !onlineOnly && !catalogError
+    && !mapOpen && !sort.startsWith("price-") && minPrice === VACATION_PRICE_MIN && maxPriceLimit === null
+    && appliedSearchQuery === searchQuery ? requestedStay : null;
+  const previewResults = previewStay ? filtered.slice(0, initialResultWindow) : [];
+  const detailHref = (slug: string, preliminaryStay?: NonNullable<typeof requestedStay>) => {
+    const stay = selectedStayFor(slug) ?? preliminaryStay;
     if (!stay) return `/business?id=${slug}`;
     const params = new URLSearchParams({ source: "search", from: stay.from, till: stay.till, guests: String(supplierGuests) });
     const [party] = wholePropertyRooms;
@@ -1368,6 +1376,11 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
             </div>}
             {!resultsPending ? <RecommendedPlacesBanner world="vacations" items={filtered.map(property=>({id:property.slug,name:property.name,image:property.image||property.images[0],location:property.location,href:detailHref(property.slug)}))} /> : null}
             {!resultsPending && resultSet.length > 0 && <h2 className="sr-only">{translate("מקומות שמתאימים לחיפוש")}</h2>}
+            {previewStay && previewResults.length > 0 ? <div className={`result-cards results-view results-view--${viewMode}`} data-vii-availability-preview>
+              {previewResults.map((property, index) => <PropertyCard key={property.slug} property={property} selectedStay={previewStay}
+                detailHref={detailHref(property.slug, previewStay)} prefetchDetails={false}
+                liveAvailabilityState={{ quote: null, status: "loading" }} priority={index < 3} />)}
+            </div> : null}
             {!resultsPending && !mapOpen && <ProgressiveResults autoLoad initialCount={initialResultWindow} className={`result-cards results-view results-view--${viewMode}`} resetKey={resultWindowKey} totalCount={displayedResults.length} visibleCount={visibleResults.length} onShowMore={() => setResultWindow((current) => ({ key: resultWindowKey, count: Math.min(displayedResults.length, (current.key === resultWindowKey ? current.count : initialResultWindow) + 9) }))}>{visibleResults.map((property, index) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} priority={index < 3} />)}</ProgressiveResults>}
             {!resultsPending && mapOpen && <div className="airbnb-map-split">
               <MapSplitResultList items={displayedResults} getId={(property) => property.slug} activeId={activeMapPropertyId} className={`airbnb-map-split__results result-cards results-view results-view--${viewMode}`}>{(property) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} mapActive={activeMapPropertyId === property.slug} onActiveChange={(active) => setActiveMapPropertyId(active ? property.slug : null)} />}</MapSplitResultList>

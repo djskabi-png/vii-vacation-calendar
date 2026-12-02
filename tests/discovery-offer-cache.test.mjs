@@ -205,6 +205,24 @@ test('request execution context returns stale immediately and owns background re
  }finally{release?.();await Promise.allSettled(pending);await mf.dispose();}
 });
 
+test("exact date discovery can wait for the fresh response while browsing stays independent", async () => {
+  const { mf, db } = await d1();
+  let now = 500_000_000;
+  let backgroundJobs = 0;
+  try {
+    const options = { key: ["exact-wait"], db, now: () => now, waitForRefresh: true };
+    await cachedDiscovery({ ...options, load: async () => [1] });
+    now += 901_000;
+    const result = await runWithExecutionContext({ waitUntil: () => { backgroundJobs++; } },
+      () => cachedDiscovery({ ...options, load: async () => [2] }));
+    assert.deepEqual(result.value, [2]);
+    assert.equal(result.cache.status, "refreshed");
+    assert.equal(backgroundJobs, 0);
+  } finally {
+    await mf.dispose();
+  }
+});
+
 test('D1 admission bounds cold failures and never evicts active refresh leases',async()=>{
  const {mf,db}=await d1();let calls=0;const now=600_000_000;
  try{

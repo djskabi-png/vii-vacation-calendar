@@ -1110,6 +1110,8 @@
         "app/lib/vacation-feature-selection.ts",
       "app/lib/vii-live-search.ts",
       "app/lib/vacation-party.ts",
+      "app/lib/exact-vacation-discovery.ts",
+      "app/lib/exact-vacation-discovery-client.ts",
       "app/components/use-vii-live-search.ts"
       ,"app/lib/instant-search-url.ts"
       ,"app/components/special-world-search.tsx"
@@ -1351,6 +1353,7 @@
         "shared/catalog-place-fresh-read.ts",
         "shared/catalog-place-revision.ts",
         "worker/index.ts",
+        "worker/exact-vacation-discovery.ts",
         "shared/public-catalog-navigation.ts"
         ,"shared/public-discovery-cache.ts"
         ,"app/lib/public-discovery-response.ts"

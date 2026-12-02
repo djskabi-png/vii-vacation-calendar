@@ -5,6 +5,8 @@ import type { EventSlot, LiveSearchResult, LiveSearchRoom, LiveSearchWorld } fro
 import type { EventDealPlace } from "../lib/event-deal-labels";
 import { discoveryJson } from "../lib/discovery-client-cache.ts";
 import { EVENT_DISCOVERY_VERSION, EVENT_DISCOVERY_MAX_AGE_MS, eventDiscoveryResponseMatches } from "../lib/event-discovery-contract.ts";
+import { exactVacationDiscoveryBody } from "../lib/exact-vacation-discovery.ts";
+import { exactVacationDiscovery } from "../lib/exact-vacation-discovery-client.ts";
 
 export type LiveSearchState = {
   status: "idle" | "loading" | "ready" | "error";
@@ -30,7 +32,9 @@ const idle: LiveSearchState = { status: "idle", results: {}, resultOrder: [], ch
 export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, till: string | null, guests: number, hours?: number, rooms?: LiveSearchRoom[], slot?: EventSlot, retry = 0, includePlaces = false, region?: string, datedDiscovery = false) {
   const roomKey = rooms?.map((room) => `${room.adults}-${room.children || 0}-${room.infants || 0}`).join(",") || "";
   const key = from && till ? `${world}|${from}|${till}|${guests}|${world === "events" ? slot || "both" : hours || ""}|${roomKey}|${retry}|${includePlaces}|${region || ""}|${datedDiscovery}` : "";
-  const body = JSON.stringify({ world, from, till, guests, ...(datedDiscovery ? { discoverySearch: true } : {}), ...(world === "events" && slot ? { slot } : {}), ...(world === "events" && includePlaces ? { includePlaces: true, discoveryVersion: EVENT_DISCOVERY_VERSION, ...(region ? { region } : {}) } : {}), ...(world === "vacations" && rooms?.length ? { rooms } : {}) });
+  const exactBody = world === "vacations" && datedDiscovery && !includePlaces && from && till && rooms?.length
+    ? exactVacationDiscoveryBody(from, till, guests, rooms) : null;
+  const body = exactBody ?? JSON.stringify({ world, from, till, guests, ...(datedDiscovery ? { discoverySearch: true } : {}), ...(world === "events" && slot ? { slot } : {}), ...(world === "events" && includePlaces ? { includePlaces: true, discoveryVersion: EVENT_DISCOVERY_VERSION, ...(region ? { region } : {}) } : {}), ...(world === "vacations" && rooms?.length ? { rooms } : {}) });
   const [value, setValue] = useState<{ key: string; state: LiveSearchState } | null>(null);
 
   useEffect(() => {
@@ -64,7 +68,7 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
     // Party composition is part of availability identity. Without roomKey,
     // simultaneous whole-villa and multi-unit checks could share the wrong
     // in-flight or cached response.
-    const request = discoveryJson("/api/vii/live-search", `${world}:${from}:${till}:${includePlaces ? "places" : "results"}:${roomKey}`, init);
+    const request = exactBody ? exactVacationDiscovery(exactBody) : discoveryJson("/api/vii/live-search", `${world}:${from}:${till}:${includePlaces ? "places" : "results"}:${roomKey}`, init);
     (request as Promise<{ discoveryVersion?: number; scope?: {date:string;guests:number}; cache?:{status:string;checkedAt?:string}; region?: string; expandedRegion?: boolean; regionalOrder?: number[]; checkedAt: string | null; results: LiveSearchResult[]; places?: EventDealPlace[] }>).then((result) => {
       if (!Array.isArray(result.results) || (includePlaces && (result.region || undefined) !== region)) throw new Error("invalid_result");
       if (includePlaces && !eventDiscoveryResponseMatches(result, from, guests, region)) throw new Error("expired_event_snapshot");
@@ -84,7 +88,7 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
         : { key, state: { status: "error", results: {}, resultOrder: [], checkedAt: null } });
     });
     return () => controller.abort();
-  }, [key, body, world, from, till, guests, roomKey, includePlaces, region, datedDiscovery]);
+  }, [key, body, world, from, till, guests, roomKey, includePlaces, region, datedDiscovery, exactBody]);
 
   if (!key) return idle;
   return value?.key === key ? value.state : { ...idle, status: "loading" as const };

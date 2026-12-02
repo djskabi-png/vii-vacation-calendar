@@ -17,6 +17,7 @@ import { hasQuickChoicesDocumentSeed, QUICK_CHOICES_DOCUMENT_SEED } from "../app
 import { deploymentMediaAliases } from "../app/lib/deployment-media-aliases.generated.ts";
 import { optimizedMediaSource } from "./optimized-media-source.ts";
 import { transformResponsiveImage, type NativeImageBinding } from "./responsive-image-transform.ts";
+import { EXACT_VACATION_DISCOVERY_HEADER } from "../app/lib/exact-vacation-discovery.ts";
 
 declare const __VII_CACHE_BUILD_ID__: string;
 const publicCacheBuild = typeof __VII_CACHE_BUILD_ID__ === "string" ? __VII_CACHE_BUILD_ID__ : "local";
@@ -307,6 +308,17 @@ const worker = {
       ]);
     }
 
+    if (request.method === "POST" && url.pathname === "/api/vii/live-search" &&
+        request.headers.get(EXACT_VACATION_DISCOVERY_HEADER) === "1") {
+      const { exactVacationDiscoveryResponse } = await import("./exact-vacation-discovery.ts");
+      const response = await exactVacationDiscoveryResponse(request, cloudflareDatabaseForEnv(env));
+      if (response) {
+        response.headers.set("X-VII-App-Build", publicCacheBuild);
+        response.headers.set("X-VII-Data-Origin", "cloudflare-d1");
+        return appendServerTiming(response, [`vii-worker-entry;dur=${Math.round(performance.now() - workerStarted)}`]);
+      }
+    }
+
     const policyStarted = performance.now();
     const placeWorld = catalogPlaceWorld(url);
     const revisionProbe = url.pathname === '/api/catalog/revision';
@@ -320,12 +332,15 @@ const worker = {
     const catalogNavigation = hintedCachePolicy?.kind === 'navigation';
     let catalogRevision: string | undefined;
     let revisionLookupFailed = false;
+    let revisionMs: number | undefined;
     if (!catalogNavigation && (requestedWorld === 'vacations' || requestedWorld === 'events')) {
       const db = cloudflareDatabaseForEnv(env);
       if (db) {
+        const revisionStarted = performance.now();
         try {
           catalogRevision = (await publicCatalogRequestRevision(db, requestedWorld)) || 'bundled';
         } catch { revisionLookupFailed = true; }
+        revisionMs = Math.round(performance.now() - revisionStarted);
       }
     }
     if (revisionProbe) {
@@ -339,6 +354,7 @@ const worker = {
     let cacheLookupMs = 0;
     const withRequestTiming = (output: Response) => appendServerTiming(output, [
       `vii-worker-policy;dur=${policyMs}`,
+      ...(revisionMs === undefined ? [] : [`vii-app-catalog-revision;dur=${revisionMs}`]),
       `vii-cache-lookup;dur=${cacheLookupMs}`,
       `vii-worker-entry;dur=${Math.round(performance.now() - workerStarted)}`,
     ]);

@@ -9,6 +9,7 @@ import { cachedDiscovery, readCachedDiscovery } from "../../../lib/discovery-off
 import { runtimeCatalogDatabase } from "../../../lib/published-supplier-ids.ts";
 import { EVENT_DISCOVERY_POLICY, eventDiscoveryKey, eventDiscoveryValidator, loadEventDiscovery, eventOffersForSlot, type EventDiscoverySnapshot } from "../../../lib/event-discovery-offers.ts";
 import { EVENT_DISCOVERY_VERSION } from "../../../lib/event-discovery-contract.ts";
+import { DATED_DISCOVERY_POLICY, EXACT_VACATION_DISCOVERY_HEADER, exactVacationDiscoveryKey, validDatedSnapshot } from "../../../lib/exact-vacation-discovery.ts";
 
 const noStore = { "Cache-Control": "no-store" };
 type LiveSearchPayload = Awaited<ReturnType<typeof liveSupplierSearch>>;
@@ -42,8 +43,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "invalid_search" }, { status: 400, headers: noStore });
   }
   const datedCacheKey = ["dated-search", world, ...(world === "events" ? [EVENT_DISCOVERY_VERSION] : []), body.from, body.till, Number(body.guests), world === "vacations" ? body.rooms ?? null : body.slot ?? "both", candidates.length ? candidates : null] as const;
-  const datedCachePolicy = { freshMs: 60_000, staleMs: 30 * 60_000 };
-  const validDatedSnapshot = (value: unknown) => !!value && typeof value === "object" && Array.isArray((value as { results?: unknown }).results);
+  const refreshExact = request.headers.get(EXACT_VACATION_DISCOVERY_HEADER) === "1" && exactVacationDiscoveryKey(body) !== null;
   let preloadedCacheDb: Awaited<ReturnType<typeof runtimeCatalogDatabase>> | null = null;
 
   // A dated vacation snapshot is already public, validated discovery evidence.
@@ -56,10 +56,10 @@ export async function POST(request: Request) {
       const accepted = await readCachedDiscovery<LiveSearchPayload>({
         key: datedCacheKey,
         db: preloadedCacheDb,
-        policy: datedCachePolicy,
+        policy: DATED_DISCOVERY_POLICY,
         validate: validDatedSnapshot,
       }).catch(() => null);
-      if (accepted) return Response.json({ ...accepted.value, cache: accepted.cache }, {
+      if (accepted && (!refreshExact || accepted.cache.status === "fresh")) return Response.json({ ...accepted.value, cache: accepted.cache }, {
         headers: { ...noStore, "X-VII-Discovery-Cache": accepted.cache.status },
       });
     }
@@ -105,8 +105,9 @@ export async function POST(request: Request) {
       key: datedCacheKey,
       db: cacheDb,
       load,
-      policy: datedCachePolicy,
+      policy: DATED_DISCOVERY_POLICY,
       validate: validDatedSnapshot,
+      waitForRefresh: refreshExact,
     }) : null;
     const result = discovery ? cached!.value : dated ? dated.value : await load();
     if (world === "events" && body.includePlaces === true) {

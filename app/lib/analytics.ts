@@ -140,7 +140,7 @@ export function trackWhatsAppLeadSaved(details: WhatsAppLeadDetails) {
   }
 }
 
-export function trackWhatsAppHandoff(details: WhatsAppLeadDetails) {
+export function trackWhatsAppHandoff(details: Omit<WhatsAppLeadDetails, "reference"> & { reference?: string }) {
   if (typeof window === "undefined") return;
   const eventDetails = {
     event: "vii_whatsapp_handoff",

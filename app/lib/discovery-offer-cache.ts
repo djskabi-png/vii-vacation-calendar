@@ -6,7 +6,7 @@ export class DiscoverySnapshotMissingError extends Error {
   readonly code = "discovery_snapshot_missing";
   constructor() { super("discovery_unavailable"); this.name = "DiscoverySnapshotMissingError"; }
 }
-type Options<T> = { key: readonly unknown[]; load: (previous?: T) => Promise<T>; db?: D1Database | null; now?: () => number; validate?: (value: unknown) => boolean; policy?: { freshMs: number; staleMs: number } };
+type Options<T> = { key: readonly unknown[]; load: (previous?: T) => Promise<T>; db?: D1Database | null; now?: () => number; validate?: (value: unknown) => boolean; policy?: { freshMs: number; staleMs: number }; waitForRefresh?: boolean };
 type Row = { payload: string | null; checked_at: number; stale_until: number; retry_after: number; lease_until: number };
 const TABLE = "vii_discovery_offer_cache_v1";
 const FRESH = 900_000, STALE = 86_400_000, COOLDOWN = 120_000, LEASE = 60_000, MAX_BYTES = 1_048_576;
@@ -103,7 +103,7 @@ async function durableRead<T>(db: D1Database, key: string, options: Options<T>):
     return current && previous !== undefined ? result(previous, current, "stale") : unavailable();
   } };
   const context = getRequestExecutionContext();
-  if (row && value !== undefined && context) {
+  if (row && value !== undefined && context && !options.waitForRefresh) {
     context.waitUntil(refresh().catch(() => {}));
     return result(value, row, "stale");
   }

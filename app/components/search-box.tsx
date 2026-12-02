@@ -66,6 +66,8 @@ import { nearbyDefaultSort, nearbyPageContent } from "../lib/nearby-page-content
 import { semanticNearbyPath } from "../lib/homepage-search-href";
 import { NAVIGATION_END_EVENT, NAVIGATION_RECOVERY_DELAY_MS, NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
 import { applyVacationBedroomSelection, MAX_VACATION_BEDROOMS, minimumVacationBedrooms } from "../lib/vacation-party";
+import { startExactVacationDiscovery } from "../lib/exact-vacation-discovery-client.ts";
+import { fetchPublishedSearchCatalog } from "../lib/published-catalog-client-cache.ts";
 
 type SpaAudience = "single" | "couple" | "group" | "day-pass";
 const initialQuickDestinationCount = 4;
@@ -87,7 +89,8 @@ function getDocumentQuickChoices() {
     if (!text) return null;
     try {
       const payload = JSON.parse(text);
-      documentChoices = typeof payload?.expiresAt === "number" && validQuickChoices(payload) ? payload : null;
+      const expiresAt = payload?.expiresAt;
+      documentChoices = typeof expiresAt === "number" && validQuickChoices(payload) ? { ...payload, expiresAt } : null;
     } catch { documentChoices = null; }
   }
   return documentChoices && documentChoices.expiresAt > Date.now() ? documentChoices : null;
@@ -867,6 +870,11 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       searchNavigationOrigin.current = current;
       searchTimeout.current = window.setTimeout(finishSearch, NAVIGATION_RECOVERY_DELAY_MS);
       window.dispatchEvent(new CustomEvent(NAVIGATION_START_EVENT, { detail: { href: target, retry: "manual" } }));
+      if (mode === "vacation") {
+        const params = new URL(target, window.location.origin).searchParams;
+        startExactVacationDiscovery(params, language);
+        void fetchPublishedSearchCatalog("vacations").catch(() => {});
+      }
       router.push(target);
       reportSearch();
     } catch {
