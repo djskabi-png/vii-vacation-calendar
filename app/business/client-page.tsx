@@ -377,6 +377,7 @@ export default function BusinessPage({ initialProperty, relatedProperties, compl
   const featureGroups = preserveVerifiedPlaceFacilities(
     withWholePropertyFacilities(resolvedBusinessFeatureGroups(liveFeatureGroups, property.featureGroups), property, supplierDetail?.rooms),
     legacyPlaceFeatureGroups(property.slug),
+    property.slug,
   );
   // Place cards can carry unit previews. Before the supplier detail settles,
   // use accepted shared groups and never use a card preview as shared facts.

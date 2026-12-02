@@ -16,6 +16,12 @@ export type LiveBusinessAmenities = {
 
 const legacyFacilityTopics = new Set(["מתחם חיצוני", "מתחם פנימי", "מטבח מאובזר", "חדרי הרחצה", "חדרי רחצה", "לציבור הדתי", "במיוחד לילדים", "מתחם ספא", "משחקי שולחן", "משחקי ילדים"]);
 const administrativeTopics = new Set(["מידע", "כללי", "קהל יעד"]);
+// Both BizOnline feeds were inspected on 2026-12-02. They carry only these
+// shared labels for Rafael, while the original VII property's separate
+// "מאפייני המתחם" block still verifies the migrated facilities.
+const verifiedPartialSharedFacilities = new Map([
+  ["vacation-2004", new Set(["פינת אוכל", "פינת ישיבה", "נוף גלילי משגע"])],
+]);
 const amenityKey = (label: string) => label.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
 
 export function withWholePropertyFacilities(
@@ -66,9 +72,27 @@ function hasFacilityGroups(groups: LiveBusinessAmenityGroup[]) {
 export function preserveVerifiedPlaceFacilities(
   groups: LiveBusinessAmenityGroup[],
   migrated: LiveBusinessAmenityGroup[] = [],
+  slug?: string,
 ): LiveBusinessAmenityGroup[] {
-  if (hasFacilityGroups(groups)) return groups;
-  return [...groups, ...migrated.filter(group => legacyFacilityTopics.has(group.title.trim()) && group.items.length)];
+  const fallback = migrated.filter(group => legacyFacilityTopics.has(group.title.trim()) && group.items.length);
+  if (!hasFacilityGroups(groups)) return [...groups, ...fallback];
+
+  const partialLabels = slug ? verifiedPartialSharedFacilities.get(slug) : undefined;
+  if (!partialLabels || groups.some(group => !administrativeTopics.has(group.title.trim())
+    && group.items.some(item => !partialLabels.has(amenityKey(item))))) return groups;
+
+  const result = groups.map(group => ({ ...group, items: [...group.items] }));
+  const byTitle = new Map(result.map(group => [amenityKey(group.title), group]));
+  for (const group of fallback) {
+    const current = byTitle.get(amenityKey(group.title));
+    if (!current) {
+      result.push({ ...group, items: [...group.items] });
+      continue;
+    }
+    const seen = new Set(current.items.map(amenityKey));
+    current.items.push(...group.items.filter(item => !seen.has(amenityKey(item))));
+  }
+  return result;
 }
 
 export async function acceptedBusinessAmenities(
@@ -91,7 +115,7 @@ export async function acceptedBusinessAmenities(
   const summary = record(entry.summary);
   const rooms = Array.isArray(detail.rooms) ? detail.rooms as SupplierPlaceDetail["rooms"] : undefined;
   const accepted = withWholePropertyFacilities(correctLegacyPlaceFeatureText(`vacation-${supplierId}`, groups), summary, rooms);
-  if (accepted.length) return { groups: preserveVerifiedPlaceFacilities(accepted, migrated), source: "accepted-vii-place-amenities" };
+  if (accepted.length) return { groups: preserveVerifiedPlaceFacilities(accepted, migrated, `vacation-${supplierId}`), source: "accepted-vii-place-amenities" };
   return migrated?.length ? { groups: migrated, source: "migrated-vii-place-amenities" } : null;
 }
 
@@ -200,5 +224,5 @@ export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl 
   const result = cached.value;
   if (result.source === "migrated-vii-place-amenities") return { ...result, groups: correctLegacyPlaceFeatureText(`vacation-${supplierId}`, result.groups) };
   if (!result.groups.length) return result;
-  return { ...result, groups: preserveVerifiedPlaceFacilities(result.groups, legacyPlaceFeatureGroups(`vacation-${supplierId}`)) };
+  return { ...result, groups: preserveVerifiedPlaceFacilities(result.groups, legacyPlaceFeatureGroups(`vacation-${supplierId}`), `vacation-${supplierId}`) };
 }

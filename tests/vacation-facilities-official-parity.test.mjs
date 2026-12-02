@@ -251,3 +251,54 @@ test("a named supplier sleeping space stays out of the single-property facilitie
     { title: "כללי", items: ["חניה פרטית"] },
   ]);
 });
+
+test("Rafael restores verified place facilities when Biz reports only the observed partial shared inventory", async () => {
+  const fixture = {
+    shared_amenities: [1, 2, 3, 4],
+    rooms: [{ amenities: [5] }],
+  };
+  const taxonomy = {
+    amenity_categories: [
+      { categoryID: 1, categoryName: "כללי" },
+      { categoryID: 2, categoryName: "מתחם חיצוני" },
+      { categoryID: 3, categoryName: "נוף" },
+    ],
+    amenities: [
+      { id: 1, categoryID: 1, title: "מכבדים שוברי מילואים" },
+      { id: 2, categoryID: 2, title: "פינת אוכל" },
+      { id: 3, categoryID: 2, title: "פינת ישיבה" },
+      { id: 4, categoryID: 3, title: "נוף גלילי משגע" },
+      { id: 5, categoryID: 1, title: "מיטה זוגית" },
+    ],
+  };
+  const fetchImpl = async input => {
+    const path = new URL(input).pathname;
+    if (path.endsWith("/types")) return Response.json(taxonomy);
+    if (path.endsWith("/2004")) return Response.json({ id: 2004, active: true, ...fixture });
+    return new Response(null, { status: 404 });
+  };
+
+  const apiGroups = sergeyAmenityGroups(fixture.shared_amenities, buildSergeyAmenityIndex(taxonomy));
+  const live = await fetchLiveBusinessAmenities({ supplierId: 2004, token: "fixture", fetchImpl });
+  const db = { prepare: () => ({ bind: (world, id) => ({
+    first: async () => world === "vacations" && id === 2004
+      ? { summaryJson: JSON.stringify({ scenario: "multi", units: 3 }), detailJson: JSON.stringify({
+        featureGroups: apiGroups, rooms: [{ featureGroups: [{ title: "חדר שינה", items: ["מיטה זוגית"] }] }],
+      }) }
+      : null,
+  }) }) };
+  const accepted = await acceptedBusinessAmenities(2004, db);
+  assert.deepEqual(live.groups, accepted.groups);
+  const outdoor = live.groups.find(group => group.title === "מתחם חיצוני");
+  assert.equal(outdoor.items.filter(item => item === "פינת ישיבה").length, 1);
+  assert.ok(outdoor.items.includes("בריכת שחייה מחוממת ומקורה"));
+  assert.ok(outdoor.items.includes("פינת מנגל"));
+  assert.ok(live.groups.some(group => group.title === "מתחם פנימי" && group.items.includes("מטבח מאובזר")));
+  assert.ok(!live.groups.flatMap(group => group.items).includes("מיטה זוגית"));
+  assert.ok(!live.groups.some(group => group.title === "מידע"));
+
+  const verified = live.groups;
+  assert.equal(preserveVerifiedPlaceFacilities(apiGroups, verified, "vacation-164"), apiGroups);
+  const recovered = [{ title: "מתחם חיצוני", items: ["בריכת שחייה עונתית", "פינת אוכל"] }];
+  assert.equal(preserveVerifiedPlaceFacilities(recovered, verified, "vacation-2004"), recovered);
+});
