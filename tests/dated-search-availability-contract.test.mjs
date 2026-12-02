@@ -111,6 +111,19 @@ test("dated discovery cache is explicit and booking/detail calls remain realtime
   assert.match(route, /readCachedDiscovery<LiveSearchPayload>[\s\S]*X-VII-Discovery-Cache/);
 });
 
+test("vacation result cards wait for the requested filters and availability", async () => {
+  const search = await read("app/search/page.tsx");
+  assert.match(search, /const datedFiltersPending = !undatedSearch && appliedSearchQuery !== searchQuery/);
+  assert.match(search, /const datedAvailabilityPending = datedFiltersPending \|\|/);
+  assert.match(search, /const resultsPending = datedAvailabilityPending \|\| onlineCheckPending \|\| catalogLoading/);
+  assert.match(search, /!resultsPending && !mapOpen && <ProgressiveResults/);
+  assert.match(search, /!resultsPending && mapOpen && <div className="airbnb-map-split"/);
+  const results = search.slice(search.indexOf('<section className={`results-list'));
+  const beforeResults = results.slice(0, results.indexOf('<ProgressiveResults'));
+  assert.match(beforeResults, /aria-busy="true"/);
+  assert.doesNotMatch(beforeResults, /<PropertyCard\b/);
+});
+
 test("result lists reserve availability notices for loading, empty results or recovery", async () => {
   const vacation = await read("app/search/page.tsx");
   const event = await read("app/events/search/page.tsx");

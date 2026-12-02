@@ -905,7 +905,9 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const legacyAvailabilityPending = Boolean(selectedStay) && Object.values(liveAvailabilityBySlug).some((state) => state.status === "loading");
   const flexibleAvailabilityPending = Boolean(flexibleSearch) && (flexibleSupplierSearch.status === "loading" || flexibleWholePropertySupplierSearch.status === "loading");
   const flexibleAvailabilityError = Boolean(flexibleSearch) && flexibleSupplierSearch.status === "error" && flexibleWholePropertySupplierSearch.status === "error";
-  const datedAvailabilityPending = holidayDetectionPending || Boolean(selectedStay) && (supplierSearch.status === "loading" || wholePropertySupplierSearch.status === "loading" || legacyAvailabilityPending) || flexibleAvailabilityPending || Boolean(holidaySearchId) && holidaySupplierSearch.status === "loading";
+  // A fast availability reply can arrive before the URL's filters are applied.
+  const datedFiltersPending = !undatedSearch && appliedSearchQuery !== searchQuery;
+  const datedAvailabilityPending = datedFiltersPending || holidayDetectionPending || Boolean(selectedStay) && (supplierSearch.status === "loading" || wholePropertySupplierSearch.status === "loading" || legacyAvailabilityPending) || flexibleAvailabilityPending || Boolean(holidaySearchId) && holidaySupplierSearch.status === "loading";
   const datedAvailabilityError = Boolean(selectedStay) && supplierSearch.status === "error" && wholePropertySupplierSearch.status === "error" || flexibleAvailabilityError || Boolean(holidaySearchId) && holidaySupplierSearch.status === "error";
   const onlineCheckPending = onlineOnly && (onlineCapabilities.status === "loading" || datedAvailabilityPending);
   const resultsPending = datedAvailabilityPending || onlineCheckPending || catalogLoading;
@@ -1118,14 +1120,8 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const visibleResultCount = resultWindow.key === resultWindowKey ? resultWindow.count : initialResultWindow;
   const visibleResults = mapOpen ? displayedResults : displayedResults.slice(0, visibleResultCount);
   const inventorySummary = useMemo(() => vacationInventorySummary(displayedResults, language), [displayedResults, language]);
-  // Show real catalog matches while exact availability is pending. A
-  // price/online restriction cannot safely use this preliminary result set.
-  const previewStay = datedAvailabilityPending && !holidaySearchId && !onlineOnly && !catalogError
-    && !mapOpen && !sort.startsWith("price-") && minPrice === VACATION_PRICE_MIN && maxPriceLimit === null
-    && appliedSearchQuery === searchQuery ? requestedStay : null;
-  const previewResults = previewStay ? filtered.slice(0, initialResultWindow) : [];
-  const detailHref = (slug: string, preliminaryStay?: NonNullable<typeof requestedStay>) => {
-    const stay = selectedStayFor(slug) ?? preliminaryStay;
+  const detailHref = (slug: string) => {
+    const stay = selectedStayFor(slug);
     if (!stay) return `/business?id=${slug}`;
     const params = new URLSearchParams({ source: "search", from: stay.from, till: stay.till, guests: String(supplierGuests) });
     const [party] = wholePropertyRooms;
@@ -1376,11 +1372,6 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
             </div>}
             {!resultsPending ? <RecommendedPlacesBanner world="vacations" items={filtered.map(property=>({id:property.slug,name:property.name,image:property.image||property.images[0],location:property.location,href:detailHref(property.slug)}))} /> : null}
             {!resultsPending && resultSet.length > 0 && <h2 className="sr-only">{translate("מקומות שמתאימים לחיפוש")}</h2>}
-            {previewStay && previewResults.length > 0 ? <div className={`result-cards results-view results-view--${viewMode}`} data-vii-availability-preview>
-              {previewResults.map((property, index) => <PropertyCard key={property.slug} property={property} selectedStay={previewStay}
-                detailHref={detailHref(property.slug, previewStay)} prefetchDetails={false}
-                liveAvailabilityState={{ quote: null, status: "loading" }} priority={index < 3} />)}
-            </div> : null}
             {!resultsPending && !mapOpen && <ProgressiveResults autoLoad initialCount={initialResultWindow} className={`result-cards results-view results-view--${viewMode}`} resetKey={resultWindowKey} totalCount={displayedResults.length} visibleCount={visibleResults.length} onShowMore={() => setResultWindow((current) => ({ key: resultWindowKey, count: Math.min(displayedResults.length, (current.key === resultWindowKey ? current.count : initialResultWindow) + 9) }))}>{visibleResults.map((property, index) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} priority={index < 3} />)}</ProgressiveResults>}
             {!resultsPending && mapOpen && <div className="airbnb-map-split">
               <MapSplitResultList items={displayedResults} getId={(property) => property.slug} activeId={activeMapPropertyId} className={`airbnb-map-split__results result-cards results-view results-view--${viewMode}`}>{(property) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} mapActive={activeMapPropertyId === property.slug} onActiveChange={(active) => setActiveMapPropertyId(active ? property.slug : null)} />}</MapSplitResultList>
