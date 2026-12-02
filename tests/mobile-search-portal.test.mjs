@@ -21,12 +21,12 @@ test("homepage uses the exact approved copy",async()=>{
   assert.match(home,/<p>\{translate\("נופש, ספא, אירועים ופעילויות\. מחפשים ומזמינים ישר כאן\."\)\}<\/p>/);
 });
 
-test("a mobile result header opens the existing destination editor on the first action", () => {
+test("a mobile header opens the existing destination editor from a result or standalone place", () => {
   const open = source.slice(source.indexOf("const openSearchEditor ="), source.indexOf("const leaveDestination ="));
   assert.match(open, /window\.matchMedia\(mobileDestinationQuery\)\.matches\) \{\s*editDestination\(\);\s*return;/);
   assert.match(open, /setEditorExpanded\(true\)/);
   assert.match(source, /target\.addEventListener\(OPEN_RESULT_SEARCH, toggle\)/);
-  assert.match(header, /openMobileDestinationOnMount=\{expectsResultSearch\}/);
-  assert.match(source, /if \(openMobileDestinationOnMount && window\.matchMedia\(mobileDestinationQuery\)\.matches\) editDestination\(\);/);
-  assert.match(source, /keepsResultDestinationVisible = focusedDestination && \(compactResults \|\| openMobileDestinationOnMount\)/);
+  assert.match(header, /<SearchBox[^>]+onEditorClose=\{closeSearch\}/);
+  assert.match(source, /if \(onEditorClose && window\.matchMedia\(mobileDestinationQuery\)\.matches\) editDestination\(\);/);
+  assert.match(source, /keepsHeaderDestinationVisible = focusedDestination && headerEditor/);
 });

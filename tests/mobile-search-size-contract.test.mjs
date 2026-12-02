@@ -5,7 +5,7 @@ import test from "node:test";
 
 const component = readFileSync(new URL("../app/components/search-box.tsx", import.meta.url), "utf8");
 const results = readFileSync(new URL("../app/components/hourly-results.tsx", import.meta.url), "utf8");
-const rates = readFileSync(new URL("../app/data/hourly-details.ts", import.meta.url), "utf8");
+const rates = readFileSync(new URL("../app/lib/hourly-search-offers.ts", import.meta.url), "utf8");
 const styles = readEffectiveWorldCss();
 
 test("hourly search includes location and maximum price in its address", () => {
@@ -17,9 +17,9 @@ test("hourly search includes location and maximum price in its address", () => {
 });
 
 test("hourly price filtering uses verified two-hour rates", () => {
-  assert.match(results, /verifiedHourlyPrice\(item\.id, "שעתיים"\)/);
+  assert.match(results, /matchingHourlyOffers\(item\.hourlyOffers \|\| \[\], features, maximumPrice\)/);
   assert.match(results, /const hourlyPriceOptions = \[0, 250, 400, 600\]/);
-  assert.match(rates, /export function verifiedHourlyPrice/);
+  assert.match(rates, /twoHourPrice: lowestRate\(room\.rates \|\| \[\], "שעתיים"\)/);
 });
 
 test("hourly mobile search fields share one equal grid and control height", () => {

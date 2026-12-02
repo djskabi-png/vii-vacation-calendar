@@ -349,7 +349,7 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
           </form>}
           {directoryWorld !== "corporate" && <Link className="special-search-local" href={localizedPath(directoryPath + "/near-me", language)} onClick={closeSearch}>{translate("קרוב אליי")}</Link>}
         </section>
-      : <SearchBox mode={searchMode} forceExpanded showWorlds initialLocation={searchDestination} openMobileDestinationOnMount={expectsResultSearch} onEditorClose={closeSearch} />
+      : <SearchBox mode={searchMode} forceExpanded showWorlds initialLocation={searchDestination} onEditorClose={closeSearch} />
     : null;
 
   return (
