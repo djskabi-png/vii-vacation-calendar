@@ -242,6 +242,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const managedGeography = useManagedGeography(locationOpen);
   const locationInputRef = useRef<HTMLInputElement>(null);
   const searchLayoutRef = useRef<HTMLDivElement>(null);
+  const stepAccentRef = useRef<HTMLSpanElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
   const handledLocationIntent = useRef<Event | null>(null);
@@ -340,6 +341,38 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     setAdvancingStep(advancing ? step : null);
     setActiveStep(step);
   }, []);
+
+  useLayoutEffect(() => {
+    const layout = searchLayoutRef.current;
+    const accent = stepAccentRef.current;
+    if (!layout || !accent?.animate || !advancingStep || advancingStep !== activeStep
+      || window.matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)").matches) return;
+
+    const next = layout.querySelector(`[data-search-field="${advancingStep}"] > svg`);
+    const previous = layout.querySelector(advancingStep === "guests"
+      ? '[data-search-field="dates"] > svg'
+      : '.inline-search__location label > svg');
+    if (!next || !previous) return;
+
+    const frame = layout.getBoundingClientRect();
+    const to = next.getBoundingClientRect();
+    const from = previous.getBoundingClientRect();
+    const x = to.left + to.width / 2 - frame.left;
+    const y = to.top + to.height / 2 - frame.top;
+    // Keep the accent near the next field, even when closing the full-screen
+    // mobile destination picker or when the desktop fields are far apart.
+    const dx = Math.max(-100, Math.min(100, from.left + from.width / 2 - frame.left - x));
+    const dy = Math.max(-32, Math.min(32, from.top + from.height / 2 - frame.top - y));
+    const at = (left: number, top: number, scale: number) =>
+      `translate(${left}px, ${top}px) translate(-50%, -50%) scale(${scale})`;
+    const motion = accent.animate([
+      { transform: at(x + dx, y + dy, .65), opacity: 0 },
+      { transform: at(x + dx * .66, y + dy * .66, .83), opacity: .76, offset: .24 },
+      { transform: at(x, y, 1), opacity: .8, offset: .63 },
+      { transform: at(x, y, 1.3), opacity: 0 },
+    ], { duration: 350, easing: "cubic-bezier(.22, .64, .3, 1)" });
+    return () => motion.cancel();
+  }, [activeStep, advancingStep]);
 
   useEffect(() => {
     if (locationOpen) return;
@@ -820,9 +853,15 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       const field = layout?.querySelector<HTMLElement>(`[data-search-field="${step}"]`);
       field?.focus({ preventScroll: true });
       if (field && window.matchMedia(mobileDestinationQuery).matches) {
-        const startPanel = step !== "location" && field.getBoundingClientRect().top > window.innerHeight / 3;
         // Let Safari finish resizing when the destination keyboard is still closing.
-        const keyboardClosing = (window.visualViewport?.height ?? window.innerHeight) < window.innerHeight * 0.8;
+        const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+        const viewportTop = window.visualViewport?.offsetTop ?? 0;
+        const fieldBounds = field.getBoundingClientRect();
+        const panelBounds = layout?.querySelector(`.inline-search__panel[data-step="${step}"]`)?.getBoundingClientRect();
+        const startPanel = step !== "location" && !!panelBounds
+          && panelBounds.top + Math.min(170, panelBounds.height) > viewportTop + viewportHeight - 18;
+        if (advancing && !startPanel && fieldBounds.top >= viewportTop && fieldBounds.bottom <= viewportTop + viewportHeight) return;
+        const keyboardClosing = viewportHeight < window.innerHeight * 0.8;
         const smooth = advancing && !keyboardClosing && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
         field.scrollIntoView({ block: startPanel ? "start" : "nearest", behavior: smooth ? "smooth" : "instant" });
       }
@@ -1207,6 +1246,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       <div ref={searchLayoutRef} id={searchEditorId} tabIndex={-1} className="inline-search__layout" data-search-step={activeStep ?? undefined} data-step-advance={advancingStep !== null && activeStep === advancingStep || undefined} data-mobile-location={focusedDestination || undefined} role="search" aria-label={translate(mode === "events" ? "חיפוש מקום לאירוע" : mode === "spa" ? "חיפוש מתחם ספא" : isHourly ? "חיפוש חדרים לפי שעה" : "חיפוש חופשה")} onBlur={(event) => {
         if (focusedDestination && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) leaveDestination();
       }}>
+          {advancingStep && activeStep === advancingStep && <span ref={stepAccentRef} className="inline-search__step-accent" aria-hidden="true" />}
           <div className="inline-search__field inline-search__location" data-open={locationOpen || undefined}>
             {focusedDestination && <button type="button" className="inline-search__destination-back" onClick={leaveDestination} aria-label={{ he: "חזרה לחיפוש", en: "Back to search", ru: "Назад к поиску", fr: "Retour à la recherche" }[language]}><ArrowLeft aria-hidden="true" /></button>}
             <label htmlFor={`destination-${id}`}>
