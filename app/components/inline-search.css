@@ -1,6 +1,13 @@
 .site-header__search-expansion:empty { display: none; }
 .site-header__search-expansion:not(:empty) { padding-block: 8px 14px; }
 
+@media (max-width: 820px) {
+  body:has(.site-header__search-expansion .inline-search[data-header-editor])
+    :is(.floating-contact-actions, .mobile-map-fab, .back-to-top) {
+    display: none;
+  }
+}
+
 .inline-search {
   --search-accent: var(--action-blue, #165d92);
   --search-tint: #eef4f7;
