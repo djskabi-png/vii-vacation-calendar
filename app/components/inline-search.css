@@ -732,8 +732,22 @@ button.inline-search__field { cursor: pointer; }
   .calendar-date-stage__choices button:hover { color: var(--search-accent); }
 }
 @media (max-width: 560px) {
-  .calendar-date-stage__months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .calendar-date-stage__months button { min-block-size: 62px; }
+  .calendar-date-stage__months {
+    grid-template-columns: repeat(6, minmax(clamp(63px, 17vw, 76px), 1fr));
+    max-inline-size: 100%;
+    padding-block: 2px 5px;
+    border-radius: 12px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: thin;
+    scrollbar-color: #8ba4af transparent;
+  }
+  .calendar-date-stage__months button {
+    min-block-size: 62px;
+    scroll-snap-align: start;
+  }
+  .calendar-date-stage__months button:focus-visible { outline-offset: -2px; }
 }
 
 .inline-search__panel :is(.spa-date-dialog, .event-date-dialog).calendar-date-stage { display: grid; gap: 8px; }

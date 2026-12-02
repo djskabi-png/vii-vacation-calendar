@@ -7,6 +7,7 @@ import { useSiteLanguage } from "./i18n/locale-provider";
 import { flexibleStayLabels, inlineSearchDateCopy } from "./i18n/inline-search-date-copy";
 import type { FlexibleVacationSearch, FlexibleVacationStay } from "./lib/flexible-vacation-search";
 import { CalendarIcon } from "./components/site-icons";
+import { useOverlayScrollbar } from "./components/use-overlay-scrollbar";
 import { SearchWorldTabs } from "./components/world-switcher";
 import { assessCalendarStay, stayCalendarDay, type StayCalendar } from "./lib/vii-stay-calendar.ts";
 import { calendarMonthOffset } from "./lib/modern-date-model";
@@ -382,6 +383,18 @@ export function CalendarDemo({
   const [visibleMonthIndex, setVisibleMonthIndex] = useState(firstVisibleMonth);
   const [notice, setNotice] = useState(checkIn && checkOut ? "הטווח מוכן לחיפוש" : "בחרו תאריך הגעה");
   const calendarBodyRef = useRef<HTMLDivElement>(null);
+  const flexMonthsRef = useRef<HTMLDivElement>(null);
+
+  useOverlayScrollbar(flexMonthsRef, Boolean(open && compactSearch && flexible), "horizontal");
+  useEffect(() => {
+    const rail = flexMonthsRef.current;
+    const month = rail?.querySelector('button[aria-pressed="true"]') ?? rail?.querySelector("button");
+    if (!rail || !month || rail.scrollWidth <= rail.clientWidth) return;
+    const edge = rail.getBoundingClientRect();
+    const card = month.getBoundingClientRect();
+    const offset = card.left < edge.left ? card.left - edge.left : Math.max(0, card.right - edge.right);
+    if (offset) rail.scrollBy({ left: offset, behavior: "instant" });
+  }, [flexible, flexMonth, flexMonthPage, open]);
 
   const visibleMonths = useMemo(() => Array.from({ length: CALENDAR_MONTH_COUNT }, (_, index) => addMonths(START_MONTH, index)), []);
   const shownMonths = compactSearch ? visibleMonths.slice(visibleMonthIndex, visibleMonthIndex + 2) : visibleMonths;
@@ -598,7 +611,7 @@ export function CalendarDemo({
                 </button>
               </div>
               <span className="sr-only" aria-live="polite">{monthTitles[monthPageStart]} · {monthTitles[Math.min(visibleMonths.length - 1, monthPageStart + FLEX_MONTH_PAGE_SIZE - 1)]}</span>
-              <div className="calendar-date-stage__months">
+              <div className="calendar-date-stage__months" ref={flexMonthsRef}>
                 {visibleMonths.slice(monthPageStart, monthPageStart + FLEX_MONTH_PAGE_SIZE).map((month, index) => {
                   const monthIndex = monthPageStart + index;
                   return <button type="button" key={keyOf(month)} aria-label={monthTitles[monthIndex]} aria-pressed={flexMonth === monthIndex} onClick={() => setFlexMonth(monthIndex)}>
