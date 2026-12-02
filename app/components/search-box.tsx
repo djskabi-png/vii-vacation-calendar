@@ -54,7 +54,7 @@ import { discoveryJson } from "../lib/discovery-client-cache";
 import { useManagedGeography } from "./use-managed-geography";
 import { headerSearchTitle, headerWorldCompactLabel } from "../data/world-switcher-labels";
 import { OPEN_RESULT_SEARCH, usesHeaderSearchForResults } from "../lib/header-search-visibility";
-import { destinationInventory, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
+import { destinationInventory, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, QUICK_DESTINATIONS, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { flexibleStayLabels } from "../i18n/inline-search-date-copy";
 import { requestNearbyOrigin } from "./use-nearby-sort";
@@ -251,6 +251,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const [locationQuery, setLocationQuery] = useState("");
   const [quickExpanded, setQuickExpanded] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(RECENT_SEARCH_PAGE_SIZE);
   const [datePickerRevision, setDatePickerRevision] = useState(0);
   const [activeSuggestion, setActiveSuggestion] = useState<string | null>(null);
   const [recentSearches, setRecentSearches] = useState<RecentSearch[]>([]);
@@ -1077,9 +1078,16 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       setLocating(false);
       setLocationStatus("");
     }
+    if (!showHistory) setHistoryLimit(RECENT_SEARCH_PAGE_SIZE);
     setActiveSuggestion(null);
     historyButtonRef.current?.focus({ preventScroll: true });
     setShowHistory(value => !value);
+  }
+  function showMoreHistory() {
+    setHistoryLimit(historyLimit + RECENT_SEARCH_PAGE_SIZE);
+    window.requestAnimationFrame(() => {
+      resultsRef.current?.querySelectorAll<HTMLButtonElement>("[data-search-history-entry]")[historyLimit]?.focus();
+    });
   }
   const recentWorldLabels = { vacation: "נופש", events: "אירועים", spa: "ספא", hourly: "חדרים לפי שעה" };
   const destinationKind = (level: string) => level === "city" ? pickerCopy.city : level === "country" ? pickerCopy.country : pickerCopy.region;
@@ -1143,17 +1151,17 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const locationPanel = locationOpen && <div className="inline-search__destination-panel" role="region" aria-label={translate("חיפוש יעד")}>
     <div className="inline-search__destination-toolbar">
       {(showHistory || !hasLocationQuery) && <h3>{showHistory ? pickerCopy.recent : pickerCopy.quick}</h3>}
-      <button type="button" ref={historyButtonRef} className="inline-search__history-toggle" aria-controls={destinationContentId}
-        aria-label={showHistory ? pickerCopy.backToDestinations : pickerCopy.recent}
-        title={showHistory ? pickerCopy.backToDestinations : pickerCopy.recent} onClick={toggleHistory}>
-        <span>{showHistory ? <X aria-hidden="true" /> : <History aria-hidden="true" />}</span>
-      </button>
+      {visibleRecent.length > 0 && <button type="button" ref={historyButtonRef} className="inline-search__history-toggle"
+        aria-controls={destinationContentId} aria-expanded={showHistory}
+        aria-label={showHistory ? pickerCopy.backToDestinations : undefined} onClick={toggleHistory}>
+        {!showHistory && pickerCopy.history}
+        <span className="inline-search__history-icon">{showHistory ? <X aria-hidden="true" /> : <History aria-hidden="true" />}</span>
+      </button>}
     </div>
     <div id={destinationContentId} className="inline-search__destination-scroll" ref={resultsRef} data-overlayscrollbars-initialize>
           {showHistory ? (
             <section className="inline-search__history-list" aria-label={pickerCopy.recent}>
-              {visibleRecent.length === 0 && <p>{pickerCopy.emptyHistory}</p>}
-              {visibleRecent.map(entry => {
+              {visibleRecent.slice(0, historyLimit).map(entry => {
                 const url = new URL(entry.href, "https://vii.invalid");
                 const nearby = url.pathname.endsWith("/near-me");
                 const params = url.searchParams;
@@ -1172,11 +1180,14 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
                   details.push(`${party.adults + party.children} ${translate("אורחים")}`, `${party.rooms} ${translate("חדרים")}`);
                 }
                 if (Number(params.get("maxPrice")) > 0) details.push(`₪ ${params.get("maxPrice")}`);
-                return <button key={entry.href} type="button" className="inline-search__option" onClick={() => selectRecentSearch(entry)}>
+                return <button key={entry.href} type="button" className="inline-search__option" data-search-history-entry onClick={() => selectRecentSearch(entry)}>
                   <History aria-hidden="true" />
                   <span><strong>{nearby ? pickerCopy.nearby : translate(entry.location)}</strong><small>{details.map(detail => <span key={detail}><bdi>{detail}</bdi></span>)}</small></span>
                 </button>;
               })}
+              {visibleRecent.length > historyLimit && <button type="button" className="inline-search__quick-toggle inline-search__history-more" onClick={showMoreHistory}>
+                {pickerCopy.moreHistory}<ChevronDown aria-hidden="true" />
+              </button>}
             </section>
           ) : hasLocationQuery ? (
             <>

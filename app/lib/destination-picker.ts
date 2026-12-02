@@ -57,7 +57,8 @@ export function matchingNamedPlaces(inventory: readonly PlaceSearchResult[], que
 }
 
 export const RECENT_SEARCHES_KEY = "vii-recent-searches-v1";
-const RECENT_SEARCH_LIMIT = 6;
+export const RECENT_SEARCH_PAGE_SIZE = 5;
+const RECENT_SEARCH_LIMIT = 30;
 
 export type RecentSearch = { mode: SearchMode; location: string; href: string };
 

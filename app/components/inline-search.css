@@ -450,7 +450,7 @@ button.inline-search__field { cursor: pointer; }
 .inline-search__destination-scroll p,.inline-search__panel > p { margin: 8px 12px; color: var(--ink-soft); font-size: var(--search-control-size); }
 .inline-search__destination-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
 }
 .inline-search__destination-toolbar h3 {
@@ -466,29 +466,35 @@ button.inline-search__field { cursor: pointer; }
 .inline-search__history-toggle {
   grid-column: 2;
   grid-row: 1;
-  display: grid;
-  place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0 6px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 8px;
   background: transparent;
   color: var(--search-accent);
+  font: inherit;
+  font-size: var(--search-caption-size);
+  font-weight: var(--search-medium);
   cursor: pointer;
 }
-.inline-search__history-toggle > span {
+.inline-search__history-icon {
   display: grid;
   place-items: center;
   inline-size: 32px;
   block-size: 32px;
-  border-radius: inherit;
+  border-radius: 50%;
   background: var(--search-control-fill);
 }
-.inline-search__history-toggle svg { inline-size: 16px; block-size: 16px; }
-.inline-search__history-toggle:hover > span { background: var(--search-tint); }
+.inline-search__history-toggle svg { inline-size: 18px; block-size: 18px; }
+.inline-search__history-toggle:hover .inline-search__history-icon { background: var(--search-tint); }
 .inline-search__history-toggle:focus-visible { outline: 2px solid var(--search-accent); outline-offset: -2px; }
 .inline-search__history-list { text-align: start; }
+.inline-search__history-more { margin-block: 3px; }
 .inline-search__history-list small { display: flex; flex-wrap: wrap; gap: 2px 6px; }
 .inline-search__history-list small > span { display: inline-flex; gap: 6px; }
 .inline-search__history-list small > span + span::before { content: "·"; }
