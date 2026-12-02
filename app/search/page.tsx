@@ -19,7 +19,6 @@ import { useOverlayScrollbar } from "../components/use-overlay-scrollbar";
 import { ModernSelect } from "../components/modern-select";
 import { StructuredData } from "../components/structured-data";
 import { breadcrumbSchema, collectionSchema } from "../lib/seo";
-import { SupplierCapacityNotice } from "../components/supplier-capacity-notice";
 import { UnavailablePlaceNotice } from "../components/unavailable-place-notice";
 import { PageShell } from "../components/page-shell";
 import { availabilityDemoSlugs, isAvailabilityDemoSearch, PropertyCard, resolveAvailabilityForStay } from "../components/property-card";
@@ -266,20 +265,6 @@ const availabilityDemoCopy = {
   fr: { title: "Exemples de disponibilit\u00e9 et de prix pour vos dates", text: "Les r\u00e9sultats pr\u00e9sentent tous les \u00e9tats de disponibilit\u00e9 et de prix inspir\u00e9s de l'ancien V. Il s'agit d'une illustration, pas de disponibilit\u00e9s en direct." },
 };
 
-const flexibleAvailabilityCopy = {
-  he: { title: "קודם מוצגים סופי שבוע פנויים עם מחיר", text: "בדקנו קודם את סופי השבוע בחודש שבחרתם, ואז תאריכים בטווח הגמישות שבחרתם." },
-  en: { title: "Available weekends with a price appear first", text: "We check the weekends in your selected month first, then dates within your flexibility range." },
-  ru: { title: "Сначала показываем свободные выходные с ценой", text: "Сначала проверяем выходные в выбранном месяце, затем даты в пределах выбранной гибкости." },
-  fr: { title: "Les week-ends disponibles avec un prix s'affichent d'abord", text: "Nous vérifions d'abord les week-ends du mois sélectionné, puis les dates dans votre marge de flexibilité." },
-};
-
-const datedPeriodCopy = {
-  he: { title: "מקומות פנויים עם מחיר מוצגים ראשונים", text: "בדקנו את התאריכים שמתאימים לבחירה שלכם בחודש שבחרתם." },
-  en: { title: "Available stays with a price appear first", text: "We checked dates that match your choice in the selected month." },
-  ru: { title: "Сначала доступные варианты с ценой", text: "Мы проверили подходящие даты в выбранном месяце." },
-  fr: { title: "Les séjours disponibles avec un prix s’affichent d’abord", text: "Nous avons vérifié les dates correspondant à votre choix dans le mois sélectionné." },
-};
-
 function normalizeVacationPrice(value: string | null, fallback: number, maximum: number) {
   if (value === null || value === "") return fallback;
   const parsed = Number(value);
@@ -486,7 +471,6 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const holidayDetectionPending = Boolean(inferredHolidayCandidate) && holidaySupplierSearch.status === "loading";
   const selectedStay = holidaySearchId || holidayDetectionPending ? null : requestedStay;
   const flexibleSearch = useMemo(() => flexibleVacationSearchFromParams(searchParams), [searchParams]);
-  const flexibleCopy = flexibleSearch?.stay === "weekend" && flexibleSearch.days > 0 ? flexibleAvailabilityCopy[language] : datedPeriodCopy[language];
   const periodSearch = Boolean(flexibleSearch || holidaySearchId);
   const undatedSearch = !selectedStay && !periodSearch && !hasSearchDate(searchParams);
   const onlineCapabilities = useOnlineCapabilities(undatedSearch || onlineOnly, onlineSearchRetry);
@@ -1283,6 +1267,11 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
     return value !== null && value.trim() !== "";
   });
 
+  const invalidDatedSearch = !undatedSearch && !selectedStay && !periodSearch;
+  const showOnlineBookingNotice = onlineOnly && (
+    onlineCheckPending || capabilityUnavailable || datedAvailabilityError || invalidDatedSearch || !resultSet.length
+  );
+
   const content = (
       <main id="main-content" className="results-page vacation-results-page" style={embedded ? { minHeight: "calc(100svh - 76px)" } : undefined}><NearbySortStatus state={nearby} />
         {catalogError ? <p className="shell" role="alert">לא ניתן לטעון את המקומות כרגע.</p> : null}
@@ -1299,7 +1288,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
               <div className="filter-head"><h2>סינון תוצאות</h2><button type="button" onClick={closeFiltersPanel} aria-label="סגירה"><CloseIcon /></button></div>
               <SelectedResultFilters filters={selectedFilterChips(shownFilters)} onClear={resetFilters} />
               {mapOpen && <div className="map-filter-status" aria-live="polite"><PinIcon /><span>האזור שמוצג במפה</span><strong>{area === "הכל" ? "כל הארץ" : area}</strong></div>}
-              <fieldset className="vacation-online-filter"><legend>דרך הזמנה</legend><span className="vacation-filter-group-title" aria-hidden="true">דרך הזמנה</span><label><input type="checkbox" checked={shownFilters.onlineOnly} onChange={(event) => changeOnlineFilter(event.target.checked)} /><span>ניתן להזמין אונליין</span></label><p data-no-translate>{translate(undatedSearch ? "מקומות שאפשר להזמין באתר. בחרו תאריכים לבדיקת זמינות ומחיר לשהייה שלכם." : "רק מקומות עם מחיר וזמינות לתאריכים שבחרתם, שאפשר להזמין באתר.")}</p></fieldset>
+              <fieldset className="vacation-online-filter"><legend>דרך הזמנה</legend><span className="vacation-filter-group-title" aria-hidden="true">דרך הזמנה</span><label><input type="checkbox" checked={shownFilters.onlineOnly} onChange={(event) => changeOnlineFilter(event.target.checked)} /><span>ניתן להזמין אונליין</span></label></fieldset>
               {supplierTypeFilterAvailable ? <fieldset className="vacation-type-options"><legend>סוגי אירוח, אפשר לבחור כמה אפשרויות</legend><span className="vacation-filter-group-title" aria-hidden="true">סוגי אירוח, אפשר לבחור כמה אפשרויות</span>{legacyAccommodationTypes.map((item) => <label key={item.label}><input type="checkbox" checked={shownFilters.selectedTypes.includes(item.label)} onChange={() => toggleType(item.label)} /> {item.label}</label>)}</fieldset> : null}
               <div className="vacation-more-filters">
                 <fieldset className="vacation-price-filter">
@@ -1355,13 +1344,13 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
               <button data-quick-filter="accessible" type="button" className={`${accessibleOnly ? "active" : ""}${pendingQuickFilter === "accessible" ? " is-pending" : ""}`} aria-pressed={accessibleOnly} aria-busy={pendingQuickFilter === "accessible" || undefined} disabled={Boolean(pendingQuickFilter)} onClick={(event) => changeBinaryFilter("accessible", !accessibleOnly, event.currentTarget)}><span>נגישות</span><i className="quick-filter-spinner" aria-hidden="true" /></button>
             </nav>
             <span className="sr-only" role="status" aria-live="polite">{pendingQuickFilter ? "מעדכנים את תוצאות החיפוש" : ""}</span>
-            {onlineOnly && (!undatedSearch || !resultSet.length || undatedCapabilityUnavailable) ? <div className="online-booking-filter-notice" role={(capabilityUnavailable || datedAvailabilityError) ? "alert" : "status"} aria-busy={onlineCheckPending}>
+            {showOnlineBookingNotice ? <div className="online-booking-filter-notice" role={(capabilityUnavailable || datedAvailabilityError) ? "alert" : "status"} aria-busy={onlineCheckPending}>
               <p data-no-translate>{translate(capabilityUnavailable
                 ? "לא הצלחנו לאמת כרגע אילו מקומות תומכים בהזמנה אונליין. מוצגים כל המקומות כדי שלא לאבד אפשרויות."
                 : undatedSearch
                 ? onlineCapabilities.status === "loading" ? "טוענים מקומות להזמנה אונליין..." : onlineCapabilities.status === "error" ? "לא הצלחנו להחיל כרגע את סינון ההזמנה אונליין. מוצגים כל המקומות באזור, בלי סימון הזמנה אונליין." : "לא נמצאו מקומות להזמנה אונליין בבחירה הזו."
-                : holidayDetectionPending ? "בודקים את התאריכים והזמינות..." : !selectedStay && !periodSearch ? "בחרו תאריכים תקינים לבדיקת זמינות." : datedAvailabilityError ? "לא הצלחנו לבדוק הזמנה אונליין כרגע." : datedAvailabilityPending ? "בודקים אילו מקומות ניתן להזמין אונליין..." : resultSet.length ? "רק מקומות עם מחיר וזמינות לתאריכים שבחרתם, שאפשר להזמין באתר." : "לא נמצאו מקומות להזמנה אונליין בבחירה הזו.")}</p>
-              {!undatedSearch && !holidayDetectionPending && (!selectedStay && !periodSearch || !datedAvailabilityPending && !datedAvailabilityError && !resultSet.length) ? <button className="button secondary" type="button" onClick={() => setOpenDatesRequest((value) => value + 1)}>בחירת תאריכים</button> : null}
+                : holidayDetectionPending ? "בודקים את התאריכים והזמינות..." : invalidDatedSearch ? "בחרו תאריכים תקינים לבדיקת זמינות." : datedAvailabilityError ? "לא הצלחנו לבדוק הזמנה אונליין כרגע." : datedAvailabilityPending ? "בודקים אילו מקומות ניתן להזמין אונליין..." : "לא נמצאו מקומות להזמנה אונליין בבחירה הזו.")}</p>
+              {!undatedSearch && !holidayDetectionPending && (invalidDatedSearch || !datedAvailabilityPending && !datedAvailabilityError && !resultSet.length) ? <button className="button secondary" type="button" onClick={() => setOpenDatesRequest((value) => value + 1)}>בחירת תאריכים</button> : null}
               {(capabilityUnavailable || datedAvailabilityError) ? <button className="button secondary" type="button" onClick={() => setOnlineSearchRetry((value) => value + 1)}>לנסות שוב</button> : null}
               {!onlineCheckPending && !resultSet.length ? <button className="button subtle" type="button" onClick={() => changeOnlineFilter(false)}>הסרת סינון הזמנה אונליין</button> : null}
             </div> : null}
@@ -1371,7 +1360,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
               {!resultSet.length ? <button className="button subtle" type="button" onClick={() => setOpenDatesRequest((value) => value + 1)}>בחירת תאריכים אחרים</button> : null}
             </div> : null}
             {availabilityDemoActive ? <div className="availability-demo-summary" role="status"><strong>{availabilityDemoCopy[language].title}</strong><span>{availabilityDemoCopy[language].text}</span><small>{selectedStay?.from}{" "}{String.fromCharCode(183)}{" "}{selectedStay?.till}</small></div> : null}
-            {periodSearch && !resultsPending ? <div className="availability-demo-summary availability-demo-summary--live" role="status"><strong>{holidaySearchId ? "מקומות פנויים לחג" : flexibleCopy.title}</strong><span>{holidaySearchId ? "מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר, כולל מקומות עם מינימום של שני לילות ומעלה." : flexibleCopy.text}</span></div> : null}
+            {holidaySearchId && !resultsPending ? <div className="availability-demo-summary availability-demo-summary--live" role="status"><strong>מקומות פנויים לחג</strong><span>מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר, כולל מקומות עם מינימום של שני לילות ומעלה.</span></div> : null}
             {resultsPending && !(onlineOnly && onlineCheckPending) ? <div className="holiday-search-loading" role="status" aria-live="polite" aria-busy="true"><span aria-hidden="true"><i /><i /><i /></span><strong>{datedAvailabilityPending ? "בודקים את התאריכים והזמינות..." : "טוענים מקומות שמתאימים לחיפוש..."}</strong></div> : null}
             {!resultsPending && resultSet.length > filtered.length ? <NearbySearchNotice dated={Boolean(selectedStay || periodSearch)} /> : null}
             {!resultsPending && <div className="results-toolbar">
@@ -1383,7 +1372,6 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
                 <span className="results-map-control__mobile" aria-hidden="true">מפה</span>
               </button>}
             </div>}
-            {!resultsPending && guests > 2 && properties.some((property) => property.capacityScope === "unit") ? <SupplierCapacityNotice /> : null}
             {!resultsPending ? <RecommendedPlacesBanner world="vacations" items={filtered.map(property=>({id:property.slug,name:property.name,image:property.image||property.images[0],location:property.location,href:detailHref(property.slug)}))} /> : null}
             {!resultsPending && resultSet.length > 0 && <h2 className="sr-only">{translate("מקומות שמתאימים לחיפוש")}</h2>}
             {!resultsPending && !mapOpen && <ProgressiveResults autoLoad initialCount={initialResultWindow} className={`result-cards results-view results-view--${viewMode}`} resetKey={resultWindowKey} totalCount={displayedResults.length} visibleCount={visibleResults.length} onShowMore={() => setResultWindow((current) => ({ key: resultWindowKey, count: Math.min(displayedResults.length, (current.key === resultWindowKey ? current.count : initialResultWindow) + 9) }))}>{visibleResults.map((property, index) => <PropertyCard prefetchDetails={false} key={property.slug} property={property} catalogStartingPrices={startingPrices[property.slug]} onlineCapability={undatedSearch && hasOnlineCapability(onlineCapabilities.capabilities[property.slug])} selectedStay={selectedStayFor(property.slug)} verifyShortStayMinimum={Boolean(selectedStay && !onlineOnly && requestedRooms.length === 1 && !requestedRooms[0]?.children && !requestedRooms[0]?.infants && property.guests >= supplierGuests)} liveAvailabilityState={liveAvailabilityFor(property.slug)} detailHref={detailHref(property.slug)} priority={index < 3} />)}</ProgressiveResults>}

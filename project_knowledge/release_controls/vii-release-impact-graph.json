@@ -191,6 +191,8 @@
         "tests/event-filter-identity-actual.test.mjs",
         "tests/events-legacy-type-membership.test.mjs",
         "tests/preview-card-consistency-contract.test.mjs",
+        "tests/dated-search-availability-contract.test.mjs",
+        "tests/flexible-search-priority-contract.test.mjs",
         "tests/map-split-performance-family.test.mjs",
         "tests/mobile-stability-contract.test.mjs",
         "tests/deferred-search-content.actual.test.mjs",
@@ -1042,6 +1044,7 @@
       "ownerBox": "search",
       "match": [
         "app/components/progressive-results.tsx",
+        "app/components/supplier-capacity-notice.tsx",
         "app/search/",
         "app/api/vii/live-search/",
         "app/lib/legacy-search-intent.ts",

@@ -44,10 +44,9 @@ test("flexible availability only promotes a verified available quote with a pric
   assert.match(availability, /firstAvailable/);
 });
 
-test("flexible result cards receive the exact verified stay and surface the ordering rule", () => {
+test("flexible result cards receive the exact verified stay", () => {
   assert.match(search, /flexibleVacationCandidates\(flexibleSearch, guests\)/);
   assert.match(search, /selectedStayFor\(property\.slug\)/);
-  assert.match(search, /Available weekends with a price appear first/);
   assert.match(search, /useLegacyFlexibleAvailabilityBatch\(mapCandidates, flexibleCandidates\)/);
 });
 
@@ -56,7 +55,8 @@ test("flexible supplier searches use the live provider and never fall into the i
   assert.match(hook, /candidates, discoverySearch: true/);
   assert.match(route, /candidates: world === "vacations" && candidates\.length \? candidates : undefined/);
   assert.match(search, /useViiFlexibleLiveSearch\(flexibleCandidates, supplierGuests, requestedRooms, onlineSearchRetry\)/);
-  assert.match(search, /!selectedStay && !periodSearch \? "בחרו תאריכים תקינים לבדיקת זמינות\."/);
+  assert.match(search, /const invalidDatedSearch = !undatedSearch && !selectedStay && !periodSearch/);
+  assert.match(search, /invalidDatedSearch \? "בחרו תאריכים תקינים לבדיקת זמינות\."/);
   assert.match(search, /const stay = selectedStayFor\(slug\)/);
   assert.match(search, /source: "search", from: stay\.from, till: stay\.till/);
   assert.match(search, /if \(selectedStay \|\| periodSearch\)/);

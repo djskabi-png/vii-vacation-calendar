@@ -4,6 +4,8 @@ This file records accepted product behavior reconstructed from the verified 72-h
 
 ## Search and availability
 
+- Successful results should open directly into counts, controls and cards. Avoid page-level copy that repeats an active filter or explains how ranking or supplier fields work. Put relevant facts on the affected result or control. Status text is useful when an actual search state calls for it, such as loading, invalid input, no matches, a failed check or a recovery action.
+
 - Dated vacation results rank truthful online-bookable offers with price and availability first. Telephone-ready, price-only, unknown and unavailable states follow in that order.
 - An online badge requires supported booking, a priced offer and verified availability for the selected stay.
 - Places without an online calendar show a concise telephone-only state with phone and WhatsApp actions.

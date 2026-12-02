@@ -65,7 +65,7 @@ test("dated result families preserve their approved truthful inclusion policy", 
   assert.match(events, /matchesEventSearchLocation\(place, area\) && matchesHardFilters\(place\)/);
   assert.match(events, /orderEventResults\(baseOrdered/);
   assert.doesNotMatch(events, /matchesHardFilters\(place\) && confirmedEventPlace\(place\)/);
-  assert.match(events, /datedEventSearch && \(eventAvailabilityPending \|\| eventAvailabilityError/);
+  assert.match(events, /datedEventSearch && \(eventAvailabilityPending \|\| eventAvailabilityNeedsRetry/);
 
   const spa = await read("app/components/world-map-results.tsx");
   assert.match(spa, /!requestedDate \|\| \(datedAvailabilityReady && availability\.sites\.has/);
@@ -81,6 +81,22 @@ test("dated discovery cache is explicit and booking/detail calls remain realtime
   assert.match(route, /\["dated-search", world, \.\.\.\(world === "events" \? \[EVENT_DISCOVERY_VERSION\] : \[\]\), body\.from, body\.till, Number\(body\.guests\)/);
   assert.match(hook, /datedDiscovery \? \{[\s\S]*timeoutMs: 12_000,[\s\S]*totalTimeoutMs: 18_000,[\s\S]*retrySafe: true/);
   assert.match(route, /readCachedDiscovery<LiveSearchPayload>[\s\S]*X-VII-Discovery-Cache/);
+});
+
+test("result lists reserve availability notices for loading, empty results or recovery", async () => {
+  const vacation = await read("app/search/page.tsx");
+  const event = await read("app/events/search/page.tsx");
+  const vacationResults = vacation.slice(vacation.indexOf('<section className={`results-list'));
+
+  assert.doesNotMatch(vacationResults, /SupplierCapacityNotice|התאמת כמה יחידות|רק מקומות עם מחיר וזמינות|flexibleCopy/);
+  assert.match(vacationResults, /holidaySearchId && !resultsPending \? <div className="availability-demo-summary availability-demo-summary--live"/);
+  assert.doesNotMatch(event, /מוצגים מקומות שבהם הקיבולת|מוצגות תוצאות הבדיקה האחרונה/);
+  assert.match(vacation, /showOnlineBookingNotice = onlineOnly && \(\s*onlineCheckPending \|\| capabilityUnavailable \|\| datedAvailabilityError \|\| invalidDatedSearch \|\| !resultSet\.length/);
+  assert.match(vacationResults, /showOnlineBookingNotice \?/);
+  assert.match(vacationResults, /הסרת סינון הזמנה אונליין/);
+  assert.match(event, /eventAvailabilityNeedsRetry = eventAvailabilityError \|\| \(supplierSearch\.stale && !resultSet\.length\)/);
+  assert.match(event, /לא נמצאו מקומות פנויים בבחירה הזו/);
+  assert.match(event, /לנסות שוב/);
 });
 
 test("search summary shows committed dates for vacation, events and spa", async () => {

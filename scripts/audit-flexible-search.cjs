@@ -47,7 +47,7 @@ async function run(width, height) {
     const failures = [];
     if (!state.mainVisible) failures.push("main-not-visible");
     if (state.horizontalOverflow) failures.push("horizontal-overflow");
-    if (!state.summary) failures.push("flexible-priority-summary-missing");
+    if (state.summary) failures.push("unexpected-explanatory-summary");
     if (state.firstBookable < 0) failures.push("no-available-priced-result");
     if (state.firstBookable > 0) failures.push("available-priced-result-not-first");
     if (state.errors.length) failures.push("console-errors");
