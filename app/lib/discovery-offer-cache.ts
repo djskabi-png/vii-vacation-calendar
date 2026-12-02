@@ -67,22 +67,32 @@ async function localRead<T>(key: string, options: Options<T>): Promise<Discovery
 async function durableRead<T>(db: D1Database, key: string, options: Options<T>): Promise<DiscoveryCacheResult<T>> {
   const clock = options.now ?? Date.now;
   const measure = options.timing?.measure ?? ((_name, work) => work());
-  let now = clock(), row = await measure("availability_cache_read", () => read(db, key)), value = parse(row, options, now);
+  let row = await measure("availability_cache_read", () => read(db, key));
+  let now = clock(), value = parse(row, options, now);
   if (row && value !== undefined && now < row.checked_at + policy(options).freshMs) return result(value, row, "fresh");
   if (row && now < row.retry_after) return value !== undefined ? result(value, row, "stale") : unavailable();
-  if (!row) {
-    // Admission is bounded even when every provider call fails. Never let cold
-    // failure placeholders grow without limit or evict an active lease owner.
-    // Long-lived daily evidence must not be evicted by a burst of short-lived
-    // date/party offers. Still bounded by the same 512-row admission ceiling.
-    await measure("availability_cache_admission", async () => {
-      await db.prepare(`DELETE FROM ${TABLE} WHERE cache_key IN (SELECT cache_key FROM ${TABLE} WHERE lease_until <= ? ORDER BY (stale_until > ? AND stale_until - checked_at > ?) DESC, checked_at DESC, cache_key LIMIT 512 OFFSET 511)`).bind(now, now, STALE).run();
-      await db.prepare(`INSERT OR IGNORE INTO ${TABLE} (cache_key) SELECT ? WHERE (SELECT COUNT(*) FROM ${TABLE}) < 512`).bind(key).run();
-    });
-  }
   const token = crypto.randomUUID();
-  const leased = await measure("availability_cache_lease", () => db.prepare(`UPDATE ${TABLE} SET lease_until = ?, lease_token = ? WHERE cache_key = ? AND lease_until <= ? AND retry_after <= ? AND checked_at = ?`).bind(now + LEASE, token, key, now, now, row?.checked_at ?? 0).run());
-  if (!leased.meta.changes) {
+  const claimed = await measure("availability_cache_lease", async () => {
+    if (row) {
+      const leased = await db.prepare(`UPDATE ${TABLE} SET lease_until = ?, lease_token = ? WHERE cache_key = ? AND lease_until <= ? AND retry_after <= ? AND checked_at = ?`).bind(now + LEASE, token, key, now, now, row.checked_at).run();
+      return Boolean(leased.meta.changes);
+    }
+    // Count every row against the cap, including active leases. Evict only
+    // unlocked rows, least valuable first, then insert the already leased key
+    // in the same transaction. A concurrent admission of this key makes both
+    // statements a no-op, so the other caller can wait for its result.
+    const [, inserted] = await measure("availability_cache_admission", () => db.batch([
+      db.prepare(`DELETE FROM ${TABLE}
+        WHERE NOT EXISTS (SELECT 1 FROM ${TABLE} WHERE cache_key = ?)
+        AND cache_key IN (SELECT cache_key FROM ${TABLE} WHERE lease_until <= ?
+          ORDER BY (stale_until > ? AND stale_until - checked_at > ?) ASC, checked_at ASC, cache_key DESC
+          LIMIT (SELECT CASE WHEN COUNT(*) >= 512 THEN COUNT(*) - 511 ELSE 0 END FROM ${TABLE}))`).bind(key, now, now, STALE),
+      db.prepare(`INSERT OR IGNORE INTO ${TABLE} (cache_key, lease_until, lease_token)
+        SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM ${TABLE}) < 512`).bind(key, now + LEASE, token),
+    ]));
+    return Boolean(inserted.meta.changes);
+  });
+  if (!claimed) {
     if (row && value !== undefined) return result(value, row, "stale");
     return measure("availability_cache_wait", async () => {
       for (const delay of [100, 200, 400, 800, 1600, 3200, 6400, 6400]) {

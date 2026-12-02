@@ -8,7 +8,7 @@ import { runWithExecutionContext } from "vinext/shims/request-context";
 test("durable cache eviction SQL is portable to Aurora and D1", () => {
   const source = readFileSync(new URL("../app/lib/discovery-offer-cache.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /LIMIT -1/);
-  assert.match(source, /LIMIT 512 OFFSET 511/);
+  assert.match(source, /CASE WHEN COUNT\(\*\) >= 512 THEN COUNT\(\*\) - 511 ELSE 0 END/);
   assert.match(source, /LIMIT 512 OFFSET 512/);
 });
 
@@ -17,7 +17,7 @@ test("an exact refresh saves the verified payload before returning and lets hous
   const cleanup = Promise.withResolvers();
   const background = [];
   let pruned = false;
-  const delayedDb = { prepare(sql) {
+  const delayedDb = { batch: statements => db.batch(statements), prepare(sql) {
     const stmt = db.prepare(sql);
     if (!sql.includes("OFFSET 512")) return stmt;
     return { bind(...args) { return { async run() {
@@ -200,7 +200,7 @@ test("D1 successful empty refresh replaces prior offers and different database n
 
 test("D1 cross-isolate lease coalesces and expired older owner cannot overwrite newer result", async () => {
   const {mf,db}=await d1();let now=300_000_000,calls=0;
-  const dbOther={prepare:sql=>db.prepare(sql)};
+  const dbOther={prepare:sql=>db.prepare(sql),batch:statements=>db.batch(statements)};
   let release,started; const began=new Promise(r=>started=r), gate=new Promise(r=>release=r);
   try {
     const first=cachedDiscovery({key:['expired-lease'],db,now:()=>now,load:async()=>{calls++;started();await gate;return [1];}});
@@ -263,4 +263,44 @@ test('D1 admission bounds cold failures and never evicts active refresh leases',
   await assert.rejects(cachedDiscovery({key:['bounded-active'],db,now:()=>now,load:async()=>{calls++;return [1];}}));
   assert.equal(calls,3);assert.equal((await db.prepare('SELECT count(*) AS count FROM vii_discovery_offer_cache_v1').first()).count,512);
  }finally{await mf.dispose();}
+});
+
+test("a full D1 cache admits parallel cold searches while preserving active leases", { timeout: 10_000 }, async () => {
+  const { mf, db } = await d1();
+  const now = 700_000_000;
+  const gate = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const loads = [];
+  const otherIsolate = { prepare: sql => db.prepare(sql), batch: statements => db.batch(statements) };
+  const thirdIsolate = { ...otherIsolate };
+  let searches = [];
+  try {
+    await db.prepare(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<512)
+      INSERT INTO vii_discovery_offer_cache_v1(cache_key, lease_until, lease_token)
+      SELECT 'occupied-'||x, CASE WHEN x=1 THEN ? ELSE 0 END, CASE WHEN x=1 THEN 'existing-owner' ELSE NULL END FROM n`).bind(now + 60_000).run();
+    const load = name => async () => {
+      loads.push(name);
+      if (loads.length === 2) started.resolve();
+      await gate.promise;
+      return { results: [name] };
+    };
+    searches = [
+      cachedDiscovery({ key: ["parallel-a"], db, now: () => now, load: load("a") }),
+      cachedDiscovery({ key: ["parallel-b"], db: otherIsolate, now: () => now, load: load("b") }),
+      cachedDiscovery({ key: ["parallel-a"], db: thirdIsolate, now: () => now, load: load("a") }),
+    ];
+    await Promise.race([started.promise, Promise.all(searches)]);
+    assert.deepEqual(loads.sort(), ["a", "b"]);
+    const state = await db.prepare("SELECT count(*) AS total, sum(lease_until > ?) AS leased FROM vii_discovery_offer_cache_v1").bind(now).first();
+    assert.deepEqual(state, { total: 512, leased: 3 });
+    assert.equal((await db.prepare("SELECT lease_token FROM vii_discovery_offer_cache_v1 WHERE cache_key='occupied-1'").first()).lease_token, "existing-owner");
+    gate.resolve();
+    const results = await Promise.all(searches);
+    assert.deepEqual(results.map(result => result.value), [{ results: ["a"] }, { results: ["b"] }, { results: ["a"] }]);
+    assert.deepEqual(loads.sort(), ["a", "b"]);
+  } finally {
+    gate.resolve();
+    await Promise.allSettled(searches);
+    await mf.dispose();
+  }
 });
