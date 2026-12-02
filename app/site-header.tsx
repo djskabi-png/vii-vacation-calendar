@@ -192,6 +192,7 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
     observer.observe(target, { childList: true });
     const timer = window.setTimeout(() => {
       if (openWhenReady()) return;
+      delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch;
       setSearchPending(false);
       setSearchOpen(true);
     }, 1800);
@@ -348,7 +349,7 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
           </form>}
           {directoryWorld !== "corporate" && <Link className="special-search-local" href={localizedPath(directoryPath + "/near-me", language)} onClick={closeSearch}>{translate("קרוב אליי")}</Link>}
         </section>
-      : <SearchBox mode={searchMode} forceExpanded showWorlds initialLocation={searchDestination} onEditorClose={closeSearch} />
+      : <SearchBox mode={searchMode} forceExpanded showWorlds initialLocation={searchDestination} openMobileDestinationOnMount={expectsResultSearch} onEditorClose={closeSearch} />
     : null;
 
   return (

@@ -182,7 +182,7 @@ function normalizeHourlyPrice(value: string | null) {
   return HOURLY_PRICE_OPTIONS.includes(price as typeof HOURLY_PRICE_OPTIONS[number]) ? price : 0;
 }
 
-export function SearchBox({ mode: routeMode = "vacation", compact = false, homePreview = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0, onEditorClose }: { mode?: SearchMode; compact?: boolean; homePreview?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number; onEditorClose?: () => void }) {
+export function SearchBox({ mode: routeMode = "vacation", compact = false, homePreview = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0, openMobileDestinationOnMount = false, onEditorClose }: { mode?: SearchMode; compact?: boolean; homePreview?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number; openMobileDestinationOnMount?: boolean; onEditorClose?: () => void }) {
   const router = useRouter();
   const { enabled } = useWorldAvailability();
   const searchParams = useSearchParams();
@@ -359,13 +359,9 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   }, [finishSearch]);
   const searchSurfaceRef = useRef<HTMLDivElement>(null);
   const handledEditSearchRef = useRef(false);
-  const openSearchEditor = useCallback(() => {
-    setEditorExpanded(true);
-    window.requestAnimationFrame(() => searchLayoutRef.current?.focus({ preventScroll: true }));
-  }, []);
   useEffect(() => {
-    if (onEditorClose) searchLayoutRef.current?.focus({ preventScroll: true });
-  }, [onEditorClose]);
+    if (onEditorClose && !editingMobileDestination) searchLayoutRef.current?.focus({ preventScroll: true });
+  }, [editingMobileDestination, onEditorClose]);
   const openEditor = useCallback((step: SearchStep, advancing = false) => {
     if (step !== "location") {
       nearbyRequestRef.current += 1;
@@ -425,6 +421,19 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     setEditingMobileDestination(window.matchMedia(mobileDestinationQuery).matches);
     openEditor("location");
   }, [openEditor]);
+
+  const openSearchEditor = useCallback(() => {
+    if (window.matchMedia(mobileDestinationQuery).matches) {
+      editDestination();
+      return;
+    }
+    setEditorExpanded(true);
+    window.requestAnimationFrame(() => searchLayoutRef.current?.focus({ preventScroll: true }));
+  }, [editDestination]);
+
+  useLayoutEffect(() => {
+    if (openMobileDestinationOnMount && window.matchMedia(mobileDestinationQuery).matches) editDestination();
+  }, [editDestination, openMobileDestinationOnMount]);
 
   const leaveDestination = useCallback(() => {
     locationInputRef.current?.blur();
@@ -1335,6 +1344,8 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     : mode === "spa" ? spaAudience !== null : guests > 0;
   const editorLabel = translate(mode === "events" ? "חיפוש מקום לאירוע" : mode === "spa" ? "חיפוש מתחם ספא" : isHourly ? "חיפוש חדרים לפי שעה" : "חיפוש חופשה");
   const closeLabel = { he: "סגירת החיפוש", en: "Close search", ru: "Закрыть поиск", fr: "Fermer la recherche" }[language];
+  const keepsResultDestinationVisible = focusedDestination && (compactResults || openMobileDestinationOnMount) && !isWholeCountrySelection(displayedLocation);
+  const locationPlaceholder = locationOpen && !keepsResultDestinationVisible ? "הקלידו עיר, אזור או שם מקום" : displayedLocation;
   const locationField = (
           <div className="inline-search__field inline-search__location" data-open={locationOpen || undefined}>
             {!focusedDestination && <button ref={mobileLocationTriggerRef} type="button" data-vii-search-location className="inline-search__destination-trigger" aria-haspopup="dialog" onClick={(event) => {
@@ -1347,7 +1358,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
               {focusedDestination ? <SearchIcon /> : <PinIcon />}
               <span>
                 <small className={focusedDestination ? "sr-only" : undefined}>{translate(locationLabel)}</small>
-              <input ref={locationInputRef} id={`destination-${id}`} data-vii-search-location data-search-field="location" type="text" role="combobox" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" aria-autocomplete="list" aria-expanded={showLocationMatches} aria-controls={showLocationMatches ? suggestionsId : undefined} aria-activedescendant={showLocationMatches ? focusedSuggestion : undefined} value={locationOpen || hasLocationQuery ? locationQuery : translate(displayedLocation)} placeholder={translate(locationOpen ? "הקלידו עיר, אזור או שם מקום" : displayedLocation)}
+              <input ref={locationInputRef} id={`destination-${id}`} data-vii-search-location data-search-field="location" type="text" role="combobox" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" aria-autocomplete="list" aria-expanded={showLocationMatches} aria-controls={showLocationMatches ? suggestionsId : undefined} aria-activedescendant={showLocationMatches ? focusedSuggestion : undefined} value={locationOpen || hasLocationQuery ? locationQuery : translate(displayedLocation)} placeholder={translate(locationPlaceholder)}
                 onClick={(event) => {
                   const browser = window as SearchLocationWindow;
                   if (handledLocationIntent.current === event.nativeEvent) return;
