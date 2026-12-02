@@ -379,7 +379,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
   const hasTransactionalSearch = Boolean(eventFrom || guests || type !== "הכל" || eventType !== "הכל" || facility !== "הכל" || noNoiseLimit || accessibleOnly || slot);
 
   return (
-    <PageShell variant="events"><NearbySortStatus state={nearby} />
+    <PageShell variant="events" searchDestination={area === "הכל" ? undefined : area}><NearbySortStatus state={nearby} />
       <main id="main-content" className="results-page events-results-page">
         {managedPath ? <>
           <StructuredData data={breadcrumbSchema([

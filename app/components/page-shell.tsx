@@ -14,7 +14,7 @@ import { PwaExperience } from "./pwa-experience";
 import { LocalizedSkipLink } from "./localized-skip-link";
 import { worldSurfaceAttributes } from "../lib/world-surface-contract";
 
-export function PageShell({ children, variant = "vacation", footerTopic, searchPlace }: { children: ReactNode; variant?: WorldId; footerTopic?: FooterTopicId; searchPlace?: HeaderSearchPlace }) {
+export function PageShell({ children, variant = "vacation", footerTopic, searchPlace, searchDestination }: { children: ReactNode; variant?: WorldId; footerTopic?: FooterTopicId; searchPlace?: HeaderSearchPlace; searchDestination?: string }) {
   const surface = worldSurfaceAttributes(variant);
-  return <div {...surface}><NewTabNavigation /><ResponsiveViewportGuard /><SmartNavigationWarmup /><PwaExperience /><LocalizedSkipLink /><GlobalActionFeedback /><SiteHeader variant={variant} searchPlace={searchPlace} /><CookieConsent />{children}<WorldEditorialLinks variant={variant} /><SiteFooter variant={variant} topic={footerTopic} /><BackToTop /></div>;
+  return <div {...surface}><NewTabNavigation /><ResponsiveViewportGuard /><SmartNavigationWarmup /><PwaExperience /><LocalizedSkipLink /><GlobalActionFeedback /><SiteHeader variant={variant} searchPlace={searchPlace} searchDestination={searchDestination} /><CookieConsent />{children}<WorldEditorialLinks variant={variant} /><SiteFooter variant={variant} topic={footerTopic} /><BackToTop /></div>;
 }

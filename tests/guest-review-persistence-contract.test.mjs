@@ -46,6 +46,6 @@ test("the shared header keeps one worlds trigger, restores accessibility and add
   assert.match(header, /className="header-results-search" data-vii-header-search/);
   assert.doesNotMatch(header, /<AccessibilityWidget placement="icon" \/>/);
   assert.match(header, /<AccessibilityWidget placement="menu" label=\{accessibilityLabel\} \/>/);
-  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds initialLocation=\{searchDestination\} onEditorClose=\{closeSearch\} \/>/);
   assert.match(styles, /\.header-actions \.header-gift \{ display: none; \}/);
 });

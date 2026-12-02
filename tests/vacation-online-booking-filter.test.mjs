@@ -57,7 +57,7 @@ test("online filter is wired before primary and nearby results and has truthful 
   assert.match(page, /className="button primary filter-apply" data-no-translate[\s\S]*?\{translate\(draftResultLabel\)\}/);
   const box = readFileSync(new URL("../app/components/search-box.tsx", import.meta.url), "utf8");
   assert.match(box, /mode === "vacation" && retainedParams.get\("online"\) === "1"/);
-  assert.match(box, /if \(!openDatesRequest \|\| mode !== "vacation"\) return/);
+  assert.match(box, /if \(openDatesRequest && mode === "vacation"\) openEditor\("dates"\)/);
 });
 
 test("privacy-safe search demand distinguishes the online filter", () => {

@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useSiteLanguage } from "./i18n/locale-provider";
+import { flexibleStayLabels, inlineSearchDateCopy } from "./i18n/inline-search-date-copy";
+import type { FlexibleVacationSearch, FlexibleVacationStay } from "./lib/flexible-vacation-search";
 import { CalendarIcon } from "./components/site-icons";
 import { SearchWorldTabs } from "./components/world-switcher";
 import { assessCalendarStay, stayCalendarDay, type StayCalendar } from "./lib/vii-stay-calendar.ts";
@@ -23,7 +26,7 @@ type CalendarResult = {
   checkOut: string | null;
   flexible: boolean;
   summary: string;
-  flexibleStay: "weekend" | "long-weekend" | "week" | "month" | null;
+  flexibleStay: FlexibleVacationStay | null;
   flexibleMonth: string | null;
   flexibleDays: number | null;
 };
@@ -86,6 +89,16 @@ const FLEX_STAYS = [
   { id: "week", label: "שבוע", nights: 7 },
   { id: "month", label: "חודש", nights: 30 },
 ] as const;
+const SEARCH_STAYS = ["midweek", "weekend"] as const;
+const FLEX_MONTH_PAGE_SIZE = 6;
+const CALENDAR_MONTH_COUNT = 12;
+
+const searchDateCopy = {
+  he: { ...inlineSearchDateCopy.he, label: "תאריכים", next: "המשך", stay: "מתי נוח לכם?", month: "בחרו חודש" },
+  en: { ...inlineSearchDateCopy.en, label: "Dates", next: "Continue", stay: "When suits you?", month: "Choose a month" },
+  ru: { ...inlineSearchDateCopy.ru, label: "Даты", next: "Продолжить", stay: "Когда вам удобно?", month: "Выберите месяц" },
+  fr: { ...inlineSearchDateCopy.fr, label: "Dates", next: "Continuer", stay: "Quand souhaitez-vous partir ?", month: "Choisissez un mois" },
+} as const;
 
 function keyOf(date: Date) {
   const year = date.getFullYear();
@@ -304,7 +317,7 @@ export function CalendarDemo({
   businessName = "קסם הרימון",
   open,
   embedded = false,
-  editorSelectionRef,
+  advanceOnSelection = false,
   initialSearch,
   onClose,
   onCancel,
@@ -327,11 +340,11 @@ export function CalendarDemo({
   businessName?: string;
   open: boolean;
   embedded?: boolean;
-  editorSelectionRef?: RefObject<(() => boolean) | null>;
+  advanceOnSelection?: boolean;
   initialSearch?: {
     from: string | null;
     till: string | null;
-    flexible: { stay: (typeof FLEX_STAYS)[number]["id"]; month: string; days: number } | null;
+    flexible: FlexibleVacationSearch | null;
   };
   onClose: () => void;
   onCancel?: () => void;
@@ -350,20 +363,30 @@ export function CalendarDemo({
   illustrative?: boolean;
 }) {
   const { language, translate } = useSiteLanguage();
+  const compactSearch = mode === "home" && embedded && advanceOnSelection;
+  const copy = searchDateCopy[language];
   const dateLocale = { he: "he-IL", en: "en-GB", ru: "ru-RU", fr: "fr-FR" }[language];
   const cancel = onCancel ?? onClose;
   const [checkIn, setCheckIn] = useState(initialSearch?.from ?? null);
   const [checkOut, setCheckOut] = useState(initialSearch?.till ?? null);
   const [flexible, setFlexible] = useState(Boolean(initialSearch?.flexible));
-  const [flexStay, setFlexStay] = useState(initialSearch?.flexible?.stay ?? "weekend");
-  const [flexMonth, setFlexMonth] = useState(() => calendarMonthOffset(START_MONTH, initialSearch?.flexible ? `${initialSearch.flexible.month}-01` : null));
+  const [flexStay, setFlexStay] = useState<FlexibleVacationStay>(() => {
+    const savedStay = initialSearch?.flexible?.stay ?? "weekend";
+    if (!compactSearch || savedStay === "midweek") return savedStay;
+    return savedStay === "month" ? "midweek" : "weekend";
+  });
+  const [flexMonth, setFlexMonth] = useState(() => Math.min(CALENDAR_MONTH_COUNT - 1, calendarMonthOffset(START_MONTH, initialSearch?.flexible ? `${initialSearch.flexible.month}-01` : null)));
+  const [flexMonthPage, setFlexMonthPage] = useState(() => Math.floor(flexMonth / FLEX_MONTH_PAGE_SIZE));
   const [flexDays, setFlexDays] = useState(initialSearch?.flexible?.days ?? 3);
-  const firstVisibleMonth = Math.min(10, calendarMonthOffset(START_MONTH, initialSearch?.from ?? null));
+  const firstVisibleMonth = Math.min(compactSearch ? 11 : 10, calendarMonthOffset(START_MONTH, initialSearch?.from ?? null));
   const [visibleMonthIndex, setVisibleMonthIndex] = useState(firstVisibleMonth);
   const [notice, setNotice] = useState(checkIn && checkOut ? "הטווח מוכן לחיפוש" : "בחרו תאריך הגעה");
   const calendarBodyRef = useRef<HTMLDivElement>(null);
 
-  const visibleMonths = useMemo(() => Array.from({ length: 12 }, (_, index) => addMonths(START_MONTH, index)), []);
+  const visibleMonths = useMemo(() => Array.from({ length: CALENDAR_MONTH_COUNT }, (_, index) => addMonths(START_MONTH, index)), []);
+  const shownMonths = compactSearch ? visibleMonths.slice(visibleMonthIndex, visibleMonthIndex + 2) : visibleMonths;
+  const monthPageStart = flexMonthPage * FLEX_MONTH_PAGE_SIZE;
+  const lastMonthIndex = visibleMonths.length - (compactSearch ? 1 : 2);
   const monthTitles = useMemo(() => visibleMonths.map((month) => monthLabel(month, dateLocale)), [visibleMonths, dateLocale]);
   const weekdays = useMemo(() => {
     const formatter = new Intl.DateTimeFormat(dateLocale, { weekday: "narrow" });
@@ -397,7 +420,7 @@ export function CalendarDemo({
   }, [cancel, embedded, open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || compactSearch) return;
     const frame = window.requestAnimationFrame(() => {
       const body = calendarBodyRef.current;
       const firstMonth = body?.querySelectorAll<HTMLElement>(".demo-month")[firstVisibleMonth];
@@ -406,14 +429,7 @@ export function CalendarDemo({
         : 0;
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [firstVisibleMonth, open]);
-
-  useImperativeHandle(editorSelectionRef, () => () => {
-    if (ready) confirm();
-    else if (checkIn || checkOut) return false;
-    else onSkip?.();
-    return true;
-  });
+  }, [compactSearch, firstVisibleMonth, open]);
 
   if (!open) return null;
 
@@ -439,9 +455,13 @@ export function CalendarDemo({
       setNotice("יש יום תפוס בתוך הטווח, בחרו טווח אחר");
       return;
     }
-    setCheckOut(key);
     const selectedNights = dateDiff(checkIn, key);
     const min = mode === "business" ? sourceMinimum(dateFromKey(checkIn), liveCalendar, illustrative) : 1;
+    if (advanceOnSelection && selectedNights >= min) {
+      confirmFixedDates(checkIn, key);
+      return;
+    }
+    setCheckOut(key);
     setNotice(selectedNights < min ? `נדרשים לפחות ${min} לילות` : "הטווח מוכן להמשך");
   }
 
@@ -451,6 +471,10 @@ export function CalendarDemo({
     if (calendarBlocked) return;
     const range = findQuickRange(mode, quick.nights, quick.preferredDay, businessKind, effectiveResolver, liveCalendar, illustrative);
     if (!range) return;
+    if (advanceOnSelection) {
+      confirmFixedDates(range.start, range.end);
+      return;
+    }
     setCheckIn(range.start);
     setCheckOut(range.end);
     setFlexible(false);
@@ -469,28 +493,41 @@ export function CalendarDemo({
     onSkip?.();
   }
 
+  function confirmFixedDates(from: string | null, till: string | null) {
+    onConfirm({
+      checkIn: from,
+      checkOut: till,
+      flexible: false,
+      summary: `${shortDate(from, dateLocale)} ${translate("עד")} ${shortDate(till, dateLocale)}`,
+      flexibleStay: null,
+      flexibleMonth: null,
+      flexibleDays: null,
+    });
+    onClose();
+  }
+
   function confirm() {
     if (!ready) return;
-    const selectedStay = FLEX_STAYS.find((stay) => stay.id === flexStay) ?? FLEX_STAYS[0];
+    if (!flexible) return confirmFixedDates(checkIn, checkOut);
+    const selectedStay = flexibleStayLabels[language][flexStay];
     const selectedMonth = addMonths(START_MONTH, flexMonth);
-    const summary = flexible
-      ? `${translate(selectedStay.label)} · ${compactMonth(selectedMonth, dateLocale)} · ${flexDays === 0 ? translate("ללא גמישות") : `±${flexDays} ${translate(flexDays === 1 ? "יום" : "ימים")}`}`
-      : `${shortDate(checkIn, dateLocale)} ${translate("עד")} ${shortDate(checkOut, dateLocale)}`;
+    const period = `${selectedStay} · ${monthLabel(selectedMonth, dateLocale)}`;
+    const summary = compactSearch ? period : `${period} · ${flexDays === 0 ? translate("ללא גמישות") : `±${flexDays} ${translate(flexDays === 1 ? "יום" : "ימים")}`}`;
     onConfirm({
-      checkIn,
-      checkOut,
-      flexible,
+      checkIn: null,
+      checkOut: null,
+      flexible: true,
       summary,
-      flexibleStay: flexible ? selectedStay.id : null,
-      flexibleMonth: flexible ? keyOf(selectedMonth).slice(0, 7) : null,
-      flexibleDays: flexible ? flexDays : null,
+      flexibleStay: flexStay,
+      flexibleMonth: keyOf(selectedMonth).slice(0, 7),
+      flexibleDays: compactSearch ? 0 : flexDays,
     });
     onClose();
   }
 
   const calendar = (
-      <section className={`calendar-dialog mode-${mode}`} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="calendar-dialog-title">
-        <header className="calendar-dialog-header">
+      <section className={`calendar-dialog mode-${mode}${compactSearch ? " calendar-date-stage" : ""}`} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-label={compactSearch ? copy.label : undefined} aria-labelledby={compactSearch ? undefined : "calendar-dialog-title"}>
+        {!compactSearch && <header className="calendar-dialog-header">
           <div>
             <span className="dialog-kicker">{translate(mode === "home" ? "חיפוש בכל האתר" : "זמינות במקום אחד")}</span>
             <h2 id="calendar-dialog-title">
@@ -505,11 +542,11 @@ export function CalendarDemo({
             </p>
           </div>
           {!embedded && <button type="button" className="dialog-close calendar-dialog-close" onClick={cancel} aria-label="סגירת חלון התאריכים" autoFocus={mode === "home"}>×</button>}
-        </header>
+        </header>}
 
         {mode === "home" && !embedded && <div className="search-dialog-worlds"><SearchWorldTabs active="vacation" onNavigate={cancel} /></div>}
 
-        {mode === "home" && (
+        {mode === "home" && !compactSearch && (
           <div className="date-mode-tabs" role="tablist" aria-label="אופן בחירת תאריכים">
             <button type="button" role="tab" aria-selected={!flexible} className={!flexible ? "active" : ""} onClick={() => setFlexible(false)}>{translate("תאריכים מדויקים")}</button>
             <button type="button" role="tab" aria-selected={flexible} className={flexible ? "active" : ""} onClick={() => setFlexible(true)}>{translate("גמישות בתאריכים")}</button>
@@ -531,7 +568,49 @@ export function CalendarDemo({
           <span className="night-count">{checkIn && checkOut ? nights === 1 ? "לילה אחד" : `${nights} לילות` : selectedMin > 1 ? `מינימום ${selectedMin} לילות` : "בחירת טווח"}</span>
         </div> : null}
 
-        {flexible ? (
+        {compactSearch && <div className="calendar-date-stage__modes">
+          <div className="calendar-date-stage__segments" role="group" aria-label={copy.label}>
+            <button type="button" aria-pressed={!flexible} onClick={() => setFlexible(false)}>{copy.exact}</button>
+            <button type="button" aria-pressed={flexible} onClick={() => setFlexible(true)}>{copy.flexible}</button>
+          </div>
+          {onSkip && <button type="button" className="calendar-date-stage__skip" onClick={continueWithoutDates}>
+            {copy.skip}
+          </button>}
+        </div>}
+
+        {flexible && compactSearch ? (
+          <div className="calendar-date-stage__flex">
+            <fieldset>
+              <legend className="sr-only">{copy.stay}</legend>
+              <div className="calendar-date-stage__choices">{SEARCH_STAYS.map(stay =>
+                <button type="button" key={stay} aria-pressed={flexStay === stay} onClick={() => setFlexStay(stay)}>
+                  {flexibleStayLabels[language][stay]}
+                </button>)}</div>
+            </fieldset>
+            <div className="calendar-date-stage__flex-month" role="group" aria-label={copy.month}>
+              <div className="calendar-date-stage__month-heading">
+                <button type="button" disabled={flexMonthPage === 0} onClick={() => setFlexMonthPage(page => page - 1)} aria-label={translate("הצגת החודשים הקודמים")}>
+                  <ChevronLeft aria-hidden="true" />
+                </button>
+                <span>{copy.month}</span>
+                <button type="button" disabled={monthPageStart + FLEX_MONTH_PAGE_SIZE >= visibleMonths.length} onClick={() => setFlexMonthPage(page => page + 1)} aria-label={translate("הצגת החודשים הבאים")}>
+                  <ChevronRight aria-hidden="true" />
+                </button>
+              </div>
+              <span className="sr-only" aria-live="polite">{monthTitles[monthPageStart]} · {monthTitles[Math.min(visibleMonths.length - 1, monthPageStart + FLEX_MONTH_PAGE_SIZE - 1)]}</span>
+              <div className="calendar-date-stage__months">
+                {visibleMonths.slice(monthPageStart, monthPageStart + FLEX_MONTH_PAGE_SIZE).map((month, index) => {
+                  const monthIndex = monthPageStart + index;
+                  return <button type="button" key={keyOf(month)} aria-label={monthTitles[monthIndex]} aria-pressed={flexMonth === monthIndex} onClick={() => setFlexMonth(monthIndex)}>
+                    <CalendarIcon />
+                    <span>{compactMonth(month, dateLocale)}</span>
+                    <bdi>{month.getFullYear()}</bdi>
+                  </button>;
+                })}
+              </div>
+            </div>
+          </div>
+        ) : flexible ? (
           <div className="flexible-content">
             <p className="flexible-content__intro">{translate("לא חייבים לבחור ימים מדויקים. בחרו משך, חודש וטווח גמישות, ואנחנו נחפש את האפשרויות המתאימות.")}</p>
             <section className="flexible-section flexible-section--stay" aria-labelledby="flexible-stay-title">
@@ -584,24 +663,30 @@ export function CalendarDemo({
               {calendarStatus === "error" && onRetryCalendar ? <button type="button" onClick={onRetryCalendar}>{({ he: "ניסיון נוסף", en: "Try again", ru: "Повторить", fr: "Réessayer" })[language]}</button> : null}
             </div> : null}
             <div className="calendar-toolbar">
-              <div className="quick-date-buttons" aria-label="בחירת טווח מהירה">
+              {!compactSearch && <div className="quick-date-buttons" aria-label="בחירת טווח מהירה">
                 <span>{translate(mode === "home" ? "חיפוש מהיר" : "מציאת טווח פנוי")}</span>
                 {QUICK_STAYS.map((stay) => <button type="button" key={stay.id} onClick={() => applyQuickStay(stay.id)}>{translate(stay.label)}</button>)}
-              </div>
+              </div>}
               <div className="month-nav calendar-month-nav" aria-label={translate("ניווט בין חודשים")}>
-                <button type="button" onClick={() => setVisibleMonthIndex((index) => Math.max(0, index - 1))} disabled={visibleMonthIndex === 0} aria-label={translate("הצגת החודשים הקודמים")}>‹</button>
-                <span>{monthTitles[visibleMonthIndex]} · {monthTitles[Math.min(visibleMonthIndex + 1, monthTitles.length - 1)]}</span>
-                <button type="button" onClick={() => setVisibleMonthIndex((index) => Math.min(visibleMonths.length - 2, index + 1))} disabled={visibleMonthIndex >= visibleMonths.length - 2} aria-label={translate("הצגת החודשים הבאים")}>›</button>
+                <button type="button" onClick={() => setVisibleMonthIndex((index) => Math.max(0, index - 1))} disabled={visibleMonthIndex === 0} aria-label={translate("הצגת החודשים הקודמים")}>{compactSearch ? <ChevronLeft size={18} aria-hidden="true" /> : "‹"}</button>
+                {compactSearch
+                  ? <span aria-live="polite">
+                      <span className="calendar-month-nav__current">{monthTitles[visibleMonthIndex]}</span>
+                      {checkIn && !checkOut && <span className="calendar-month-nav__hint">{copy.checkout}</span>}
+                    </span>
+                  : <span>{monthTitles[visibleMonthIndex]} · {monthTitles[Math.min(visibleMonthIndex + 1, monthTitles.length - 1)]}</span>}
+                <button type="button" onClick={() => setVisibleMonthIndex((index) => Math.min(lastMonthIndex, index + 1))} disabled={visibleMonthIndex >= lastMonthIndex} aria-label={translate("הצגת החודשים הבאים")}>{compactSearch ? <ChevronRight size={18} aria-hidden="true" /> : "›"}</button>
               </div>
             </div>
 
             <div className="dialog-months" aria-label="אופן בחירת תאריכים">
-              {visibleMonths.map((month, index) => (
-                <CalendarMonth key={keyOf(month)} month={month} mode={mode} businessKind={businessKind} checkIn={checkIn} checkOut={checkOut} onChoose={chooseDate} title={monthTitles[index]} weekdays={weekdays} availabilityResolver={availabilityResolver} priceResolver={priceResolver} liveCalendar={liveCalendar} illustrative={illustrative} calendarBlocked={calendarBlocked} desktopVisible={index === visibleMonthIndex || index === visibleMonthIndex + 1} />
-              ))}
+              {shownMonths.map((month, index) => {
+                const monthIndex = compactSearch ? visibleMonthIndex + index : index;
+                return <CalendarMonth key={keyOf(month)} month={month} mode={mode} businessKind={businessKind} checkIn={checkIn} checkOut={checkOut} onChoose={chooseDate} title={monthTitles[monthIndex]} weekdays={weekdays} availabilityResolver={availabilityResolver} priceResolver={priceResolver} liveCalendar={liveCalendar} illustrative={illustrative} calendarBlocked={calendarBlocked} desktopVisible={monthIndex === visibleMonthIndex || monthIndex === visibleMonthIndex + 1} />;
+              })}
             </div>
 
-            <div className="dialog-legend">
+            {!compactSearch && <div className="dialog-legend">
               {mode === "home" || !liveCalendar && !illustrative ? null : (
                 <>
                   <span><i className="legend-dot open" /> פנוי</span>
@@ -610,7 +695,7 @@ export function CalendarDemo({
                   <span>מינימום לילות לפי תאריך ההגעה</span>
                 </>
               )}
-            </div>
+            </div>}
           </div>
         )}
 
@@ -619,7 +704,9 @@ export function CalendarDemo({
           <div><button type="button" onClick={() => onGuestsChange(Math.max(1, guests - 1))} disabled={guests <= 1} aria-label="הפחתת אורח">−</button><button type="button" onClick={() => onGuestsChange(Math.min(maxGuests, guests + 1))} disabled={guests >= maxGuests} aria-label="הוספת אורח">+</button></div>
         </div> : null}
 
-        <footer className="calendar-dialog-footer">
+        {compactSearch ? ready && <footer className="calendar-date-stage__actions">
+          <button type="button" className="calendar-date-stage__next" onClick={confirm}>{copy.next}</button>
+        </footer> : <footer className="calendar-dialog-footer">
           <div className="dialog-status" aria-live="polite">
             <span className={ready ? "status-ready" : ""}>{ready ? "✓" : "i"}</span>
             <div>
@@ -634,7 +721,7 @@ export function CalendarDemo({
               {mode === "home" ? "הבא" : businessKind === "single" ? "בדיקת מחיר וזמינות" : "בדיקת יחידות ומחירים"}
             </button>
           </div>
-        </footer>
+        </footer>}
       </section>
   );
 

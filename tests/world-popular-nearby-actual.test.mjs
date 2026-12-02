@@ -15,11 +15,16 @@ function harness(){const cells=[];let index=0,resolve,reject,requests=0;const de
 }
 const click=()=>({button:0,preventDefault(){this.prevented=true}});
 const settle=async()=>{for(let i=0;i<4;i++)await Promise.resolve()};
-test('canonical near-me links navigate normally without requesting GPS',async()=>{
- for(const world of ['vacation','spa','events','hourly','trails','attractions','providers']){
- const h=harness();const item=popularSearchesForWorld(world).find(candidate=>candidate.href.split('?')[0].endsWith('/near-me'));assert.ok(item);const event=click();const tree=h.render({...item},{world});const action=tree.props.children[0].props.onClick;action(event);assert.equal(h.requests,0);assert.equal(h.destinations.length,0);assert.equal(event.prevented,undefined);
+test('only an explicit ordinary click on a canonical near-me tile requests GPS',async()=>{
+ for(const world of ['vacation','spa','events','hourly','trails','attractions']){
+ const h=harness();const item=popularSearchesForWorld(world).find(candidate=>candidate.href.split('?')[0].endsWith('/near-me'));assert.ok(item);const tree=h.render({...item},{world});const action=tree.props.children[0].props.onClick;action({...click(),metaKey:true});assert.equal(h.requests,0);const event=click();action(event);assert.equal(h.requests,1);assert.equal(h.destinations.length,0);assert.equal(event.prevented,true);h.resolve();await settle();assert.equal(h.destinations[0],localizedPath(item.href,'he'));
  assert.equal(item.href.split('?')[0].endsWith('/near-me'),true);assert.equal(tree.props.children[0].props.href,localizedPath(item.href,'he'));
  }
+});
+test('the canonical provider link keeps service-area search without requesting GPS',()=>{
+ const h=harness(),item=popularSearchesForWorld('providers').find(candidate=>candidate.href==='/providers/near-me');
+ assert.ok(item);const link=h.render(item,{world:'providers'}).props.children[0].props,event=click();
+ link.onClick(event);assert.equal(h.requests,0);assert.equal(event.prevented,undefined);assert.equal(link.href,item.href);
 });
 test('custom nearby links await GPS, preserve filters and support denial retry',async()=>{
  const h=harness(),items=['providers','corporate'].map(world=>popularSearchesForWorld(world).find(item=>item.action==='nearby')).filter(Boolean).map((item,index)=>index===0?{...item,href:'/providers?region=מרכז&sort=nearest'}:item);

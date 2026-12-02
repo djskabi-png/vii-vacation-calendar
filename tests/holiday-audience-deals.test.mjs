@@ -154,8 +154,8 @@ test("holiday change-search handoff opens the real date editor after hydration w
   const searchBox = readFileSync(new URL("../app/components/search-box.tsx", import.meta.url), "utf8");
   const liveSearch = readFileSync(new URL("../app/components/use-vii-live-search.ts", import.meta.url), "utf8");
   assert.match(searchBox, /new URLSearchParams\(window\.location\.search\)\.get\("editSearch"\) !== "dates"/);
-  assert.match(searchBox, /handledEditSearchRef\.current = true;[\s\S]*setCalendarOpen\(true\)/);
-  assert.match(searchBox, /const \[calendarOpen, setCalendarOpen\] = useState\(false\)/);
+  assert.match(searchBox, /handledEditSearchRef\.current = true;\s*openEditor\("dates"\)/);
+  assert.match(searchBox, /const calendarOpen = activeStep === "dates"/);
   assert.doesNotMatch(searchBox, /leaveMobileEditor\(desktop\)/, "desktop hydration must not immediately close the requested date editor");
   assert.match(search, /const \[openDatesRequest, setOpenDatesRequest\] = useState\(0\)/);
   assert.doesNotMatch(search, /canonicalParams\.delete\("editSearch"\)/, "the editor intent must survive the initial mount");

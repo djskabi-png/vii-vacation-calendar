@@ -14,7 +14,7 @@ test("an explicit whole-country query still overrides a regional default", () =>
 });
 
 test("cancelling search edits restores the committed route state", () => {
-  assert.match(source, /const restoreCommittedSearchState = useCallback\(\(clear = false\) => \{[\s\S]*?const committedParams = new URLSearchParams\(clear \? "" : searchParamsKey\);[\s\S]*?const requestedLocation = committedParams\.get\("location"\);[\s\S]*?: \(!clear && initialLocation\) \|\| "כל הארץ"/);
-  assert.match(source, /const cancelMobileSearch = useCallback\(\(\) => \{[\s\S]*?restoreCommittedSearchState\(\);[\s\S]*?closeMobileSearch\(\);/);
-  assert.match(source, /onClick=\{closeActiveMobileSection\} aria-label=\{guestOpen \? /);
+  assert.match(source, /const restoreCommittedSearchState = useCallback\(\(clear = false, recent\?: RecentSearch\) => \{[\s\S]*?new URLSearchParams\(clear \? "" : searchParamsKey\);[\s\S]*?const requestedLocation = committedParams\.get\("location"\);[\s\S]*?: \(!clear && initialLocation\) \|\| "כל הארץ"/);
+  assert.match(source, /const cancelEditor = useCallback\(\(\) => \{\s*restoreCommittedSearchState\(\);\s*closeEditor\(\);/);
+  assert.match(source, /if \(editorExpanded\) cancelEditor\(\)/);
 });

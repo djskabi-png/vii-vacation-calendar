@@ -127,7 +127,7 @@ export async function WorldLanding({
     || Boolean(initialSpaFilters?.length)
     || Object.entries(initialFilters || {}).some(([key, value]) => key !== "location" && key !== "area" && key !== "region" && value !== "" && value !== false && value !== 0);
 
-  return <PageShell variant={world}>
+  return <PageShell variant={world} searchDestination={initialSearchLocation}>
     <main id="main-content" className={`world-page world-page--${world}${crossSell ? " world-page--with-cross-sell" : ""}`}>
       {heroPresentation && (world === "hourly" || world === "providers") ? <DiscoveryWorldHero
         type={world}

@@ -79,7 +79,7 @@ export async function VacationLandingRoute({ regionSlug, locationOverride }: { r
       <PublishedCatalogSeed world="vacations" entries={initialListings} complete={false}><SearchExperience embedded={streamShell} landing={{ path, title, description, breadcrumb: title, type: "הכל", area: location, listingSlugs: listings.map((property) => property.slug), guideTitle, guideParagraphs, faqs }} /></PublishedCatalogSeed>
     </>;
   };
-  if (streamShell) return <PageShell>
+  if (streamShell) return <PageShell searchDestination={location}>
     <StructuredData data={breadcrumbSchema([{ name: "ראשי", path: "/" }, { name: "נופש", path: "/search" }, { name: title, path }])} />
     <Suspense fallback={<RegionalSearchLoading title={title} />}>
       {renderCatalogContent()}

@@ -10,7 +10,7 @@ const styles = readEffectiveWorldCss();
 test("one shared header search exposes the worlds inside its editor", () => {
   assert.match(header, /className="header-results-search" data-vii-header-search/);
   assert.doesNotMatch(header, /<WorldSwitcher/);
-  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds initialLocation=\{searchDestination\} onEditorClose=\{closeSearch\} \/>/);
   assert.doesNotMatch(shell, /<WorldSwitcher/);
 });
 
@@ -28,6 +28,6 @@ test("search summarizes the world and selection in one accessible button", () =>
 test("the global language chooser is available only inside the hamburger", () => {
   assert.equal((header.match(/<LanguageSwitcher compact \/>/g) || []).length, 1);
   assert.match(header, /className="menu-panel__language"/);
-  assert.match(shell, /<SiteHeader variant=\{variant\} searchPlace=\{searchPlace\} \/>/);
+  assert.match(shell, /<SiteHeader variant=\{variant\} searchPlace=\{searchPlace\} searchDestination=\{searchDestination\} \/>/);
   assert.doesNotMatch(styles, /\.header-actions > \.language-switcher \{ display: none; \}/);
 });

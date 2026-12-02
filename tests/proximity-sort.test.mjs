@@ -34,19 +34,25 @@ test('all seven result families wire browser origin into the shared order before
 test('actual browser origin helper deduplicates requests, caches in this session and does not transmit coordinates',async()=>{
  const previous={window:globalThis.window,navigator:Object.getOwnPropertyDescriptor(globalThis,'navigator'),sessionStorage:globalThis.sessionStorage};
  let success,requests=0;const storage=new Map();
- globalThis.window={setTimeout,clearTimeout};Object.defineProperty(globalThis,'navigator',{configurable:true,value:{geolocation:{getCurrentPosition(fn){requests++;success=fn}}}});globalThis.sessionStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
+ const window=new EventTarget();
+ window.setTimeout=setTimeout;window.clearTimeout=clearTimeout;
+ const events=[];window.addEventListener('vii-nearby-origin-changed',event=>events.push(event));
+ globalThis.window=window;Object.defineProperty(globalThis,'navigator',{configurable:true,value:{geolocation:{getCurrentPosition(fn){requests++;success=fn}}}});globalThis.sessionStorage={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
  try{
   const helper=load('app/components/use-nearby-sort.tsx');
   // The helper imports validators but does not perform a network request.
   const live=load('app/components/use-nearby-sort.tsx',{'../lib/proximity-sort':proximity});
   const first=live.requestNearbyOrigin(),second=live.requestNearbyOrigin();assert.equal(first,second);assert.equal(requests,1);
   success({coords:{latitude:32.1,longitude:34.8}});assert.deepEqual(await first,{lat:32.1,lng:34.8});assert.deepEqual(await live.requestNearbyOrigin(),{lat:32.1,lng:34.8});assert.equal(requests,1);
+  assert.equal(events.length,1);assert.equal(events[0].detail,undefined);
   const source=fs.readFileSync(new URL('../app/components/use-nearby-sort.tsx',import.meta.url),'utf8');assert.doesNotMatch(source,/fetch\(|localStorage|track/);assert.match(source,/sessionStorage/);
  }finally{globalThis.window=previous.window;if(previous.navigator)Object.defineProperty(globalThis,'navigator',previous.navigator);else delete globalThis.navigator;globalThis.sessionStorage=previous.sessionStorage;}
 });
 test('actual location request rejects denied access and permits a later explicit retry',async()=>{
  const previous={window:globalThis.window,navigator:Object.getOwnPropertyDescriptor(globalThis,'navigator'),sessionStorage:globalThis.sessionStorage};let requests=0;
- globalThis.window={setTimeout,clearTimeout};globalThis.sessionStorage={getItem:()=>null,setItem:()=>{}};
+ const window=new EventTarget();
+ window.setTimeout=setTimeout;window.clearTimeout=clearTimeout;
+ globalThis.window=window;globalThis.sessionStorage={getItem:()=>null,setItem:()=>{}};
  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{geolocation:{getCurrentPosition(ok,fail){requests++;if(requests===1)fail({code:1});else ok({coords:{latitude:31.8,longitude:35.2}})}}}});
  try{const live=load('app/components/use-nearby-sort.tsx',{'../lib/proximity-sort':proximity});await assert.rejects(live.requestNearbyOrigin());assert.deepEqual(await live.requestNearbyOrigin(),{lat:31.8,lng:35.2});assert.equal(requests,2);}finally{globalThis.window=previous.window;if(previous.navigator)Object.defineProperty(globalThis,'navigator',previous.navigator);globalThis.sessionStorage=previous.sessionStorage;}
 });

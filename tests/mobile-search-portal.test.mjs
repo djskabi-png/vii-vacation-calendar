@@ -1,22 +1,17 @@
-import { readEffectiveWorldCss } from "./helpers/world-css.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const source = await readFile(new URL("../app/components/search-box.tsx",import.meta.url),"utf8");
-const css = await readEffectiveWorldCss();
+const header = await readFile(new URL("../app/site-header.tsx",import.meta.url),"utf8");
 const home = await readFile(new URL("../app/components/home-search-hero.tsx",import.meta.url),"utf8");
-test("expanded search escapes hero clipping and keeps the selected calendar inside the editor",()=>{
+test("results expand directly below the header and keep calendars embedded",()=>{
   assert.match(source,/import \{ createPortal \} from "react-dom"/);
-  assert.match(source,/mobileExpanded && typeof document !== "undefined" \? createPortal\(searchSurface, document.body\) : !inHeader \? searchSurface : null/);
-  assert.match(source,/role=\{mobileExpanded \? "dialog" : undefined\}/);
-  assert.match(source,/aria-modal=\{mobileExpanded \? true : undefined\}/);
-  assert.match(css,/body > \.search-box-shell\.mobile-expanded \{ position:fixed; inset:0; z-index:1600/);
-  assert.match(css,/\.discovery-world-hero__search \{ margin-bottom:0; \}/);
-  assert.match(source,/otherDialog && otherDialog !== surface && !surface\?\.contains\(otherDialog\)\) return/);
-  assert.match(source,/event\.key !== "Tab"/);
-  assert.match(source,/document\.body\.style\.overflow = previousOverflow/);
-  assert.match(source,/<EventDatePicker[\s\S]*?embedded=\{mobileExpanded\}/);
-  assert.match(source,/\{editorStep \? <div className="search-editor-step"/);
+  assert.match(header,/<\/header>\s*\{showHeaderSearch && <div[^>]*data-vii-header-search-expansion/);
+  assert.match(source,/headerTargets && editorExpanded && createPortal\(searchSurface, headerTargets\.editor\)/);
+  assert.doesNotMatch(source,/createPortal\(searchSurface, document\.body\)|aria-modal|document\.body\.style\.overflow/);
+  for (const picker of ["EventDatePicker", "SpaDatePicker", "CalendarDemo"]) {
+    assert.match(source, new RegExp(`<${picker}[^>]*\\bembedded\\b`));
+  }
 });
 test("homepage uses the exact approved copy",()=>{
   assert.match(home,/<h1>\{translate\("כל מה שעושים בחופש, במקום אחד"\)\}<\/h1>/);

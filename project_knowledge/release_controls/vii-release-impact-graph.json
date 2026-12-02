@@ -1055,6 +1055,8 @@
         "app/data/world-search-landings.ts",
         "app/components/vacation-landing-route.tsx",
         "app/components/search-box.tsx",
+        "app/components/inline-search.css",
+        "app/lib/flexible-vacation-search.ts",
         "app/lib/destination-picker.ts",
         "app/components/managed-search-landing.tsx",
         "app/lib/server-public-search-catalog.ts",

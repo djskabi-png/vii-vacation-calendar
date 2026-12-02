@@ -62,8 +62,7 @@ test("desktop vacation map uses the shared bounded rail and reuses the main dest
   assert.match(search, /className="map-location-control"/);
   assert.match(search, /setOpenLocationRequest\(\(value\) => value \+ 1\)/);
   assert.match(searchBox, /openLocationRequest = 0/);
-  assert.match(searchBox, /setMobileStep\("location"\)/);
-  assert.match(searchBox, /setLocationOpen\(true\)/);
+  assert.match(searchBox, /if \(openLocationRequest\) openEditor\("location"\)/);
   assert.match(map, /const clusterGrid = new Map<string, number\[\]>\(\)/);
   assert.doesNotMatch(map, /clusters\.find\(\(entry\) => entry\.point\.distanceTo\(point\) < threshold\)/);
   assert.match(styles, /\.map-location-control \{/);

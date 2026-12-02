@@ -16,7 +16,7 @@ import { AccessibilityWidget } from "./components/accessibility-widget";
 import { useAccountAccess } from "./components/account-access";
 import type { ManagedLink } from "./lib/content-studio";
 import { useWorldAvailability } from "./components/world-availability-provider";
-import { SearchBox } from "./components/search-box";
+import { dateLabelFromSearch, initialVacationParty, SearchBox } from "./components/search-box";
 import { useOverlayScrollbar } from "./components/use-overlay-scrollbar";
 import { CalendarIcon, GiftIcon, PinIcon, SearchIcon } from "./components/site-icons";
 import { hasInPageSearchSurface, OPEN_RESULT_SEARCH, showsHeaderSearch, usesHeaderSearchForResults } from "./lib/header-search-visibility";
@@ -37,7 +37,7 @@ type HeaderIntentWindow = Window & { __viiEarlyHeaderSearch?: { url: string; at:
 
 export type HeaderSearchPlace = { name: string; location: string };
 
-export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: WorldId; searchPlace?: HeaderSearchPlace }) {
+export function SiteHeader({ variant = "vacation", searchPlace, searchDestination }: { variant?: WorldId; searchPlace?: HeaderSearchPlace; searchDestination?: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchPending, setSearchPending] = useState(false);
@@ -160,6 +160,10 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
   }, []);
 
   const openHeaderSearch = useCallback(() => {
+    if (searchOpen) {
+      setSearchOpen(false);
+      return;
+    }
     if (openResultSearch()) {
       delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch;
       setSearchPending(false);
@@ -169,7 +173,7 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
       delete (window as HeaderIntentWindow).__viiEarlyHeaderSearch;
       setSearchOpen(true);
     }
-  }, [expectsResultSearch, openResultSearch]);
+  }, [expectsResultSearch, openResultSearch, searchOpen]);
 
   useEffect(() => {
     if (!searchPending || !showHeaderSearch) return;
@@ -302,14 +306,23 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
 
   const searchMode = activeWorld === "events" || activeWorld === "spa" || activeWorld === "hourly" ? activeWorld : "vacation";
   const searchWorld = headerWorldCompactLabel(searchPlace ? activeWorld : searchMode, language);
-  const searchTitle = searchPlace ? `${searchWorld}, ${searchPlace.name}` : headerSearchTitle(searchWorld, translate("כל הארץ"), language);
-  const searchSummary = searchPlace?.location ?? translate(searchMode === "vacation" ? "2 אורחים" : searchMode === "hourly" ? "ללא הגבלת מחיר" : "בחרו תאריך");
+  const searchTitle = searchPlace ? `${searchWorld}, ${searchPlace.name}` : headerSearchTitle(searchWorld, translate(searchDestination || "כל הארץ"), language);
+  const dateCriteria = expectsResultSearch && ["from", "date", "dateMode"].some(key => searchParams.has(key))
+    ? dateLabelFromSearch(searchParams, searchMode, language, false) : "";
+  const party = initialVacationParty(searchParams, Number(searchParams.get("guests")) || 2);
+  const participants = Number(searchParams.get("guests")) || 0;
+  const maxPrice = Number(searchParams.get("maxPrice")) || 0;
+  const criteria = searchMode === "vacation"
+    ? [dateCriteria, translate(`${party.adults + party.children} אורחים`)].filter(Boolean).join(" · ")
+    : searchMode === "hourly" ? maxPrice > 0 ? `₪ ${maxPrice}` : translate("ללא הגבלת מחיר")
+      : [dateCriteria, searchMode === "events" && participants > 0 ? translate(`${participants} משתתפים`) : ""].filter(Boolean).join(" · ") || translate("בחרו תאריך");
+  const searchSummary = searchPlace?.location ?? criteria;
   const closeSearch = useCallback(() => {
     setSearchOpen(false);
     window.requestAnimationFrame(() => searchButtonRef.current?.focus({ preventScroll: true }));
   }, []);
   const searchOverlay = showHeaderSearch && searchOpen
-    ? <SearchBox mode={searchMode} forceExpanded showWorlds onEditorClose={closeSearch} />
+    ? <SearchBox mode={searchMode} forceExpanded showWorlds initialLocation={searchDestination} onEditorClose={closeSearch} />
     : null;
 
   return (
@@ -320,7 +333,7 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
             <img src="/vii-logo.png" alt={translate("וי פור ויקיישן")} title={translate("וי פור ויקיישן")} />
           </Link>
 
-          {showHeaderSearch && <button ref={searchButtonRef} type="button" className="header-results-search" data-vii-header-search aria-haspopup="dialog" aria-expanded={searchOpen} aria-busy={searchPending || undefined}>
+          {showHeaderSearch && <button ref={searchButtonRef} type="button" className="header-results-search" data-vii-header-search aria-controls="vii-header-search-expansion" aria-expanded={searchOpen} aria-busy={searchPending || undefined}>
             <SearchIcon />
             <span className="sr-only">{searchLabel}</span>
             <span ref={resultSearchRef} className="site-header__results-search" data-vii-header-results-search />
@@ -334,8 +347,8 @@ export function SiteHeader({ variant = "vacation", searchPlace }: { variant?: Wo
           </div>
         </div>
       </header>
+      {showHeaderSearch && <div id="vii-header-search-expansion" className="site-header__search-expansion shell" data-vii-header-search-expansion>{searchOverlay}</div>}
       {menu}
-      {searchOverlay}
     </>
   );
 }

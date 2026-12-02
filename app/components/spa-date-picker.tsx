@@ -3,6 +3,8 @@
 import { useEffect, useImperativeHandle, useMemo, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { SearchWorldTabs } from "./world-switcher";
+import { useSiteLanguage } from "../i18n/locale-provider";
+import { inlineSearchDateCopy } from "../i18n/inline-search-date-copy";
 import { calendarMonthOffset, parseCalendarDate } from "../lib/modern-date-model";
 
 export type SpaDateResult = {
@@ -52,6 +54,7 @@ function daysInMonth(month: Date) {
 export function SpaDatePicker({
   open,
   embedded = false,
+  advanceOnSelection = false,
   editorSelectionRef,
   initialSelection,
   onClose,
@@ -61,6 +64,7 @@ export function SpaDatePicker({
 }: {
   open: boolean;
   embedded?: boolean;
+  advanceOnSelection?: boolean;
   editorSelectionRef?: RefObject<(() => boolean) | null>;
   initialSelection?: Pick<SpaDateResult, "date" | "withoutDate">;
   onClose: () => void;
@@ -68,10 +72,11 @@ export function SpaDatePicker({
   onSkip?: () => void;
   onConfirm: (result: SpaDateResult) => void;
 }) {
+  const { language, translate } = useSiteLanguage();
   const cancel = onCancel ?? onClose;
   const today = useMemo(() => startOfDay(new Date()), []);
   const firstMonth = useMemo(() => startOfMonth(today), [today]);
-  const [withoutDate, setWithoutDate] = useState(initialSelection?.withoutDate ?? false);
+  const [withoutDate, setWithoutDate] = useState(!embedded && Boolean(initialSelection?.withoutDate));
   const [selectedDate, setSelectedDate] = useState(() => {
     const date = initialSelection?.date;
     return date && parseCalendarDate(date) ? date : null;
@@ -119,28 +124,29 @@ export function SpaDatePicker({
   }
 
   const calendar = (
-      <section className="spa-date-dialog" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="spa-date-title">
-        <header className="spa-date-dialog__header">
+      <section className={embedded ? "spa-date-dialog calendar-date-stage" : "spa-date-dialog"} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="spa-date-title">
+        {embedded ? <h2 className="sr-only" id="spa-date-title">{translate("מתי מגיעים?")}</h2> : <header className="spa-date-dialog__header">
           <div>
             <span>תיאום הספא</span>
             <h2 id="spa-date-title">מתי תרצו להגיע?</h2>
             <p>בוחרים יום אחד, או ממשיכים בלי תאריך ומחליטים בהמשך.</p>
           </div>
           {!embedded && <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לספא" onClick={cancel} autoFocus>×</button>}
-        </header>
+        </header>}
 
         {!embedded && <div className="search-dialog-worlds"><SearchWorldTabs active="spa" onNavigate={cancel} /></div>}
 
-        <div className="spa-date-choice" role="tablist" aria-label="בחירת מועד לספא">
+        {!embedded && <div className="spa-date-choice" role="tablist" aria-label="בחירת מועד לספא">
           <button type="button" role="tab" aria-selected={!withoutDate} className={!withoutDate ? "active" : ""} onClick={() => setWithoutDate(false)}>בחירת תאריך</button>
           <button type="button" role="tab" aria-selected={withoutDate} className={withoutDate ? "active" : ""} onClick={() => setWithoutDate(true)}>בלי תאריך כרגע</button>
-        </div>
+        </div>}
 
         {!withoutDate ? <div className="spa-date-dialog__body">
           <div className="spa-calendar-toolbar">
             <button type="button" aria-label="החודש הקודם" disabled={monthOffset === 0} onClick={() => setMonthOffset((value) => Math.max(0, value - 1))}>→</button>
             <strong>{monthLabel(displayedMonth)}</strong>
             <button type="button" aria-label="החודש הבא" onClick={() => setMonthOffset((value) => value + 1)}>←</button>
+            {embedded && onSkip && <button type="button" className="calendar-date-stage__skip" onClick={onSkip}>{inlineSearchDateCopy[language].skip}</button>}
           </div>
           <section className="spa-calendar" aria-label={monthLabel(displayedMonth)}>
             <div className="spa-calendar__weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
@@ -148,7 +154,10 @@ export function SpaDatePicker({
               if (!date) return <span className="spa-calendar__empty" key={`empty-${index}`} />;
               const key = keyOf(date);
               const disabled = date < today;
-              return <button type="button" key={key} disabled={disabled} aria-pressed={selectedDate === key} aria-label={dateLabel(key)} className={selectedDate === key ? "selected" : ""} onClick={() => setSelectedDate(key)}>{date.getDate()}</button>;
+              return <button type="button" key={key} disabled={disabled} aria-pressed={selectedDate === key} aria-label={dateLabel(key)} className={selectedDate === key ? "selected" : ""} onClick={() => {
+                if (advanceOnSelection) onConfirm({ date: key, withoutDate: false, summary: dateLabel(key) });
+                else setSelectedDate(key);
+              }}>{date.getDate()}</button>;
             })}</div>
           </section>
         </div> : <div className="spa-no-date">
@@ -157,10 +166,12 @@ export function SpaDatePicker({
           <p>נציג את מתחמי הספא המתאימים, ותוכלו לבדוק תאריך וזמינות בהמשך.</p>
         </div>}
 
-        <footer className="spa-date-dialog__footer">
+        {embedded ? ready && <footer className="calendar-date-stage__actions">
+          <button type="button" className="calendar-date-stage__next" onClick={confirm}>{translate("המשך")}</button>
+        </footer> : <footer className="spa-date-dialog__footer">
           <div><span>{withoutDate ? "חיפוש פתוח" : "התאריך שנבחר"}</span><strong>{withoutDate ? "בלי תאריך כרגע" : selectedDate ? dateLabel(selectedDate) : "בחרו יום אחד"}</strong></div>
           <div className="spa-date-dialog__actions">{onSkip && <button type="button" className="mobile-date-skip" onClick={onSkip}>דלגו על התאריך</button>}<button type="button" className="spa-date-confirm" disabled={!ready} onClick={confirm}>הבא</button></div>
-        </footer>
+        </footer>}
       </section>
   );
 

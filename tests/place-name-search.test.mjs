@@ -20,8 +20,8 @@ test("named places and areas share the same row treatment and use distinct icons
   assert.ok(searchBox.includes("<PinIcon /><span><strong>{translate(place.value)}"));
   assert.ok(searchBox.includes("<PlaceIcon /><span><strong>{name}"));
   assert.match(searchBox, /const placeHref = localizedPath\(place\.href, language\)/);
-  assert.match(searchBox, /<Link key=\{`\$\{mode\}-\$\{place\.id\}`\} className="location-result" href=\{placeHref\} target="_blank" rel="noopener noreferrer" onClick=\{\(event\) => openPlaceInSameTabOnMobile\(event, placeHref\)\}>/);
-  assert.match(searchBox, /הקלידו עיר, אזור או שם מקום/);
+  assert.match(searchBox, /<button type="button" role="option"[^>]*className="inline-search__option"/);
+  assert.match(searchBox, /<Link[^>]*role="option"[^>]*className="inline-search__option" href=\{placeHref\}[^>]*target="_blank"/);
 });
 
 test("opening a named place navigates directly in every world", () => {

@@ -232,10 +232,10 @@ test("hourly search starts with location and exposes filters only with the resul
   const response = await render("/hourly/search/center");
   const html = await response.text();
   assert.equal(response.status, 200);
-  assert.match(html, /חיפוש חדרים לפי שעה/);
-  assert.match(html, /עיר או אזור/);
+  assert.match(html, /data-vii-header-search(?:=|[ >])/);
+  assert.match(html, /data-vii-header-search-anchor/);
+  assert.match(html, /לפי שעה במרכז/);
   assert.match(html, /נמצאו \d+ מקומות/);
-  assert.match(html, /מחיר לשעתיים עד/);
   assert.match(html, /כניסה עצמאית/);
   assert.match(html, /הצגת תוצאות על המפה/);
   assert.doesNotMatch(html, /בחרו תאריכים/);
@@ -275,13 +275,13 @@ test("search result bars preserve the submitted criteria", async () => {
   ]);
 
   assert.match(vacationHtml, /אילת/);
-  assert.match(vacationHtml, /10\.08\.2027 עד 12\.08\.2027/);
+  assert.match(vacationHtml, /10\.08 עד 12\.08/);
   assert.match(vacationHtml, /4 אורחים/);
   assert.match(eventHtml, /מרכז/);
-  assert.match(eventHtml, /15\.08\.2027/);
+  assert.match(eventHtml, /15\.08/);
   assert.match(eventHtml, /80 משתתפים/);
   assert.match(spaHtml, /תל אביב/);
-  assert.match(spaHtml, /18\.08\.2027/);
+  assert.match(spaHtml, /18\.08/);
   assert.match(spaHtml, /זוגי/);
   assert.match(hourlyHtml, /hourly\/search\/haifa/);
 });
@@ -817,7 +817,7 @@ test("independent trails are sourced, filterable and connected to stays", async 
   assert.match(business, /nearbyTrails/);
   assert.match(business, /מסלולים באזור/);
   assert.match(header, /publicWorldNavigation\.map/);
-  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds initialLocation=\{searchDestination\} onEditorClose=\{closeSearch\} \/>/);
   assert.match(footer, /\["trails", "מסלולי טיולים", "\/trails"\]/);
   assert.match(styles, /\.trail-filters/);
   assert.match(styles, /\.trail-detail__layout/);

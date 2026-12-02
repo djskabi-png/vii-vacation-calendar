@@ -3,6 +3,8 @@
 import { useEffect, useImperativeHandle, useMemo, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { SearchWorldTabs } from "./world-switcher";
+import { useSiteLanguage } from "../i18n/locale-provider";
+import { inlineSearchDateCopy } from "../i18n/inline-search-date-copy";
 import { calendarMonthOffset, parseCalendarDate } from "../lib/modern-date-model";
 
 type EventDateMode = "exact" | "around" | "period";
@@ -74,6 +76,7 @@ function daysInMonth(month: Date) {
 export function EventDatePicker({
   open,
   embedded = false,
+  advanceOnSelection = false,
   editorSelectionRef,
   initialRange,
   onClose,
@@ -83,6 +86,7 @@ export function EventDatePicker({
 }: {
   open: boolean;
   embedded?: boolean;
+  advanceOnSelection?: boolean;
   editorSelectionRef?: RefObject<(() => boolean) | null>;
   initialRange?: Pick<EventDateResult, "from" | "to">;
   onClose: () => void;
@@ -90,6 +94,8 @@ export function EventDatePicker({
   onSkip?: () => void;
   onConfirm: (result: EventDateResult) => void;
 }) {
+  const { language, translate } = useSiteLanguage();
+  const compactCopy = inlineSearchDateCopy[language];
   const cancel = onCancel ?? onClose;
   const today = useMemo(() => startOfDay(new Date()), []);
   const firstMonth = useMemo(() => startOfMonth(today), [today]);
@@ -187,31 +193,34 @@ export function EventDatePicker({
   }
 
   const calendar = (
-      <section className="event-date-dialog" role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="event-date-title">
-        <header className="event-date-dialog__header">
+      <section className={embedded ? "event-date-dialog calendar-date-stage" : "event-date-dialog"} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="event-date-title">
+        {embedded ? <h2 className="sr-only" id="event-date-title">{translate("מתי האירוע?")}</h2> : <header className="event-date-dialog__header">
           <div>
             <span>תכנון האירוע</span>
             <h2 id="event-date-title">מתי תרצו לקיים את האירוע?</h2>
             <p>אפשר לבחור יום מסוים, לחפש סביב תאריך מועדף או להגדיר תקופה.</p>
           </div>
           {!embedded && <button type="button" className="dialog-close" aria-label="סגירת בחירת תאריך לאירוע" onClick={cancel} autoFocus>×</button>}
-        </header>
+        </header>}
 
         {!embedded && <div className="search-dialog-worlds"><SearchWorldTabs active="events" onNavigate={cancel} /></div>}
 
-        <div className="event-date-modes" role="tablist" aria-label="אופן בחירת מועד לאירוע">
-          <button type="button" role="tab" aria-selected={mode === "exact"} className={mode === "exact" ? "active" : ""} onClick={() => switchMode("exact")}>תאריך מדויק</button>
-          <button type="button" role="tab" aria-selected={mode === "around"} className={mode === "around" ? "active" : ""} onClick={() => switchMode("around")}>גמיש סביב תאריך</button>
-          <button type="button" role="tab" aria-selected={mode === "period"} className={mode === "period" ? "active" : ""} onClick={() => switchMode("period")}>במהלך תקופה</button>
+        <div className={embedded ? "calendar-date-stage__modes" : undefined}>
+          <div className={embedded ? "calendar-date-stage__segments event-date-stages" : "event-date-modes"} role="tablist" aria-label={translate("אופן בחירת מועד לאירוע")}>
+            <button type="button" role="tab" aria-selected={mode === "exact"} className={mode === "exact" ? "active" : ""} onClick={() => switchMode("exact")}>{embedded ? compactCopy.exact : translate("תאריך מדויק")}</button>
+            <button type="button" role="tab" aria-selected={mode === "around"} className={mode === "around" ? "active" : ""} onClick={() => switchMode("around")}>{embedded ? compactCopy.flexible : translate("גמיש סביב תאריך")}</button>
+            <button type="button" role="tab" aria-selected={mode === "period"} className={mode === "period" ? "active" : ""} onClick={() => switchMode("period")}>{translate(embedded ? "תקופה" : "במהלך תקופה")}</button>
+          </div>
+          {embedded && onSkip && <button type="button" className="calendar-date-stage__skip" onClick={onSkip}>{compactCopy.skip}</button>}
         </div>
 
         {mode !== "period" ? (
           <div className="event-date-dialog__body">
-            <div className="event-date-selection">
+            {!embedded && <div className="event-date-selection">
               <span>{mode === "exact" ? "התאריך שבחרתם" : "התאריך המועדף"}</span>
               <strong>{selectedLabel ?? "עדיין לא נבחר תאריך"}</strong>
               {mode === "around" && <small>נבדוק מקומות פנויים גם בימים הסמוכים.</small>}
-            </div>
+            </div>}
 
             <div className="event-calendar-toolbar">
               <button type="button" aria-label="החודש הקודם" disabled={monthOffset === 0} onClick={() => setMonthOffset((value) => Math.max(0, value - 1))}>→</button>
@@ -227,37 +236,46 @@ export function EventDatePicker({
                   const key = keyOf(date);
                   const disabled = date < today;
                   const selected = key === selectedDate || key === savedEnd;
-                  return <button type="button" key={key} disabled={disabled} aria-pressed={selected} aria-label={dateLabel(key)} className={selected ? "selected" : ""} onClick={() => { setSelectedDate(key); setSavedEnd(null); }}>{date.getDate()}</button>;
+                  return <button type="button" key={key} disabled={disabled} aria-pressed={selected} aria-label={dateLabel(key)} className={selected ? "selected" : ""} onClick={() => {
+                    if (advanceOnSelection && mode === "exact") {
+                      onConfirm({ mode, from: key, to: key, summary: dateLabel(key) });
+                      return;
+                    }
+                    setSelectedDate(key);
+                    setSavedEnd(null);
+                  }}>{date.getDate()}</button>;
                 })}
               </div>
             </section>
 
             {mode === "around" && <fieldset className="event-flexibility">
-              <legend>עד כמה אתם גמישים בתאריך?</legend>
+              <legend>{embedded ? compactCopy.flexibility : "עד כמה אתם גמישים בתאריך?"}</legend>
               <div>{FLEXIBILITY_OPTIONS.map((option) => <button type="button" key={option.value} className={flexibility === option.value ? "selected" : ""} aria-pressed={flexibility === option.value} onClick={() => setFlexibility(option.value)}>{option.label}</button>)}</div>
             </fieldset>}
           </div>
         ) : (
           <div className="event-period-picker">
-            <section>
-              <h3>מתי נוח לכם לחגוג?</h3>
-              <p>נחפש מקומות שיכולים להתאים בתוך חלון הזמן שבחרתם.</p>
+            <section aria-label={embedded ? translate("אופן בחירת מועד לאירוע") : undefined}>
+              {!embedded && <h3>מתי נוח לכם לחגוג?</h3>}
+              {!embedded && <p>נחפש מקומות שיכולים להתאים בתוך חלון הזמן שבחרתם.</p>}
               <div className="event-period-options">{PERIOD_OPTIONS.map((option) => <button type="button" key={option.id} aria-pressed={specificMonthOffset === null && period === option.id} className={specificMonthOffset === null && period === option.id ? "selected" : ""} onClick={() => { setPeriod(option.id); setSpecificMonthOffset(null); }}>{option.label}</button>)}</div>
             </section>
             <section>
-              <h3>או בחודש מסוים</h3>
+              <h3>{embedded ? compactCopy.specificMonth : "או בחודש מסוים"}</h3>
               <div className="event-month-options">{futureMonths.map(({ offset, date }) => <button type="button" key={offset} aria-pressed={specificMonthOffset === offset} className={specificMonthOffset === offset ? "selected" : ""} onClick={() => setSpecificMonthOffset(offset)}>{monthOnlyLabel(date)}</button>)}</div>
             </section>
           </div>
         )}
 
-        <footer className="event-date-dialog__footer">
+        {embedded ? ready && <footer className="calendar-date-stage__actions">
+          <button type="button" className="calendar-date-stage__next" onClick={confirm}>{translate("המשך")}</button>
+        </footer> : <footer className="event-date-dialog__footer">
           <div>
             <span>{mode === "exact" ? "תאריך אחד" : mode === "around" ? "חיפוש גמיש" : "חלון זמן"}</span>
             <strong>{mode === "period" ? (specificMonthOffset !== null ? `במהלך ${monthOnlyLabel(addMonths(firstMonth, specificMonthOffset))}` : (PERIOD_OPTIONS.find((option) => option.id === period)?.label ?? "בחודש הקרוב")) : selectedLabel ?? "בחרו תאריך כדי להמשיך"}</strong>
           </div>
           <div className="event-date-dialog__actions">{onSkip && <button type="button" className="mobile-date-skip" onClick={onSkip}>דלגו על התאריך</button>}<button type="button" className="event-date-confirm" disabled={!ready} onClick={confirm}>הבא</button></div>
-        </footer>
+        </footer>}
       </section>
   );
 

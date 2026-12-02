@@ -273,6 +273,12 @@ const flexibleAvailabilityCopy = {
   fr: { title: "Les week-ends disponibles avec un prix s'affichent d'abord", text: "Nous vérifions d'abord les week-ends du mois sélectionné, puis les dates dans votre marge de flexibilité." },
 };
 
+const datedPeriodCopy = {
+  he: { title: "מקומות פנויים עם מחיר מוצגים ראשונים", text: "בדקנו את התאריכים שמתאימים לבחירה שלכם בחודש שבחרתם." },
+  en: { title: "Available stays with a price appear first", text: "We checked dates that match your choice in the selected month." },
+  ru: { title: "Сначала доступные варианты с ценой", text: "Мы проверили подходящие даты в выбранном месяце." },
+  fr: { title: "Les séjours disponibles avec un prix s’affichent d’abord", text: "Nous avons vérifié les dates correspondant à votre choix dans le mois sélectionné." },
+};
 
 function normalizeVacationPrice(value: string | null, fallback: number, maximum: number) {
   if (value === null || value === "") return fallback;
@@ -480,6 +486,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const holidayDetectionPending = Boolean(inferredHolidayCandidate) && holidaySupplierSearch.status === "loading";
   const selectedStay = holidaySearchId || holidayDetectionPending ? null : requestedStay;
   const flexibleSearch = useMemo(() => flexibleVacationSearchFromParams(searchParams), [searchParams]);
+  const flexibleCopy = flexibleSearch?.stay === "weekend" && flexibleSearch.days > 0 ? flexibleAvailabilityCopy[language] : datedPeriodCopy[language];
   const periodSearch = Boolean(flexibleSearch || holidaySearchId);
   const undatedSearch = !selectedStay && !periodSearch && !hasSearchDate(searchParams);
   const onlineCapabilities = useOnlineCapabilities(undatedSearch || onlineOnly, onlineSearchRetry);
@@ -1364,7 +1371,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
               {!resultSet.length ? <button className="button subtle" type="button" onClick={() => setOpenDatesRequest((value) => value + 1)}>בחירת תאריכים אחרים</button> : null}
             </div> : null}
             {availabilityDemoActive ? <div className="availability-demo-summary" role="status"><strong>{availabilityDemoCopy[language].title}</strong><span>{availabilityDemoCopy[language].text}</span><small>{selectedStay?.from}{" "}{String.fromCharCode(183)}{" "}{selectedStay?.till}</small></div> : null}
-            {periodSearch && !resultsPending ? <div className="availability-demo-summary availability-demo-summary--live" role="status"><strong>{holidaySearchId ? "מקומות פנויים לחג" : flexibleAvailabilityCopy[language].title}</strong><span>{holidaySearchId ? "מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר, כולל מקומות עם מינימום של שני לילות ומעלה." : flexibleAvailabilityCopy[language].text}</span></div> : null}
+            {periodSearch && !resultsPending ? <div className="availability-demo-summary availability-demo-summary--live" role="status"><strong>{holidaySearchId ? "מקומות פנויים לחג" : flexibleCopy.title}</strong><span>{holidaySearchId ? "מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר, כולל מקומות עם מינימום של שני לילות ומעלה." : flexibleCopy.text}</span></div> : null}
             {resultsPending && !(onlineOnly && onlineCheckPending) ? <div className="holiday-search-loading" role="status" aria-live="polite" aria-busy="true"><span aria-hidden="true"><i /><i /><i /></span><strong>{datedAvailabilityPending ? "בודקים את התאריכים והזמינות..." : "טוענים מקומות שמתאימים לחיפוש..."}</strong></div> : null}
             {!resultsPending && resultSet.length > filtered.length ? <NearbySearchNotice dated={Boolean(selectedStay || periodSearch)} /> : null}
             {!resultsPending && <div className="results-toolbar">
@@ -1402,7 +1409,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
         {filtersOpen && <button className="filter-backdrop" aria-label="סגירת סינון" onClick={closeFiltersPanel} />}
       </main>
   );
-  return embedded ? content : <PageShell footerTopic={footerTopicForPropertyType(selectedTypes[0] || "הכל")}>{content}</PageShell>;
+  return embedded ? content : <PageShell footerTopic={footerTopicForPropertyType(selectedTypes[0] || "הכל")} searchDestination={area === "הכל" ? undefined : area}>{content}</PageShell>;
 }
 
 export default function SearchPage() {

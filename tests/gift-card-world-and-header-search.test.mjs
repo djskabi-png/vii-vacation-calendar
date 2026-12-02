@@ -28,6 +28,6 @@ test("gift card is a fully controllable world with public entry points and index
 test("header search is world-aware and offers world switching inside the editor", async () => {
   const header = await read("app/site-header.tsx");
   assert.match(header, /button\.addEventListener\("click", openHeaderSearch\)/);
-  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds initialLocation=\{searchDestination\} onEditorClose=\{closeSearch\} \/>/);
   assert.match(header, /activeWorld === "events" \|\| activeWorld === "spa" \|\| activeWorld === "hourly"/);
 });

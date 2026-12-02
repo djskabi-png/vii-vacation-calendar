@@ -9,6 +9,7 @@ import { proximityDistance, validProximityPoint, type ProximityPoint } from "../
 import { useSiteLanguage } from "../i18n/locale-provider";
 
 const storageKey = "vii-nearby-origin-v1";
+const originChanged = "vii-nearby-origin-changed";
 const maxAge = 15 * 60_000;
 let pending: Promise<ProximityPoint> | null = null;
 let memoryOrigin: { point: ProximityPoint; at: number } | null = null;
@@ -39,6 +40,7 @@ export function requestNearbyOrigin(): Promise<ProximityPoint> {
       if (!validProximityPoint(point)) { reject(new Error("location_unavailable")); return; }
       memoryOrigin = { point, at: Date.now() };
       try { sessionStorage.setItem(storageKey, JSON.stringify({ point, at: Date.now() })); } catch { /* Current selection still works without storage. */ }
+      window.dispatchEvent(new Event(originChanged));
       resolve(point);
     }, (error) => {
       if (settled) return;
@@ -59,23 +61,36 @@ export function useNearbySort() {
   const active = defaultSort === "nearest";
   const [origin, setOrigin] = useState<ProximityPoint | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [retry, setRetry] = useState(0);
   useEffect(() => {
     const canonical = canonicalNearestNearbyUrl(new URL(`${pathname}${paramsKey ? `?${paramsKey}` : ""}`, "https://vii.invalid"));
     if (!canonical) return;
     router.replace(`${canonical.pathname}${canonical.search}`, { scroll: false });
   }, [paramsKey, pathname, router]);
   useEffect(() => {
+    const point = active ? savedOrigin() : null;
+    setOrigin(point);
+    setStatus(point ? "ready" : "idle");
     if (!active) return;
-    let alive = true;
-    setOrigin(null);
+    const syncOrigin = () => {
+      const next = savedOrigin();
+      if (next) { setOrigin(next); setStatus("ready"); }
+    };
+    window.addEventListener(originChanged, syncOrigin);
+    return () => window.removeEventListener(originChanged, syncOrigin);
+  }, [active]);
+  const request = useCallback(async () => {
+    if (!active) return;
     setStatus("loading");
-    requestNearbyOrigin().then(point => { if (alive) { setOrigin(point); setStatus("ready"); } })
-      .catch(() => { if (alive) { setOrigin(null); setStatus("error"); } });
-    return () => { alive = false; };
-  }, [active, retry]);
+    try {
+      setOrigin(await requestNearbyOrigin());
+      setStatus("ready");
+    } catch {
+      setOrigin(null);
+      setStatus("error");
+    }
+  }, [active]);
   const distance = useCallback((item: unknown) => proximityDistance(origin, item), [origin]);
-  return { active, defaultSort, origin, status, distance, retry: () => setRetry(value => value + 1) };
+  return { active, defaultSort, origin, status, distance, request };
 }
 
 export function NearbySortStatus({ state, regionalOnly = false }: { state: ReturnType<typeof useNearbySort>; regionalOnly?: boolean }) {
@@ -85,7 +100,7 @@ export function NearbySortStatus({ state, regionalOnly = false }: { state: Retur
   const regional = nearbySortRegionalCopy[language];
   if (state.status === "ready" && !regionalOnly) return null;
   return <div className="shell nearby-sort-status" role="status" aria-busy={state.status === "loading"}>
-    <p>{state.status === "ready" ? regionalOnly ? regional : copy.ready : state.status === "error" ? copy.error : copy.loading}</p>
-    {state.status === "error" && <button type="button" className="button secondary" onClick={state.retry}>{copy.retry}</button>}
+    <p>{state.status === "ready" ? regionalOnly ? regional : copy.ready : state.status === "error" ? copy.error : state.status === "loading" ? copy.loading : copy.idle}</p>
+    {(state.status === "idle" || state.status === "error") && <button type="button" className="button secondary" onClick={state.request}>{state.status === "error" ? copy.retry : copy.action}</button>}
   </div>;
 }

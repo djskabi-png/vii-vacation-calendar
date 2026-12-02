@@ -18,5 +18,5 @@ export function nearbyDefaultSort(pathname: string, requested: string | null | u
 export function nearbyPageFaq(world: NearbyPageWorld) {
   const page = nearbyPageContent[world];
   if (world === "providers") return [{ question: page.question, answer: page.answer }];
-  return [{ question: page.question, answer: page.answer }, { question: "מתי מתבקש אישור למיקום?", answer: "בכניסה לעמוד קרוב אליי מתבקש אישור למיקום, אם עדיין לא אישרתם אותו. אפשר לבחור אזור ידנית גם בלי לאשר מיקום." }];
+  return [{ question: page.question, answer: page.answer }, { question: "מתי מתבקש אישור למיקום?", answer: "הדפדפן עשוי לבקש אישור אחרי לחיצה על ״קרוב אליי״ או ״השתמשו במיקום שלי״. אפשר לבחור אזור ידנית בכל שלב." }];
 }

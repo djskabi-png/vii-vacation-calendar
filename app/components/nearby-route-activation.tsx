@@ -1,3 +1,3 @@
-// Canonical nearby pages activate through useNearbySort in their results.
-// Keep this compatibility slot empty: entering the page is already the action.
+// Canonical nearby pages offer an explicit location action in their results.
+// Keep this compatibility slot empty to avoid duplicating that control.
 export function NearbyRouteActivation(_props: { regionalOnly?: boolean }) { return null; }

@@ -16,17 +16,9 @@ test("world navigation stays available throughout every public search flow", asy
   ]);
 
   assert.match(searchBox, /showWorlds = true/);
-  assert.match(searchBox, /const \[searchCommitted, setSearchCommitted\] = useState/);
-  assert.match(searchBox, /const shouldCollapse = forceExpanded \? false : compact \|\| searchCommitted/);
-  assert.match(searchBox, /setSearchCommitted\(true\)/);
-  assert.match(searchBox, /mobileExpanded && showWorlds && <div className="search-mobile-worlds">/);
-  assert.doesNotMatch(searchBox, /mobileExpanded && showWorlds && !shouldCollapse/);
-  assert.match(searchBox, /search-context-worlds/);
-  assert.match(searchBox, /search-dialog-worlds search-desktop-worlds/);
-  assert.match(searchBox, /showWorlds && shouldCollapse && \(guestOpen \|\| priceOpen\)/);
-  assert.match(searchBox, /showWorlds && !shouldCollapse && !mobileExpanded/);
-  assert.match(styles, /search-mobile-worlds . position: relative; z-index: 40;/);
-  assert.match(styles, /mobile-expanded .location-list . top: 146px;/);
+  assert.equal((searchBox.match(/<SearchWorldTabs /g) ?? []).length, 1);
+  assert.match(searchBox, /showWorlds && <SearchWorldTabs[^>]*onSelectWorld=\{headerEditor \|\| editorExpanded \? selectEditorWorld : undefined\}/);
+  assert.match(searchBox, /function selectEditorWorld[\s\S]*?openEditor\("location"\)/);
   assert.match(switcher, /onNavigate\?: \(\) => void/);
   assert.match(switcher, /router\.push\(href, \{ scroll: false \}\)/);
   assert.match(switcher, /NAVIGATION_START_EVENT/);

@@ -10,7 +10,8 @@ test("business calendar uses a bounded two-month desktop window and restores the
   assert.match(calendar, /<div className="month-nav calendar-month-nav"/);
   assert.doesNotMatch(calendar, /\{mode === "home" && <div className="month-nav calendar-month-nav"/);
   assert.match(calendar, /className="dialog-date-summary"/);
-  assert.match(calendar, /desktopVisible=\{index === visibleMonthIndex \|\| index === visibleMonthIndex \+ 1\}/);
+  assert.match(calendar, /const monthIndex = compactSearch \? visibleMonthIndex \+ index : index/);
+  assert.match(calendar, /desktopVisible=\{monthIndex === visibleMonthIndex \|\| monthIndex === visibleMonthIndex \+ 1\}/);
   assert.match(css, /@media \(min-width: 821px\)[\s\S]*\.calendar-dialog \.dialog-months > \.demo-month:not\(\.desktop-visible\) \{ display: none; \}/);
 });
 

@@ -1,4 +1,4 @@
-export type FlexibleVacationStay = "weekend" | "long-weekend" | "week" | "month";
+export type FlexibleVacationStay = "midweek" | "weekend" | "long-weekend" | "week" | "month";
 
 export type FlexibleVacationSearch = {
   stay: FlexibleVacationStay;
@@ -14,10 +14,10 @@ export type FlexibleVacationCandidate = {
 
 type SearchParamsReader = { get(name: string): string | null };
 
-const flexibleStays = new Set<FlexibleVacationStay>(["weekend", "long-weekend", "week", "month"]);
 const flexibleDays = new Set([0, 1, 3, 7]);
 
 const settings: Record<FlexibleVacationStay, { nights: number; preferredWeekday: number }> = {
+  midweek: { nights: 2, preferredWeekday: 0 },
   weekend: { nights: 2, preferredWeekday: 5 },
   "long-weekend": { nights: 3, preferredWeekday: 4 },
   week: { nights: 7, preferredWeekday: 5 },
@@ -39,7 +39,7 @@ export function flexibleVacationSearchFromParams(searchParams: SearchParamsReade
   const stay = searchParams.get("stay") as FlexibleVacationStay | null;
   const month = searchParams.get("month") || "";
   const days = Number(searchParams.get("flexDays"));
-  if (!stay || !flexibleStays.has(stay) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !flexibleDays.has(days)) return null;
+  if (!stay || !Object.hasOwn(settings, stay) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !flexibleDays.has(days)) return null;
   return { stay, month, days };
 }
 
@@ -62,10 +62,13 @@ export function flexibleVacationCandidates(search: FlexibleVacationSearch | null
 
   const preferredStarts: Date[] = [];
   for (let day = new Date(monthStart); day < monthEnd; day = plusDays(day, 1)) {
-    if (day.getUTCDay() === config.preferredWeekday) preferredStarts.push(day);
+    const weekday = day.getUTCDay();
+    // Two nights starting Sunday through Wednesday never include Friday night.
+    if (search.stay === "midweek" ? weekday <= 3 : weekday === config.preferredWeekday) preferredStarts.push(day);
   }
 
-  const offsets = [0, ...Array.from({ length: search.days }, (_, index) => index + 1).flatMap((day) => [-day, day])];
+  const tolerance = search.stay === "midweek" ? 0 : search.days;
+  const offsets = [0, ...Array.from({ length: tolerance }, (_, index) => index + 1).flatMap((day) => [-day, day])];
   const seen = new Set<string>();
   const candidates: FlexibleVacationCandidate[] = [];
   // Keep the intent order globally stable: every exact weekend in the selected

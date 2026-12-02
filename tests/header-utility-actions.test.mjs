@@ -88,13 +88,13 @@ test("the shared header opens search and keeps the menu available", () => {
   assert.match(header, /<AccessibilityWidget placement="menu" label=\{accessibilityLabel\} \/>[\s\S]*menu-panel__account/);
   assert.match(header, /className="menu-button"[\s\S]*?onClick=\{\(\) => setMenuOpen\(true\)\}><MenuIcon \/><\/button>/);
   assert.doesNotMatch(header, /<MenuIcon \/><span>/);
-  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds initialLocation=\{searchDestination\} onEditorClose=\{closeSearch\} \/>/);
   assert.match(worldSwitcherComponent, /document\.addEventListener\("click", closeOnOutsideClick\)/);
   assert.doesNotMatch(worldSwitcherComponent, /document\.addEventListener\("pointerdown"/);
   assert.doesNotMatch(switcher, /world-dock__backdrop/);
   assert.match(css, /\.header-actions \.world-dock \{[\s\S]*?inset: auto !important;[\s\S]*?display: block !important;/);
   assert.match(header, /pathname === "\/trails"[\s\S]*\? "trails"[\s\S]*pathname === "\/attractions"[\s\S]*\? "attractions"/);
-  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds initialLocation=\{searchDestination\} onEditorClose=\{closeSearch\} \/>/);
 });
 
 test("the combined search and worlds action cannot be disabled by a page", () => {
@@ -102,8 +102,8 @@ test("the combined search and worlds action cannot be disabled by a page", () =>
   assert.doesNotMatch(pageShell, /showWorldSwitcher/);
   assert.doesNotMatch(accountPage, /showWorldSwitcher/);
   assert.doesNotMatch(joinPage, /showWorldSwitcher/);
-  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds onEditorClose=\{closeSearch\} \/>/);
-  assert.match(pageShell, /<SiteHeader variant=\{variant\} searchPlace=\{searchPlace\} \/>/);
+  assert.match(header, /<SearchBox mode=\{searchMode\} forceExpanded showWorlds initialLocation=\{searchDestination\} onEditorClose=\{closeSearch\} \/>/);
+  assert.match(pageShell, /<SiteHeader variant=\{variant\} searchPlace=\{searchPlace\} searchDestination=\{searchDestination\} \/>/);
 });
 
 test("an open mobile menu releases its lock when the viewport becomes desktop", () => {

@@ -10,7 +10,7 @@ export function HomeSearchHero({ children }: { children?: ReactNode }) {
     <div className="shell home-hero__content">
       <h1>{translate("כל מה שעושים בחופש, במקום אחד")}</h1>
       <p>{translate("נופש, ספא, אירועים ופעילויות. מחפשים ומזמינים ישר כאן.")}</p>
-      <SearchBox showWorlds />
+      <SearchBox homePreview showWorlds />
       {children}
     </div>
   </section>;
