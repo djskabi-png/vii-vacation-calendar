@@ -54,7 +54,7 @@ import type { PlaceSearchResult } from "../data/search-place-inventory";
 import { discoveryJson, peekFreshDiscoveryJson } from "../lib/discovery-client-cache";
 import { useManagedGeography } from "./use-managed-geography";
 import { headerSearchTitle, headerWorldCompactLabel } from "../data/world-switcher-labels";
-import { OPEN_RESULT_SEARCH, usesHeaderSearchForResults } from "../lib/header-search-visibility";
+import { OPEN_RESULT_SEARCH, QUICK_CHOICES_DOCUMENT_SEED, usesHeaderSearchForResults } from "../lib/header-search-visibility";
 import { destinationInventory, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
 import { builtInQuickDestination, parseQuickChoices, quickChoiceWorlds, type QuickChoice, type QuickChoiceWorld } from "../lib/quick-choices";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
@@ -73,15 +73,33 @@ const quickChoicesUrl = "/api/vii/quick-choices";
 const quickChoicesScope = "quick-choices";
 type PublishedQuickChoices = { worlds: Record<QuickChoiceWorld, QuickChoice[]> };
 let quickChoicesRequest: Promise<PublishedQuickChoices> | null = null;
+let documentChoices: (PublishedQuickChoices & { expiresAt: number }) | null | undefined;
+
+function validQuickChoices(value: unknown): value is PublishedQuickChoices {
+  const worlds = (value as Partial<PublishedQuickChoices> | null)?.worlds;
+  return quickChoiceWorlds.every(world => parseQuickChoices(worlds?.[world])?.every(choice => choice.state === "active"));
+}
+
+function getDocumentQuickChoices() {
+  if (typeof document === "undefined") return null;
+  if (documentChoices === undefined) {
+    const text = document.getElementById(QUICK_CHOICES_DOCUMENT_SEED)?.textContent;
+    if (!text) return null;
+    try {
+      const payload = JSON.parse(text);
+      documentChoices = typeof payload?.expiresAt === "number" && validQuickChoices(payload) ? payload : null;
+    } catch { documentChoices = null; }
+  }
+  return documentChoices && documentChoices.expiresAt > Date.now() ? documentChoices : null;
+}
 
 function loadQuickChoices() {
+  const seed = getDocumentQuickChoices();
+  if (seed) return Promise.resolve(seed);
   if (!quickChoicesRequest) {
     quickChoicesRequest = discoveryJson<PublishedQuickChoices>(quickChoicesUrl, quickChoicesScope, {
       cache: "no-store", freshMs: 30_000, staleMs: 30_000, timeoutMs: 3_200, retries: 0,
-      validateResponse(value) {
-        const worlds = (value as Partial<PublishedQuickChoices> | null)?.worlds;
-        return quickChoiceWorlds.every(world => parseQuickChoices(worlds?.[world])?.every(choice => choice.state === "active"));
-      },
+      validateResponse: validQuickChoices,
     }).finally(() => { quickChoicesRequest = null; });
   }
   return quickChoicesRequest;
@@ -1109,7 +1127,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   }
 
   const publishedQuickChoices = managedQuickChoices
-    || (locationOpen ? peekFreshDiscoveryJson<PublishedQuickChoices>(quickChoicesUrl, quickChoicesScope)?.worlds : null);
+    || (locationOpen ? (getDocumentQuickChoices() || peekFreshDiscoveryJson<PublishedQuickChoices>(quickChoicesUrl, quickChoicesScope))?.worlds : null);
   const quickChoices = publishedQuickChoices?.[mode] || [];
   const moreDestinations = !quickExpanded && quickChoices.length > initialQuickDestinationCount && <button type="button" className="inline-search__quick-toggle" aria-controls={extraDestinationsId}
     onClick={() => {

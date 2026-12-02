@@ -12,6 +12,8 @@ import { rewriteCanonicalStream } from "./stream-canonical.ts";
 import { rewriteOriginStream } from "./stream-origin.ts";
 import { editorialWorldLinks } from "../app/data/editorial-world-links";
 import { cloudflareDatabaseForEnv } from "../app/lib/runtime-database.ts";
+import { readPublishedQuickChoices } from "../app/lib/quick-choices-store.ts";
+import { hasQuickChoicesDocumentSeed, QUICK_CHOICES_DOCUMENT_SEED } from "../app/lib/header-search-visibility.ts";
 import { deploymentMediaAliases } from "../app/lib/deployment-media-aliases.generated.ts";
 import { optimizedMediaSource } from "./optimized-media-source.ts";
 import { transformResponsiveImage, type NativeImageBinding } from "./responsive-image-transform.ts";
@@ -623,19 +625,50 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const closedWorld = await worldShutdown(request, env);
     if (closedWorld) return closedWorld;
-    if (env?.VII_COLOCATED_EDGE !== "1" || new URL(request.url).origin !== temporaryOrigin) {
-      return worker.fetch(request, env, ctx);
+    const url = new URL(request.url);
+    const database = cloudflareDatabaseForEnv(env ?? {});
+    const seed = database && typeof HTMLRewriter !== "undefined" && request.method === "GET"
+      && (url.origin === temporaryOrigin || url.hostname === "127.0.0.1" || url.hostname === "localhost")
+      && request.headers.get("Accept")?.includes("text/html") && !request.headers.has("RSC")
+      && hasQuickChoicesDocumentSeed(url.pathname)
+      ? quickChoicesDocumentSeed(database)
+      : null;
+    let response: Response;
+    if (env?.VII_COLOCATED_EDGE !== "1" || url.origin !== temporaryOrigin) {
+      response = await worker.fetch(request, env, ctx);
+    } else {
+      const { default: edge } = await import("../services/vii-edge-delivery/src/index.ts");
+      response = await edge.fetch(request, {
+        ...env,
+        VII_ORIGIN_MODE: "owned",
+        EXPECTED_BUILD: publicCacheBuild,
+        CATALOG_REVISIONS: "1",
+        CATALOG_DB: env.DB,
+        COLOCATED_APP: true,
+        OWNED_APP: { fetch: (upstream, sharedSearchCacheChecked) => worker.fetch(upstream, env, ctx, false, sharedSearchCacheChecked) },
+      }, ctx);
     }
-
-    const { default: edge } = await import("../services/vii-edge-delivery/src/index.ts");
-    return edge.fetch(request, {
-      ...env,
-      VII_ORIGIN_MODE: "owned",
-      EXPECTED_BUILD: publicCacheBuild,
-      CATALOG_REVISIONS: "1",
-      CATALOG_DB: env.DB,
-      COLOCATED_APP: true,
-      OWNED_APP: { fetch: (upstream, sharedSearchCacheChecked) => worker.fetch(upstream, env, ctx, false, sharedSearchCacheChecked) },
-    }, ctx);
+    if (!seed || response.status !== 200 || !response.headers.get("Content-Type")?.includes("text/html")) return response;
+    const payload = await seed;
+    if (!payload) return response;
+    // Rewrite only the outgoing copy, after the HTML cache read/write path.
+    return new HTMLRewriter().on(`#${QUICK_CHOICES_DOCUMENT_SEED}`, {
+      element(element) { element.setInnerContent(payload, { html: true }); },
+    }).transform(response);
   },
 };
+
+async function quickChoicesDocumentSeed(db: NonNullable<ReturnType<typeof cloudflareDatabaseForEnv>>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const worlds = await Promise.race([
+      readPublishedQuickChoices(db),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 200); }),
+    ]);
+    return worlds ? JSON.stringify({ expiresAt: Date.now() + 30_000, worlds }).replace(/</g, "\\u003c") : null;
+  } catch {
+    return null;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}

@@ -26,6 +26,11 @@ export async function readQuickChoiceLists(db: D1Database): Promise<QuickChoiceL
   return lists;
 }
 
+export async function readPublishedQuickChoices(db: D1Database) {
+  const lists = await readQuickChoiceLists(db);
+  return Object.fromEntries(quickChoiceWorlds.map(world => [world, lists[world].choices.filter(choice => choice.state === "active")])) as Record<QuickChoiceWorld, QuickChoice[]>;
+}
+
 export async function saveQuickChoiceList(db: D1Database, world: QuickChoiceWorld, revision: number, choices: QuickChoice[], actor: string): Promise<QuickChoiceList | null> {
   await db.prepare("CREATE TABLE IF NOT EXISTS " + table + " (world TEXT PRIMARY KEY, revision INTEGER NOT NULL, choices_json TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL)").run();
   const now = new Date().toISOString();

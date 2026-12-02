@@ -11,6 +11,8 @@ import { withServerRequestReads } from '../app/lib/server-request-reads.ts';
 import { GET as publicQualityKeys } from '../app/.well-known/vii-quality-jwks.json/route.ts';
 import { publicQuickChoicesResponse } from '../app/api/vii/quick-choices/route.ts';
 import { defaultQuickChoices } from '../app/lib/quick-choices.ts';
+import { readPublishedQuickChoices } from '../app/lib/quick-choices-store.ts';
+import { hasQuickChoicesDocumentSeed } from '../app/lib/header-search-visibility.ts';
 import { rewriteCanonicalStream } from '../worker/stream-canonical.ts';
 import { rewriteOriginStream } from '../worker/stream-origin.ts';
 import { mayHaveLegacyRedirect } from '../app/lib/redirect-path-policy.ts';
@@ -30,11 +32,11 @@ const transform=context=>root=>{
 };
 const executable=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},transformers:{before:[transform]}}).outputText.replace(/^export \{\};?\s*$/gm,'');
 function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter,database=()=>undefined,loadLegacy=async()=>({legacyDisposition:()=>null,looksLikeUninventoriedLegacyPath:()=>false})}){
-  const dependencies={PUBLIC_CATALOG_NAVIGATION_HEADER,isCatalogNavigationHintCandidate,catalogPlaceWorld,loadApp,loadGallery:async()=>({servePublicGalleryMedia}),loadQualityKeys:async()=>({GET:publicQualityKeys}),loadQuickChoices:async()=>({publicQuickChoicesResponse}),cloudflareDatabaseForEnv:database,deploymentMediaAliases:{},shouldCheckRedirect:()=>false,
+  const dependencies={PUBLIC_CATALOG_NAVIGATION_HEADER,isCatalogNavigationHintCandidate,catalogPlaceWorld,loadApp,loadGallery:async()=>({servePublicGalleryMedia}),loadQualityKeys:async()=>({GET:publicQualityKeys}),loadQuickChoices:async()=>({publicQuickChoicesResponse}),readPublishedQuickChoices,cloudflareDatabaseForEnv:database,deploymentMediaAliases:{},shouldCheckRedirect:()=>false,
     mayHaveLegacyRedirect,loadLegacy,publicCachePolicy,
     readPublicCache:async(...args)=>{onCacheRead();return read(...args);},refreshPublicCacheAhead:()=> 'fresh',
     storePublicCache:response=>response,editorialWorldLinks:[],withServerRequestReads,rewriteCanonicalStream,rewriteOriginStream,HTMLRewriter:htmlRewriter};
-  return new Function(...Object.keys(dependencies),executable+'\nreturn worker;')(...Object.values(dependencies));
+  return new Function(...Object.keys(dependencies),executable+'\nreturn { ...worker, quickChoicesDocumentSeed };')(...Object.values(dependencies));
 }
 const ctx={waitUntil(){}};
 const request=path=>new Request(`https://vii.spaplus.co${path}`,{headers:{Accept:'text/html'}});
@@ -59,6 +61,30 @@ test('the public quick list reads only published D1 choices without loading the 
   const unavailable = await worker.fetch(request(path), {}, ctx);
   assert.equal(unavailable.status, 503);
   assert.deepEqual(await unavailable.json(), { error: 'quick_choices_unavailable' });
+});
+
+test('the destination document seed is scoped, expires, escapes script delimiters, and times out safely', async () => {
+  assert(hasQuickChoicesDocumentSeed('/'));
+  assert(hasQuickChoicesDocumentSeed('/en/business'));
+  assert(!hasQuickChoicesDocumentSeed('/admin/quick-choices'));
+  assert(!hasQuickChoicesDocumentSeed('/booking'));
+  const published = defaultQuickChoices();
+  const label = '</script><span>Plain destination</span>';
+  published[0].label = label;
+  published[1].state = 'paused';
+  const db = { prepare: () => ({ all: async () => ({
+    success: true, results: [{ world: 'vacation', revision: 1, choices: JSON.stringify(published) }],
+  }) }) };
+  const worker = instance({ loadApp: () => assert.fail('the document seed loaded the app') });
+  const started = Date.now();
+  const seed = await worker.quickChoicesDocumentSeed(db);
+  assert(!seed.includes('<'));
+  const data = JSON.parse(seed);
+  assert(data.expiresAt >= started + 29_000 && data.expiresAt <= Date.now() + 30_000);
+  assert.equal(data.worlds.vacation[0].label, label);
+  assert(!data.worlds.vacation.some(choice => choice.state === 'paused'));
+  const unavailable = { prepare: () => ({ all: () => new Promise(() => {}) }) };
+  assert.equal(await worker.quickChoicesDocumentSeed(unavailable), null);
 });
 
 test('actual Worker serves public quality verification keys even when generic app routing misses dot directories',async()=>{
