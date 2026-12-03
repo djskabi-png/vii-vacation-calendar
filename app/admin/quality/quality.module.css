@@ -14,7 +14,10 @@
 .unitGaps p { margin: 6px 0 12px; line-height: 1.6; }
 .unitGaps form, .unitGapPagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .unitGaps input, .unitGaps button { min-height: 44px; border: 1px solid #9bbfbd; border-radius: 9px; padding: 7px 12px; color: #103d3b; background: #fff; font: inherit; }
-.unitGaps input { width: 11ch; direction: ltr; }
+.unitGaps input:not([dir]) { width: 11ch; direction: ltr; }
+.unitGaps .placeGapSearch { width: min(100%, 24ch); }
+.unitGaps select { min-height: 40px; padding-inline: 8px; font: inherit; }
+.placeGapNotice { padding: 8px 12px; border-radius: 8px; background: #fff4dc; color: #583900; font-weight: 700; }
 .unitGaps button { font-weight: 700; cursor: pointer; }
 .unitGaps a { color: #08636a; font-weight: 700; text-decoration: underline; }
 .unitGapList { list-style: none; padding: 0; display: grid; gap: 8px; margin: 14px 0; }

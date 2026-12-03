@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ArrowLeft, BarChart3, CalendarSync, CheckCircle2, FilePenLine, ListChecks, MessageCircle, RefreshCw, Route, Search, ShieldCheck, Sparkles, Star, TrendingUp } from "lucide-react";
+import { Activity, ArrowLeft, BarChart3, CalendarSync, CheckCircle2, CircleAlert, FilePenLine, ListChecks, MessageCircle, RefreshCw, Route, Search, ShieldCheck, Sparkles, Star, TrendingUp } from "lucide-react";
 import { getIsraelGreeting } from "./israel-greeting";
 import { AdminHighlightBoard } from "./admin-highlight-board";
 import styles from "./admin.module.css";
@@ -43,6 +43,7 @@ export default function AdminHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
+  const [hasPlaceAmenityGaps, setHasPlaceAmenityGaps] = useState(false);
   const [greeting, setGreeting] = useState(() => getIsraelGreeting());
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
@@ -56,6 +57,19 @@ export default function AdminHome() {
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
+    if (!overview || forbidden) return;
+    const controller = new AbortController();
+    void fetch("/api/admin/quality?placeAmenityGaps=1", {
+      cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+    }).then(async response => {
+      const result = response.ok ? await response.json() as { rows: unknown[] } : null;
+      if (!controller.signal.aborted) setHasPlaceAmenityGaps(Boolean(result?.rows.length));
+    }).catch(() => {
+      if (!controller.signal.aborted) setHasPlaceAmenityGaps(false);
+    });
+    return () => controller.abort();
+  }, [overview, forbidden]);
+  useEffect(() => {
     const updateGreeting = () => setGreeting(getIsraelGreeting());
     const interval = window.setInterval(updateGreeting, 60_000);
     document.addEventListener("visibilitychange", updateGreeting);
@@ -68,11 +82,12 @@ export default function AdminHome() {
   const priorities = useMemo(() => {
     if (!overview) return [];
     const rows: Array<{ title: string; detail: string; href: string; icon: typeof ListChecks }> = [];
+    if (hasPlaceAmenityGaps) rows.push({ title: "חסרים מאפייני מתחם", detail: "לצפייה במקומות שצריך להשלים", href: "/admin/quality#place-amenity-gaps", icon: CircleAlert });
     if (overview.search?.pending) rows.push({ title: `${number(overview.search.pending)} עמודים מחכים לטיפול`, detail: "מבוסס על חיפושים אמיתיים", href: "/admin/content-queue", icon: ListChecks });
     if (overview.search?.zeroResults) rows.push({ title: `${number(overview.search.zeroResults)} חיפושים ללא תוצאה`, detail: `${overview.periodDays} הימים האחרונים`, href: "/admin/search-analytics", icon: Search });
     if (overview.business?.pageViews) rows.push({ title: "בדיקת ביצועי העסקים", detail: `${number(overview.business.pageViews)} כניסות לעמודי עסק`, href: "/admin/business-performance", icon: TrendingUp });
     return rows.slice(0, 3);
-  }, [overview]);
+  }, [overview, hasPlaceAmenityGaps]);
 
   return <main className={styles.page} dir="rtl">
     {loading && !overview ? <section className={styles.state} role="status" aria-live="polite"><RefreshCw size={22} className={styles.spin} aria-hidden="true" /><strong>מכינים את מרכז השליטה</strong><span>מחברים נתוני חיפוש, עסקים, קטלוגים ותפעול...</span></section> : null}

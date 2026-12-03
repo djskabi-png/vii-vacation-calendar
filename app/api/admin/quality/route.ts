@@ -1,5 +1,6 @@
 import { authorizedAdminSession } from "../../../lib/admin-session.ts";
 import { readVacationUnitGaps } from "../../../lib/vacation-unit-gaps.ts";
+import { isPlaceAmenityWorld, readPlaceAmenityGaps } from "../../../lib/place-amenity-gaps.ts";
 import { readCalendarObservations } from "../../../lib/stay-calendar-operations.ts";
 import { readSupplierCatalogState } from "../../../lib/supplier-catalog-store.ts";
 import { readQualityDashboard, readQualityRunStatus, readQualityScopeOptions, runQualityChecks, persistQualityJobProgress, updateQualityIncident, updateQualitySchedule, type QualityNotificationEnvironment, type QualityRunLevel } from "../../../lib/quality-platform.ts";
@@ -69,6 +70,18 @@ export async function GET(request: Request) {
             OR (json_extract(summary_json, '$.capacityScope') = 'unit' AND json_extract(summary_json, '$.units') > 1))
         ORDER BY guests <= 0 DESC, supplier_id`).bind(state.activeRunId).all();
       return Response.json(results, { headers });
+    }
+    if (query.get("placeAmenityGaps") === "1") {
+      const world = query.get("world");
+      const term = (query.get("q") || "").trim();
+      const offset = query.get("offset") ?? "0";
+      if ((world !== null && !isPlaceAmenityWorld(world)) || term.length > 80 || !/^\d{1,5}$/.test(offset)) {
+        return Response.json({ error: "invalid_place_amenity_query" }, { status: 400, headers });
+      }
+      const supplierId = /^[1-9]\d{0,9}$/.test(term) ? Number(term) : null;
+      return Response.json(await readPlaceAmenityGaps(db, {
+        world, supplierId, name: supplierId === null ? term : "", offset: Number(offset),
+      }), { headers });
     }
     if (query.get("unitGaps") === "1") {
       const supplier = query.get("supplierId");

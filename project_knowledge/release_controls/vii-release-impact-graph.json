@@ -1265,7 +1265,9 @@
       "match": [
         "app/admin/quality/",
         "app/api/admin/quality/",
-        "app/lib/quality-job-intent.ts"
+        "app/lib/quality-job-intent.ts",
+        "app/lib/place-amenity-gaps.ts",
+        "tests/place-amenity-gaps.test.mjs"
       ]
     },
     {

@@ -8,6 +8,7 @@ import SchedulerAttention, { type SchedulerAttentionRow } from "./scheduler-atte
 import BrowserProfileControl, {type BrowserProfileOptions} from "./browser-profile-control.tsx";
 import ExperienceMetricsControl from './experience-metrics-control';
 import VacationUnitGaps from './vacation-unit-gaps';
+import PlaceAmenityGaps from './place-amenity-gaps';
 import CalendarSupplierIssues from './calendar-supplier-issues';
 import EventCapacityGaps from './event-capacity-gaps';
 import { explainQualityIncident } from './incident-explanation';
@@ -293,12 +294,14 @@ export default function QualityPage() {
     <header className={styles.header}><div><h1>איכות ויציבות</h1><span>תקלות שהמערכת זיהתה וחוסרים שהצוות צריך להשלים.</span></div><div className={styles.actions}><button type="button" onClick={() => void load()} disabled={loading || running} aria-label="רענון"><RefreshCw size={18} className={loading ? styles.spin : ""} /></button></div></header>
     <nav aria-label="חלקי מסך האיכות" className={styles.qualityJumps}>
       <a href="#quality-incidents">תקלות באתר{data ? <b>{active.length}</b> : null}</a>
+      <a href="#place-amenity-gaps">מאפייני מתחם חסרים</a>
       <a href="#vacation-unit-gaps">חוסרים בקטלוג</a>
       <a href="#calendar-supplier-issues">לוחות זמינות אצל הספק</a>
       <a href="#event-capacity-gaps">קיבולת מקומות לאירועים</a>
       <a href="#quality-tools" onClick={() => { const tools = document.getElementById("quality-tools"); if (tools instanceof HTMLDetailsElement) tools.open = true; }}>בדיקות והגדרות</a>
       {adminRouteAllowed(access, "/admin/content-queue") ? <a href="/admin/content-queue">תור עמודי חיפוש</a> : null}
     </nav>
+    <PlaceAmenityGaps />
     {job ? <section className={styles.section} aria-label="בדיקות ברקע">
       <h2>{jobRunning ? "הבדיקה מתקדמת ברקע" : job.status === "completed" ? "ריצת הבדיקות הסתיימה" : job.status === "cancelled" ? "הבדיקה בוטלה" : "הבדיקה נעצרה לפני השלמה"}</h2>
       <p>{job.executionKind==='browser'?'בדיקת דפדפן':'בדיקות שרת ונתונים'}</p>

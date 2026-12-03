@@ -258,6 +258,7 @@ export default function CatalogSyncPage() {
   return <main dir="rtl" style={{ maxWidth: 1120, minHeight: "80vh", margin: "0 auto", padding: "32px 20px" }}>
     <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
       <div><h1 style={{ margin: 0, fontSize: "1.8rem" }}>סנכרון קטלוגים</h1><p>מקומות, חדרים וחבילות לפי הנתונים שהתקבלו מהספקים.</p>
+        <a href="/admin/quality#place-amenity-gaps">מקומות בלי מאפייני מתחם</a>
         <nav aria-label="מסכי ניהול" style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
           <a href="/admin/gallery-audit" style={{ color: "#126d75", textDecoration: "underline" }}>בדיקת גלריות מול המקור</a>
           <a href="/admin/discovery-promotions" style={{ color: "#126d75", textDecoration: "underline" }}>ניהול חשיפה</a>
