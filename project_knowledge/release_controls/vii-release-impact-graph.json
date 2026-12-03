@@ -1129,6 +1129,7 @@
         "app/components/property-card.tsx",
         "app/components/vacation-geography-nav.tsx",
         "app/lib/public-vacation-search.ts",
+        "app/lib/vacation-seed-transport.ts",
         "app/lib/verified-sleeping-rooms.ts",
         "app/components/room-sleeping-preview.tsx",
         "app/components/unit-details-dialog.tsx",
