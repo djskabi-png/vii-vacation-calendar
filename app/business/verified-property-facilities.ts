@@ -21,7 +21,6 @@ type Room = {
   bathrooms?: number;
   showers?: number;
   builtArea?: number;
-  totalArea?: number;
   groups: Group[];
   notes: Record<string, string>;
 };
@@ -85,7 +84,6 @@ function makeRoom(value: unknown, descriptions: SupplierRoomDescriptions): Room 
     guests: count(room.guests ?? room.maxGuests), bedrooms: count(room.bedrooms),
     bathrooms: count(room.bathrooms ?? room.bathroomCount), showers: count(room.showers ?? room.showerCount),
     builtArea: positive(room.builtArea ?? room.roomSize ?? room.area),
-    totalArea: positive(room.totalArea),
     notes,
     groups: groups.map(group => ({
       title: group.title,
@@ -198,8 +196,7 @@ export function projectVerifiedFacilities(site: ApprovedFacilitiesSite, entry: S
     singleVilla,
     units,
     builtArea: positive(detail.builtArea ?? summary.builtArea) ?? total("builtArea"),
-    totalArea: positive(detail.totalArea ?? summary.totalArea)
-      ?? (complete && rooms.every(room => room.totalArea === rooms[0].totalArea) ? rooms[0].totalArea : undefined),
+    totalArea: positive(detail.totalArea ?? summary.totalArea),
     guests: site.world === "rooms"
       ? (complete && rooms.every(room => room.guests === rooms[0].guests) ? rooms[0].guests : undefined)
       : total("guests"),

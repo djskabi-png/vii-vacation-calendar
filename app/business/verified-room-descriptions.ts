@@ -104,12 +104,12 @@ export function projectBizOnlineFacilities(site: ApprovedFacilitiesSite, source:
     const scope = projectScope(room.amenities, room.spaces, index, true);
     descriptions[id] = scope.descriptions;
     return { id, name, quantity, guests: room.maxGuests, bedrooms: room.bedrooms, bathrooms: room.bathrooms,
-      showers: room.showers, builtArea: room.roomSize, totalArea: room.totalSize, featureGroups: scope.groups };
+      showers: room.showers, builtArea: room.roomSize, featureGroups: scope.groups };
   });
   const units = rooms.reduce((sum, room) => sum + room.quantity, 0);
   return {
     entry: { supplierId: site.supplierId, summary: { units, scenario: units === 1 ? "single" : "multi" },
-      detail: { rooms, featureGroups: shared.groups, bathrooms: detail.bathrooms, showers: detail.showers } },
+      detail: { rooms, featureGroups: shared.groups, bathrooms: detail.bathrooms, showers: detail.showers, totalArea: detail.totalSize } },
     descriptions,
     sharedDescriptions: Object.fromEntries(shared.descriptions.map(item => [item.title, item.description])),
   };

@@ -114,3 +114,14 @@ test("the supplier projection refuses cross-place responses and unresolved visib
   assert.throws(() => projectBizOnlineFacilities(approved, { id: 11, active: true, rooms: [], shared_amenities: [] }, { amenities: [] }), /invalid_bizonline/);
   assert.throws(() => projectBizOnlineFacilities(approved, { id: 2236, active: true, rooms: [], shared_amenities: [123] }, { amenities: [] }), /unresolved_bizonline/);
 });
+
+test("a repeated unit area does not turn into a site-wide area", () => {
+  const base = { id: 11, active: true, shared_amenities: [], rooms: [1, 2].map(roomID => ({
+    roomID, roomName: `צימר ${roomID}`, roomCount: 1, roomSize: 45, totalSize: 1500, amenities: [], spaces: [],
+  })) };
+  const taxonomy = { amenities: [] };
+  const facts = projectOfficial("vacation-11", base, taxonomy);
+  assert.equal(facts.builtArea, 90);
+  assert.equal(facts.totalArea, undefined);
+  assert.equal(projectOfficial("vacation-11", { ...base, totalSize: 900 }, taxonomy).totalArea, 900);
+});
