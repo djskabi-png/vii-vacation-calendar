@@ -57,3 +57,20 @@ test("an orphaned dimension stays out of the amenity list until there is an auth
   assert.equal(actual.locations["200X160"], undefined);
   assert.deepEqual(actual.locations["מיטה זוגית"].details, []);
 });
+
+test("Hilat Hanof bed sizes follow the official bedroom records and amenity 145", () => {
+  const bed = { id: 145, title: "מיטה זוגית", categoryID: 1 };
+  const taxonomy = { amenities: [bed], amenity_categories: [{ categoryID: 1, categoryName: "מפרט הצימר" }] };
+  const ids = [39, 40, 41, 3180];
+  const descriptions = projectRoomDescriptions({ rooms: ids.map((roomID, i) => ({
+    roomID,
+    amenities: [{ id: bed.id, shown: true, description: i === 1 || i === 2 ? "200X160" : "" }],
+    spaces: [{ title: "חדר שינה", features: [{ description: bed.title, details: i < 3 ? "160X200" : null }] }],
+  })) }, taxonomy);
+  assert.deepEqual(ids.map(id => descriptions[id].map(row => row.description)), [["160 × 200"], ["160 × 200"], ["160 × 200"], []]);
+  const actual = project(ids.map((id, index) => ({ id, name: `צימר ${index + 1}`,
+    featureGroups: [group("מפרט הצימר", ...(index < 3 ? ["200X160"] : [])), group("חדר שינה", bed.title)],
+  })), {}, descriptions);
+  assert.deepEqual(actual.locations[bed.title].details, [{ text: "160 × 200", rooms: ["צימר 1", "צימר 2", "צימר 3"] }]);
+  assert.equal(actual.locations["200X160"], undefined);
+});
