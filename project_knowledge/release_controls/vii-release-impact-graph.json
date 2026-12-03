@@ -891,6 +891,7 @@
         "app/mcp/route.ts",
         "app/lib/provider-catalog-inspection.ts",
         "app/lib/use-published-catalog.ts",
+        "app/lib/published-catalog-seed.tsx",
         "app/lib/published-catalog-client-cache.ts",
         "app/lib/content-studio.ts",
         "app/lib/public-search-catalog-snapshot.ts",
