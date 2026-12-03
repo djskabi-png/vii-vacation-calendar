@@ -993,6 +993,7 @@
         "app/components/modern-date-input.tsx",
         "app/components/event-date-picker.tsx",
         "app/components/spa-date-picker.tsx",
+        "app/components/search-calendar-months.tsx",
         "app/components/share-dialog.tsx",
         "app/components/modern-date-input.css",
         "app/components/modern-date-time-input.tsx",

@@ -3,6 +3,7 @@
 import { useEffect, useImperativeHandle, useMemo, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { SearchWorldTabs } from "./world-switcher";
+import { SearchCalendarMonths } from "./search-calendar-months";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { inlineSearchDateCopy } from "../i18n/inline-search-date-copy";
 import { calendarMonthOffset, parseCalendarDate } from "../lib/modern-date-model";
@@ -39,12 +40,15 @@ function dateFromKey(key: string) {
   return new Date(year, month - 1, day);
 }
 
+const monthFormatter = new Intl.DateTimeFormat("he-IL", { month: "long", year: "numeric" });
+const dayFormatter = new Intl.DateTimeFormat("he-IL", { day: "2-digit", month: "2-digit", year: "numeric" });
+
 function monthLabel(date: Date) {
-  return new Intl.DateTimeFormat("he-IL", { month: "long", year: "numeric" }).format(date);
+  return monthFormatter.format(date);
 }
 
 function dateLabel(key: string) {
-  return new Intl.DateTimeFormat("he-IL", { day: "2-digit", month: "2-digit", year: "numeric" }).format(dateFromKey(key));
+  return dayFormatter.format(dateFromKey(key));
 }
 
 function daysInMonth(month: Date) {
@@ -55,6 +59,7 @@ export function SpaDatePicker({
   open,
   embedded = false,
   advanceOnSelection = false,
+  scrollMonths = false,
   editorSelectionRef,
   initialSelection,
   onClose,
@@ -65,6 +70,7 @@ export function SpaDatePicker({
   open: boolean;
   embedded?: boolean;
   advanceOnSelection?: boolean;
+  scrollMonths?: boolean;
   editorSelectionRef?: RefObject<(() => boolean) | null>;
   initialSelection?: Pick<SpaDateResult, "date" | "withoutDate">;
   onClose: () => void;
@@ -81,17 +87,9 @@ export function SpaDatePicker({
     const date = initialSelection?.date;
     return date && parseCalendarDate(date) ? date : null;
   });
-  const [monthOffset, setMonthOffset] = useState(() => calendarMonthOffset(firstMonth, selectedDate));
+  const [initialMonth] = useState(() => calendarMonthOffset(firstMonth, selectedDate));
+  const [monthOffset, setMonthOffset] = useState(initialMonth);
   const displayedMonth = addMonths(firstMonth, monthOffset);
-  const cells = useMemo(() => {
-    const result: Array<Date | null> = [];
-    const offset = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth(), 1).getDay();
-    for (let index = 0; index < offset; index += 1) result.push(null);
-    for (let day = 1; day <= daysInMonth(displayedMonth); day += 1) {
-      result.push(new Date(displayedMonth.getFullYear(), displayedMonth.getMonth(), day));
-    }
-    return result;
-  }, [displayedMonth]);
 
   useEffect(() => {
     if (!open || embedded) return;
@@ -123,6 +121,28 @@ export function SpaDatePicker({
     onClose();
   }
 
+  function renderMonth(month: Date, showTitle = false) {
+    const offset = month.getDay();
+    const cells = Array.from({ length: offset + daysInMonth(month) }, (_, index) =>
+      index < offset ? null : new Date(month.getFullYear(), month.getMonth(), index - offset + 1));
+    const title = monthLabel(month);
+    return <section className="spa-calendar" aria-label={title}>
+      {showTitle && <h3>{title}</h3>}
+      <div className="spa-calendar__weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
+      <div className="spa-calendar__days">
+        {cells.map((date, index) => {
+          if (!date) return <span className="spa-calendar__empty" key={`empty-${index}`} />;
+          const key = keyOf(date);
+          const disabled = date < today;
+          return <button type="button" key={key} disabled={disabled} aria-pressed={selectedDate === key} aria-label={dateLabel(key)} className={selectedDate === key ? "selected" : ""} onClick={() => {
+            if (advanceOnSelection) onConfirm({ date: key, withoutDate: false, summary: dateLabel(key) });
+            else setSelectedDate(key);
+          }}>{date.getDate()}</button>;
+        })}
+      </div>
+    </section>;
+  }
+
   const calendar = (
       <section className={embedded ? "spa-date-dialog calendar-date-stage" : "spa-date-dialog"} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="spa-date-title">
         {embedded ? <h2 className="sr-only" id="spa-date-title">{translate("מתי מגיעים?")}</h2> : <header className="spa-date-dialog__header">
@@ -146,23 +166,16 @@ export function SpaDatePicker({
         </div>}
 
         {!withoutDate ? <div className="spa-date-dialog__body">
-          <div className="spa-calendar-toolbar">
-            <button type="button" aria-label="החודש הקודם" disabled={monthOffset === 0} onClick={() => setMonthOffset((value) => Math.max(0, value - 1))}>→</button>
-            <strong>{monthLabel(displayedMonth)}</strong>
-            <button type="button" aria-label="החודש הבא" onClick={() => setMonthOffset((value) => value + 1)}>←</button>
-          </div>
-          <section className="spa-calendar" aria-label={monthLabel(displayedMonth)}>
-            <div className="spa-calendar__weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
-            <div className="spa-calendar__days">{cells.map((date, index) => {
-              if (!date) return <span className="spa-calendar__empty" key={`empty-${index}`} />;
-              const key = keyOf(date);
-              const disabled = date < today;
-              return <button type="button" key={key} disabled={disabled} aria-pressed={selectedDate === key} aria-label={dateLabel(key)} className={selectedDate === key ? "selected" : ""} onClick={() => {
-                if (advanceOnSelection) onConfirm({ date: key, withoutDate: false, summary: dateLabel(key) });
-                else setSelectedDate(key);
-              }}>{date.getDate()}</button>;
-            })}</div>
-          </section>
+          {scrollMonths ? <SearchCalendarMonths label={translate("בחירת תאריכים")} initialMonth={initialMonth}
+            renderMonth={index => renderMonth(addMonths(firstMonth, index), true)}
+          /> : <>
+            <div className="spa-calendar-toolbar">
+              <button type="button" aria-label="החודש הקודם" disabled={monthOffset === 0} onClick={() => setMonthOffset((value) => Math.max(0, value - 1))}>→</button>
+              <strong>{monthLabel(displayedMonth)}</strong>
+              <button type="button" aria-label="החודש הבא" onClick={() => setMonthOffset((value) => value + 1)}>←</button>
+            </div>
+            {renderMonth(displayedMonth)}
+          </>}
         </div> : <div className="spa-no-date">
           <span aria-hidden="true">○</span>
           <h3>אפשר להחליט אחר כך</h3>

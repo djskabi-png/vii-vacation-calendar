@@ -8,6 +8,7 @@ import { flexibleStayLabels, inlineSearchDateCopy } from "./i18n/inline-search-d
 import type { FlexibleVacationSearch, FlexibleVacationStay } from "./lib/flexible-vacation-search";
 import { CalendarIcon } from "./components/site-icons";
 import { useOverlayScrollbar } from "./components/use-overlay-scrollbar";
+import { SearchCalendarMonths } from "./components/search-calendar-months";
 import { SearchWorldTabs } from "./components/world-switcher";
 import { assessCalendarStay, canRequestCalendarStay, stayCalendarDay, type StayCalendar } from "./lib/vii-stay-calendar.ts";
 import { calendarMonthOffset } from "./lib/modern-date-model";
@@ -319,6 +320,7 @@ export function CalendarDemo({
   open,
   embedded = false,
   advanceOnSelection = false,
+  scrollMonths = false,
   initialSearch,
   onClose,
   onCancel,
@@ -342,6 +344,7 @@ export function CalendarDemo({
   open: boolean;
   embedded?: boolean;
   advanceOnSelection?: boolean;
+  scrollMonths?: boolean;
   initialSearch?: {
     from: string | null;
     till: string | null;
@@ -365,6 +368,7 @@ export function CalendarDemo({
 }) {
   const { language, translate } = useSiteLanguage();
   const compactSearch = mode === "home" && embedded && advanceOnSelection;
+  const mobileMonths = compactSearch && scrollMonths;
   const copy = searchDateCopy[language];
   const dateLocale = { he: "he-IL", en: "en-GB", ru: "ru-RU", fr: "fr-FR" }[language];
   const cancel = onCancel ?? onClose;
@@ -682,7 +686,7 @@ export function CalendarDemo({
               <p>{({ he: calendarStatus === "error" ? "אפשר לבחור תאריכים. הזמינות והמחיר ייבדקו מיד לאחר הבחירה." : "טוענים תאריכים פנויים ותנאי שהייה", en: calendarStatus === "error" ? "You can choose dates. Availability and price will be checked immediately afterwards." : "Loading available dates and stay requirements", ru: calendarStatus === "error" ? "Можно выбрать даты. Наличие и цена будут проверены сразу после выбора." : "Загружаем свободные даты и условия проживания", fr: calendarStatus === "error" ? "Vous pouvez choisir des dates. La disponibilité et le prix seront vérifiés juste après." : "Chargement des dates et des conditions de séjour" })[language]}</p>
               {calendarStatus === "error" && onRetryCalendar ? <button type="button" onClick={onRetryCalendar}>{({ he: "ניסיון נוסף", en: "Try again", ru: "Повторить", fr: "Réessayer" })[language]}</button> : null}
             </div> : null}
-            <div className="calendar-toolbar">
+            {mobileMonths ? checkIn && !checkOut && <div className="calendar-month-nav__hint" role="status">{copy.checkout}</div> : <div className="calendar-toolbar">
               {!compactSearch && <div className="quick-date-buttons" aria-label="בחירת טווח מהירה">
                 <span>{translate(mode === "home" ? "חיפוש מהיר" : "מציאת טווח פנוי")}</span>
                 {QUICK_STAYS.map((stay) => <button type="button" key={stay.id} onClick={() => applyQuickStay(stay.id)}>{translate(stay.label)}</button>)}
@@ -697,14 +701,19 @@ export function CalendarDemo({
                   : <span aria-live="polite">{monthTitles[visibleMonthIndex]}{visibleMonthIndex + 1 < monthTitles.length ? <span className={mode === "business" ? "business-calendar__following-month" : undefined}> · {monthTitles[visibleMonthIndex + 1]}</span> : null}</span>}
                 <button type="button" onClick={() => setVisibleMonthIndex((index) => Math.min(lastMonthIndex, index + 1))} disabled={visibleMonthIndex >= lastMonthIndex} aria-label={translate("הצגת החודשים הבאים")}>{compactSearch ? <ChevronRight size={18} aria-hidden="true" /> : "›"}</button>
               </div>
-            </div>
+            </div>}
 
-            <div className="dialog-months" aria-label="אופן בחירת תאריכים">
+            {mobileMonths ? <SearchCalendarMonths
+              label={copy.label}
+              initialMonth={firstVisibleMonth}
+              lastMonth={CALENDAR_MONTH_COUNT - 1}
+              renderMonth={monthIndex => <CalendarMonth month={visibleMonths[monthIndex]} mode={mode} businessKind={businessKind} checkIn={checkIn} checkOut={checkOut} onChoose={chooseDate} title={monthTitles[monthIndex]} weekdays={weekdays} calendarBlocked={calendarBlocked} />}
+            /> : <div className="dialog-months" aria-label="אופן בחירת תאריכים">
               {shownMonths.map((month, index) => {
                 const monthIndex = pagedMonths ? visibleMonthIndex + index : index;
                 return <CalendarMonth key={keyOf(month)} month={month} mode={mode} businessKind={businessKind} checkIn={checkIn} checkOut={checkOut} onChoose={chooseDate} title={monthTitles[monthIndex]} weekdays={weekdays} availabilityResolver={availabilityResolver} priceResolver={priceResolver} liveCalendar={liveCalendar} illustrative={illustrative} calendarBlocked={calendarBlocked} desktopVisible={monthIndex === visibleMonthIndex || monthIndex === visibleMonthIndex + 1} />;
               })}
-            </div>
+            </div>}
 
             {!compactSearch && <div className="dialog-legend">
               {mode === "home" || !liveCalendar && !illustrative ? null : (

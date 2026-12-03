@@ -45,3 +45,16 @@ test("direct date, guests and price steps enter the same mobile editor as the de
     assert.ok(source.includes(`openEditor("${step}")`));
   }
 });
+
+test("all search calendars use the same scrolling calendar inside the mobile editor", async () => {
+  const pickers = {
+    CalendarDemo: "../app/calendar-demo.tsx",
+    EventDatePicker: "../app/components/event-date-picker.tsx",
+    SpaDatePicker: "../app/components/spa-date-picker.tsx",
+  };
+  for (const [picker, path] of Object.entries(pickers)) {
+    assert.match(source, new RegExp(`<${picker}[^>]*scrollMonths=\\{editingMobileDestination\\}`));
+    const implementation = await readFile(new URL(path, import.meta.url), "utf8");
+    assert.match(implementation, /<SearchCalendarMonths\b/);
+  }
+});

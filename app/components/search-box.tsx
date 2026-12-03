@@ -1230,7 +1230,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     <DatePickerContext.Provider key={datePickerRevision} value={closeDatePicker}>
       <div hidden={!calendarOpen} data-date-picker-container>
         {calendarOpen && (mode === "events" ? <EventDatePicker
-          open={calendarOpen} embedded advanceOnSelection initialRange={eventDateRange} onClose={closeDatePicker}
+          open={calendarOpen} embedded advanceOnSelection scrollMonths={editingMobileDestination} initialRange={eventDateRange} onClose={closeDatePicker}
           onSkip={() => {
             const selection = { from: null, to: null };
             eventDateRangeRef.current = selection;
@@ -1244,7 +1244,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
             advanceSearchToGuests();
           }}
         /> : mode === "spa" ? <SpaDatePicker
-          open={calendarOpen} embedded advanceOnSelection initialSelection={spaDate} onClose={closeDatePicker}
+          open={calendarOpen} embedded advanceOnSelection scrollMonths={editingMobileDestination} initialSelection={spaDate} onClose={closeDatePicker}
           onSkip={() => {
             const selection = { date: null, withoutDate: true };
             spaDateRef.current = selection;
@@ -1258,7 +1258,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
             advanceSearchToGuests();
           }}
         /> : !isHourly ? <CalendarDemo
-          mode="home" open={calendarOpen} embedded advanceOnSelection initialSearch={{ ...vacationDateRange, flexible: vacationFlexibleSearch }}
+          mode="home" open={calendarOpen} embedded advanceOnSelection scrollMonths={editingMobileDestination} initialSearch={{ ...vacationDateRange, flexible: vacationFlexibleSearch }}
           onClose={closeDatePicker}
           onSkip={() => {
             const selection = { from: null, till: null };

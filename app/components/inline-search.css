@@ -1109,6 +1109,27 @@ html:has(.inline-search[data-mobile-editor]) { overflow: hidden; }
   box-shadow: none;
 }
 .inline-search[data-mobile-editor] > .inline-search__layout::before { display: none; }
+.inline-search[data-mobile-editor] .search-calendar-months {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-block-size: clamp(228px, calc(var(--destination-height, 100dvh) - 300px), 490px);
+  padding: 2px;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+  border-radius: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #8ba4af transparent;
+}
+.inline-search[data-mobile-editor] .search-calendar-months h3 {
+  display: block;
+  margin: 0 0 6px;
+  text-align: start;
+  font-size: var(--search-control-size);
+  font-weight: var(--search-medium);
+}
+.inline-search[data-mobile-editor] .search-calendar-months > div { min-inline-size: 0; }
 .inline-search[data-mobile-editor] .inline-search__layout > :is(.inline-search__location, .inline-search__field-wrap, .inline-search__panel, .inline-search__actions) {
   flex: 0 0 auto;
   inline-size: 100%;

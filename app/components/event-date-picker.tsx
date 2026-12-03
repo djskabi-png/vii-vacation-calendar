@@ -3,6 +3,7 @@
 import { useEffect, useImperativeHandle, useMemo, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { SearchWorldTabs } from "./world-switcher";
+import { SearchCalendarMonths } from "./search-calendar-months";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { inlineSearchDateCopy } from "../i18n/inline-search-date-copy";
 import { calendarMonthOffset, parseCalendarDate } from "../lib/modern-date-model";
@@ -57,12 +58,15 @@ function dateFromKey(key: string) {
   return new Date(year, month - 1, day);
 }
 
+const monthFormatter = new Intl.DateTimeFormat("he-IL", { month: "long", year: "numeric" });
+const dayFormatter = new Intl.DateTimeFormat("he-IL", { day: "2-digit", month: "2-digit", year: "numeric" });
+
 function monthLabel(date: Date) {
-  return new Intl.DateTimeFormat("he-IL", { month: "long", year: "numeric" }).format(date);
+  return monthFormatter.format(date);
 }
 
 function dateLabel(key: string) {
-  return new Intl.DateTimeFormat("he-IL", { day: "2-digit", month: "2-digit", year: "numeric" }).format(dateFromKey(key));
+  return dayFormatter.format(dateFromKey(key));
 }
 
 function monthOnlyLabel(date: Date) {
@@ -77,6 +81,7 @@ export function EventDatePicker({
   open,
   embedded = false,
   advanceOnSelection = false,
+  scrollMonths = false,
   editorSelectionRef,
   initialRange,
   onClose,
@@ -87,6 +92,7 @@ export function EventDatePicker({
   open: boolean;
   embedded?: boolean;
   advanceOnSelection?: boolean;
+  scrollMonths?: boolean;
   editorSelectionRef?: RefObject<(() => boolean) | null>;
   initialRange?: Pick<EventDateResult, "from" | "to">;
   onClose: () => void;
@@ -108,22 +114,14 @@ export function EventDatePicker({
     const to = initialRange?.to;
     return selectedDate && to && to >= selectedDate && parseCalendarDate(to) ? to : null;
   });
-  const [monthOffset, setMonthOffset] = useState(() => calendarMonthOffset(firstMonth, selectedDate));
+  const [initialMonth] = useState(() => calendarMonthOffset(firstMonth, selectedDate));
+  const [monthOffset, setMonthOffset] = useState(initialMonth);
   const [flexibility, setFlexibility] = useState(3);
   const [period, setPeriod] = useState<(typeof PERIOD_OPTIONS)[number]["id"]>("month");
   const [specificMonthOffset, setSpecificMonthOffset] = useState<number | null>(null);
 
   const displayedMonth = addMonths(firstMonth, monthOffset);
   const futureMonths = [0, 1, 2, 3].map((offset) => ({ offset, date: addMonths(firstMonth, offset) }));
-  const cells = useMemo(() => {
-    const result: Array<Date | null> = [];
-    const offset = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth(), 1).getDay();
-    for (let index = 0; index < offset; index += 1) result.push(null);
-    for (let day = 1; day <= daysInMonth(displayedMonth); day += 1) {
-      result.push(new Date(displayedMonth.getFullYear(), displayedMonth.getMonth(), day));
-    }
-    return result;
-  }, [displayedMonth]);
 
   useEffect(() => {
     if (!open || embedded) return;
@@ -192,6 +190,33 @@ export function EventDatePicker({
     onClose();
   }
 
+  function renderMonth(month: Date, showTitle = false) {
+    const offset = month.getDay();
+    const cells = Array.from({ length: offset + daysInMonth(month) }, (_, index) =>
+      index < offset ? null : new Date(month.getFullYear(), month.getMonth(), index - offset + 1));
+    const title = monthLabel(month);
+    return <section className="event-calendar" aria-label={title}>
+      {showTitle && <h3>{title}</h3>}
+      <div className="event-calendar__weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
+      <div className="event-calendar__days">
+        {cells.map((date, index) => {
+          if (!date) return <span className="event-calendar__empty" key={`empty-${index}`} />;
+          const key = keyOf(date);
+          const disabled = date < today;
+          const selected = key === selectedDate || key === savedEnd;
+          return <button type="button" key={key} disabled={disabled} aria-pressed={selected} aria-label={dateLabel(key)} className={selected ? "selected" : ""} onClick={() => {
+            if (advanceOnSelection && mode === "exact") {
+              onConfirm({ mode, from: key, to: key, summary: dateLabel(key) });
+              return;
+            }
+            setSelectedDate(key);
+            setSavedEnd(null);
+          }}>{date.getDate()}</button>;
+        })}
+      </div>
+      </section>;
+  }
+
   const calendar = (
       <section className={embedded ? "event-date-dialog calendar-date-stage" : "event-date-dialog"} role={embedded ? "region" : "dialog"} aria-modal={embedded ? undefined : true} aria-labelledby="event-date-title">
         {embedded ? <h2 className="sr-only" id="event-date-title">{translate("מתי האירוע?")}</h2> : <header className="event-date-dialog__header">
@@ -222,31 +247,17 @@ export function EventDatePicker({
               {mode === "around" && <small>נבדוק מקומות פנויים גם בימים הסמוכים.</small>}
             </div>}
 
-            <div className="event-calendar-toolbar">
-              <button type="button" aria-label="החודש הקודם" disabled={monthOffset === 0} onClick={() => setMonthOffset((value) => Math.max(0, value - 1))}>→</button>
-              <strong>{monthLabel(displayedMonth)}</strong>
-              <button type="button" aria-label="החודש הבא" onClick={() => setMonthOffset((value) => value + 1)}>←</button>
-            </div>
-
-            <section className="event-calendar" aria-label={monthLabel(displayedMonth)}>
-              <div className="event-calendar__weekdays" aria-hidden="true">{WEEKDAYS.map((day) => <span key={day}>{day}</span>)}</div>
-              <div className="event-calendar__days">
-                {cells.map((date, index) => {
-                  if (!date) return <span className="event-calendar__empty" key={`empty-${index}`} />;
-                  const key = keyOf(date);
-                  const disabled = date < today;
-                  const selected = key === selectedDate || key === savedEnd;
-                  return <button type="button" key={key} disabled={disabled} aria-pressed={selected} aria-label={dateLabel(key)} className={selected ? "selected" : ""} onClick={() => {
-                    if (advanceOnSelection && mode === "exact") {
-                      onConfirm({ mode, from: key, to: key, summary: dateLabel(key) });
-                      return;
-                    }
-                    setSelectedDate(key);
-                    setSavedEnd(null);
-                  }}>{date.getDate()}</button>;
-                })}
+            {scrollMonths ? <SearchCalendarMonths label={translate("בחירת תאריכים")} initialMonth={initialMonth}
+              renderMonth={index => renderMonth(addMonths(firstMonth, index), true)}
+            /> : <>
+              <div className="event-calendar-toolbar">
+                <button type="button" aria-label="החודש הקודם" disabled={monthOffset === 0} onClick={() => setMonthOffset((value) => Math.max(0, value - 1))}>→</button>
+                <strong>{monthLabel(displayedMonth)}</strong>
+                <button type="button" aria-label="החודש הבא" onClick={() => setMonthOffset((value) => value + 1)}>←</button>
               </div>
-            </section>
+
+              {renderMonth(displayedMonth)}
+            </>}
 
             {mode === "around" && <fieldset className="event-flexibility">
               <legend>{embedded ? compactCopy.flexibility : "עד כמה אתם גמישים בתאריך?"}</legend>
