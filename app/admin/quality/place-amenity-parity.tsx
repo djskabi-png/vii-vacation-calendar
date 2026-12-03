@@ -89,13 +89,13 @@ export default function PlaceAmenityParity() {
     {runningId && !working ? <button type="button" onClick={() => { setWorking(true); setRefresh(value => value + 1); }}>המשך בדיקה עכשיו</button> : null}
     {report ? <>
       <p className={report.gaps ? styles.placeGapNotice : undefined} role="status">
-        {report.state === "running" ? "הסריקה מתבצעת" : report.state === "stopped" ? "הסריקה נעצרה לפני שהושלמה" : "הסריקה הסתיימה"} · נבדקו {report.checked} מ־{report.total} · {report.gaps} מקומות עם מאפיין חסר לפי הספק
+        {report.state === "running" ? "הסריקה מתבצעת" : report.state === "stopped" ? "הסריקה נעצרה לפני שהושלמה" : "הסריקה הסתיימה"} · נבדקו {report.checked} מ־{report.total} · {report.gaps} מקומות עם מאפיין חסר לפי מקורות הספק
       </p>
       {report.finishedAt ? <p>מועד הסריקה <time dateTime={report.finishedAt}>{new Date(report.finishedAt).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })}</time></p> : null}
       <details>
         <summary>כיסוי לפי תחום ומקור</summary>
-        <ul>{report.coverage.map(({ world, total, short, detail }) => <li key={world}>
-          {labels[world]} · רשימת ספק {short} מ־{total} · {detail === null ? "הספק מספק מקור אחד" : `נתונים מפורטים ${detail} מ־${total}`}
+        <ul>{report.coverage.map(({ world, total, short, detail, officialPage }) => <li key={world}>
+          {labels[world]} · רשימת ספק {short} מ־{total} · {detail === null ? `תשובת API אחת · דפי ספק שאומתו ${officialPage} מ־${total}` : `נתונים מפורטים ${detail} מ־${total}`}
         </li>)}</ul>
       </details>
       <form onSubmit={submit}>
@@ -117,6 +117,7 @@ export default function PlaceAmenityParity() {
             <dl>
               <ProviderEvidence label="רשימת הספק" evidence={row.short} />
               {row.world === "spa" ? null : <ProviderEvidence label="פרטי המקום מהספק" evidence={row.detail} />}
+              {row.officialPage ? <ProviderEvidence label="מאפייני המקום באתר הספק" evidence={row.officialPage} /> : null}
               <dt>מתקנים בתצוגת האתר</dt>
               <dd>{row.published.join(" · ") || "לא נמצאה רשימת מתקני מתחם בתצוגה"}</dd>
             </dl>

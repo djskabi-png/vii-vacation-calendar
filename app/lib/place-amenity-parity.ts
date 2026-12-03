@@ -13,7 +13,7 @@ type Target = { world: PlaceAmenityWorld; supplierId: number; name: string | nul
 type Source = { observedAt: string; endpoint: string; hash: string; labels: string[]; received: number | null; unresolved: number; facilityIds?: number[]; groups?: ReturnType<typeof sergeyAmenityGroups>; providerAttributes?: { id?: number; description?: string; shown: boolean }[] };
 type WorldContext = { short: Record<number, Source>; types?: unknown; detailed: boolean };
 export type AmenityParityRow = Pick<Target, "world" | "supplierId" | "name"> & {
-  short: Source | null; detail: Source | null; published: string[];
+  short: Source | null; detail: Source | null; officialPage?: Source; published: string[];
   missing: string[]; shortOnly: string[]; status: "gap" | "review" | "matches"; reason?: string;
 };
 type Job = {
@@ -24,6 +24,7 @@ type Job = {
 const namespace = "vii-place-amenity-parity/v1/";
 const jobKey = namespace + "current.json";
 const historyKey = (id: string) => namespace + "runs/" + id + ".json";
+const officialSpaKey = (id: string) => namespace + "spa-public/" + id + ".json";
 const contextKey = (id: string, world: PlaceAmenityWorld) => namespace + "sources/" + id + "/" + world + ".json";
 const metadata = { contentType: "application/json", cacheControl: "private, no-store" };
 const root = "https://bizonline.co.il/api/ai/vii";
@@ -67,20 +68,34 @@ function summary(job: Job) {
       const rows = job.rows.filter(row => row.world === world);
       return { world, total: job.inventory.filter(row => row.world === world).length, checked: rows.length,
         ...(job.failures[world] ? { failure: job.failures[world] } : {}),
-        short: rows.filter(row => !!row.short).length, detail: world === "spa" ? null : rows.filter(row => !!row.detail).length };
+        short: rows.filter(row => !!row.short).length, detail: world === "spa" ? null : rows.filter(row => !!row.detail).length,
+        officialPage: world === "spa" ? rows.filter(row => !!row.officialPage).length : null };
     }),
   };
 }
+type SpaPageEvidence = Record<string, Source>;
+
+function addSpaPageEvidence(row: AmenityParityRow, officialPage?: Source): AmenityParityRow {
+  if (!officialPage) return row;
+  const projected = new Set(row.published.map(normalized));
+  const missing = [...new Set([...row.missing, ...officialPage.labels.filter(label => !labelInPublished(label, projected))])];
+  return { ...row, officialPage, missing, status: missing.length ? "gap" : "matches", reason: undefined };
+}
+
 export async function readAmenityParity(bucket: R2Bucket, filter: { id?: string; q?: string; offset?: number; all?: boolean; view?: string; completed?: boolean } = {}) {
   let stored = await storedJob(bucket, filter.id ? historyKey(filter.id) : jobKey);
   if (filter.completed && stored && stored.value.state !== "complete") {
     stored = stored.value.previousCompleteId ? await storedJob(bucket, historyKey(stored.value.previousCompleteId)) : null;
   }
   if (!stored) return null;
+  const supplement = stored.value.state === "complete" ? await bucket.get(officialSpaKey(stored.value.id)) : null;
+  const spaPageEvidence = supplement ? JSON.parse(await supplement.text()) as SpaPageEvidence : {};
   const job = { ...stored.value, rows: stored.value.rows.map(row => {
-    if (!row.missing.some(label => labelInPublished(label, new Set(row.published.map(normalized))))) return row;
+    if (row.world === "spa") return addSpaPageEvidence(row, spaPageEvidence[row.supplierId]);
+    const projected = new Set(row.published.map(normalized));
+    if (!row.missing.some(label => labelInPublished(label, projected))) return row;
     return comparePlaceAmenityEvidence({ world: row.world, supplierId: row.supplierId, name: row.name, published: row.published },
-      row.short, row.detail, row.world !== "spa");
+      row.short, row.detail, true);
   }) };
   const q = (filter.q || "").trim().toLocaleLowerCase("he");
   const rows = job.rows.filter(row => (!q || String(row.supplierId) === q || row.name?.toLocaleLowerCase("he").includes(q))
