@@ -179,14 +179,11 @@ async function runScheduledMaintenance(database: NonNullable<Env["DB"]>, env: En
       });
     }
     await run("spa-media", async () => {
-      const [{ readSupplierCatalog }, { bundledCatalogBaseline }, { runSupplierMediaBackfill }] = await Promise.all([
-        import("../app/lib/supplier-catalog-store.ts"),
-        import("../app/lib/supplier-catalog-runtime.ts"),
-        import("../app/lib/supplier-media-backfill.ts"),
-      ]);
-      const accepted = await readSupplierCatalog(database, "spa");
-      const entries = accepted?.entries?.length ? accepted.entries : await bundledCatalogBaseline("spa");
-      const state = await runSupplierMediaBackfill(entries, env.UPLOADS);
+      const { runScheduledSpaMediaBackfill } = await import("../app/lib/supplier-media-backfill.ts");
+      const state = await runScheduledSpaMediaBackfill(database, env.UPLOADS, async () => {
+        const { bundledCatalogBaseline } = await import("../app/lib/supplier-catalog-runtime.ts");
+        return bundledCatalogBaseline("spa");
+      });
       if (state.status === "blocked") console.error("VII supplier media backfill blocked", state.failures.slice(0, 3));
     });
   } finally {

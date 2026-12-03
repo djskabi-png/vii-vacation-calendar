@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import spa from "../app/data/spaplus-catalog.json" with { type: "json" };
 import {
   canonicalSupplierMediaSource, localSupplierMediaUrl, supplierMediaSource,
@@ -7,7 +8,7 @@ import {
 } from "../app/lib/supplier-media-identity.ts";
 import { archiveSupplierMedia, readSupplierMediaManifest, storedSupplierMedia } from "../app/lib/supplier-media-store.ts";
 import { archiveNewSupplierMediaCandidate } from "../app/lib/supplier-media-candidate-archive.ts";
-import { runSupplierMediaBackfill, supplierMediaBackfillStateKey, supplierMediaReadyKey } from "../app/lib/supplier-media-backfill.ts";
+import { runScheduledSpaMediaBackfill, runSupplierMediaBackfill, supplierMediaBackfillStateKey, supplierMediaReadyKey } from "../app/lib/supplier-media-backfill.ts";
 import { catalogReferencesSupplierMedia, recoverSupplierMedia } from "../app/lib/supplier-media-recovery.ts";
 import { projectSpaViiSite } from "../app/lib/spa-editorial-policy.ts";
 
@@ -124,6 +125,45 @@ test("bounded backfill persists cursor, resumes and writes a ready marker", asyn
   assert.equal(second.status, "complete");
   assert.equal(second.cursor, 2);
   assert.ok(storage.objects.has(supplierMediaReadyKey));
+});
+
+test("completed spa archive checks the accepted generation before reading catalog pages", async () => {
+  const storage = bucket();
+  const sqlite = new DatabaseSync(":memory:");
+  try {
+    const entries = Array.from({ length: 20 }, (_, i) => ({ summary: { id: i + 1, image: source } }));
+    const previous = await runSupplierMediaBackfill(entries, storage, { fetchImpl: async () => imageResponse() });
+    assert.equal(previous.status, "complete");
+    assert.equal(previous.catalogGeneration, undefined);
+    sqlite.exec(`CREATE TABLE supplier_catalog_state(world TEXT, active_run_id TEXT, active_count INTEGER);
+      CREATE TABLE supplier_catalog_entries(run_id TEXT, world TEXT, supplier_id INTEGER, summary_json TEXT, detail_json TEXT);
+      INSERT INTO supplier_catalog_state VALUES('spa','first',20);`);
+    const insert = sqlite.prepare("INSERT INTO supplier_catalog_entries VALUES(?,'spa',?,?,NULL)");
+    for (const entry of entries) insert.run("first", entry.summary.id, JSON.stringify(entry.summary));
+    let catalogPages = 0;
+    const database = { prepare(sql) { return {
+      async first() { return sqlite.prepare(sql).get(); },
+      bind(...args) { return { async all() { catalogPages++; return { results: sqlite.prepare(sql).all(...args) }; } }; },
+    }; } };
+    const unexpectedBaseline = async () => { throw Error("accepted catalog must win"); };
+    const bound = await runScheduledSpaMediaBackfill(database, storage, unexpectedBaseline);
+    assert.equal(bound.catalogGeneration, "first");
+    assert.equal(bound.inventorySha256, previous.inventorySha256);
+    assert.equal(catalogPages, 3);
+    assert.deepEqual(await runScheduledSpaMediaBackfill(database, storage, unexpectedBaseline), bound);
+    assert.equal(catalogPages, 3, "an unchanged completed generation must not read any catalog pages");
+
+    sqlite.exec(`UPDATE supplier_catalog_state SET active_run_id='second', active_count=1`);
+    insert.run("second", 1, JSON.stringify(entries[0].summary));
+    const republished = await runScheduledSpaMediaBackfill(database, storage, unexpectedBaseline);
+    assert.equal(republished.catalogGeneration, "second");
+    assert.equal(republished.inventorySha256, bound.inventorySha256);
+    assert.equal(catalogPages, 4, "a new generation must be revalidated even if it has the same images");
+    sqlite.exec(`UPDATE supplier_catalog_state SET active_run_id='incomplete', active_count=2`);
+    insert.run("incomplete", 1, JSON.stringify(entries[0].summary));
+    await assert.rejects(() => runScheduledSpaMediaBackfill(database, storage, unexpectedBaseline), /catalog_active_generation_incomplete/);
+    assert.deepEqual(JSON.parse(await (await storage.get(supplierMediaBackfillStateKey)).text()), republished);
+  } finally { sqlite.close(); }
 });
 
 test("one bad source is recorded without preventing the rest of the inventory from archiving", async () => {
