@@ -44,8 +44,8 @@ test("landing fallback stays tiny and cannot load the full supplier catalog", as
 
 test("homepage availability seed cannot load the full supplier catalog", async () => {
   const source = await read("app/components/home-live-sections-seeded.tsx");
-  assert.match(source, /readHomeDealsTabs\(\{ guests: 2, locale, now \}\)/);
-  assert.match(source, /readHomeHolidayTabs\(\{ guests: 2, locale, now \}\)/);
+  assert.match(source, /readHomeDealsTabs\(\{ guests: 2, locale \}\)/);
+  assert.match(source, /readHomeHolidayTabs\(\{ guests: 2, locale \}\)/);
   assert.doesNotMatch(source, /bundledPublicCatalogSummaries|publicVacationSearchProperties/);
 });
 
