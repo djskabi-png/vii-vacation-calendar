@@ -1,4 +1,5 @@
 import { eventDiscoveryKey, eventDiscoveryValidator, eventOffersForSlot } from "../../app/lib/event-discovery-offers.ts";
+import { EXACT_VACATION_DISCOVERY_HEADER } from "../../app/lib/exact-vacation-discovery.ts";
 import { EVENT_DISCOVERY_VERSION } from "../../app/lib/event-discovery-contract.ts";
 
 // Preserve route tests' injected provider/cache boundaries while upgrading
@@ -13,7 +14,7 @@ export function eventRouteDependencies(dependencies) {
   }
   const read = dependencies.readCachedDiscovery;
   return {
-    eventDiscoveryKey, eventDiscoveryValidator, eventOffersForSlot, EVENT_DISCOVERY_VERSION,
+    eventDiscoveryKey, eventDiscoveryValidator, eventOffersForSlot, EVENT_DISCOVERY_VERSION, EXACT_VACATION_DISCOVERY_HEADER,
     loadEventDiscovery: async ({ date, guests, token, publishedIds }) => {
       const value = await dependencies.liveSupplierSearch({ world: "events", from: date, till: date, guests, token, publishedIds, includeEventSlots: true });
       return envelope(value, date, guests);

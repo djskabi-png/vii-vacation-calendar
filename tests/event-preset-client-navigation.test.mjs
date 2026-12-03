@@ -21,6 +21,8 @@ function retainedClient(now) {
     '../lib/deal-clock':{normalizeDealDate},
     './use-deal-clock':{useDealClock:()=>({now})},
     './use-document-seed':{useDocumentSeed:()=> 'test'},
+    './use-prepared-rail-intent':{usePreparedRailIntent:()=>{}},
+    './use-offer-expiry':{useOfferExpiry:()=>{}},
     './use-rail-refresh-order':{useRailRefreshOrder:(_scope,items)=>items},
     './use-public-promotion-weights':{usePublicPromotionWeights:()=>()=>0},
     './use-section-activation':{useSectionActivation:()=>true},
