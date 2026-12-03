@@ -36,6 +36,25 @@ function entryDisclosure(mode: HourlyEntryMode | undefined) {
 
 type HourlyPlace = (typeof hourlyCatalog.places)[number];
 
+export function hourlyPlaceAmenities(itemId: string, place?: {
+  features?: string[];
+  featureGroups?: HourlyAmenityGroup[];
+  rooms?: { features?: string[] }[];
+}) {
+  const amenities = place?.features || [];
+  const sharedGroups = place?.featureGroups || [];
+  const legacyGroups = !sharedGroups.length && !amenities.length
+    ? (legacyAmenities as Record<string, HourlyAmenityGroup[]>)[itemId] : undefined;
+  const rooms = place?.rooms || [];
+  const commonRoomAmenities = (rooms[0]?.features || []).filter(amenity =>
+    !amenities.includes(amenity) && rooms.every(room => room.features?.includes(amenity)),
+  );
+  return { amenities, amenityGroups: legacyGroups || [
+    ...sharedGroups,
+    ...(commonRoomAmenities.length ? [{ title: "בכל החדרים", items: commonRoomAmenities }] : []),
+  ] };
+}
+
 function sourcePlace(itemId: string, suppliedPlace?: HourlyPlace) {
   return suppliedPlace || hourlyCatalog.places.find((place) => place.id === itemId);
 }
@@ -70,15 +89,6 @@ export function getHourlyDetails(item: DiscoveryItem, suppliedPlace?: HourlyPlac
     ...(rate.weekday ? [{ duration: `${room.name || "חדר"} · ${rate.duration} · יום חול`, price: `₪ ${rate.weekday}` }] : []),
     ...(rate.weekend ? [{ duration: `${room.name || "חדר"} · ${rate.duration} · סוף שבוע`, price: `₪ ${rate.weekend}` }] : []),
   ]));
-  const sharedAmenities: string[] = place?.features || [];
-  const sharedGroups = place?.featureGroups || [];
-  // This snapshot is only used when the supplier projection has no shared
-  // amenities. Each legacy row was matched to the same place by its photos.
-  const legacyGroups = !sharedGroups.length && !sharedAmenities.length
-    ? (legacyAmenities as Record<string, HourlyAmenityGroup[]>)[item.id] : undefined;
-  const commonRoomAmenities = (rooms[0]?.features || []).filter(amenity =>
-    !sharedAmenities.includes(amenity) && rooms.every(room => room.features.includes(amenity)),
-  );
   return {
     about: [item.description],
     galleryImages: images,
@@ -95,11 +105,7 @@ export function getHourlyDetails(item: DiscoveryItem, suppliedPlace?: HourlyPlac
       amenityGroups: room.featureGroups || [],
     })),
     rates,
-    amenities: sharedAmenities,
-    amenityGroups: legacyGroups || [
-      ...sharedGroups,
-      ...(commonRoomAmenities.length ? [{ title: "בכל החדרים", items: commonRoomAmenities }] : []),
-    ],
+    ...hourlyPlaceAmenities(item.id, place),
     entryDisclosure: disclosure,
     arrivalNotes: [
       "לתיאום השהייה, מאשרים עם המקום את התאריך, השעה, משך האירוח והמחיר.",

@@ -66,7 +66,7 @@ export default function PlaceAmenityGaps() {
 
   return <section id="place-amenity-gaps" className={`${styles.section} ${styles.unitGaps}`} aria-labelledby="place-amenity-gaps-title">
     <h2 id="place-amenity-gaps-title">מקומות בלי מאפייני מתחם</h2>
-    <p>במקומות שברשימה חסרה רשימת מתקני המתחם, למשל בריכה, חניה או מתקני ספא. כדי להשלים אותה, בדקו את כרטיס המקום אצל הספק.</p>
+    <p>המקומות שברשימה דורשים בדיקה. לא נמצאה עבורם רשימת מתקני מתחם בנתונים הזמינים לתצוגה. פתחו את דף המקום כדי לראות מה מוצג לגולשים.</p>
     <form onSubmit={event => {
       event.preventDefault();
       setFilters({ world, term: draft.trim(), offset: 0 });
@@ -85,10 +85,14 @@ export default function PlaceAmenityGaps() {
       onClick={() => setFilters(current => current && { ...current })}>ניסיון חוזר</button></p> : null}
     {!result && !failed ? <p role="status">טוענים את רשימת החוסרים…</p> : null}
     {result?.unavailableWorlds.length ? <p role="status">לא ניתן לבדוק כרגע: {result.unavailableWorlds.map(key => worldLabels[key]).join(", ")}.</p> : null}
+    {result && result.total > 0 ? <p className={styles.placeGapNotice} role="status">
+      {result.total.toLocaleString("he-IL")} מתוך {result.checked.toLocaleString("he-IL")} מקומות דורשים בדיקה.
+    </p> : null}
     {result?.rows.length ? <>
-      <p className={styles.placeGapNotice} role="status">נמצאו מקומות שחסרים בהם מאפייני מתחם.</p>
       <ul className={styles.unitGapList}>{result.rows.map(place => <Gap key={`${place.world}-${place.supplierId}`} place={place} />)}</ul>
-    </> : result && !result.unavailableWorlds.length ? <p role="status">לא נמצאו חוסרים לפי הסינון הזה.</p> : null}
+    </> : result && !result.unavailableWorlds.length ? <p role="status">
+      {result.total ? "לא נמצאו חוסרים בעמוד זה." : "לא נמצאו חוסרים לפי הסינון הזה."}
+    </p> : null}
     {result && filters && (filters.offset > 0 || nextOffset !== null) ? <div className={styles.unitGapPagination}>
       {filters.offset > 0 ? <button type="button" onClick={() => setFilters({ ...filters, offset: Math.max(0, filters.offset - 20) })}>הקודם</button> : null}
       {nextOffset !== null ? <button type="button" onClick={() => setFilters({ ...filters, offset: nextOffset })}>מקומות נוספים</button> : null}

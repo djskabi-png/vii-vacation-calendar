@@ -1,5 +1,5 @@
 import type { D1Database } from "../../types/cloudflare-runtime";
-import { cachedDiscovery } from "./discovery-offer-cache.ts";
+import { cachedDiscovery, discoveryCacheIdentity, readAvailableDiscoveryValues } from "./discovery-offer-cache.ts";
 
 export type AmenityCacheValue = { groups: Array<{ title: string; items: string[] }>; source: "biz-shared-amenities" | "migrated-vii-place-amenities" };
 type Fetcher = typeof fetch;
@@ -29,7 +29,7 @@ export async function cachedBusinessAmenities(options: {
 }) {
   const credential = await credentialScope(options.token);
   return cachedDiscovery<AmenityCacheValue>({
-    key: ["business-amenities", 8, fetchScope(options.fetchImpl ?? fetch), credential, options.sourceRevision || "unknown", "bizonline", "vacations", "he", options.supplierId],
+    key: businessAmenityKey(options.supplierId, credential, options.sourceRevision, fetchScope(options.fetchImpl ?? fetch)),
     db: options.db,
     policy, now: options.now,
     load: async () => {
@@ -38,6 +38,23 @@ export async function cachedBusinessAmenities(options: {
     },
     validate: validGroups,
   });
+}
+
+function businessAmenityKey(id: number, credential: string, revision: string | undefined, scope: string) {
+  return ["business-amenities", 8, scope, credential, revision || "unknown", "bizonline", "vacations", "he", id] as const;
+}
+
+export async function readCachedBusinessAmenities(db: D1Database, supplierIds: number[], token: string, revision: string) {
+  if (!supplierIds.length || !token) return new Map<number, AmenityCacheValue>();
+  const credential = await credentialScope(token);
+  const keys = await Promise.all(supplierIds.map(id => discoveryCacheIdentity(businessAmenityKey(id, credential, revision, "runtime"))));
+  const cached = await readAvailableDiscoveryValues<AmenityCacheValue>(db, keys, { policy, validate: validGroups });
+  const found = new Map<number, AmenityCacheValue>();
+  for (const [index, id] of supplierIds.entries()) {
+    const value = cached.get(keys[index]);
+    if (value) found.set(id, value);
+  }
+  return found;
 }
 
 export async function cachedAmenityTaxonomy(options: { token: string; db?: D1Database | null; fetchImpl?: Fetcher; now?: () => number; sourceRevision?: string }) {

@@ -36,7 +36,7 @@ function payload<T>(value: T, options: Options<T>) {
   if (!encoded || new TextEncoder().encode(encoded).length > MAX_BYTES) return unavailable();
   return encoded;
 }
-async function identity(key: readonly unknown[]) {
+export async function discoveryCacheIdentity(key: readonly unknown[]) {
   const encoded = JSON.stringify(["discovery", 2, key]);
   if (encoded.length > 4096) return unavailable();
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(encoded))), n => n.toString(16).padStart(2, "0")).join("");
@@ -47,6 +47,30 @@ function remember(key: string, row: Row) {
 }
 async function read(db: D1Database, key: string) {
   return db.prepare(`SELECT payload, checked_at, stale_until, retry_after, lease_until FROM ${TABLE} WHERE cache_key = ?`).bind(key).first<Row>();
+}
+
+export async function readAvailableDiscoveryValues<T>(
+  db: D1Database, keys: readonly string[],
+  options: Pick<Options<T>, "policy" | "validate">, now = Date.now(),
+) {
+  const queries = [];
+  for (let index = 0; index < keys.length; index += 90) {
+    const chunk = keys.slice(index, index + 90);
+    queries.push(db.prepare(`SELECT cache_key AS key, payload, checked_at, stale_until, retry_after, lease_until
+      FROM ${TABLE} WHERE cache_key IN (${chunk.map(() => "?").join(", ")}) AND stale_until > ?`).bind(...chunk, now));
+  }
+  const values = new Map<string, T>();
+  if (!queries.length) return values;
+  const readOptions: Options<T> = { ...options, key: keys, load: async () => unavailable() };
+  const results = await db.batch<Row & { key: string }>(queries);
+  for (const query of results) {
+    if (!query.success) throw new Error("discovery_cache_read_failed");
+    for (const row of query.results) {
+      const value = parse(row, readOptions, now);
+      if (value !== undefined) values.set(row.key, value);
+    }
+  }
+  return values;
 }
 async function localRead<T>(key: string, options: Options<T>): Promise<DiscoveryCacheResult<T>> {
   const clock = options.now ?? Date.now, now = clock(), row = memory.get(key);
@@ -131,7 +155,7 @@ async function durableRead<T>(db: D1Database, key: string, options: Options<T>):
 }
 export async function cachedDiscovery<T>(options: Options<T>): Promise<DiscoveryCacheResult<T>> {
   policy(options);
-  const key = await identity(options.key), db = options.db;
+  const key = await discoveryCacheIdentity(options.key), db = options.db;
   let group = db ? flights.get(db) : localFlights;
   if (!group) { group = new Map(); flights.set(db!, group); }
   const pending = group.get(key);
@@ -150,7 +174,7 @@ export async function cachedDiscovery<T>(options: Options<T>): Promise<Discovery
 /** Read the last accepted discovery value without ever calling its provider. */
 export async function readCachedDiscovery<T>(options: Omit<Options<T>, "load">): Promise<DiscoveryCacheResult<T>> {
   const selectedPolicy = policy({ ...options, load: async () => unavailable() });
-  const key = await identity(options.key);
+  const key = await discoveryCacheIdentity(options.key);
   const now = (options.now ?? Date.now)();
   const row = options.db ? await read(options.db, key) : memory.get(key);
   const value = parse(row, { ...options, load: async () => unavailable() }, now);

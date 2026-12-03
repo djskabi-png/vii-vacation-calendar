@@ -17,7 +17,7 @@ export function eventGalleryCover(base: Pick<EventPlace, "image" | "images" | "g
     || base.image;
 }
 
-export function eventFeatureGroups(detail: SupplierPlaceDetail): ListingFeatureGroup[] {
+export function eventFeatureGroups(detail: Pick<SupplierPlaceDetail, "featureGroups">): ListingFeatureGroup[] {
   // Only shared supplier amenities belong to the venue. Room/space groups are
   // rendered inside their owning room and must never be promoted to the place.
   const source = nonEmptyGroups(detail.featureGroups);
@@ -29,7 +29,7 @@ export function eventFeatureGroups(detail: SupplierPlaceDetail): ListingFeatureG
   return [...merged].map(([title, items]) => ({ title, items }));
 }
 
-export function eventVenueAmenities(detail?: SupplierPlaceDetail | null) {
+export function eventVenueAmenities(detail?: Pick<SupplierPlaceDetail, "features" | "featureGroups"> | null) {
   const featureGroups = detail ? eventFeatureGroups(detail) : [];
   const features = [...new Set([...(detail?.features || []), ...featureGroups.flatMap(group => group.items)])];
   return { featureGroups, features };

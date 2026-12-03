@@ -48,22 +48,25 @@ export async function spaEditorialSourceHash(site: SpaPlusSite) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function projectSpaViiSite(site: SpaPlusSite): Promise<SpaPlusSite> {
-  const canonicalSite = withCanonicalSpaImage(site);
+export function projectSpaFacilities<T extends Pick<SpaPlusSite, "id" | "features" | "facilityIds" | "optionalFeatures">>(site: T): T {
   const evidence = (officialFacilityEvidence.entries as Record<string, SpaFacilityEvidence>)[String(site.id)];
   const evidenceLabels = evidence?.labels || [];
   const evidenceIds = evidence?.providerFacilityIds || [];
-  const optionalFeatures = [...(canonicalSite.optionalFeatures || []), ...(evidence?.optionalFeatures || [])].filter((feature,index,rows)=>feature && typeof feature.label==='string' && rows.findIndex(other=>other.label===feature.label && other.kind===feature.kind && other.packageId===feature.packageId)===index);
+  const optionalFeatures = [...(site.optionalFeatures || []), ...(evidence?.optionalFeatures || [])].filter((feature,index,rows)=>feature && typeof feature.label==='string' && rows.findIndex(other=>other.label===feature.label && other.kind===feature.kind && other.packageId===feature.packageId)===index);
   // Upstream rows can contain a partial facility projection. Evidence must
   // therefore be unioned even when one of the generic facility fields exists;
   // gating on field presence silently preserved incomplete feature mappings.
-  const withFacilities = evidence
-    ? { ...canonicalSite,
-      facilityIds: [...new Set([...(canonicalSite.facilityIds || []), ...evidenceIds])].sort((a, b) => a - b),
-      features: [...new Set([...(canonicalSite.features || []), ...evidenceLabels])]
+  return evidence
+    ? { ...site,
+      facilityIds: [...new Set([...(site.facilityIds || []), ...evidenceIds])].sort((a, b) => a - b),
+      features: [...new Set([...(site.features || []), ...evidenceLabels])]
         .filter((label) => site.id !== 404 || !text(label).includes("בריכה")),
       optionalFeatures }
-    : canonicalSite;
+    : site;
+}
+
+export async function projectSpaViiSite(site: SpaPlusSite): Promise<SpaPlusSite> {
+  const withFacilities = projectSpaFacilities(withCanonicalSpaImage(site));
   let copy;
   try { copy = spaViiCopy(site.id); } catch {
     const place = text(site.city) || "ישראל";

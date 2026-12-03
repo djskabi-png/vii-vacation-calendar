@@ -1,6 +1,6 @@
 import { authorizedAdminSession } from "../../../lib/admin-session.ts";
 import { readVacationUnitGaps } from "../../../lib/vacation-unit-gaps.ts";
-import { isPlaceAmenityWorld, readPlaceAmenityGaps } from "../../../lib/place-amenity-gaps.ts";
+import { supplierToken } from "../../../lib/vii-supplier-token.ts";
 import { readCalendarObservations } from "../../../lib/stay-calendar-operations.ts";
 import { readSupplierCatalogState } from "../../../lib/supplier-catalog-store.ts";
 import { readQualityDashboard, readQualityRunStatus, readQualityScopeOptions, runQualityChecks, persistQualityJobProgress, updateQualityIncident, updateQualitySchedule, type QualityNotificationEnvironment, type QualityRunLevel } from "../../../lib/quality-platform.ts";
@@ -72,6 +72,7 @@ export async function GET(request: Request) {
       return Response.json(results, { headers });
     }
     if (query.get("placeAmenityGaps") === "1") {
+      const { isPlaceAmenityWorld, readPlaceAmenityGaps } = await import("../../../lib/place-amenity-gaps.ts");
       const world = query.get("world");
       const term = (query.get("q") || "").trim();
       const offset = query.get("offset") ?? "0";
@@ -81,7 +82,7 @@ export async function GET(request: Request) {
       const supplierId = /^[1-9]\d{0,9}$/.test(term) ? Number(term) : null;
       return Response.json(await readPlaceAmenityGaps(db, {
         world, supplierId, name: supplierId === null ? term : "", offset: Number(offset),
-      }), { headers });
+      }, world === null || world === "vacations" ? await supplierToken() : ""), { headers });
     }
     if (query.get("unitGaps") === "1") {
       const supplier = query.get("supplierId");

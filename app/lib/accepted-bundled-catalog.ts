@@ -26,9 +26,13 @@ export function acceptedSergeySummaries(world: World) {
   return [...summaries[world].values()];
 }
 export async function acceptedSergeyDetail<T>(world: World, supplierId: number): Promise<T | null> {
+  const detail = await readBundledAcceptedDetail<T>(world, supplierId);
+  return detail ? projectSergeyPublicCatalogValue(detail) : null;
+}
+
+export async function readBundledAcceptedDetail<T>(world: World, supplierId: number): Promise<T | null> {
   if (!summaries[world].has(supplierId)) return null;
   const { default: details } = await import("./accepted-detail-source.ts");
   const slug = `${world === "vacations" ? "vacation" : "event"}-${supplierId}`;
-  const detail = (details.details as unknown as Record<string, T>)[slug];
-  return detail ? projectSergeyPublicCatalogValue(detail) : null;
+  return (details.details as unknown as Record<string, T>)[slug] ?? null;
 }

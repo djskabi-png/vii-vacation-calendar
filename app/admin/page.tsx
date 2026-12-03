@@ -43,7 +43,7 @@ export default function AdminHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
-  const [hasPlaceAmenityGaps, setHasPlaceAmenityGaps] = useState(false);
+  const [placeAmenityGapCount, setPlaceAmenityGapCount] = useState(0);
   const [greeting, setGreeting] = useState(() => getIsraelGreeting());
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
@@ -62,10 +62,10 @@ export default function AdminHome() {
     void fetch("/api/admin/quality?placeAmenityGaps=1", {
       cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
     }).then(async response => {
-      const result = response.ok ? await response.json() as { rows: unknown[] } : null;
-      if (!controller.signal.aborted) setHasPlaceAmenityGaps(Boolean(result?.rows.length));
+      const result = response.ok ? await response.json() as { total?: number } : null;
+      if (!controller.signal.aborted) setPlaceAmenityGapCount(result?.total ?? 0);
     }).catch(() => {
-      if (!controller.signal.aborted) setHasPlaceAmenityGaps(false);
+      if (!controller.signal.aborted) setPlaceAmenityGapCount(0);
     });
     return () => controller.abort();
   }, [overview, forbidden]);
@@ -82,12 +82,12 @@ export default function AdminHome() {
   const priorities = useMemo(() => {
     if (!overview) return [];
     const rows: Array<{ title: string; detail: string; href: string; icon: typeof ListChecks }> = [];
-    if (hasPlaceAmenityGaps) rows.push({ title: "חסרים מאפייני מתחם", detail: "לצפייה במקומות שצריך להשלים", href: "/admin/quality#place-amenity-gaps", icon: CircleAlert });
+    if (placeAmenityGapCount) rows.push({ title: "מאפייני מתחם לבדיקה", detail: `${number(placeAmenityGapCount)} מקומות לבדיקה`, href: "/admin/quality#place-amenity-gaps", icon: CircleAlert });
     if (overview.search?.pending) rows.push({ title: `${number(overview.search.pending)} עמודים מחכים לטיפול`, detail: "מבוסס על חיפושים אמיתיים", href: "/admin/content-queue", icon: ListChecks });
     if (overview.search?.zeroResults) rows.push({ title: `${number(overview.search.zeroResults)} חיפושים ללא תוצאה`, detail: `${overview.periodDays} הימים האחרונים`, href: "/admin/search-analytics", icon: Search });
     if (overview.business?.pageViews) rows.push({ title: "בדיקת ביצועי העסקים", detail: `${number(overview.business.pageViews)} כניסות לעמודי עסק`, href: "/admin/business-performance", icon: TrendingUp });
     return rows.slice(0, 3);
-  }, [overview, hasPlaceAmenityGaps]);
+  }, [overview, placeAmenityGapCount]);
 
   return <main className={styles.page} dir="rtl">
     {loading && !overview ? <section className={styles.state} role="status" aria-live="polite"><RefreshCw size={22} className={styles.spin} aria-hidden="true" /><strong>מכינים את מרכז השליטה</strong><span>מחברים נתוני חיפוש, עסקים, קטלוגים ותפעול...</span></section> : null}
