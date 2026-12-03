@@ -70,7 +70,7 @@ export function VerifiedPropertyFacilities({ data }: { data: VerifiedFacilitiesD
     const equipped = location.equipped.length ? `${copy.equipped} ${location.equipped.map(translate).join(", ")}` : "";
     const descriptions = location.details.map(detail => location.villa || detail.rooms.length === location.rooms.length
       ? translate(detail.text) : `${translate(detail.text)} (${detail.rooms.map(translate).join(", ")})`);
-    return [label, [...descriptions, common, exclusive, equipped].filter(Boolean).join(" · ")];
+    return [label, [location.sharedDescription && translate(location.sharedDescription), ...descriptions, common, exclusive, equipped].filter(Boolean).join(" · ")];
   }));
 
   return <div className={styles.facilities} data-vii-verified-facilities>
