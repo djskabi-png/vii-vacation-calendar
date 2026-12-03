@@ -118,7 +118,7 @@ test("supplier event legacy redirects preserve locale", async () => {
   assert.match(new URL(response.headers.get("location"), "https://vii.spaplus.co").pathname, /^\/en\/events\/place\/event-\d+$/);
 });
 
-test("vacation SSR honors region, guest composition and explicit price/type filters before hydration", async () => {
+test("cold vacation SSR protects filter context without displaying unrelated provisional cards", async () => {
   const center = await (await render(`/search?location=${encodeURIComponent("מרכז")}`)).text();
   assert.doesNotMatch(center, /href="\/business\?id=vacation-1(?:["&])/);
   assert.match(center, /business\?id=vacation-\d+/);
@@ -126,8 +126,11 @@ test("vacation SSR honors region, guest composition and explicit price/type filt
   const large = await (await render("/search?guests=1000")).text();
   const whole = await (await render("/search?guests=1000&whole=1")).text();
   const constrained = await (await render("/search?guests=1000&minPrice=9999&whole=1&types=villa")).text();
-  const cards = (html) => [...html.matchAll(/href="\/business\?id=vacation-\d+"/g)].length;
-  assert.ok(cards(normal) >= 15);
+  const cards = (html) => [...html.matchAll(/<article[^>]+data-map-place-id="vacation-\d+"/g)].length;
+  assert.equal(cards(normal), 0, "the cold shell waits for the public catalog instead of drawing provisional results");
+  assert.match(normal, /טוענים מקומות שמתאימים לחיפוש/);
+  assert.match(center, /נופש במרכז/);
+  assert.equal(cards(center), 0);
   assert.equal(cards(large), 0, "known unit and property capacity must reject an impossible party instead of deferring it to the business");
   assert.equal(cards(whole), 0, "whole-place capacity must be honored instead of showing undersized places");
   assert.equal(cards(constrained), 0, "a price/type restriction must never fall back to the unfiltered catalog");

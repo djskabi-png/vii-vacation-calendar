@@ -10,7 +10,7 @@ test("saved and viewed trail cards use the current image even when a stored snap
   const page = await read("app/favorites/page.tsx");
   assert.match(page, /item\.world === "trails" \? trailBySlug\.get\(item\.id\)/);
   assert.match(page, /const image = trail \? \(trail\.image \|\| `\/images\/trails\/\$\{trail\.slug\}\.jpg`\) : item\.image/);
-  assert.match(page, /const items: LibraryItem\[\] = mode === "viewed" \? viewedItems : savedItems/);
+  assert.match(page, /const selected = mode === "viewed" \? viewedItems : savedItems/);
   assert.match(page, /<PreviewCardGallery className="favorite-card__media" name=\{imageAlt\} imageLabel=\{imageTitle\}/);
   assert.doesNotMatch(page, /favorite-card__media-label|תמונת המחשה/);
   assert.match(page, /<FavoriteButton id=\{item\.id\} world=\{item\.world\}/);

@@ -31,7 +31,7 @@ test("operations report distinguishes supplier receipt, lead acceptance and loca
   assert.match(booking, /status: "status_unknown"/);
   assert.match(leads, /status: "lead_service_accepted"/);
   assert.match(page, /מסירה לספק לא אומתה/);
-  assert.match(page, /אין ביומן הזה אישור מסירה לספק/);
+  assert.match(page, /אישור של מערכת לידים אינו הוכחה שהספק קיבל את הבקשה/);
   assert.match(reviews, /manualChecks:/);
   assert.doesNotMatch(page, /2026-10-13|אדיר/);
   assert.match(reviews, /import \{ authorizedAdminSession \} from "\.\.\/\.\.\/\.\.\/lib\/admin-session\.ts"/);

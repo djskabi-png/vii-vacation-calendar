@@ -39,12 +39,12 @@ test("view choice is accessible, localized and grid-first on every fresh search"
   assert.match(toggle, /fr: \{ label: "Choisir l’affichage des résultats", grid: "Grille", list: "Liste" \}/);
 });
 
-test("desktop and mobile both support grid and list", () => {
+test("desktop offers grid and list, while compact mobile keeps the grid-first surface", () => {
   assert.match(styles, /\.result-cards\.results-view--grid \{ grid-template-columns: repeat\(3/);
   assert.match(styles, /\.event-list\.results-view--grid \{ grid-template-columns: repeat\(3/);
   assert.match(styles, /\.discovery-grid\.results-view--list \.discovery-card \{ display: grid; grid-template-columns: 290px/);
   assert.match(styles, /@media \(max-width: 620px\)/);
-  assert.doesNotMatch(styles, /\.results-view-toggle \{ display: none/);
+  assert.match(styles, /@media \(max-width: 820px\), \(max-width: 950px\) and \(pointer: coarse\)\s*\{\s*\.results-view-toggle \{ display: none !important; \}/);
   assert.match(styles, /\.result-cards\.results-view--list \.stay-card,[\s\S]*?display: block/);
   assert.match(styles, /\.results-toolbar \{ position: relative; z-index: 20; \}/);
   assert.match(styles, /\.spa-results__heading,[\s\S]*?grid-template-columns: minmax\(0, 1fr\) auto/);

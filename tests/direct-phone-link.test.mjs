@@ -7,11 +7,12 @@ import ts from 'typescript';
 import { supplierPhoneLink } from '../app/lib/supplier-contact.ts';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-function directHarness(language = 'he') {
+function directHarness(language = 'he', visible = true) {
   const events = [], jsx = (type, props) => ({ type, props });
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'lucide-react': { Phone() {} },
+    './world-availability-provider': { useContactVisibility: () => ({ phone: visible }) },
     '../i18n/locale-provider': { useSiteLanguage: () => ({ language }) },
     '../lib/supplier-contact': { supplierPhoneLink },
     '../lib/analytics': { trackPhoneClick: event => events.push(event) },
@@ -46,6 +47,7 @@ test('all languages render the callable number immediately with isolation and lo
 test('invalid and absent phone creates no callable placeholder', () => {
   const h = directHarness();
   for (const phone of [undefined, '', '-------', 'not-a-number']) assert.equal(h.render({ phone, placeName: 'Test' }), null);
+  assert.equal(directHarness('he', false).render({ phone: '055-4318294', placeName: 'Test', tracking }), null);
 });
 
 test('click measurement is consented intent only and cannot block native dialing', () => {

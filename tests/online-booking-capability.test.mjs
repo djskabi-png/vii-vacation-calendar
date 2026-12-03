@@ -142,7 +142,8 @@ test("search list, nearby, map, draft and badge share capability without changin
   assert.match(page, /capabilityUnavailable: onlineCapabilities\.status === "error"|const capabilityUnavailable = onlineCapabilities\.status === "error"/);
   assert.match(page, /מוצגים כל המקומות כדי שלא לאבד אפשרויות/);
   const worker = readFileSync(new URL("../worker/index.ts", import.meta.url), "utf8");
-  assert.match(worker, /scheduled[\s\S]*cloudflareDatabaseForEnv\(env\)[\s\S]*ctx.waitUntil\(cachedOnlineCapabilities\(database\)/);
+  assert.match(worker, /scheduled[\s\S]*cloudflareDatabaseForEnv\(env\)/);
+  assert.match(worker, /await run\("vacation-booking-capabilities", async \(\) => \{[\s\S]*?await cachedOnlineCapabilities\(database\)/);
   const route = readFileSync(new URL("../app/api/vii/online-capabilities/route.ts", import.meta.url), "utf8");
   assert.match(route, /readCachedOnlineCapabilities/);
   assert.doesNotMatch(route, /read: async \(\) => cachedOnlineCapabilities/);

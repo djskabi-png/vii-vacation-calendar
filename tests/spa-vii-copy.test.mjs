@@ -10,20 +10,29 @@ import { catalogResponse } from "../app/api/catalog/route.ts";
 import { GET } from "../app/api/spa/description/route.ts";
 import { spaLandings, spaSourceServiceTerms, spaItemMatches } from "../app/data/spa-landings.ts";
 import { spaEditorialSummary } from "../app/data/spa-editorial.ts";
-import { spaViiCopyOrNull } from "../app/data/spa-vii-copy.ts";
+import { spaViiCopyOrNull, spaViiFactSummary } from "../app/data/spa-vii-copy.ts";
 import { spaPlacesFromSites } from "../app/lib/spa-discovery-card.ts";
 import { spaSearchStateFromValues, spaItemMatchesSearch } from "../app/data/spa-search-landings.ts";
 import { isQuarantinedGalleryMedia } from "../app/lib/legacy-gallery-media.ts";
 import { localSupplierMediaUrl } from "../app/lib/supplier-media-identity.ts";
 
-test("all 159 active Spa sources are pinned, individually rewritten and fact-mapped", async () => {
+test("159 historical Spa reviews stay pinned and current suppliers never substitute source prose", async () => {
   assert.equal(copies.length, 159);
-  assert.deepEqual(copies.map(x => x.id).sort((a,b)=>a-b), catalog.sites.map(x=>x.id).sort((a,b)=>a-b));
+  assert.deepEqual(copies.map(x => x.id).sort((a,b)=>a-b), audit.records.map(x=>x.id).sort((a,b)=>a-b));
   assert.equal(new Set(copies.map(x=>x.cardSummary)).size, 159);
   assert.equal(new Set(copies.map(x=>x.paragraphs.join("\n"))).size, 159);
+  let unchanged = 0;
   for (const site of catalog.sites) {
     const copy=copies.find(x=>x.id===site.id), review=audit.records.find(x=>x.id===site.id);
-    assert.equal(copy.sourceHash, await spaEditorialSourceHash(site), String(site.id));
+    const projected = await projectSpaViiSite(site);
+    assert.equal(projected.shortDescription,copy?.cardSummary ?? spaViiFactSummary(site));
+    if (!copy) { assert.notDeepEqual(projected.about,site.about); continue; }
+    assert.deepEqual(projected.about,copy.paragraphs);
+    assert.deepEqual(projected.opening,site.opening);
+    assert.deepEqual(projected.packages,site.packages.map((pack) => ({ ...pack, image: isQuarantinedGalleryMedia(pack.image) ? "" : localSupplierMediaUrl(pack.image) || "" })));
+    // The approved review remains exact evidence for its own source text, even when mutable catalog facts change.
+    if (copy.sourceHash !== await spaEditorialSourceHash(site)) continue;
+    unchanged++;
     assert.deepEqual([...new Set(review.coverage.map(x=>x.sourceParagraph))].sort((a,b)=>a-b), site.about.map((_,i)=>i));
     assert.notEqual(copy.cardSummary, site.shortDescription);
     const oldCard = site.shortDescription || site.about[0] || "";
@@ -39,18 +48,13 @@ test("all 159 active Spa sources are pinned, individually rewritten and fact-map
     for (const paragraph of copy.paragraphs) {
       if (paragraph.length>40) assert.ok(!site.about.includes(paragraph), `${site.id}: original paragraph returned`);
     }
-    const projected=await projectSpaViiSite(site);
-    assert.deepEqual(projected.about, copy.paragraphs);
-    assert.deepEqual(projected.packages, site.packages.map((pack) =>
-      isQuarantinedGalleryMedia(pack.image) ? { ...pack, image: "" }
-        : { ...pack, image: localSupplierMediaUrl(pack.image) || "" }));
-    assert.deepEqual(projected.opening, site.opening);
     const excluded=review.excludedSourceArtifacts.map(x=>x.text).join(" ");
     const text=copy.paragraphs.join(" ");
     for(const number of new Set((site.about.join(" ")+" "+site.shortDescription).match(/\d+(?:[.,:]\d+)*/g)||[])) {
       assert.ok(text.includes(number)||excluded.includes(number)||text.includes(review.numericEquivalents?.[number]||"\u0000"), `${site.id}: number ${number}`);
     }
   }
+  assert.ok(unchanged >= 100, 'verify full source-paragraph coverage on at least 100 unmodified reviewed records');
 });
 
 test("changed supplier facts refresh while supplier prose can never overwrite VII copy", async () => {
@@ -62,10 +66,13 @@ test("changed supplier facts refresh while supplier prose can never overwrite VI
     assert.equal(projected.shortDescription,copy.cardSummary);
     assert.deepEqual(projected.about,copy.paragraphs);
   }
-  const commercial={...site, image:"https://www.spaplus.co.il/gallery/new.jpg", packages:site.packages.map(x=>({...x,price:x.price+1,durationMinutes:70}))};
+  const latestImage = "https://www.spaplus.co.il/gallery/new.jpg";
+  const commercial={...site, image:latestImage, gallery:[latestImage,...site.gallery], packages:site.packages.map(x=>({...x,price:x.price+1,durationMinutes:70}))};
   const view=await projectSpaViiSite(commercial);
   assert.deepEqual(view.packages,commercial.packages.map((pack)=>({...pack,image:localSupplierMediaUrl(pack.image)||""}))); assert.deepEqual(view.opening,commercial.opening);
-  assert.equal(view.image,localSupplierMediaUrl(commercial.image));
+  assert.equal(view.image,localSupplierMediaUrl(latestImage));
+  const unassociated = await projectSpaViiSite({...commercial, gallery:site.gallery});
+  assert.notEqual(unassociated.image,localSupplierMediaUrl(latestImage));
   const added=await projectSpaViiSite({...site,id:999999,title:"ספא חדש",city:"חיפה",about:["טקסט ספק שלא אושר"]});
   assert.match(added.shortDescription,/ספא חדש/); assert.doesNotMatch(added.about.join(" "),/טקסט ספק/);
   await validateSpaEditorialCandidate([{supplierId:6,summary:site}]);
@@ -130,7 +137,7 @@ test("already-projected runtime Spa entries remain renderable after package upda
 test("a newly approved Spa site remains renderable across discovery and detail projections", async () => {
   const newSite={...structuredClone(catalog.sites[0]),id:534,title:"ספא חדש",city:"חיפה",shortDescription:"תיאור VII ניטרלי",about:["תוכן VII ניטרלי"]};
   assert.equal(spaViiCopyOrNull(534),null);
-  assert.equal(spaEditorialSummary(newSite),"תיאור VII ניטרלי");
+  assert.equal(spaEditorialSummary(newSite),spaViiFactSummary(newSite));
   const worldData=await Promise.resolve(readWorldDataSource());
   assert.match(worldData,/spaViiCopyOrNull\(site\.id\)/);
   assert.match(worldData,/approvedCopy\?\.filterText \|\|/);

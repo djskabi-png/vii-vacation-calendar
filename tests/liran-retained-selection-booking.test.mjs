@@ -35,8 +35,8 @@ test('last-minute dates change at14 Israel time and response acceptance enforces
 });
 test('unknown supplier capability permits checking dates but does not authorize an online booking',()=>{
  const canQuery = new Function('property','hasVerifiedSupplierQuote',`return ${initializer(business,'canQuerySupplierDates')}`);
- const mode=new Function('supplierSiteID','property','canQuerySupplierDates','usesLiveLegacyAvailability','supplierCalendar',`return ${initializer(business,'vacationAvailabilityMode')}`);
- const check=(site,property,hasQuote,status='idle')=>mode(site,property,canQuery(property,hasQuote),false,{status});
+ const mode=new Function('supplierSiteID','property','canQuerySupplierDates','usesLiveLegacyAvailability','supplierCalendar','hasVerifiedSupplierQuote',`return ${initializer(business,'vacationAvailabilityMode')}`);
+ const check=(site,property,hasQuote,status='idle')=>mode(site,property,canQuery(property,hasQuote),false,{status},hasQuote);
  assert.equal(check('618',{},false),'live');
  assert.equal(check('618',{onlineAvailability:false},false),'inquiry');
  assert.equal(check(undefined,{},false),'inquiry');

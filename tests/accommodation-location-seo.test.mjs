@@ -116,7 +116,8 @@ test("old regional paths normalize directly while real cities and unrelated URLs
 test("accommodation pages expose specific metadata, visible guide, FAQs and crawlable related links", () => {
   const route = read("app/components/accommodation-landing-route.tsx");
   const search = read("app/search/page.tsx");
-  assert.match(route, /title: `\$\{landing\.title\} \|/);
+  assert.match(route, /const localizedTitle = translate\(landing\.title\)/);
+  assert.match(route, /title: `\$\{localizedTitle\} \|/);
   assert.match(route, /featureCounts/);
   assert.match(route, /onlineBookingCount/);
   assert.match(route, /maximumGuests/);

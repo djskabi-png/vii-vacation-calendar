@@ -10,6 +10,10 @@ export function spaViiCopy(id: number): SpaViiCopy {
   return record;
 }
 
+export function spaViiFactSummary(site: { title: string; city?: string }) {
+  return `${site.title.normalize("NFC").replace(/\s+/g, " ").trim()}, מתחם ספא ב${site.city?.normalize("NFC").replace(/\s+/g, " ").trim() || "ישראל"}.`;
+}
+
 export function spaViiCopyOrNull(id: number): SpaViiCopy | null {
   const record = approved.get(id);
   return record?.cardSummary && record.paragraphs.length ? record : null;

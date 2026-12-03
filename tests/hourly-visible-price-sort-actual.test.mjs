@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
+import {lowestHourlyOfferPrice,matchingHourlyOffers} from '../app/lib/hourly-search-offers.ts';
 const sortSource = fs.readFileSync(new URL('../app/lib/discovery-result-sort.ts', import.meta.url), 'utf8');
 const sortCode = ts.transpileModule(sortSource, {compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
 const sortModule = {exports:{}};
@@ -16,11 +17,11 @@ function visit(node) {
 }
 visit(ast);
 const code = ts.transpileModule(`const make = ${initializer.getText(ast)};`, {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
-test('actual hourly sort follows the one-hour price displayed by cards, independently of the two-hour filter', () => {
-  const rates = {a:{'שעה':200,'שעתיים':220}, b:{'שעה':150,'שעתיים':300}, unknown:{'שעתיים':100}};
-  const verifiedHourlyPrice = (id, duration) => rates[id][duration];
-  const model = new Function('ctx',`with(ctx){${code};return make();}`)({nearby:{distance:()=>undefined}, verifiedHourlyPrice, twoHourPrice:item=>verifiedHourlyPrice(item.id,'שעתיים') ?? Infinity});
-  const items = Object.keys(rates).map(id=>({id,name:id}));
-  assert.deepEqual(orderDiscoveryResults(items,'price-asc','fixture',model).map(x=>x.id), ['b','a','unknown']);
-  assert.deepEqual(orderDiscoveryResults(items,'price-desc','fixture',model).map(x=>x.id), ['a','b','unknown']);
+test('hourly sort uses the displayed one-hour rate, and the displayed two-hour rate with a price filter', () => {
+  const rates = {a:[200,220], b:[150,300], unknown:[undefined,100]};
+  const items = Object.entries(rates).map(([id,[oneHourPrice,twoHourPrice]])=>({id,name:id,hourlyOffers:[{featureIds:[],oneHourPrice,twoHourPrice}]}));
+  const make = maximumPrice=>new Function('ctx',`with(ctx){${code};return make();}`)({nearby:{distance:()=>undefined}, promotionWeight:()=>0, matchingHourlyOffers, lowestHourlyOfferPrice, features:[], maximumPrice});
+  assert.deepEqual(orderDiscoveryResults(items,'price-asc','fixture',make(0)).map(x=>x.id), ['b','a','unknown']);
+  assert.deepEqual(orderDiscoveryResults(items,'price-desc','fixture',make(0)).map(x=>x.id), ['a','b','unknown']);
+  assert.deepEqual(orderDiscoveryResults(items,'price-asc','fixture',make(400)).map(x=>x.id), ['unknown','a','b']);
 });

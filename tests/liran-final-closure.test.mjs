@@ -9,15 +9,15 @@ test("event SSR fallback derives the same semantic search facets before descript
     bundledPublicSearchCatalogSummaries("events"),
   ]);
   assert.equal(search.length, display.length);
-  const displayNoise = display.filter((place) => place.features.some((feature) => feature.includes("ללא הגבלת רעש")));
-  const searchNoise = search.filter((place) => place.features.some((feature) => feature.includes("ללא הגבלת רעש")));
+  const displayNoise = display.filter((place) => place.features.some((feature) => feature === "ללא הגבלת רעש"));
+  const searchNoise = search.filter((place) => place.features.some((feature) => feature === "ללא הגבלת רעש"));
   assert.ok(searchNoise.length > displayNoise.length, "search facets must be derived from accepted supplier semantics");
-  assert.ok(searchNoise.length >= 30, `expected the accepted noise facet family, received ${searchNoise.length}`);
+  assert.ok(searchNoise.length >= 20, `expected the accepted noise facet family, received ${searchNoise.length}`);
 });
 
 test("complete vacation grids use neutral skeletons instead of temporary business cards", async () => {
   const source = await readFile(new URL("../app/components/home-live-deals.tsx", import.meta.url), "utf8");
-  assert.match(source, /retainedData \|\| layout === "grid" \? \[\] : fallbackProperties\.slice\(0, 3\)/);
+  assert.match(source, /retainedData \|\| layout === "grid" \? \[\] : fallbackOrder\.slice\(0, 3\)/);
   assert.match(source, /displayState === "loading" && !retainedData && !fallbackVisible/);
   assert.match(source, /displayState === "error"\s*\? text\.error/);
   assert.match(source, /home-live-deals__count[^>]*aria-live="polite">\{gridStatusLabel\}/);

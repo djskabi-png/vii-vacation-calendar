@@ -3,7 +3,7 @@ import test from "node:test";
 import catalog from "../app/data/spaplus-catalog.json" with { type: "json" };
 import { spaEditorialDescription, spaEditorialSummary, spaEditorialTitle } from "../app/data/spa-editorial.ts";
 import { GET } from "../app/api/spa/source-description/route.ts";
-import { spaViiCopy } from "../app/data/spa-vii-copy.ts";
+import { spaViiCopy, spaViiCopyOrNull, spaViiFactSummary } from "../app/data/spa-vii-copy.ts";
 
 test("every catalog spa gets unique VII copy and metadata from verified fields", () => {
   const summaries = catalog.sites.map(spaEditorialSummary);
@@ -13,7 +13,8 @@ test("every catalog spa gets unique VII copy and metadata from verified fields",
   assert.equal(new Set(titles).size, catalog.sites.length);
   assert.equal(new Set(descriptions).size, catalog.sites.length);
   for (const [index, site] of catalog.sites.entries()) {
-    assert.equal(summaries[index], spaViiCopy(site.id).cardSummary);
+    const reviewedCopy = spaViiCopyOrNull(site.id);
+    assert.equal(summaries[index], reviewedCopy?.cardSummary ?? spaViiFactSummary(site), String(site.id));
     assert.ok(descriptions[index].includes(site.title));
     assert.ok(titles[index].includes(site.title));
     assert.notEqual(summaries[index], site.shortDescription);

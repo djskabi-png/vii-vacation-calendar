@@ -4,6 +4,7 @@ import test from "node:test";
 
 import catalog from "../app/data/sergey-public-catalog.json" with { type: "json" };
 import { publicEventSearchPlaces } from "../app/lib/public-event-search.ts";
+import {eventSearchTaxonomy} from '../app/lib/event-search-taxonomy.ts';
 import { catalogResponse } from "../app/api/catalog/route.ts";
 import { readFile } from "node:fs/promises";
 
@@ -28,7 +29,7 @@ test("event search projection preserves discovery truth with a bounded payload",
     assert.equal(compact.name, original.name);
     assert.equal(compact.location, original.location);
     assert.equal(compact.area, original.area);
-    assert.ok(compact.eventTypes.length > 0 || !`${original.name} ${original.description} ${original.features.join(" ")}`.match(/מסיב|חגיג|משפח|קבוצ|גיבוש|יום כיף|חתונ|מצווה/));
+    assert.deepEqual(compact.eventTypes, eventSearchTaxonomy(original).eventTypes, original.slug);
     assert.equal(compact.description, "");
     assert.ok(compact.features.length <= 21);
     assert.ok(compact.images.length <= 5);

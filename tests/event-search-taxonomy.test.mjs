@@ -30,6 +30,13 @@ test("legacy reference labels are canonical and matching is evidence based", () 
   assert.equal(new Set(legacyEventFacilities.map((item) => item.label)).size, legacyEventFacilities.length);
 });
 
+test("only affirmative supplier suitability labels add multiple event occasions", () => {
+  const base = { eventTypes: [], description: "אירועים משפחתיים וימי הולדת" };
+  assert.deepEqual(eventSearchOccasions({ ...base, features: ["נופש לכל המשפחה", "לא מתאים לימי הולדת"] }), []);
+  assert.deepEqual(eventSearchOccasions({ ...base, features: ["מושלם לבר בת מצווה, ימי הולדת לילדים, אירועים משפחתיים"] }),
+    ["ימי הולדת", "בר או בת מצווה", "אירועים משפחתיים"]);
+});
+
 test("generic supplier labels are replaced while verified supplier taxonomy is preserved", () => {
   const generic = events.find((place) => place.name.includes("לופט"));
   assert.ok(generic);

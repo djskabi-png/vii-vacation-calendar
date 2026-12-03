@@ -37,7 +37,7 @@ test("trail search controls preserve vertical breathing room", () => {
 });
 
 test("phone share and WhatsApp controls remain wired", () => {
-  assert.match(page, /<DirectPhoneLink phone=\{property.contact\?\.phone\}/);
+  assert.match(page, /<DirectPhoneLink phone=\{contactVisibility\.phone \? property\.contact\?\.phone : undefined\}/);
   assert.doesNotMatch(page, /setPhoneRevealed/);
   assert.match(page, /<ShareButton title=\{property\.name\} image=\{property\.image\} \/>/);
   assert.ok(page.indexOf('<WhatsAppLeadButton world={activeWorld}') < page.indexOf('<ShareButton title={property.name}'));

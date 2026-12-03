@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import catalog from "../app/data/spaplus-catalog.json" with { type: "json" };
+import archive from "./fixtures/spa-approved-2026-10-14-package-ids.json" with { type: "json" };
 import { approvedSpaCatalogTransition } from "../app/lib/spa-catalog-approval.ts";
 
 const removals = new Set([
@@ -18,7 +18,7 @@ const removals = new Set([
 ]);
 
 function approvedCandidate() {
-  const previous = catalog.sites.map((summary) => ({ supplierId: summary.id, summary }));
+  const previous = archive.sites.map(([supplierId, packages]) => ({ supplierId, summary: { packages: packages.map(id => ({ id })) } }));
   const candidate = previous.map((entry) => ({ ...entry, summary: { ...entry.summary,
     packages: entry.summary.packages.filter((pack) => !removals.has(`${entry.supplierId}:${pack.id}`)) } }));
   candidate.push({ supplierId: 534, summary: { id: 534, title: "ספא חדש", city: "חיפה",

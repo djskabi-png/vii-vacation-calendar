@@ -53,9 +53,10 @@ test('spa scope is applied before price sorting and national cap, without invent
 
 test('event API applies regional eligibility before top20; scope travels through state and response',()=>{
   const route=read('app/api/vii/live-search/route.ts');
-  assert.ok(route.indexOf('publishedSupplierIds(world)')<route.indexOf('liveSupplierSearch({'));
+  assert.ok(route.indexOf('publishedSupplierIds(world)')<route.indexOf('load: () => loadEventDiscovery('));
   assert.doesNotMatch(route,/liveOffers\.slice\(0, 20\)/);
   assert.ok(route.indexOf('eventOffersForSlot(')<route.indexOf('selectRegionalOffers('));
+  assert.match(route,/eventOffersForSlot\(\(result\.eventSlots \?\? result\.results\)\.filter\(offer => publicIds\.has\(offer\.siteID\)\)/);
   assert.match(route,/publishedIds: publicIds/);
   assert.match(route,/region: region.label/);
   assert.match(route,/area: place.area/);

@@ -57,7 +57,7 @@ test('navigation feedback is immediate, localized, accessible and explicitly fin
   assert.match(progressSource, /committed !== previousCommitted/);
   assert.match(progressSource, /feedbackTimer\.current = setTimeout[\s\S]*?4_000/);
   assert.match(progressSource, /role="status"/);
-  assert.match(progressSource, /aria-live="polite"/);
+  assert.match(progressSource, /className="sr-only" role="status"/);
   for (const language of ['he', 'en', 'ru', 'fr']) assert.match(progressSource, new RegExp(`${language}: \\[`));
   assert.match(progressCss, /position:fixed;z-index:10050;inset:0/);
   assert.match(progressCss, /prefers-reduced-motion:reduce/);

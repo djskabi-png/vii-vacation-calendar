@@ -45,7 +45,7 @@ test("background priming survives visitor tab changes and stays serialized", () 
   assert.equal((slider.match(/ordered\.slice\(0, backgroundPrimeLimit\)/g) || []).length, 2);
   assert.equal((slider.match(/\}, backgroundPrimeDelayMs\);/g) || []).length, 2);
   assert.equal((slider.match(/enqueueBackgroundPrime/g) || []).length, 3);
-  assert.match(slider, /\}, \[active, clock\?\.key, holidayState, holidays, mode\]\);/);
+  assert.match(slider, /\}, \[active, clock\?\.key, holidayState, holidays, mode, tabsUsed, preparedTabs\]\);/);
   assert.match(slider, /recoveryDeadlineTimer = setTimeout/);
   assert.match(slider, /setState\(usable \? "ready" : "error"\)/);
 });

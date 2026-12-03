@@ -1,4 +1,4 @@
-import { spaViiCopy } from "../data/spa-vii-copy.ts";
+import { spaViiCopy, spaViiFactSummary } from "../data/spa-vii-copy.ts";
 import type { SpaPlusSite } from "../data/spaplus";
 import type { SupplierCatalogEntry } from "./supplier-catalog-store.ts";
 import { SpaEditorialReviewError, catalogDiagnosticLimit,
@@ -69,12 +69,11 @@ export async function projectSpaViiSite(site: SpaPlusSite): Promise<SpaPlusSite>
   const withFacilities = projectSpaFacilities(withCanonicalSpaImage(site));
   let copy;
   try { copy = spaViiCopy(site.id); } catch {
-    const place = text(site.city) || "ישראל";
     const title = text(site.title);
     if (!title) throw new SpaEditorialReviewError({ total: 1, truncated: false,
       rejected: [{ supplierId: site.id, fields: ["title"], reason: "missing_title" }] });
     return { ...withFacilities,
-      shortDescription: `${title}, מתחם ספא ב${place}.`,
+      shortDescription: spaViiFactSummary({ title, city: text(site.city) }),
       about: ["לפני ההזמנה, בדקו מה כלול בחבילה, למי היא מתאימה ומהם תנאי הביטול."] };
   }
   // Existing reviewed places always keep VII-owned narrative copy. Supplier

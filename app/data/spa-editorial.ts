@@ -1,5 +1,5 @@
 import { spaPlusAudience } from "./spa-audience.ts";
-import { spaViiCopy } from "./spa-vii-copy.ts";
+import { spaViiCopyOrNull, spaViiFactSummary } from "./spa-vii-copy.ts";
 import type { SpaPlusSite } from "./spaplus";
 
 function audienceText(site: SpaPlusSite) {
@@ -13,9 +13,7 @@ function audienceText(site: SpaPlusSite) {
 }
 
 export function spaEditorialSummary(site: SpaPlusSite) {
-  try { return spaViiCopy(site.id).cardSummary; } catch {
-    return site.shortDescription || `${site.title}, מתחם ספא ב${site.city || "ישראל"}.`;
-  }
+  return spaViiCopyOrNull(site.id)?.cardSummary ?? spaViiFactSummary(site);
 }
 
 export function spaEditorialTitle(site: SpaPlusSite) {

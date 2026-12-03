@@ -91,7 +91,7 @@ test("spa, events and hourly preserve location in semantic search routes", () =>
   assert.match(spa, /spaSearchHref/);
   assert.match(spa, /spaSearchTitle/);
   assert.match(spa, /slug: "spa-day-pass"/);
-  assert.match(spa, /item\.features\.includes\(audienceFeature\)/);
+  assert.match(spa, /item\.spaPackagePrices\?\.\[audience\]\?\.length/);
   assert.match(spa, /matchesSearchLocation/);
 
   const spaPage = read("app/spas/search/[...segments]/page.tsx");

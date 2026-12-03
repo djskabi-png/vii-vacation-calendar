@@ -16,7 +16,7 @@ test("public event rails and named-place suggestions never rely on raw supplier 
   assert.match(search, /localizedBusinessText\(place\.name/);
   assert.doesNotMatch(search, /<strong>\{translate\(place\.name\)\}<\/strong>/);
   assert.match(searchDepth, /label: localizedEntity\(item\.label, discovery\.searchMeta\)/);
-  assert.match(hourly, /const roomLabel = localizedBusinessText\(room, language, translate/);
+  assert.match(hourly, /const roomLabel = language === "he" \? room : localizedBusinessText\(room, language, translate, latinBusinessAlias\(room\)/);
   assert.match(hourly, /return `\$\{roomLabel\} ·/);
 });
 

@@ -29,9 +29,9 @@ test('provider controls leave the reviewed shared and world styles intact after 
   assert.equal(bookingValidation?.length,1);
   assert.match(bookingValidation[0],/cursor: not-allowed;/);
   const actual=composeWorldStyles(normalized.replace(providerBlock[0],'').replace(bookingValidation[0],''),sources).replace(/\r\n/g,'\n');
-  // Freeze the current public predecessor (2290743e) apart from the two
+  // Freeze the verified public predecessor (afc4b662) apart from the two
   // asserted, isolated additions above, including every world-owned source.
-  const expected='16a1259198bc677122519ec85f47847b15e1456aac5cca9432783a15c508e382';
+  const expected='27c8118fc29f5e6f6d5829bf18d7c5600bb136bdf310f1174884ef4cc2d8d9da';
   assert.equal(sources.manifest.baselineSource,'81f03b74022e01fabe433381bc1fbd9b2d0e23e0');
   assert.equal(createHash('sha256').update(actual).digest('hex'),expected);
   assert.deepEqual(new Set(sources.manifest.slots.map(s=>s.world)),new Set(['spa','events','hourly','vacations']));

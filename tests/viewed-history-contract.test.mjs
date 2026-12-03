@@ -14,19 +14,18 @@ test("viewed history is bounded, deduplicated and newest first", async () => {
   assert.match(source, /slice\(0,\s*MAX_VIEWED_ITEMS\)/);
 });
 
-test("the heart menu exposes saved and viewed destinations with counts", async () => {
+test("header navigation reaches saved and viewed destinations with counts", async () => {
   const [header, menu] = await Promise.all([
     read("app/site-header.tsx"),
-    read("app/components/saved-viewed-menu.tsx"),
+    read("app/favorites/page.tsx"),
   ]);
-  assert.match(header, /<SavedViewedMenu\s*\/>/);
-  assert.match(menu, /favorites\?view=saved/);
-  assert.match(menu, /favorites\?view=viewed/);
+  assert.match(header, /aria-haspopup="dialog"/);
+  assert.match(header, /href="\/favorites\?view=saved" onClick=\{closeMenu\}/);
+  assert.match(header, /href="\/favorites\?view=viewed" onClick=\{closeMenu\}/);
+  assert.match(menu, /aria-selected=\{mode === "saved"\}[^\n]+savedItems\.length/);
+  assert.match(menu, /aria-selected=\{mode === "viewed"\}[^\n]+viewedItems\.length/);
   assert.match(menu, /readSavedItems/);
   assert.match(menu, /readViewedItems/);
-  assert.match(menu, /aria-haspopup="menu"/);
-  assert.match(menu, /Escape/);
-  assert.match(menu, /addEventListener\("resize", closeOnResize\)/);
 });
 
 test("all supported detail worlds record views", async () => {

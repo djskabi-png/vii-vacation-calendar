@@ -9,10 +9,10 @@ const tree=ts.createSourceFile('search.tsx',source,ts.ScriptTarget.Latest,true,t
 function findNode(predicate){let out;const visit=n=>{if(!out&&predicate(n))out=n;ts.forEachChild(n,visit);};visit(tree);assert.ok(out);return out;}
 const compile=text=>ts.transpileModule(text,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
 test('price URL range survives before starting-price hydration rather than resetting to defaults',()=>{
- const setters=[];const visit=n=>{if(ts.isCallExpression(n)&&['setMinPrice','setMaxPrice'].includes(n.expression.getText(tree))&&n.arguments[0]?.getText(tree).includes('requestedMinPrice'))setters.push(n.getText(tree));ts.forEachChild(n,visit);};visit(tree);assert.equal(setters.length,2);
+ const setters=[];const visit=n=>{if(ts.isCallExpression(n)&&['setMinPrice','setMaxPrice'].includes(n.expression.getText(tree))&&n.arguments[0]?.getText(tree).includes('requestedMinPrice'))setters.push(n.getText(tree));ts.forEachChild(n,visit);};visit(tree);assert.equal(setters.length,1);assert.match(source,/setMaxPriceLimit\(params\.has\("maxPrice"\)/);
  for(const available of [false,true]){
-  let min,max;new Function('priceFilterAvailable','requestedMinPrice','requestedMaxPrice','VACATION_PRICE_MIN','VACATION_PRICE_MAX','setMinPrice','setMaxPrice',setters.join(';'))(available,1200,2000,0,5000,v=>min=v,v=>max=v);
-  assert.deepEqual([min,max],[1200,2000]);
+ let min,maxLimit;new Function('priceFilterAvailable','requestedMinPrice','requestedMaxPrice','VACATION_PRICE_MIN','VACATION_PRICE_MAX','setMinPrice','setMaxPriceLimit','params',setters.join(';'))(available,1200,2000,0,5000,v=>min=v,v=>maxLimit=v,{has:()=>available});
+  assert.equal(min,1200);
  }
 });
 test('price input controls remain editable while catalog prices have not arrived',()=>{

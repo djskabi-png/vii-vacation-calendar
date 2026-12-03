@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const workerPromise=import(new URL('../dist/server/index.js',import.meta.url).href);
-const pages=[['vacations','נופש קרוב אליי'],['spas','ספא קרוב אליי'],['events','מקומות לאירועים קרובים אליי'],['hourly','חדרים לפי שעה קרובים אליי'],['attractions','אטרקציות קרובות אליי'],['trails','מסלולי טיול קרובים אליי'],['providers','ספקים קרובים אליי']];
+const pages=[['vacations','נופש קרוב אליי'],['spas','ספא קרוב אליי'],['events','מקומות לאירועים קרובים אליי'],['hourly','חדרים לפי שעה קרובים אליי'],['trails','מסלולי טיול קרובים אליי'],['providers','ספקים קרובים אליי']];
 test('every semantic nearby page renders the complete site shell, unique heading and permanent canonical',async()=>{
  const {default:worker}=await workerPromise;
  for(const [world,title] of pages){
@@ -17,4 +17,11 @@ test('every semantic nearby page renders the complete site shell, unique heading
   assert.ok(html.includes('rel="canonical"')&&html.includes(path),path+' must retain semantic canonical');
   assert.ok(html.includes('דילוג לתוכן'),path+' must retain skip navigation');
  }
+});
+
+test("paused attractions nearby redirects without rendering an indexable listing",async()=>{
+ const {default:worker}=await workerPromise;
+ const response=await worker.fetch(new Request("https://vii.spaplus.co/attractions/near-me",{headers:{accept:"text/html"}}),{}, {waitUntil(p){p.catch(()=>{});}});
+ assert.equal(response.status,307);
+ assert.equal(new URL(response.headers.get("location")).pathname,"/");
 });

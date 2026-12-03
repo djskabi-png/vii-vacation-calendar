@@ -31,7 +31,7 @@ test("header world controls, footer and homepage expose both dedicated pages", (
   assert.doesNotMatch(footer, /href="\/activities"/);
   assert.match(footer, /\["trails", "מסלולי טיולים", "\/trails"\]/);
   assert.match(footer, /\["attractions", "אטרקציות", "\/attractions"\]/);
-  assert.match(footer, /filter\(\(item\) => enabled\(item\.id\)\)/);
+  assert.match(footer, /filter\(\(item\) => enabled\(item\.id\) && allowsWorldLink\(item\.href\)\)/);
   assert.match(home, /publicWorldNavigation\.filter/);
 });
 

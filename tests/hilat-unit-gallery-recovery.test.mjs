@@ -17,7 +17,7 @@ test("vacation date launcher sits immediately above the verified unit inventory"
 
 test("vacation details expose direct phone and WhatsApp actions", async () => {
   const business = await read("app/business/client-page.tsx");
-  assert.match(business, /phoneHref \? <DirectPhoneLink phone=\{property\.contact\?\.phone\} placeName=\{localizedPropertyName\} className="property-phone-action"/);
+  assert.match(business, /phoneHref \? <DirectPhoneLink phone=\{contactVisibility\.phone \? property\.contact\?\.phone : undefined\} placeName=\{localizedPropertyName\} className="property-phone-action"/);
   assert.match(business, /placement: "property_detail"/);
   assert.doesNotMatch(business, /phoneRevealed|setPhoneRevealed|הצגת מספר/);
   assert.match(business, /ownerWhatsapp \? <WhatsAppLeadButton world=\{activeWorld\}/);

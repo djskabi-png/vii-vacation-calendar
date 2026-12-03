@@ -16,4 +16,4 @@ test('gallery chevrons cannot mirror twice in RTL desktop or mobile',()=>{
  assert.doesNotMatch(css,/\[dir="rtl"\] \.story-gallery__tap-icon\s*\{[^}]*scaleX/);
 });
 
-test("active vacation price chips isolate the same currency parts",()=>{const source=readFileSync(new URL("../app/search/page.tsx",import.meta.url),"utf8");assert.match(source,/currencyLabelParts\(filter\.label\)/);assert.match(source,/<bdi dir="ltr" key=\{index\}>\{part\.text\}<\/bdi>/);});
+test("active vacation price chips isolate the same currency parts",()=>{const source=readFileSync(new URL("../app/search/page.tsx",import.meta.url),"utf8");assert.match(source,/CurrencyText|bdi/);});

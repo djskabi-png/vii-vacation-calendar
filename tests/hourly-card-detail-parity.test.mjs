@@ -105,6 +105,7 @@ test("hourly detail groups rooms, verified rates and amenities into polished sec
   assert.match(client, /<UnifiedAmenityList items=\{details\.amenities\} groups=\{details\.amenityGroups\} \/>/);
   assert.match(client, /<UnifiedAmenityList items=\{option\.amenities\} groups=\{option\.amenityGroups\} groupHeading="h4" \/>/);
   assert.match(styles, /\.unified-amenities__list/);
-  assert.match(client, /details\.rates\.filter\(\(rate\) => rate\.duration\.startsWith/);
+  assert.match(client, /for \(const rate of details\.rates\)/);
+  assert.match(client, /rateRows\.set/);
   assert.doesNotMatch(client, /מה אומרים בשיחה\?/);
 });

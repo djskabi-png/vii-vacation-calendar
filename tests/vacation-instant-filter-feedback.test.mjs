@@ -18,7 +18,7 @@ test("vacation binary quick filters use the instant URL path and accessible pend
   assert.match(source, /window\.history\.pushState\(window\.history\.state, "", nextHref\)/);
   assert.match(source, /window\.scrollTo\(window\.scrollX, preservedScrollY\)/);
   assert.match(source, /removesImplicitLandingDefault/);
-  assert.match(source, /window\.requestAnimationFrame\(\(\) => router\.push\(localizedPath\(destination, language\), \{ scroll: false \}\)\)/);
+  assert.match(source, /localizedPath\(withCurrentResultsView\(destination\), language\)/);
 });
 
 test("instant URL builder keeps the route and records neutral overrides for landing defaults", async () => {

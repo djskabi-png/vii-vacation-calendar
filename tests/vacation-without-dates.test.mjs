@@ -9,7 +9,7 @@ const css=read('app/components/inline-search.css');
 
 test('without-date is an enabled localized search-only action on mobile and desktop',()=>{
   assert.match(calendar,/onSkip && <button[^>]*className="calendar-date-stage__skip"[^>]*onClick=\{continueWithoutDates\}[^>]*>\s*\{copy\.skip\}/);
-  assert.match(css,/\.calendar-date-stage\s+:where\([^)]*\.calendar-date-stage__skip[^)]*\)\s*\{[^}]*min-block-size:\s*44px/);
+  assert.match(css,/:is\(\.calendar-date-stage, \.spa-audience-picker\) \.calendar-date-stage__skip\s*\{[^}]*min-block-size:\s*44px/);
   assert.match(css,/\.calendar-date-stage :is\(button, select, input\):focus-visible/);
   assert.deepEqual(JSON.parse(read('app/data/visitor-ui-translations.json'))['ללא תאריך'],{en:'Without dates',fr:'Sans dates',ru:'Без дат'});
 });

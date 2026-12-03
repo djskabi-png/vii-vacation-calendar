@@ -63,12 +63,12 @@ test("vacation discovery and result controls implement Palumbo requirements", as
     source("app/components/progressive-results.tsx"),
   ]);
   assert.match(search, /א-ב \(סדר עולה\)/);
-  assert.match(search, /מחיר ומאפיינים/);
+  assert.match(search, /טווח מחיר/);
   assert.match(search, /<ProgressiveResults autoLoad/);
   assert.match(search, /totalCount=\{displayedResults\.length\}/);
   assert.match(search, /mapOpen \? displayedResults : displayedResults\.slice\(0, visibleResultCount\)/);
   assert.match(progressive, /IntersectionObserver/);
-  assert.match(box, /QUICK_DESTINATIONS\.filter\([^\n]+\)\.map/);
+  assert.match(box, /initialQuickDestinationCount|visibleDestinations/);
   assert.match(box, /matchingDestinations\(destinations, locationQuery, translate\)/);
   assert.match(box, /visibleDestinations[\s\S]*visibleNamedPlaces/);
   assert.doesNotMatch(calendar, /<span><i className="legend-dot general" \/> כל תאריך עתידי ניתן לחיפוש<\/span>/);

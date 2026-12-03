@@ -146,7 +146,14 @@ export function eventSearchOccasions(place: EventSearchSource) {
   const known = new Set(legacyEventOccasions.map(({ label }) => label));
   const labels = eventFacetLabels(place);
   const fromFacilities = labels.map(normalizeEventOccasion).filter((label) => known.has(label));
-  return [...new Set([...(place.eventTypes || []), ...fromFacilities])];
+  // Accepted supplier feature rows sometimes list multiple supported occasions
+  // with an explicit suitability label. Descriptions and generic customer
+  // references are never sufficient to establish a search match.
+  const suitableOccasionLabels = (place.eventFacilityLabels ?? place.features ?? []).filter((label) =>
+    /^(?:מתאים(?:ה|ים|ות)?|מושלם(?:ת|ים|ות)?|מיוחד(?:ת|ים|ות)?)\s+ל|^הלוקיישן המושלם ל/.test(label)
+    && !/\b(?:excluding|except)\b|(?:לא מתאים|לא מקבלים|ללא|למעט|מלבד|חוץ מ)/i.test(label));
+  const explicit = legacyEventOccasions.filter(({ pattern }) => suitableOccasionLabels.some(label => pattern.test(label))).map(({ label }) => label);
+  return [...new Set([...(place.eventTypes || []), ...fromFacilities, ...explicit])];
 }
 
 export function eventSearchFacilities(place: EventSearchSource) {

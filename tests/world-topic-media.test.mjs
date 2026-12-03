@@ -72,7 +72,7 @@ test("topic metadata is localized before hydration with the verified request loc
 
 test("mobile world entry removes the whole visual row without hiding desktop or business photos", async () => {
   const css = await readEffectiveWorldCss();
-  const rule = css.slice(css.indexOf("/* Mobile world entry prioritizes"));
+  const rule = css.match(/\/\* Mobile world entry prioritizes[^\n]*\n@media \(max-width:720px\) \{(?:[^{}]*\{[^{}]*\})+\s*\}/)?.[0] ?? '';
   assert.match(rule, /@media \(max-width:720px\)/);
   for (const prefix of ["spa-discovery-hero", "events-hero", "discovery-world-hero"]) {
     assert.ok(rule.includes(`.${prefix}__visual`));

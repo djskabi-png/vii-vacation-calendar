@@ -18,7 +18,7 @@ test("owner's public business phone uses direct dialing when contact visibility 
 test("date launcher uses one clear mobile hierarchy", () => {
   assert.match(bookingHub, /<strong>\{translate\("בחרו תאריכים"\)\}<\/strong>/);
   assert.match(bookingHub, /"בדיקת זמינות"/);
-  assert.match(bookingHub, /\{hasDates \? <span className="vacation-booking-hub__launcher-action">\{translate\("עריכה"\)\}<\/span> : null\}/);
+  assert.match(bookingHub, /\{hasDates \? <span className="vacation-booking-hub__launcher-action"><Pencil[^>]*aria-hidden="true"[^>]*\/>\{translate\("עריכה"\)\}<\/span> : null\}/);
   assert.doesNotMatch(bookingHub, />בחירה<\/span>/);
   assert.doesNotMatch(bookingHub, /vacation-booking-hub__launcher-action-short/);
   assert.doesNotMatch(bookingHub, />פירוט<\/span>/);

@@ -41,7 +41,7 @@ test("business detail shows the preserved search before availability", () => {
   assert.match(business, /<VacationBookingHub/);
   assert.match(business, /from=\{dateRange\.from\}/);
   assert.match(business, /till=\{dateRange\.till\}/);
-  assert.match(business, /initialSearch=\{\{ from: dateRange\.from \|\| null, till: dateRange\.till \|\| null \}\}/);
+  assert.match(business, /initialSearch=\{\{ from: dateRange\.from \|\| null, till: dateRange\.till \|\| null, flexible: null \}\}/);
   assert.match(business, /selectedPrice=\{resolvedSelectedPrice\}/);
   assert.doesNotMatch(business, /בדיקת זמינות לחיפוש הזה/);
   assert.match(business, /onlineHref=\{activeWorld === "vacation" \? \(canCheckVacationDates \? "#booking-summary" : undefined\)/);

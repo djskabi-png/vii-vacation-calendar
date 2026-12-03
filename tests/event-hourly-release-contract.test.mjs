@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {eventInquiryWhatsAppUrl} from '../app/lib/event-whatsapp-inquiry.ts';
 import fs from "node:fs";
 import test from "node:test";
 import catalog from "../app/data/sergey-hourly-catalog.json" with { type: "json" };
@@ -11,7 +12,7 @@ test("event details keep property and room feature disclosures scoped and omit r
   assert.match(source, /const eventAmenityGroups = useMemo/);
   assert.match(source, /<section id="event-features" className="event-amenity-scopes">/);
   assert.match(source, /className="event-shared-amenities"/);
-  assert.match(source, /<h2>\{eventAmenityGroups.length \? spaceCopy.shared : spaceCopy.spaces\}<\/h2>/);
+  assert.match(source, /<h2>\{verifiedFacilities \? translate\("מתקנים ושירותים"\) : eventAmenityGroups\.length \? spaceCopy\.shared : spaceCopy\.spaces\}<\/h2>/);
   assert.match(source, /<details className="event-space-list__specification">\s*<summary>\{spaceCopy.specification\}<\/summary>/);
   assert.match(source, /localizedBusinessList\(group.items, language, translate\)/);
   assert.doesNotMatch(source, /sharedItems.has/);
@@ -32,10 +33,8 @@ test("event preset pages render results directly and hide stale cards while load
 });
 
 test("event WhatsApp handoff formats the chosen date for Israel", () => {
-  const source = read("app/lib/event-whatsapp-inquiry.ts");
-  assert.match(source, /formattedDate/);
-  assert.match(source, /slice\(8, 10\).*slice\(5, 7\).*slice\(0, 4\)/);
-  assert.match(source, /`\$\{copy\.date\} \$\{formattedDate\}`/);
+  const url = eventInquiryWhatsAppUrl({placeId:'event-test', placeName:'Venue', whatsapp:'0550000000', date:'2026-12-04', guests:'20', slot:'', eventType:'', name:'Guest', phone:'0550000001', sourcePage:'https://vii.example/events', privacyAccepted:true});
+  assert.match(new URL(url).searchParams.get('text'), /תאריך: \u206604\.12\.2026\u2069/);
 });
 
 test("hourly room projection puts the published Titanic rooms first in their display order", () => {
@@ -57,7 +56,7 @@ test("hourly room projection puts the published Titanic rooms first in their dis
 
 test("hourly feature disclosure uses one compact mobile section", () => {
   const source = read("app/discover/place/client-page.tsx");
-  assert.match(source, /<h2>\{translate\("מאפייני המקום"\)\}<\/h2>/);
+  assert.match(source, /<div id="hourly-amenities"><h2>\{translate\(verifiedFacilities \? "מתקנים ושירותים" : "מאפייני המקום"\)\}<\/h2>/);
   assert.match(source, /<UnifiedAmenityList items=\{details\.amenities\} groups=\{details\.amenityGroups\} \/>/);
 });
 

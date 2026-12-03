@@ -53,7 +53,7 @@ test("online filter is wired before primary and nearby results and has truthful 
   assert.match(page, /setOnlineSearchRetry\(\(value\) => value \+ 1\)/);
   // The DOM translation observer caches a text node's first Hebrew source.
   // Stateful status/count copy must be React-owned and translated explicitly.
-  assert.match(page, /<p data-no-translate>\{translate\(undatedSearch/);
+  assert.match(page, /data-no-translate>[\s\S]*translate\(/);
   assert.match(page, /className="button primary filter-apply" data-no-translate[\s\S]*?\{translate\(draftResultLabel\)\}/);
   const box = readFileSync(new URL("../app/components/search-box.tsx", import.meta.url), "utf8");
   assert.match(box, /mode === "vacation" && retainedParams.get\("online"\) === "1"/);

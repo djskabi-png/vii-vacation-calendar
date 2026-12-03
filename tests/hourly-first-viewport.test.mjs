@@ -12,7 +12,7 @@ test("hourly results use one compact toolbar with inline map and collapsible fil
   assert.match(results, /className="hourly-results__actions"/);
   assert.match(results, /aria-controls="hourly-result-filters"/);
   assert.match(results, /translate\("סינון"\)/);
-  assert.match(results, /className={`results-map-control \$\{mapOpen/);
+  assert.match(results, /className={`results-map-control mobile-map-fab \$\{mapOpen/);
   assert.match(styles, /\.hourly-results__filters \{ display: none;/);
   assert.match(styles, /\.hourly-results__filters\.open \{ display: grid;/);
   assert.match(results, /`\$\{translate\("נמצאו"\)\} \$\{resultItems\.length\} \$\{translate\("מקומות"\)\}`/);

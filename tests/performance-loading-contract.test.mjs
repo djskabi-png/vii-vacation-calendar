@@ -47,7 +47,7 @@ test("map code warms on intent and Leaflet loading overlaps the deferred chunk",
     readFile(new URL("app/globals.css", root), "utf8"),
   ]);
   assert.match(deferred, /export const preloadListingMap/);
-  assert.match(deferred, /module\.preloadLeaflet\(\)/);
+  assert.match(deferred, /void importListingMap\(\)\.catch\(\(\) => undefined\);[\s\S]*?void import\("leaflet"\)/);
   assert.match(deferred, /טוענים את המפה/);
   assert.match(listing, /export function preloadLeaflet/);
   assert.match(listing, /leafletModulePromise \?\?= import\("leaflet"\)/);
@@ -171,10 +171,10 @@ test("spa and hourly place pages select one supplier without a full runtime cata
   assert.match(source, /cache\(async \(id: string\)/);
   assert.match(source, /publicCatalogSelectedSummaries<SpaPlusSite>/);
   assert.doesNotMatch(source, /bundledPublicCatalogSelectedSummaries<SpaPlusSite>/);
-  assert.match(source, /bundledPublicCatalogSelectedSummaries<\(typeof hourlyCatalog\.places\)\[number\]>/);
+  assert.match(source, /publicCatalogSelectedSummaries<\(typeof hourlyCatalog\.places\)\[number\]>\("rooms", \[supplierId\]\)/);
   assert.match(source, /publicCatalogSelectedSummaries/);
   assert.match(source, /discoveryItems\.filter\(\(entry\) => entry\.world === "spa" && entry\.id !== id\)/);
-  assert.match(source, /discoveryItems\.filter\(\(entry\) => entry\.world === "hourly"\)/);
+  assert.match(source, /discoveryItems\.filter\(\(entry\) => entry\.world === "hourly" && entry\.id !== id\)/);
   assert.doesNotMatch(source, /bundledPublicCatalogSummaries/);
   assert.doesNotMatch(source, /publicCatalogSummaries</);
 });
@@ -331,7 +331,7 @@ test("homepage destination cards acknowledge the click and warm only on intent",
   assert.match(showcase, /waiting: "רק רגע, כבר נכנסים"/);
   assert.match(styles, /\.home-vacation-card__pending/);
   assert.match(loading, /aria-busy="true"/);
-  assert.match(loading, /title: "מכינים לכם את המקומות באזור"/);
+  assert.match(loading, /he: "טוענים מקומות באזור"/);
 });
 
 test("public business reads fail soft to the accepted bundled snapshot under runtime saturation", async () => {
@@ -345,5 +345,5 @@ test("public business reads fail soft to the accepted bundled snapshot under run
   assert.match(catalog, /public_catalog_details_fallback/);
   assert.match(catalog, /return projectSergeyPublicCatalogValue\(bundledDetail\)/);
   assert.match(business, /managedTrails\(trails\)\.catch\(\(\) => trails\)/);
-  assert.match(business, /managedDiscoveryItems\(fallbackAttractions, "attractions"\)\.catch\(\(\) => fallbackAttractions\)/);
+  assert.match(business, /managedDiscoveryItems\(fallback, "attractions"\)\.catch\(\(\) => fallback\)/);
 });

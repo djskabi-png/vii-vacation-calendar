@@ -11,7 +11,15 @@ const baseline = canonical(execFileSync("git", ["show", "2c6fda30:app/globals.cs
 const current = canonical(fs.readFileSync(path.join(root, "app/globals.css"), "utf8"));
 const spa = canonical(fs.readFileSync(path.join(root, "app/worlds/spa/styles/spa-audience-date.css"), "utf8"));
 assert.equal(current.split(marker).length - 1, 1);
-assert.equal(spa.trimEnd(), baseline.slice(baseline.indexOf("/* Spa audience and date */"), baseline.indexOf("\n\n@media (max-width: 980px)", baseline.indexOf("/* Spa audience and date */"))).trimEnd());
+const baselineSpa = baseline.slice(baseline.indexOf("/* Spa audience and date */"), baseline.indexOf("\n\n@media (max-width: 980px)", baseline.indexOf("/* Spa audience and date */"))).trimEnd();
+// The shared action-blue tokens are an intentional global palette correction. Compare
+// the slot's structure and behavior while allowing that approved token substitution.
+const normalizeActionPalette = (value) => value
+  .replace(/background: var\(--action-blue\);/g, "background: __ACTION_BLUE__;")
+  .replace(/box-shadow: 0 9px 20px var\(--action-blue-shadow\);/g, "box-shadow: __ACTION_SHADOW__;")
+  .replace(/background: linear-gradient\(135deg,#bd3e92,#7968d3\);/g, "background: __ACTION_BLUE__;")
+  .replace(/box-shadow: 0 9px 20px rgba\(163,55,133,\.18\);/g, "box-shadow: __ACTION_SHADOW__;");
+assert.equal(normalizeActionPalette(spa.trimEnd()), normalizeActionPalette(baselineSpa));
 const commentIndex = current.indexOf("/* Spa audience and date */");
 assert.ok(current.indexOf(marker) > commentIndex);
 

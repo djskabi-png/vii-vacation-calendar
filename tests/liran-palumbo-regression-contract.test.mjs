@@ -75,6 +75,6 @@ test("verified physical accessibility is recognized narrowly and shown before th
 test("vacation price URL state survives supplier starting-price hydration", () => {
   const search = read("../app/search/page.tsx");
   assert.match(search, /setMinPrice\(Math\.min\(requestedMinPrice, requestedMaxPrice\)\)/);
-  assert.match(search, /setMaxPrice\(Math\.max\(requestedMinPrice, requestedMaxPrice\)\)/);
+  assert.match(search, /setMaxPriceLimit\(params\.has\("maxPrice"\) \? Math\.max\(requestedMinPrice, requestedMaxPrice\) : null\)/);
   assert.doesNotMatch(search, /set(?:Min|Max)Price\(priceFilterAvailable/);
 });

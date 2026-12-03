@@ -20,6 +20,6 @@ test("narrow tablets move filters into an accessible drawer instead of squeezing
   assert.match(css, /filter-panel\.open[^}]+display:\s*flex/s);
   assert.match(page, /className="search-quick-filters"/);
   assert.match(page, /className=\{activeFilters\.length \? "primary-filter active" : "primary-filter"\}/);
-  assert.match(page, /onClick=\{\(\) => openFiltersPanel\(\)\}/);
+  assert.match(page, /aria-controls="vacation-search-filters" aria-expanded=\{filtersOpen\} onClick=\{\(event\) => openFiltersPanel\(event\.currentTarget\)\}/);
   assert.doesNotMatch(page, /mobile-filter--compact/);
 });

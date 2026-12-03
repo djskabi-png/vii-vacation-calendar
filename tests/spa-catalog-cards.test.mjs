@@ -11,7 +11,10 @@ test('card projection retains every accepted SPA identity, media, price and coor
   const raw=await catalogResponse(request('world=spa'),db);const baseReads=reads;const source=await raw.json();reads=0;
   const response=await catalogResponse(request('world=spa&view=cards'),db);const body=await response.json();
   assert.equal(body.source,'runtime');assert.equal(reads,baseReads);
-  assert.deepEqual(body.entries.map(entry=>entry.summary),spaPlacesFromSites(source.entries.map(entry=>entry.summary)));
+  // The card route is JSON, so properties with undefined values are omitted by
+  // the wire format. Compare against that exact public representation rather
+  // than against the pre-serialization in-memory object.
+  assert.deepEqual(body.entries.map(entry=>entry.summary),JSON.parse(JSON.stringify(spaPlacesFromSites(source.entries.map(entry=>entry.summary)))));
   assert.deepEqual(body.entries.map(entry=>entry.supplierId),sites.map(site=>site.id));
   assert.ok(body.entries.every(entry=>entry.summary.world==='spa'&&!Object.hasOwn(entry.summary,'packages')));
   assert.equal(response.headers.get('Cache-Control'),raw.headers.get('Cache-Control'));

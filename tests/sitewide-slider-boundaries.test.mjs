@@ -35,8 +35,8 @@ test("every indexed image slider clamps at both boundaries instead of wrapping",
   }
   assert.match(sources["property-card"], /disabled=\{imagePreviousDisabled\}/);
   assert.match(sources["property-card"], /disabled=\{imageNextDisabled\}/);
-  assert.match(sources["property-gallery"], /disabled=\{selected === 0\}/);
-  assert.match(sources["property-gallery"], /disabled=\{selected >= galleryImages\.length - 1\}/);
+  assert.match(sources["property-gallery"], /disabled=\{!interactive \|\| selected === 0\}/);
+  assert.match(sources["property-gallery"], /disabled=\{!interactive \|\| selected >= galleryImages\.length - 1\}/);
   assert.equal((sources["gallery-experience"].match(/disabled=\{selected === 0\}/g) || []).length, 2);
   assert.equal((sources["gallery-experience"].match(/disabled=\{selected >= visibleItems\.length - 1\}/g) || []).length, 2);
 });

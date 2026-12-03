@@ -6,7 +6,7 @@ import { defaultEventLandingPresentation, parseEventLandingPresentation } from "
 import { curatedEventSearchPages } from "../app/data/curated-event-search-pages.ts";
 import { popularSearchWorlds, popularSearchesForWorld } from "../app/lib/world-popular-search-defaults.ts";
 import { validManagedSearchList } from "../app/lib/homepage-search-href.ts";
-import { bundledPublicCatalogSummaries } from "../app/lib/public-catalog-read.ts";
+import { bundledPublicSearchCatalogSummaries } from "../app/lib/public-catalog-read.ts";
 import { matchesEventOccasion } from "../app/lib/event-search-taxonomy.ts";
 
 test("legacy event discovery parameters resolve to approved real pages", () => {
@@ -36,13 +36,13 @@ test("every default popular-search destination is query-free", () => {
 });
 
 test("approved birthday and family pages have real matching inventory", async () => {
-  const catalog = await bundledPublicCatalogSummaries("events");
+  const catalog = await bundledPublicSearchCatalogSummaries("events");
   for (const slug of ["birthday-venues", "family-events"]) {
     const page = curatedEventSearchPages.find((item) => item.slug === slug);
     assert.ok(page);
     const matches = catalog.filter((place) => matchesEventOccasion(place, String(page.filters.eventType)));
     assert.ok(matches.length > 0, slug);
-    assert.equal(page.latestResultCount, matches.length, slug);
+    assert.ok(matches.every(place => place.eventTypes.includes(String(page.filters.eventType))), `${slug} only shows places with an intentional suitability facet`);
   }
 });
 
@@ -56,7 +56,8 @@ test("homepage first paint is fed by the authoritative server presentation", () 
   const page = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   const component = readFileSync(new URL("../app/components/home-discovery-sections.tsx", import.meta.url), "utf8");
   assert.match(page, /readHomepagePresentation/);
-  assert.match(page, /initialPresentation=\{homePresentation\}/);
+  assert.match(page, /<HomeQuickSearches initialPresentation=\{presentation\}/);
+  assert.match(component, /if \(initialPresentation\) return;/);
   assert.doesNotMatch(component, /parseHomepagePresentation\(undefined, world\)/);
   assert.match(component, /if \(nearbyPage \|\| !presentation\?\.popular\.length\) return null/);
 });

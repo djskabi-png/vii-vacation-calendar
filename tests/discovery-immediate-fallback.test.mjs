@@ -43,7 +43,7 @@ test("availability rails may render neutral catalog cards while a refresh is pen
   assert.match(home, /shouldCache:[\s\S]*availabilityStatus === "verified"/);
   assert.doesNotMatch(spa, /החבילות והמחירים מוצגים מיד מהקטלוג|catalogNote/);
   assert.match(spa, /shouldCache:[\s\S]*availabilityStatus==="verified"/);
-  assert.match(spa, /data\?\.availabilityStatus!=="refreshing"&&!expandedRegion/);
+  assert.match(spa, /showPriceOrder = layout === "grid" && data\?\.availabilityStatus !== "refreshing" && !expandedRegion/);
   for (const route of [nearRoute, holidayRoute, spaRoute]) {
     assert.match(route, /availabilityStatus: "refreshing"/);
     assert.match(route, /waitUntil/);
