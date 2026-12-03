@@ -413,6 +413,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       setLocationStatus("");
       if (document.activeElement === locationInputRef.current) locationInputRef.current?.blur();
     }
+    setEditingMobileDestination(window.matchMedia(mobileDestinationQuery).matches);
     setEditorExpanded(true);
     setAdvancingStep(advancing ? step : null);
     setActiveStep(step);
@@ -462,7 +463,6 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   }, [showHistory]);
 
   const editDestination = useCallback(() => {
-    setEditingMobileDestination(window.matchMedia(mobileDestinationQuery).matches);
     openEditor("location");
   }, [openEditor]);
 

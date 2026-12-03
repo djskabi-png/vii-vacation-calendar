@@ -37,3 +37,11 @@ test("tapping the homepage destination on mobile mounts the editor before the ta
   assert.match(activate, /focusDestinationOnOpen\.current = !editingMobileDestination;\s*flushSync\(editDestination\)/);
   assert.match(source, /const initialFocus = focusDestinationOnOpen\.current\s*\? locationInputRef\.current\s*:/);
 });
+
+test("direct date, guests and price steps enter the same mobile editor as the destination", () => {
+  const openEditor = source.slice(source.indexOf("const openEditor ="), source.indexOf("useLayoutEffect", source.indexOf("const openEditor =")));
+  assert.match(openEditor, /setEditingMobileDestination\(window\.matchMedia\(mobileDestinationQuery\)\.matches\)/);
+  for (const step of ["dates", "guests", "price"]) {
+    assert.ok(source.includes(`openEditor("${step}")`));
+  }
+});

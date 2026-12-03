@@ -974,15 +974,15 @@ button.inline-search__field { cursor: pointer; }
     position: sticky;
     inset-block-end: 0;
     z-index: 3;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: start;
-    gap: 0 8px;
+    gap: 8px;
     background: #fff;
     border-end-start-radius: 15px;
     border-end-end-radius: 15px;
   }
   .inline-search__reset {
-    margin-inline-end: auto;
+    flex: 0 0 auto;
     color: var(--ink);
   }
   .inline-search__close {
@@ -998,7 +998,8 @@ button.inline-search__field { cursor: pointer; }
     cursor: pointer;
   }
   .inline-search .inline-search__submit {
-    flex: 1 0 100%;
+    flex: 1 1 auto;
+    min-inline-size: 0;
     min-block-size: 48px;
     border-radius: 15px;
     font-size: 16px;
