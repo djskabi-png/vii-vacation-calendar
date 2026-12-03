@@ -23,11 +23,14 @@ export const PLACE_SEARCH_MINIMUM_RESULTS = 18;
 // Use the same local radius as the existing nearby recommendation default.
 export const PLACE_SEARCH_NEARBY_RADIUS_KM = 35;
 
-export function completeNearbyResults<T>(exact: readonly T[], nearby: readonly T[], key: (item: T) => string, minimum = 3): T[] {
+type NearbyCandidates<T> = readonly T[] | (() => readonly T[]);
+
+export function completeNearbyResults<T>(exact: readonly T[], nearby: NearbyCandidates<T>, key: (item: T) => string, minimum = 3): T[] {
   const seen = new Set<string>();
   const result = exact.filter((item) => !seen.has(key(item)) && !!seen.add(key(item)));
   if (result.length >= minimum) return result;
-  for (const item of nearby) {
+  const candidates = typeof nearby === "function" ? nearby() : nearby;
+  for (const item of candidates) {
     if (seen.has(key(item))) continue;
     seen.add(key(item));
     result.push(item);
@@ -37,7 +40,7 @@ export function completeNearbyResults<T>(exact: readonly T[], nearby: readonly T
 }
 
 /** Place searches keep exact matches first, then add the nearest eligible places. */
-export function completePlaceSearchResults<T>(exact: readonly T[], nearby: readonly T[], key: (item: T) => string): T[] {
+export function completePlaceSearchResults<T>(exact: readonly T[], nearby: NearbyCandidates<T>, key: (item: T) => string): T[] {
   return completeNearbyResults(exact, nearby, key, PLACE_SEARCH_MINIMUM_RESULTS);
 }
 

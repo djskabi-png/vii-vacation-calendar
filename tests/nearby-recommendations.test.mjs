@@ -106,6 +106,22 @@ test("search topup never caps a complete catalog and preserves exact matches fir
   assert.deepEqual(completeNearbyResults([], [exact[1], exact[1], exact[2]], key).map(key), ["1", "2"]);
 });
 
+test("nearby work starts only when unique exact places fall below the display minimum", () => {
+  const exact = Array.from({ length: PLACE_SEARCH_MINIMUM_RESULTS }, (_, index) => make(`exact-${index}`, 32.1));
+  const addition = make("nearby", 32.11);
+  let lookups = 0;
+  const findNearby = () => {
+    lookups += 1;
+    return [exact[0], addition];
+  };
+  assert.deepEqual(completePlaceSearchResults(exact, findNearby, key), exact);
+  assert.equal(lookups, 0);
+
+  const distinct = exact.slice(1);
+  assert.deepEqual(completePlaceSearchResults([...distinct, distinct[0]], findNearby, key), [...distinct, exact[0]]);
+  assert.equal(lookups, 1);
+});
+
 test("place searches append nearest eligible distinct places until the shared minimum of18", () => {
   const cities = Array.from({ length: 24 }, (_, index) => ({
     key: `city:${index}`,

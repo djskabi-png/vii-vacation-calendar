@@ -16,9 +16,11 @@ import { approvedWorldLocationForLabel } from "../lib/world-location-pages.ts";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const page = await publishedSearchPage("/spas");
-  const canonical = await serverLocalePath("/spas");
-  const { translate } = await serverPublicCopy();
+  const [page, canonical, { translate }] = await Promise.all([
+    publishedSearchPage("/spas"),
+    serverLocalePath("/spas"),
+    serverPublicCopy(),
+  ]);
   const title = page?.title ? translate(page.title) : undefined;
   const description = page?.description ? translate(page.description) : undefined;
   return { title, description, alternates: { canonical }, openGraph: { type: "website", url: canonical, title, description } };
@@ -39,11 +41,14 @@ export default async function SpasPage({ searchParams }: { searchParams?: Promis
       permanentRedirect(`${approved.path}${query.size ? `?${query}` : ""}`);
     }
   }
-  const page = await publishedSearchPage("/spas");
-  const { translate } = await serverPublicCopy();
+  const [page, { translate }, sites] = await Promise.all([
+    publishedSearchPage("/spas"),
+    serverPublicCopy(),
+    bundledPublicCatalogSummaries<SpaPlusSite>("spa"),
+  ]);
   // Spa filters consume supplier facilities and offer indexes. The legacy
   // narrative search text is not used by this landing's cards, filters or map.
-  const spaPlaces = spaPlacesFromSites(await bundledPublicCatalogSummaries<SpaPlusSite>("spa"))
+  const spaPlaces = spaPlacesFromSites(sites)
     .map(({ filterText: _filterText, searchTerms: _searchTerms, ...place }) => place);
   const hasTransactionalSearch = Object.entries(params || {}).some(([key, value]) => key !== "location" && value !== undefined && value !== "" && (!Array.isArray(value) || value.length > 0));
   return <>
