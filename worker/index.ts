@@ -424,10 +424,12 @@ const worker = {
     const handler = await appHandler();
     const appLoadMs = Math.round(performance.now() - appLoadStarted);
     const appRenderStarted = performance.now();
-    const appResponse = handler.fetch(new Request(request, { headers: requestHeaders }), env, ctx);
+    const appResponse = await handler.fetch(new Request(request, { headers: requestHeaders }), env, ctx);
     const businessId = /^\/(?:en\/|ru\/|fr\/)?business\/?$/.test(url.pathname)
       ? url.searchParams.getAll("id").at(-1) : undefined;
-    let response = await appResponse;
+    if (appResponse.status === 101) return appResponse;
+    // Asset and redirect responses can have immutable headers in workerd.
+    let response = new Response(appResponse.body, appResponse);
     if (businessId && (request.method === "GET" || request.method === "HEAD") && response.status === 200
       && response.headers.get("Content-Type")?.includes("text/html")) {
       // The streamed loading shell can commit 200 before notFound() resolves.
@@ -465,9 +467,9 @@ const worker = {
       // those immutable files locally so returning visitors and world changes
       // do not revalidate the same JavaScript, CSS and fonts on every visit.
       if (url.pathname.startsWith("/assets/")) {
-        const headers = new Headers(response.headers);
-        headers.set("Cache-Control", "public, max-age=31536000, immutable");
-        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+        if (response.ok || response.status === 304) response.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        else response.headers.set("Cache-Control", "no-store");
+        return response;
       }
       const output = await withLaunchSeo(response, url, primary);
       const timedOutput = appendServerTiming(output, [
