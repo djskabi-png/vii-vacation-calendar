@@ -1,9 +1,13 @@
-import type { D1Database } from "../../types/cloudflare-runtime";
+import type { D1Database, R2Bucket } from "../../types/cloudflare-runtime";
 import { cachedDiscovery, DiscoverySnapshotMissingError, readCachedDiscovery } from "../lib/discovery-offer-cache.ts";
 import { buildSergeyAmenityIndex } from "../lib/sergey-amenities.ts";
 import { isVerifiedBedroomGroup } from "../lib/verified-sleeping-rooms.ts";
 import { getRequestExecutionContext } from "vinext/shims/request-context";
 import type { SupplierRoomDescriptions } from "./verified-property-facilities.ts";
+
+// Verified, private BizOnline API capture for the initial Hilat Hanof rollout.
+// Live supplier results take precedence over this known-good source.
+const hilatAudit = "f3711d68-d67f-46a0-84d2-fddfac8dcd53";
 
 function descriptionText(value: unknown) {
   return typeof value === "string" ? value.replace(/<[^>]*>/g, " ").trim().replace(/\s+/g, " ") : "";
@@ -49,6 +53,29 @@ export function projectRoomDescriptions(detail: { rooms?: unknown }, taxonomy: u
   return rows;
 }
 
+async function acceptedHilatRoomDescriptions(supplierId: number) {
+  if (supplierId !== 11) return undefined;
+  try {
+    const [{ env }, { readGalleryAuditSource, GALLERY_AUDIT_PREFIX }] = await Promise.all([
+      import("cloudflare:workers"), import("../lib/gallery-api-audit-job.ts"),
+    ]);
+    const bucket = (env as unknown as { UPLOADS?: R2Bucket }).UPLOADS;
+    if (!bucket) return undefined;
+    const [source, types] = await Promise.all([
+      readGalleryAuditSource(bucket, hilatAudit, "vacations", supplierId),
+      bucket.get(`${GALLERY_AUDIT_PREFIX}${hilatAudit}/context/vacations-types.json`),
+    ]);
+    if (!source || !types?.customMetadata?.sha256) return undefined;
+    const taxonomy = await types.text();
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(taxonomy));
+    const checksum = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
+    if (checksum !== types.customMetadata.sha256) return undefined;
+    const detail = JSON.parse(source) as { id?: number; active?: boolean; rooms?: unknown };
+    return detail.id === supplierId && detail.active === true && Array.isArray(detail.rooms)
+      ? projectRoomDescriptions(detail, JSON.parse(taxonomy)) : undefined;
+  } catch { return undefined; }
+}
+
 export async function readVerifiedVacationRoomDescriptions(db: D1Database, supplierId: number, token: string) {
   const options = {
     db, key: ["verified-vacation-room-descriptions", 2, supplierId],
@@ -59,17 +86,16 @@ export async function readVerifiedVacationRoomDescriptions(db: D1Database, suppl
   catch (error) { if (!(error instanceof DiscoverySnapshotMissingError)) throw error; }
   if (cached?.cache.status === "fresh") return cached.value;
   const context = getRequestExecutionContext();
-  if (!context) return cached?.value;
+  if (!context || !token) return cached?.value ?? acceptedHilatRoomDescriptions(supplierId);
   // An official source refresh can take longer than the place page should wait.
   context.waitUntil(cachedDiscovery<SupplierRoomDescriptions>({
     ...options,
     async load() {
-      const signal = AbortSignal.timeout(12_000);
+      const { fetchGalleryAuditSource } = await import("../lib/gallery-api-audit-job.ts");
       const headers = { Authorization: `Bearer ${token}`, Accept: "application/json" };
       const read = async (path: number | "types") => {
-        const response = await fetch(`https://bizonline.co.il/api/ai/vii/vacations/${path}`, { headers, signal, redirect: "error", cache: "no-store" });
-        if (!response.ok) throw new Error("verified_room_descriptions_unavailable");
-        return response.json();
+        const wire = await fetchGalleryAuditSource(`https://bizonline.co.il/api/ai/vii/vacations/${path}`, headers);
+        return JSON.parse(wire);
       };
       const [detail, taxonomy] = await Promise.all([read(supplierId), read("types")]) as [
         { id?: number; active?: boolean; rooms?: unknown }, { amenities?: unknown },
@@ -80,5 +106,5 @@ export async function readVerifiedVacationRoomDescriptions(db: D1Database, suppl
       return projectRoomDescriptions(detail, taxonomy);
     },
   }).catch(() => {}));
-  return cached?.value;
+  return cached?.value ?? acceptedHilatRoomDescriptions(supplierId);
 }

@@ -21,15 +21,15 @@ async function ApprovedFacilities({ site }: { site: Site }) {
       const [snapshot, token] = await Promise.all([
         readSupplierCatalogDetailSnapshot(db, site.world, site.supplierId), supplierToken(),
       ]);
-      if (snapshot?.activeRunId && snapshot.detail && token) {
-        const [cached, roomDescriptions] = await Promise.all([
-          readCachedBusinessAmenities(db, [site.supplierId], token, snapshot.activeRunId).catch(() => null),
-          readVerifiedVacationRoomDescriptions(db, site.supplierId, token).catch(() => undefined),
-        ]);
-        descriptions = roomDescriptions;
-        const item = cached?.get(site.supplierId);
-        if (item?.source === "biz-shared-amenities") shared = item.groups;
-      }
+      const [cached, roomDescriptions] = await Promise.all([
+        snapshot?.activeRunId && snapshot.detail && token
+          ? readCachedBusinessAmenities(db, [site.supplierId], token, snapshot.activeRunId).catch(() => null)
+          : undefined,
+        readVerifiedVacationRoomDescriptions(db, site.supplierId, token).catch(() => undefined),
+      ]);
+      descriptions = roomDescriptions;
+      const item = cached?.get(site.supplierId);
+      if (item?.source === "biz-shared-amenities") shared = item.groups;
     }
     return <VerifiedPropertyFacilities data={projectVerifiedFacilities(site, entry, shared, descriptions)} />;
   } catch {
