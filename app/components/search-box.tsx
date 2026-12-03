@@ -2,7 +2,7 @@
 import { CurrencyText } from "./currency-text";
 
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import { Check, ChevronDown, Coins, Heart, History, UserRound, UsersRound, Waves, X } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -289,6 +289,7 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const managedGeography = useManagedGeography(locationOpen);
   const locationInputRef = useRef<HTMLInputElement>(null);
   const mobileLocationTriggerRef = useRef<HTMLButtonElement>(null);
+  const focusDestinationOnOpen = useRef(false);
   const searchLayoutRef = useRef<HTMLDivElement>(null);
   const stepAccentRef = useRef<HTMLSpanElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -465,6 +466,20 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     openEditor("location");
   }, [openEditor]);
 
+  function activateDestination(event: Event) {
+    if (handledLocationIntent.current === event) return;
+    const browser = window as SearchLocationWindow;
+    if (browser.__viiEarlySearchLocation?.event === event) delete browser.__viiEarlySearchLocation;
+    if (homePreview && !focusedDestination && window.matchMedia(mobileDestinationQuery).matches) {
+      // Mount and focus the input within the tap so iOS can open the keyboard.
+      focusDestinationOnOpen.current = !editingMobileDestination;
+      flushSync(editDestination);
+      if (editingMobileDestination) locationInputRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    editDestination();
+  }
+
   const openSearchEditor = useCallback(() => {
     if (window.matchMedia(mobileDestinationQuery).matches) {
       editDestination();
@@ -523,7 +538,11 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       surface.showPopover();
     }
     syncViewport();
-    surface.querySelector<HTMLButtonElement>(".inline-search__mobile-close")?.focus({ preventScroll: true });
+    const initialFocus = focusDestinationOnOpen.current
+      ? locationInputRef.current
+      : surface.querySelector<HTMLButtonElement>(".inline-search__mobile-close");
+    focusDestinationOnOpen.current = false;
+    initialFocus?.focus({ preventScroll: true });
     viewport?.addEventListener("resize", syncViewport);
     viewport?.addEventListener("scroll", syncViewport);
     window.addEventListener("resize", syncViewport);
@@ -550,8 +569,11 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
     if (intent.url !== location.pathname + location.search || Date.now() - intent.at >= 15_000) return;
     handledLocationIntent.current = intent.event;
     if (intent.button === input && input.value !== input.defaultValue) setLocationQuery(input.value);
+    if (homePreview && intent.button === mobileLocationTriggerRef.current && window.matchMedia(mobileDestinationQuery).matches) {
+      focusDestinationOnOpen.current = true;
+    }
     editDestination();
-  }, [editDestination, pathname]);
+  }, [editDestination, homePreview, pathname]);
   useEffect(() => {
     if (!isHourly) return;
     const replay = () => {
@@ -1413,23 +1435,13 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
   const locationPlaceholder = locationOpen && !keepsHeaderDestinationVisible ? "הקלידו עיר, אזור או שם מקום" : displayedLocation;
   const locationField = (
           <div className="inline-search__field inline-search__location" data-open={locationOpen || undefined}>
-            {!focusedDestination && <button ref={mobileLocationTriggerRef} type="button" data-vii-search-location className="inline-search__destination-trigger" aria-haspopup="dialog" onClick={(event) => {
-              if (handledLocationIntent.current === event.nativeEvent) return;
-              const browser = window as SearchLocationWindow;
-              if (browser.__viiEarlySearchLocation?.event === event.nativeEvent) delete browser.__viiEarlySearchLocation;
-              editDestination();
-            }}><PinIcon /><span><small>{translate(locationLabel)}</small><strong>{translate(displayedLocation)}</strong></span></button>}
+            {!focusedDestination && <button ref={mobileLocationTriggerRef} type="button" data-vii-search-location className="inline-search__destination-trigger" aria-haspopup="dialog" onClick={(event) => activateDestination(event.nativeEvent)}><PinIcon /><span><small>{translate(locationLabel)}</small><strong>{translate(displayedLocation)}</strong></span></button>}
             <label htmlFor={`destination-${id}`}>
               {focusedDestination ? <SearchIcon /> : <PinIcon />}
               <span>
                 <small className={focusedDestination ? "sr-only" : undefined}>{translate(locationLabel)}</small>
               <input ref={locationInputRef} id={`destination-${id}`} data-vii-search-location data-search-field="location" type="text" role="combobox" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" aria-autocomplete="list" aria-expanded={showLocationMatches} aria-controls={showLocationMatches ? suggestionsId : undefined} aria-activedescendant={showLocationMatches ? focusedSuggestion : undefined} value={locationOpen || hasLocationQuery ? locationQuery : translate(displayedLocation)} placeholder={translate(locationPlaceholder)}
-                onClick={(event) => {
-                  const browser = window as SearchLocationWindow;
-                  if (handledLocationIntent.current === event.nativeEvent) return;
-                  if (browser.__viiEarlySearchLocation?.event === event.nativeEvent) delete browser.__viiEarlySearchLocation;
-                  editDestination();
-                }}
+                onClick={(event) => activateDestination(event.nativeEvent)}
                 onChange={(event) => {
                   if (locating) {
                     nearbyRequestRef.current += 1;

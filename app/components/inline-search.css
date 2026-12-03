@@ -198,8 +198,11 @@ button.inline-search__field { cursor: pointer; }
   text-overflow: ellipsis;
 }
 .inline-search__location input::placeholder { color: var(--ink-soft); opacity: 1; }
-.inline-search__location:has(input:focus-visible) { outline: 2px solid var(--search-accent); outline-offset: -2px; }
 .inline-search .inline-search__location input:focus { outline: none; box-shadow: none; }
+.inline-search .inline-search__location input:focus-visible { box-shadow: inset 0 -1px var(--search-accent); }
+@media (forced-colors: active) {
+  .inline-search .inline-search__location input:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 .inline-search__clear {
   display: inline-grid;
   flex: 0 0 40px;
@@ -1153,10 +1156,6 @@ html:has(.inline-search[data-mobile-editor]) { overflow: hidden; }
   border: 1px solid var(--search-line);
   border-radius: 12px;
   background: #f8fbfb;
-}
-.inline-search__destination-card .inline-search__location:focus-within {
-  border-color: #6c90ad;
-  box-shadow: 0 0 0 1px #165d922b;
 }
 .inline-search__destination-card .inline-search__location label { padding-inline: 11px; }
 .inline-search__destination-card .inline-search__location input { min-block-size: 44px; padding: 0; font-size: 16px; font-weight: 400; }

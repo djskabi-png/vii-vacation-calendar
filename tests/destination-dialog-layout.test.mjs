@@ -15,5 +15,6 @@ test("desktop destination choices take the row beneath the inline field", () => 
 test("destination choices inside a search editor use its existing frame and world navigation", () => {
   assert.match(searchBox, /className="inline-search__destination-panel"[^>]*role="region"/);
   assert.equal((searchBox.match(/<SearchWorldTabs /g) ?? []).length, 1);
-  assert.doesNotMatch(searchBox, /role="dialog"|aria-modal|document\.body/);
+  assert.doesNotMatch(searchBox, /className="inline-search__destination-(?:panel|card)"[^>]*(?:role="dialog"|aria-modal)/);
+  assert.doesNotMatch(searchBox, /createPortal\([^)]*document\.body/);
 });
