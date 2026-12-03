@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { PlaceAmenityGap, PlaceAmenityGapView, PlaceAmenityWorld, readPlaceAmenityGaps } from "../../lib/place-amenity-gaps";
 import styles from "./quality.module.css";
+import PlaceAmenityParity from "./place-amenity-parity";
 
 const worldLabels: Record<PlaceAmenityWorld, string> = {
   vacations: "נופש",
@@ -68,6 +69,8 @@ export default function PlaceAmenityGaps() {
 
   return <section id="place-amenity-gaps" className={`${styles.section} ${styles.unitGaps}`} aria-labelledby="place-amenity-gaps-title">
     <h2 id="place-amenity-gaps-title">מאפייני מתחם</h2>
+    <PlaceAmenityParity />
+    <h3>בדיקה מול אתרי המקור</h3>
     <p>פער מאומת מופיע כשיש תיעוד של מתקן משותף, אבל רשימת מתקני המתחם בדף ריקה.</p>
     <form onSubmit={event => {
       event.preventDefault();

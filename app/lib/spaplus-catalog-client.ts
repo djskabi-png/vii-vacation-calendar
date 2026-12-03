@@ -41,7 +41,7 @@ function positive(value: unknown) {
   return Number.isSafeInteger(number) && number > 0 ? number : null;
 }
 
-function sourceFacilities(site: Record<string, unknown>) {
+export function sourceFacilities(site: Record<string, unknown>) {
   const ids = new Set<number>();
   const labels = new Set<string>();
   const fields = ["facilityIds", "facility_ids", "accessoryIds", "accessories", "facilities", "features"];

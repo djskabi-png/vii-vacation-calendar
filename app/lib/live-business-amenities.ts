@@ -221,6 +221,15 @@ function positiveId(value: unknown) {
   return Number.isSafeInteger(number) && number > 0 ? number : 0;
 }
 
+export function supplierBusinessAmenityGroups(detail: LiveBusinessAmenityGroup[], list: LiveBusinessAmenityGroup[]) {
+  if (hasOnSiteFacilityGroups(detail)) return detail;
+  if (hasOnSiteFacilityGroups(list)) {
+    const detailTitles = new Set(detail.map(group => amenityKey(group.title)));
+    return [...detail, ...list.filter(group => !administrativeTopics.has(group.title) && !detailTitles.has(amenityKey(group.title)))];
+  }
+  return detail.length ? detail : list;
+}
+
 export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl = fetch, sourceRevision, now = Date.now, database }: {
   supplierId: number;
   token: string;
@@ -277,14 +286,8 @@ export async function fetchLiveBusinessAmenities({ supplierId, token, fetchImpl 
     const list = await cachedSharedAmenityList({ token, db, fetchImpl, now, sourceRevision: revision })
       .catch(error => { if (!detailGroups.length) throw error; return null; });
     const listGroups = sergeyAmenityGroups(list?.value[String(supplierId)], index);
-    if (hasOnSiteFacilityGroups(listGroups)) {
-      const detailTitles = new Set(detailGroups.map(group => amenityKey(group.title)));
-      return {
-        groups: [...detailGroups, ...listGroups.filter(group => !administrativeTopics.has(group.title) && !detailTitles.has(amenityKey(group.title)))],
-        source: "biz-shared-amenities",
-      };
-    }
-    if (detailGroups.length || listGroups.length) return { groups: detailGroups.length ? detailGroups : listGroups, source: "biz-shared-amenities" };
+    const supplied = supplierBusinessAmenityGroups(detailGroups, listGroups);
+    if (supplied.length) return { groups: supplied, source: "biz-shared-amenities" };
     const migratedGroups = acceptedDetailAuthoritative ? [] : legacyPlaceFeatureGroups(`vacation-${supplierId}`) || [];
     if (migratedGroups.length) return { groups: migratedGroups, source: "migrated-vii-place-amenities" };
     return { groups: [], source: "biz-shared-amenities" };

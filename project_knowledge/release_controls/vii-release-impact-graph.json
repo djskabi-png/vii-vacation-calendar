@@ -1267,6 +1267,8 @@
         "app/api/admin/quality/",
         "app/lib/quality-job-intent.ts",
         "app/lib/place-amenity-gaps.ts",
+        "app/lib/place-amenity-parity.ts",
+        "tests/place-amenity-parity.test.mjs",
         "tests/place-amenity-gaps.test.mjs"
       ]
     },

@@ -215,7 +215,16 @@ const worker = {
     } catch (error) {
       console.error("VII scheduled catalog sync unavailable", error);
     }
-    ctx.waitUntil(runScheduledMaintenance(database, env, scheduledAt));
+    // Use the existing scheduled Worker only, outside customer requests.
+    ctx.waitUntil((async () => {
+      await runScheduledMaintenance(database, env, scheduledAt);
+      try {
+        const { scheduledAmenityParity } = await import("../app/lib/place-amenity-parity.ts");
+        await scheduledAmenityParity({ db: database, bucket: env.UPLOADS, env });
+      } catch (error) {
+        console.error("VII amenity audit schedule unavailable", error instanceof Error ? error.name : "unknown");
+      }
+    })());
   },
   async fetch(request: Request, env: Env, ctx: ExecutionContext, refreshPublic = false, skipPersistentCacheRead = false): Promise<Response> {
     return withServerRequestReads(async () => {

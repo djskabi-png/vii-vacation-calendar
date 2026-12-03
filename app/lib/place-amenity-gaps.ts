@@ -59,7 +59,7 @@ function visibleFacts(facts: Facts): Facts {
   };
 }
 
-function vacationDisplaysAmenities(place: Candidate, facts: Facts, liveGroups?: Facts["featureGroups"]) {
+function vacationAmenityLabels(place: Candidate, facts: Facts, liveGroups?: Facts["featureGroups"]) {
   const slug = `vacation-${place.supplierId}`;
   const legacy = legacyPlaceFeatureGroups(slug);
   const groups = preserveVerifiedPlaceFacilities(withWholePropertyFacilities(
@@ -71,10 +71,10 @@ function vacationDisplaysAmenities(place: Candidate, facts: Facts, liveGroups?: 
     ...highlights.flatMap(value => value?.label ? [value.label] : []),
     ...(facts.rooms || []).flatMap(room => room.features || []),
   ];
-  const displaysAmenities = propertyAmenityGroupsForDisplay(groups, facts.features || [], shownElsewhere).length > 0;
-  const displaysSharedHighlights = (facts.features || []).some(feature =>
+  const sharedHighlights = (facts.features || []).filter(feature =>
     highlights.some(highlight => typeof highlight?.label === "string" && highlight.label.trim() === feature.trim()));
-  return displaysAmenities || displaysSharedHighlights;
+  return [...new Set([...propertyAmenityGroupsForDisplay(groups, facts.features || [], shownElsewhere).flatMap(group => group.items),
+    ...sharedHighlights])];
 }
 
 async function publishedFacts(world: "vacations" | "events", id: number, facts: Facts) {
@@ -88,10 +88,9 @@ async function publishedFacts(world: "vacations" | "events", id: number, facts: 
   };
 }
 
-export async function readPlaceAmenityGaps(
+export async function readPlaceAmenityInventory(
   db: D1Database,
-  filter: { world: PlaceAmenityWorld | null; supplierId: number | null; name: string; offset: number; view?: PlaceAmenityGapView },
-  supplierToken = "",
+  filter: { world: PlaceAmenityWorld | null; supplierId: number | null; name: string; ids?: number[] },
 ) {
   const worlds = filter.world ? [filter.world] : placeAmenityWorlds;
   const states = await db.prepare(`SELECT world, active_run_id AS runId
@@ -99,7 +98,7 @@ export async function readPlaceAmenityGaps(
       AND active_run_id IS NOT NULL`).bind(...worlds).all<{ world: PlaceAmenityWorld; runId: string }>();
   if (!states.success) throw new Error("place_amenity_catalog_unavailable");
   const unavailableWorlds = worlds.filter(world => !states.results.some(state => state.world === world));
-  if (!states.results.length) return { rows: [], confirmed: 0, unverified: 0, checked: 0, nextOffset: null, unavailableWorlds };
+  if (!states.results.length) return { places: [], states: [], unavailableWorlds };
 
   // Read the small presentation fields only. Never request each place from BizOnline.
   const result = await db.prepare(`WITH generations(world, run_id) AS (
@@ -114,6 +113,7 @@ export async function readPlaceAmenityGaps(
       FROM generations g JOIN supplier_catalog_entries e ON e.world = g.world AND e.run_id = g.run_id
       WHERE COALESCE(json_extract(e.summary_json, '$.active'), 1) <> 0
         ${filter.supplierId === null ? "" : "AND e.supplier_id = ?"}
+        ${filter.ids?.length ? `AND e.supplier_id IN (${filter.ids.map(() => "?").join(", ")})` : ""}
     )
     SELECT world, supplierId, name, units, scenario, highlights,
       json_object('features', json_extract(place_json, '$.features'),
@@ -133,42 +133,51 @@ export async function readPlaceAmenityGaps(
     ORDER BY world, supplierId`)
     .bind(...states.results.flatMap(state => [state.world, state.runId]),
       ...(filter.supplierId === null ? [] : [filter.supplierId]),
+      ...(filter.ids || []),
       ...(filter.name ? [filter.name] : []))
     .all<Candidate>();
   if (!result.success) throw new Error("place_amenity_gaps_unavailable");
 
-  const published = result.results.filter(place => place.world === "spa" || publicCatalogEntryAllowed(place));
+  const places = result.results.filter(place => place.world === "spa" || publicCatalogEntryAllowed(place));
+  return { places, states: states.results, unavailableWorlds };
+}
+
+export async function projectPlaceAmenityLabels(place: Candidate, liveGroups?: Facts["featureGroups"]) {
+  const facts = JSON.parse(place.scope || "{}") as Facts & Pick<SpaPlusSite, "facilityIds" | "optionalFeatures">;
+  if (place.world === "spa") {
+    const projected = projectSpaFacilities({ ...facts, id: place.supplierId });
+    return [...new Set([...(projected.features || []),
+      ...(projected.optionalFeatures || []).filter(value => !value.packageId).map(value => value.label)])];
+  }
+  if (place.world === "rooms") {
+    const hourly = hourlyPlaceAmenities(`hourly-${place.supplierId}`, facts);
+    return [...new Set([...hourly.amenities, ...hourly.amenityGroups.flatMap(group => group.items)])];
+  }
+  const detail = visibleFacts(await publishedFacts(place.world, place.supplierId, visibleFacts(facts)));
+  return place.world === "vacations" ? vacationAmenityLabels(place, detail, liveGroups) : eventVenueAmenities(detail).features;
+}
+
+export async function readPlaceAmenityGaps(
+  db: D1Database,
+  filter: { world: PlaceAmenityWorld | null; supplierId: number | null; name: string; offset: number; view?: PlaceAmenityGapView },
+  supplierToken = "",
+) {
+  const { places: published, states, unavailableWorlds } = await readPlaceAmenityInventory(db, filter);
   const confirmed: PlaceAmenityGap[] = [];
   const unverified: PlaceAmenityGap[] = [];
-  const missingVacations: { place: Candidate; facts: Facts }[] = [];
+  const missingVacations: Candidate[] = [];
   for (const place of published) {
-    const facts = JSON.parse(place.scope || "{}") as Facts & Pick<SpaPlusSite, "facilityIds" | "optionalFeatures">;
-    let displaysAmenities: boolean;
-    if (place.world === "spa") {
-      const projected = projectSpaFacilities({ ...facts, id: place.supplierId });
-      displaysAmenities = hasLabels(projected.features) ||
-        Boolean(projected.optionalFeatures?.some(value => !value.packageId && value.label.trim()));
-    } else if (place.world === "rooms") {
-      const hourly = hourlyPlaceAmenities(`hourly-${place.supplierId}`, facts);
-      displaysAmenities = hasLabels(hourly.amenities, hourly.amenityGroups);
-    } else {
-      const detail = visibleFacts(await publishedFacts(place.world, place.supplierId, visibleFacts(facts)));
-      if (place.world === "vacations") {
-        if (!vacationDisplaysAmenities(place, detail)) missingVacations.push({ place, facts: detail });
-        continue;
-      }
-      const event = eventVenueAmenities(detail);
-      displaysAmenities = hasLabels(event.features, event.featureGroups);
-    }
-    if (!displaysAmenities) unverified.push({ world: place.world, supplierId: place.supplierId, name: place.name });
+    if (hasLabels(await projectPlaceAmenityLabels(place))) continue;
+    if (place.world === "vacations") missingVacations.push(place);
+    else unverified.push({ world: place.world, supplierId: place.supplierId, name: place.name });
   }
-  const revision = states.results.find(state => state.world === "vacations")?.runId;
+  const revision = states.find(state => state.world === "vacations")?.runId;
   const live = revision && missingVacations.length && supplierToken
-    ? await readCachedBusinessAmenities(db, missingVacations.map(({ place }) => place.supplierId), supplierToken, revision)
+    ? await readCachedBusinessAmenities(db, missingVacations.map(place => place.supplierId), supplierToken, revision)
       .catch(() => null)
     : null;
-  for (const { place, facts } of missingVacations) {
-    if (vacationDisplaysAmenities(place, facts, live?.get(place.supplierId)?.groups)) continue;
+  for (const place of missingVacations) {
+    if (hasLabels(await projectPlaceAmenityLabels(place, live?.get(place.supplierId)?.groups))) continue;
     const row = { world: place.world, supplierId: place.supplierId, name: place.name };
     const proof = verifiedVacationFacilities.get(place.supplierId);
     if (proof && place.name === proof.name) {
