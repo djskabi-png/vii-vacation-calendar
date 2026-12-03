@@ -342,7 +342,7 @@ function ProviderContent({ itemId, providerName, details, priceLabel }: { itemId
   </>;
 }
 
-function HourlyContent({ item, details }: { item: (typeof discoveryItems)[number]; details: HourlyDetails }) {
+function HourlyContent({ item, details, verifiedFacilities }: { item: (typeof discoveryItems)[number]; details: HourlyDetails; verifiedFacilities?: React.ReactNode }) {
   const { language, translate } = useSiteLanguage();
   const hourlyFallback = {
     he: { about: "המידע והמחירים מאושרים ישירות מול המקום.", room: "חדר פרטי", roomDescription: "אפשרות אירוח פרטית לפי שעה.", note: "יש לאשר את הפרטים מול המקום." },
@@ -430,7 +430,7 @@ function HourlyContent({ item, details }: { item: (typeof discoveryItems)[number
       <div className="hourly-contact-card" id="hourly-contact"><div><span className="eyebrow">{contactCopy.eyebrow}</span><h3>{contactCopy.title}</h3><p><CurrencyText text={(selectedRate ? contactCopy.selected(hourlyRateLabel(selectedRate.duration, language, translate), selectedRate.price) : "") + contactCopy.confirm} /></p></div><aside><small>{translate("טלפון המקום")}</small>{phoneHref ? <DirectPhoneLink phone={item.phone} placeName={item.name} className="hourly-phone-number" tracking={{ placeId: item.id, placeName: item.name, world: "hourly", placement: "hourly_detail" }} /> : <span className="hourly-phone-missing">{translate("מספר טלפון אינו זמין כרגע")}</span>}<small>{contactCopy.payment}</small></aside></div>
     </div></section>
     <section className="section shell hourly-practical">
-      {details.amenities.length || details.amenityGroups.length ? <div id="hourly-amenities"><h2>{translate("מאפייני המקום")}</h2><UnifiedAmenityList items={details.amenities} groups={details.amenityGroups} /></div> : null}
+      {verifiedFacilities || details.amenities.length || details.amenityGroups.length ? <div id="hourly-amenities"><h2>{translate(verifiedFacilities ? "מתקנים ושירותים" : "מאפייני המקום")}</h2>{verifiedFacilities ?? <UnifiedAmenityList items={details.amenities} groups={details.amenityGroups} />}</div> : null}
       <div id="hourly-info"><span className="eyebrow">לפני שמגיעים</span><h2>{translate("מידע שימושי")}</h2><div className="hourly-info-list">{details.arrivalNotes.map((entry) => <p key={entry}>{safeHourlyText(entry, hourlyFallback.note)}</p>)}</div></div>
     </section>
     <section className="section shell depth-faq" id="hourly-faq"><div className="section-head"><div><h2>{translate("שאלות נפוצות")}</h2></div></div>{details.faq.map((entry) => <details key={entry.question}><summary>{translate(entry.question)}</summary><p>{translate(entry.answer)}</p></details>)}</section>
@@ -453,9 +453,9 @@ function ActivityContent({ itemId, details }: { itemId: string; details: Activit
   </>;
 }
 
-export default function DiscoveryPlacePage({ initialId, initialItem, relatedItems, searchInventory, initialSpaDetails, initialHourlyDetails, videos }:
+export default function DiscoveryPlacePage({ initialId, initialItem, relatedItems, searchInventory, initialSpaDetails, initialHourlyDetails, verifiedFacilities, videos }:
   { initialId: string; initialItem?: DiscoveryItem; relatedItems?: DiscoveryItem[]; searchInventory?: SearchDepthInventoryPlace[];
-    initialSpaDetails?: SpaDetails; initialHourlyDetails?: HourlyDetails; videos?: ListingVideo[] }) {
+    initialSpaDetails?: SpaDetails; initialHourlyDetails?: HourlyDetails; verifiedFacilities?: React.ReactNode; videos?: ListingVideo[] }) {
   const { language, translate } = useSiteLanguage();
   const { galleryOpen, galleryStart, galleryTab, openGallery, closeGallery, updateGallerySelection } = useGalleryDeepLink();
   const item = useMemo(() => initialItem || discoveryItems.find((entry) => entry.id === initialId) || discoveryItems[0], [initialId, initialItem]);
@@ -557,7 +557,7 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
     ];
     if (hourlyDetails) return [
       { href: "#hourly-about", label: "על המקום" }, { href: "#hourly-options", label: "אפשרויות שהייה" },
-      ...(hourlyDetails.amenities.length || hourlyDetails.amenityGroups.length ? [{ href: "#hourly-amenities" as const, label: "מה במקום" }] : []), { href: "#hourly-info", label: "לפני שמגיעים" },
+      ...(verifiedFacilities || hourlyDetails.amenities.length || hourlyDetails.amenityGroups.length ? [{ href: "#hourly-amenities" as const, label: "מה במקום" }] : []), { href: "#hourly-info", label: "לפני שמגיעים" },
       { href: "#hourly-faq", label: translate("שאלות נפוצות") },
       ...(item.lat && item.lng ? [{ href: "#location" as const, label: translate("מפה") }] : []),
       { href: "#reviews", label: translate("חוות דעת") },
@@ -568,7 +568,7 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
       ...(activityDetails?.booking ? [{ href: "#activity-booking" as const, label: "איך מזמינים" }] : []),
       { href: "#activity-faq", label: translate("שאלות נפוצות") }, { href: "#reviews", label: translate("חוות דעת") },
     ];
-  }, [activityDetails, hourlyDetails, providerDetails, spaDetails, item.lat, item.lng, translate]);
+  }, [activityDetails, hourlyDetails, providerDetails, spaDetails, item.lat, item.lng, translate, verifiedFacilities]);
   const activityPhoneOnly = activityDetails?.booking?.mode === "phone";
   const contactVisibility = useContactVisibility(item.world, item.id);
   const phone = contactVisibility.phone ? item.world === "hourly" ? item.phone : activityPhoneOnly ? activityDetails.booking?.phone : undefined : undefined;
@@ -602,7 +602,7 @@ export default function DiscoveryPlacePage({ initialId, initialItem, relatedItem
       <DetailStickyDock name={localizedItemName} sections={sections} onlineHref={onlineHref} onlineLabel={onlineLabel} phone={phone} />
       {spaDetails ? <SpaContent key={spaDetails.siteId} details={spaDetails} /> : null}
       {providerDetails ? <ProviderContent itemId={item.id} providerName={item.name} details={providerDetails} priceLabel={item.priceLabel || "מחיר ייקבע לפני אישור"} /> : null}
-      {hourlyDetails ? <HourlyContent item={item} details={hourlyDetails} /> : null}
+      {hourlyDetails ? <HourlyContent item={item} details={hourlyDetails} verifiedFacilities={verifiedFacilities} /> : null}
       {activityDetails ? <ActivityContent itemId={item.id} details={activityDetails} /> : null}
       {((spaDetails && item.lat && item.lng) || (hourlyDetails && item.lat && item.lng)) ? <section className={`section shell discovery-location discovery-location--${item.world}`} id="location"><div className="discovery-location__intro"><h2>המקום על המפה</h2><p>{item.world === "spa" ? "המיקום במפה הוא אזורי. הכתובת המדויקת מופיעה בפרטי המקום." : "רואים את אזור המקום ושומרים על פרטיות מלאה. פרטי ההגעה המדויקים נמסרים לאחר אישור."}</p></div><DeferredDiscoveryMap items={[item]} tone={item.world === "spa" ? "spa" : "hourly"} single /></section> : null}
       {(item.world === "spa" || item.world === "hourly") && <div className="shell discovery-detail__accessibility"><ListingAccessibility slug={item.id} features={item.features} /></div>}

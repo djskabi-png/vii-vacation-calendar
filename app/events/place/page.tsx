@@ -16,6 +16,7 @@ import { nearbyRecommendations } from "../../lib/nearby-recommendations";
 import { serverLocalePath, serverPublicCopy } from "../../i18n/server-public-copy";
 import { localizedEventPlace } from "../../i18n/localized-event-place";
 import { eventPlaceWithPublicGallery } from "./share-cover";
+import { verifiedFacilitiesSlot } from "../../business/verified-property-facilities-slot";
 
 type Props = { searchParams: Promise<{ id?: string }> };
 
@@ -74,7 +75,7 @@ export default async function Page({ searchParams }: Props) {
       ...eventBreadcrumbsForLocation(place.area, place.location),
       { name: localized.name, path: eventPlaceHref(place) },
     ])} />
-    <EventPlacePage initialSlug={place.slug} initialPlace={publicPlace} relatedContent={relatedContent} providerInventory={providerProfiles} supplierDetailUrl={supplierDetailUrl} />
+    <EventPlacePage initialSlug={place.slug} initialPlace={publicPlace} relatedContent={relatedContent} providerInventory={providerProfiles} supplierDetailUrl={supplierDetailUrl} verifiedFacilities={verifiedFacilitiesSlot(place.slug)} />
   </>;
 }
 

@@ -11,6 +11,7 @@ type UnifiedAmenityListProps = {
   groupHeading?: "h3" | "h4";
   preserveGroupMembership?: boolean;
   showAll?: boolean;
+  itemNotes?: Readonly<Record<string, string>>;
 };
 
 const COLLAPSED_AMENITY_COUNT = 5;
@@ -19,7 +20,7 @@ function normalizedKey(value: string) {
   return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("he-IL");
 }
 
-export function UnifiedAmenityList({ items = [], groups = [], className = "", groupHeading: GroupHeading = "h3", preserveGroupMembership = false, showAll = false }: UnifiedAmenityListProps) {
+export function UnifiedAmenityList({ items = [], groups = [], className = "", groupHeading: GroupHeading = "h3", preserveGroupMembership = false, showAll = false, itemNotes }: UnifiedAmenityListProps) {
   const { translate } = useSiteLanguage();
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -71,7 +72,7 @@ export function UnifiedAmenityList({ items = [], groups = [], className = "", gr
         {visibleGroups.map((group) => <section className="unified-amenities__group" key={group.title}>
           <GroupHeading>{translate(group.title)}</GroupHeading>
           <ul className="unified-amenities__list">
-            {group.items.map((item) => <li key={item}><FeatureIcon label={item} className="unified-amenities__icon" /><span>{translate(item)}</span></li>)}
+            {group.items.map((item) => <li key={item}><FeatureIcon label={item} className="unified-amenities__icon" /><span>{translate(item)}{itemNotes?.[item] ? <small className="unified-amenities__note">{itemNotes[item]}</small> : null}</span></li>)}
           </ul>
         </section>)}
       </div>

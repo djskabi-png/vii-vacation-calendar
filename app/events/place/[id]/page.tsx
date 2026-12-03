@@ -19,6 +19,7 @@ import { EventRelatedSlot } from "../related-slot";
 import InactiveBusinessPage, { inactiveBusinessMetadata } from "../../../components/inactive-business-page";
 import { inactiveBusiness } from "../../../lib/inactive-business-archive.ts";
 import { eventPlaceWithPublicGallery } from "../share-cover";
+import { verifiedFacilitiesSlot } from "../../../business/verified-property-facilities-slot";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; guests?: string }> };
 
@@ -90,6 +91,7 @@ export default async function Page({ params, searchParams }: Props) {
       { name: localized.name, path: eventPlaceHref(place) },
     ])} />
     <EventPlacePage initialSlug={place.slug} initialPlace={publicPlace} relatedContent={relatedContent} providerInventory={providerProfiles}
+      verifiedFacilities={verifiedFacilitiesSlot(place.slug)}
       supplierDetailUrl={supplierId ? `/api/vii/place-detail?world=events&id=${supplierId}` : undefined} />
   </>;
 }

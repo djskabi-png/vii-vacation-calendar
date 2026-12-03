@@ -62,7 +62,7 @@ function displayEventDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}` : value;
 }
 
-export default function EventPlacePage({ initialSlug, initialPlace, relatedPlaces, relatedContent, providerInventory, supplierDetail: initialSupplierDetail, supplierDetailUrl }: { initialSlug: string; initialPlace: EventPlace; relatedPlaces?: EventPlace[]; relatedContent?: ReactNode; providerInventory: DiscoveryItem[]; supplierDetail?: SupplierPlaceDetail; supplierDetailUrl?: string }) {
+export default function EventPlacePage({ initialSlug, initialPlace, relatedPlaces, relatedContent, providerInventory, supplierDetail: initialSupplierDetail, supplierDetailUrl, verifiedFacilities }: { initialSlug: string; initialPlace: EventPlace; relatedPlaces?: EventPlace[]; relatedContent?: ReactNode; providerInventory: DiscoveryItem[]; supplierDetail?: SupplierPlaceDetail; supplierDetailUrl?: string; verifiedFacilities?: ReactNode }) {
   const supplierDetail = useDeferredSupplierDetail(supplierDetailUrl, initialSupplierDetail);
   const supplierReviews = supplierDetail?.reviews;
   // The venue summary can outlive its review records. Count only reviews the visitor can open.
@@ -195,14 +195,14 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
         <div className="shell event-place-layout">
           <div>
             {place.description ? <section id="event-about"><h2>{translate("על המקום")}</h2><ExpandableDescription text={localizedDescription} /></section> : null}
-            {eventAmenityGroups.length || rooms.length ? (
+            {verifiedFacilities || eventAmenityGroups.length || rooms.length ? (
               <section id="event-features" className="event-amenity-scopes">
-                <h2>{eventAmenityGroups.length ? spaceCopy.shared : spaceCopy.spaces}</h2>
-                {eventAmenityGroups.length ? <div className="event-shared-amenities">
+                <h2>{verifiedFacilities ? translate("מתקנים ושירותים") : eventAmenityGroups.length ? spaceCopy.shared : spaceCopy.spaces}</h2>
+                {verifiedFacilities ?? (eventAmenityGroups.length ? <div className="event-shared-amenities">
                   <UnifiedAmenityList groups={eventAmenityGroups} />
-                </div> : null}
+                </div> : null)}
                 {rooms.length ? <section className="event-space-section">
-                  {eventAmenityGroups.length ? <h3>{spaceCopy.spaces}</h3> : null}
+                  {verifiedFacilities || eventAmenityGroups.length ? <h3>{spaceCopy.spaces}</h3> : null}
                   <div className="event-space-list">
                     {rooms.map((room, index) => {
                       const roomGroups = completeFeatureGroups(room.featureGroups, room.features).flatMap(group => {

@@ -26,6 +26,7 @@ import { attachVerifiedSupplierVideo } from "../lib/verified-supplier-videos";
 import InactiveBusinessPage, { inactiveBusinessMetadata } from "../components/inactive-business-page";
 import { resolveInactiveVacationProperty, resolveVacationProperty as resolveProperty } from "../lib/vacation-business-route.ts";
 import { archivedVacationEditorialPath, decodeLegacyFaq, legacyLandingEditorial, legacySocialMetadata } from "../lib/legacy-landing-editorial.ts";
+import { verifiedFacilitiesSlot } from "./verified-property-facilities-slot";
 
 type QueryValue = string | string[] | undefined;
 type BusinessParams = { id?: QueryValue; mode?: QueryValue; dates?: QueryValue; from?: QueryValue; till?: QueryValue; guests?: QueryValue; rooms?: QueryValue; adults?: QueryValue; children?: QueryValue; infants?: QueryValue; roomID?: QueryValue; price?: QueryValue; illustrative?: QueryValue; source?: QueryValue; period?: QueryValue };
@@ -164,6 +165,6 @@ export default async function Page({ searchParams }: Props) {
       { name: property.name, path: `/business?id=${property.slug}` },
     ])} />
     <StructuredData data={faqSchema(resolvedPropertyFaq)} />
-    <BusinessPage initialSlug={property.slug} initialProperty={initialProperty} relatedProperties={relatedProperties} complementaryContent={<Suspense fallback={<section className="section property-complements" aria-busy="true" />}><BusinessComplementaryContent property={property} /></Suspense>} faqItems={resolvedPropertyFaq} supplierDetailUrl={supplierDetailUrl} initialWorld={initialWorld} initialDates={params.dates} initialFrom={params.from} initialTill={params.till} initialGuests={params.guests} initialRooms={params.rooms} initialChildren={params.children} initialInfants={params.infants} initialRoomID={params.roomID} initialPrice={params.price} initialIllustrative={params.illustrative === "1"} initialSource={params.source} initialPeriod={params.period} />
+    <BusinessPage initialSlug={property.slug} initialProperty={initialProperty} relatedProperties={relatedProperties} verifiedFacilities={verifiedFacilitiesSlot(property.slug)} complementaryContent={<Suspense fallback={<section className="section property-complements" aria-busy="true" />}><BusinessComplementaryContent property={property} /></Suspense>} faqItems={resolvedPropertyFaq} supplierDetailUrl={supplierDetailUrl} initialWorld={initialWorld} initialDates={params.dates} initialFrom={params.from} initialTill={params.till} initialGuests={params.guests} initialRooms={params.rooms} initialChildren={params.children} initialInfants={params.infants} initialRoomID={params.roomID} initialPrice={params.price} initialIllustrative={params.illustrative === "1"} initialSource={params.source} initialPeriod={params.period} />
   </>;
 }

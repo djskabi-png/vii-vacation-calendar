@@ -27,6 +27,7 @@ import { inactiveBusiness, type InactiveBusiness } from "../../../lib/inactive-b
 import { localSupplierMediaUrl } from "../../../lib/supplier-media-identity.ts";
 import { supplierVideos } from "../../../lib/supplier-videos";
 import { verifiedSupplierVideosFor } from "../../../lib/verified-supplier-videos";
+import { verifiedFacilitiesSlot } from "../../../business/verified-property-facilities-slot";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -152,6 +153,7 @@ export default async function Page({ params }: Props) {
     <DiscoveryPlacePage initialId={item.id} initialItem={item} {...placeRecommendationPayload(item, items, crypto.randomUUID())}
       initialSpaDetails={spaSite ? getSpaDetails(item.id, spaSite) : undefined}
       initialHourlyDetails={hourlyPlace ? getHourlyDetails(item, hourlyPlace) : undefined}
+      verifiedFacilities={verifiedFacilitiesSlot(item.id)}
       videos={videos.length ? videos : undefined} />
   </>;
 }
