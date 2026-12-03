@@ -57,3 +57,19 @@
 .incidentFilters button b { margin-inline-start: 5px; }
 .incidentFilters button[aria-pressed=true] { color: #fff; background: #086c73; border-color: #086c73; }
 .incidentFilters button:focus-visible { outline: 2px solid #086c73; outline-offset: 3px; }
+
+.homeSliderSync header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.homeSliderSync h3 { margin-block: 18px 8px; font-size: 1rem; }
+.homeSliderSyncRows { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.homeSliderSyncRows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.25fr) minmax(0, 1.25fr); gap: 12px; align-items: start; padding: 14px; border-radius: 12px; background: #f4f9f8; font-size: .875rem; overflow-wrap: anywhere; }
+.homeSliderSyncRows li[data-sync-state=failed] .homeSliderSyncStatus { color: #813625; }
+.homeSliderSyncRows li[data-sync-state=missing] .homeSliderSyncStatus { color: #694715; }
+.homeSliderSyncTimes, .homeSliderSyncActions { display: grid; gap: 6px; min-width: 0; }
+.homeSliderSyncActions label { display: grid; gap: 4px; }
+.homeSliderSync button, .homeSliderSync select { width: fit-content; max-width: 100%; min-height: 44px; color: #174640; background: #fff; border: 1px solid #9bbfbd; border-radius: 9px; padding: 7px 12px; font: inherit; }
+.homeSliderSync button { font-weight: 700; cursor: pointer; }
+.homeSliderSync button:disabled, .homeSliderSync select:disabled { opacity: .65; cursor: default; }
+.homeSliderSync :focus-visible { outline: 3px solid #126a98; outline-offset: 2px; }
+@media (max-width: 720px) {
+  .homeSliderSyncRows li { grid-template-columns: minmax(0, 1fr); }
+}

@@ -4,10 +4,11 @@ import { runtimeCatalogDatabase } from "./published-supplier-ids.ts";
 import { getHomeHolidays, type HomeHoliday } from "./vii-home-holidays.ts";
 import { firstDealDate } from "./deal-clock.ts";
 
-export async function getDiscoveryHolidays(token: string, now = new Date()) {
+export async function getDiscoveryHolidays(token: string | (() => Promise<string>), now = new Date(), scheduledDatabase?: D1Database) {
   const first = firstDealDate(now);
-  const result = await cachedDiscovery({ key: ["holiday-calendar", first], db: await runtimeCatalogDatabase(),
-    load: () => getHomeHolidays({ token, now }), validate: Array.isArray,
+  const result = await cachedDiscovery({ key: ["holiday-calendar", first], db: scheduledDatabase ?? await runtimeCatalogDatabase(),
+    load: async () => getHomeHolidays({ token: typeof token === "string" ? token : await token(), now }), validate: Array.isArray,
+    ...(scheduledDatabase ? { waitForRefresh: true, requireDurable: true } : {}),
   });
   return result.value.filter(holiday => holiday.till >= first);
 }

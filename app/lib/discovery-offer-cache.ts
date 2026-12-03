@@ -7,7 +7,7 @@ export class DiscoverySnapshotMissingError extends Error {
   readonly code = "discovery_snapshot_missing";
   constructor() { super("discovery_unavailable"); this.name = "DiscoverySnapshotMissingError"; }
 }
-type Options<T> = { key: readonly unknown[]; load: (previous?: T) => Promise<T>; db?: D1Database | null; now?: () => number; validate?: (value: unknown) => boolean; policy?: { freshMs: number; staleMs: number }; waitForRefresh?: boolean; deferCleanup?: boolean; timing?: ReturnType<typeof requestStageTiming> };
+type Options<T> = { key: readonly unknown[]; load: (previous?: T) => Promise<T>; db?: D1Database | null; now?: () => number; validate?: (value: unknown) => boolean; policy?: { freshMs: number; staleMs: number }; waitForRefresh?: boolean; deferCleanup?: boolean; requireDurable?: boolean; timing?: ReturnType<typeof requestStageTiming> };
 type Row = { payload: string | null; checked_at: number; stale_until: number; retry_after: number; lease_until: number };
 const TABLE = "vii_discovery_offer_cache_v1";
 const FRESH = 900_000, STALE = 86_400_000, COOLDOWN = 120_000, LEASE = 60_000, MAX_BYTES = 1_048_576;
@@ -47,6 +47,15 @@ function remember(key: string, row: Row) {
 }
 async function read(db: D1Database, key: string) {
   return db.prepare(`SELECT payload, checked_at, stale_until, retry_after, lease_until FROM ${TABLE} WHERE cache_key = ?`).bind(key).first<Row>();
+}
+
+export async function readDiscoveryObservations(db: D1Database, keys: readonly string[]) {
+  const ids = [...new Set(keys)];
+  if (!ids.length) return new Map<string, Omit<Row, "payload">>();
+  const result = await db.prepare(`SELECT cache_key, checked_at, stale_until, retry_after, lease_until
+    FROM ${TABLE} WHERE cache_key IN (${ids.map(() => "?").join(",")})`).bind(...ids).all<Omit<Row, "payload"> & { cache_key: string }>();
+  if (!result.success) throw new Error("discovery_observations_unavailable");
+  return new Map(result.results.map(row => [row.cache_key, row]));
 }
 
 export async function readAvailableDiscoveryValues<T>(
@@ -164,7 +173,7 @@ export async function cachedDiscovery<T>(options: Options<T>): Promise<Discovery
     // A transient cache-infrastructure failure must not prevent the underlying
     // discovery check. Expected provider/cooldown failures already collapse to
     // discovery_unavailable and must not be retried through the local path.
-    if (error instanceof Error && error.message === "discovery_unavailable") throw error;
+    if (options.requireDurable || error instanceof Error && error.message === "discovery_unavailable") throw error;
     return localRead(key, options);
   }) : localRead(key, options);
   group.set(key, operation as Promise<DiscoveryCacheResult<unknown>>);

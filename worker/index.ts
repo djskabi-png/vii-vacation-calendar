@@ -133,27 +133,6 @@ async function runScheduledMaintenance(database: NonNullable<Env["DB"]>, env: En
   const run = (phase: string, work: () => Promise<unknown>) =>
     scheduledPhase(scheduledAt.getTime(), phase, work).catch(error => console.error("VII scheduled maintenance unavailable", phase, error));
   try {
-    // The trigger runs every two minutes. Separate the two vacation families
-    // into four-minute cycles within their five-minute freshness window.
-    if (scheduledAt.getUTCMinutes() % 4 === 0) {
-      await run("vacation-holidays", async () => {
-        const { warmHolidayDiscoveryCache } = await import("../app/lib/warm-holiday-discovery-cache.ts");
-        await warmHolidayDiscoveryCache(database, scheduledAt);
-      });
-    } else {
-      await run("vacation-periods", async () => {
-        const { warmVacationDiscoveryCache } = await import("../app/lib/warm-vacation-discovery-cache.ts");
-        await warmVacationDiscoveryCache(database, scheduledAt);
-      });
-    }
-    await run("events", async () => {
-      const { warmEventDiscoveryCache } = await import("../app/lib/warm-event-discovery-cache.ts");
-      await warmEventDiscoveryCache(database, scheduledAt);
-    });
-    await run("spa", async () => {
-      const { warmSpaDiscoveryCache } = await import("../app/lib/warm-spa-discovery-cache.ts");
-      await warmSpaDiscoveryCache(database, scheduledAt, env.BIZONLINE_SPA_AVAILABILITY_TOKEN);
-    });
     await run("vacation-booking-capabilities", async () => {
       const { cachedOnlineCapabilities } = await import("../app/lib/online-booking-capability-cache.ts");
       await cachedOnlineCapabilities(database);
@@ -192,7 +171,7 @@ async function runScheduledMaintenance(database: NonNullable<Env["DB"]>, env: En
 }
 
 const worker = {
-  async scheduled(controller: { scheduledTime: number }, env: Env, ctx: ExecutionContext) {
+  async scheduled(controller: { scheduledTime: number; cron?: string }, env: Env, ctx: ExecutionContext) {
     const database = cloudflareDatabaseForEnv(env);
     if (!database) throw new Error("scheduled_database_unavailable");
     if (env.VII_OWNER_STAGING_CATALOG_QA === "1") {
@@ -200,8 +179,14 @@ const worker = {
       ctx.waitUntil(runOwnerStagingCatalogQaTick(database, env.UPLOADS, new Date(controller.scheduledTime)));
       return;
     }
-    const { runSupplierCatalogScheduleTick } = await import("../app/lib/supplier-catalog-retry-runner.ts");
     const scheduledAt = new Date(controller.scheduledTime);
+    ctx.waitUntil(scheduledPhase(controller.scheduledTime, "home-slider-sync", async () => {
+      const { runHomeSliderSync } = await import("../app/lib/home-slider-sync.ts");
+      const outcome = await runHomeSliderSync(database, scheduledAt, { spaToken: env.BIZONLINE_SPA_AVAILABILITY_TOKEN });
+      console.info("VII home slider sync", { runAt: controller.scheduledTime, ...outcome });
+    }).catch(() => undefined));
+    if (controller.cron === "* * * * *") return;
+    const { runSupplierCatalogScheduleTick } = await import("../app/lib/supplier-catalog-retry-runner.ts");
     try {
       const { scheduled, retries, activations } = await scheduledPhase(controller.scheduledTime, "catalog", () => runSupplierCatalogScheduleTick(database, {
         now: scheduledAt, mediaArchive: { bucket: env.UPLOADS },

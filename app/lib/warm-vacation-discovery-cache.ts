@@ -9,7 +9,7 @@ import { getHomeDeals, homeDealDates, homeDealPeriods } from "./vii-home-deals.t
 export const VACATION_DISCOVERY_POLICY = { freshMs: 5 * 60_000, staleMs: 60 * 60_000 } as const;
 type VacationDiscoveryPeriod = (typeof homeDealPeriods)[number]["id"];
 
-function vacationPeriodRefreshPolicy(period: VacationDiscoveryPeriod) {
+export function vacationPeriodRefreshPolicy(period: VacationDiscoveryPeriod) {
   return period === "thursday" || period === "friday"
     ? { ...VACATION_DISCOVERY_POLICY, freshMs: 15 * 60_000 }
     : VACATION_DISCOVERY_POLICY;
@@ -34,12 +34,13 @@ async function vacationDiscoveryInputs(db: D1Database | null) {
     resolveCatalog: discoveryVacationCatalog(places, db ?? undefined) };
 }
 
-export async function refreshVacationDiscoveryPeriod(db: D1Database | null, period: VacationDiscoveryPeriod, guests = 2, now = new Date()) {
+export async function refreshVacationDiscoveryPeriod(db: D1Database | null, period: VacationDiscoveryPeriod, guests = 2, now = new Date(), scheduledPolicy?: { freshMs: number; staleMs: number }) {
   const dates = homeDealDates(period, now);
   return cachedDiscovery({
     key: ["vacation-near", dates.from, dates.till, guests],
     db,
-    policy: vacationPeriodRefreshPolicy(period),
+    policy: scheduledPolicy ?? vacationPeriodRefreshPolicy(period),
+    ...(scheduledPolicy ? { waitForRefresh: true, requireDurable: true } : {}),
     load: async () => getHomeDeals({ period, now, guests, ...await vacationDiscoveryInputs(db) }),
     validate: value => validVacationDiscoverySnapshot(value, dates),
   });

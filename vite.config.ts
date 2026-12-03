@@ -26,7 +26,7 @@ const localBindingConfig = {
   // Wrangler previews as well as managed Sites deployments.
   assets: { binding: "ASSETS" },
   compatibility_flags: ["nodejs_compat"],
-  triggers: { crons: ["*/10 * * * *"] },
+  triggers: { crons: ["* * * * *", "*/10 * * * *"] },
   d1_databases: d1
     ? [
         {

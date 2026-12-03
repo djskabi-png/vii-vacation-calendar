@@ -24,13 +24,14 @@ test("undated online capability prefers the durable snapshot and has one explici
   assert.match(mcp, /world === "vacations"[\s\S]*cachedOnlineCapabilities\(db\)/);
 });
 
-test("vacation discovery keeps last-good rails and the authenticated scheduler warms every near-date period", async () => {
-  const [route, warmer, worker, mcp, rail] = await Promise.all([
+test("vacation discovery keeps last-good rails and the scheduler owns every near-date period", async () => {
+  const [route, warmer, worker, mcp, rail, sync] = await Promise.all([
     read("app/api/vii/home-deals/route.ts"),
     read("app/lib/warm-vacation-discovery-cache.ts"),
     read("worker/index.ts"),
     read("app/mcp/route.ts"),
     read("app/components/home-live-deals.tsx"),
+    read("app/lib/home-slider-sync.ts"),
   ]);
   assert.match(warmer, /freshMs: 5 \* 60_000, staleMs: 60 \* 60_000/);
   assert.match(route, /readCachedDiscovery/);
@@ -44,7 +45,9 @@ test("vacation discovery keeps last-good rails and the authenticated scheduler w
   assert.match(warmer, /status: "unavailable"/);
   assert.match(warmer, /warmed\.push\(\{ period,/);
   assert.doesNotMatch(worker, /scheduledTime \/ 60_000\) % 30 === 0/);
-  assert.match(worker, /warmVacationDiscoveryCache\(database, scheduledAt\)/);
+  assert.match(worker, /runHomeSliderSync\(database, scheduledAt/);
+  assert.match(sync, /display\.periods\.map/);
+  assert.match(sync, /refreshVacationDiscoveryPeriod\(db, target\.period, 2, now, policy\)/);
   assert.match(mcp, /warmVacationDiscoveryCache\(db\)/);
   assert.match(rail, /const acceptedCandidate = lastGoodData\.current\.get\(selectionKey\)/);
   assert.match(rail, /isFreshHomeOffer\(acceptedCandidate\)/);
@@ -52,12 +55,13 @@ test("vacation discovery keeps last-good rails and the authenticated scheduler w
   assert.match(rail, /lastGoodData\.current\.set\(selectionKey, result\)/);
 });
 
-test("event discovery is prewarmed for a rolling week and cold recovery uses the shared bounded loader", async () => {
-  const [route, warmer, worker, mcp] = await Promise.all([
+test("home event presets are prewarmed, and an authenticated catalog pull also warms the rolling week", async () => {
+  const [route, warmer, worker, mcp, sync] = await Promise.all([
     read("app/api/vii/live-search/route.ts"),
     read("app/lib/warm-event-discovery-cache.ts"),
     read("worker/index.ts"),
     read("app/mcp/route.ts"),
+    read("app/lib/home-slider-sync.ts"),
   ]);
   assert.match(warmer, /EVENT_DISCOVERY_POLICY/);
   assert.match(warmer, /offset < 7/);
@@ -69,7 +73,9 @@ test("event discovery is prewarmed for a rolling week and cold recovery uses the
   assert.match(route, /accepted\?\.cache\.status === "fresh" \? accepted : await cachedDiscovery/);
   assert.match(route, /load: \(\) => loadEventDiscovery\(\{ date: body\.from as string, guests: Number\(body\.guests\), token, publishedIds: publicIds \}\)/);
   assert.doesNotMatch(route, /\/calendar|Promise\.all\(.*publicIds/);
-  assert.match(worker, /warmVacationDiscoveryCache\(database, scheduledAt\)[\s\S]*warmEventDiscoveryCache\(database, scheduledAt\)/);
+  assert.match(worker, /runHomeSliderSync\(database, scheduledAt/);
+  assert.match(sync, /for \(const preset of eventDealPresets\(now\)\)/);
+  assert.match(sync, /loadEventDiscovery\(\{ date: target\.from/);
   assert.match(mcp, /world === "events"[\s\S]*warmEventDiscoveryCache\(db\)/);
 });
 
@@ -97,7 +103,7 @@ test("card galleries advance past broken supplier images and withdraw media afte
     readEffectiveWorldCss(),
   ]);
   assert.match(gallery, /onOriginalFailure=\{\(\) => \{[\s\S]*const failed = new Set\(brokenImages\)\.add\(currentImage\)[\s\S]*setImageIndex\(nextIndex\)/);
-  assert.match(hook, /findReadyPreviewImage\(imagesRef\.current, target, direction,[\s\S]*?loadPreviewImage\(src\)/);
+  assert.match(hook, /findReadyPreviewImage\(images, target, direction,[\s\S]*?loadPreviewImage\(src\)/);
   assert.match(loader, /for \(let index = startIndex; index >= 0 && index < images\.length; index \+= direction\)/);
   assert.match(gallery, /galleryImages\.every\(\(image\) => brokenImages\.has\(image\)\)/);
   assert.match(gallery, /onMediaUnavailable\?\.\(\)/);

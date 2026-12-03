@@ -10,6 +10,7 @@ import ExperienceMetricsControl from './experience-metrics-control';
 import VacationUnitGaps from './vacation-unit-gaps';
 import PlaceAmenityGaps from './place-amenity-gaps';
 import CalendarSupplierIssues from './calendar-supplier-issues';
+import HomeSliderSync from './home-slider-sync';
 import EventCapacityGaps from './event-capacity-gaps';
 import { explainQualityIncident } from './incident-explanation';
 import { useAdminAccess, useAdminCanEdit } from "../admin-access-context";
@@ -301,6 +302,7 @@ export default function QualityPage() {
       <a href="#quality-tools" onClick={() => { const tools = document.getElementById("quality-tools"); if (tools instanceof HTMLDetailsElement) tools.open = true; }}>בדיקות והגדרות</a>
       {adminRouteAllowed(access, "/admin/content-queue") ? <a href="/admin/content-queue">תור עמודי חיפוש</a> : null}
     </nav>
+    <HomeSliderSync />
     <PlaceAmenityGaps />
     {job ? <section className={styles.section} aria-label="בדיקות ברקע">
       <h2>{jobRunning ? "הבדיקה מתקדמת ברקע" : job.status === "completed" ? "ריצת הבדיקות הסתיימה" : job.status === "cancelled" ? "הבדיקה בוטלה" : "הבדיקה נעצרה לפני השלמה"}</h2>

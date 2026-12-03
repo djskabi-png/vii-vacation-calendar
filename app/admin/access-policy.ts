@@ -1,7 +1,7 @@
 // Admin-only shared policy. No credentials, database access or owner identity.
 export const adminModules = [
   { id: "overview", label: "תמונת מצב וקידום", editable: true, pages: ["/admin", "/admin/growth", "/admin/edit"], apis: ["overview", "sitemap"] },
-  { id: "quality", label: "איכות ויציבות", editable: true, pages: ["/admin/quality"], apis: ["quality", "quality-attestation"] },
+  { id: "quality", label: "איכות ויציבות", editable: true, pages: ["/admin/quality"], apis: ["quality", "quality-attestation", "home-slider-sync"] },
   { id: "content", label: "סטודיו תוכן", editable: true, pages: ["/admin/content-studio", "/admin/quick-choices"], apis: ["content-studio", "quick-choices"] },
   { id: "worlds", label: "בקרת עולמות", editable: true, pages: ["/admin/worlds"], apis: ["worlds"] },
   { id: "search", label: "עמודי חיפוש ותור עבודה", editable: true, pages: ["/admin/search-pages", "/admin/content-queue"], apis: ["search-pages", "content-queue"] },
