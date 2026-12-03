@@ -667,7 +667,7 @@ button.inline-search__field { cursor: pointer; }
 .calendar-date-stage .calendar-month-nav__current { display: none; }
 .calendar-date-stage .calendar-month-nav__hint { display: block; color: var(--ink-soft); font-size: var(--search-caption-size); font-weight: var(--search-regular); }
 .calendar-date-stage:has(.demo-month:only-child) .calendar-month-nav__current { display: block; }
-.calendar-date-stage:has(.demo-month:only-child) .demo-month h3 { display: none; }
+.calendar-date-stage .dialog-months > .demo-month:only-child h3 { display: none; }
 .inline-search__panel .calendar-dialog.calendar-date-stage .calendar-month-nav button {
   display: grid;
   place-items: center;
@@ -1012,7 +1012,7 @@ button.inline-search__field { cursor: pointer; }
   .inline-search__panel .calendar-date-stage .dialog-months:has(> .demo-month:only-child) { grid-template-columns: minmax(0, 1fr); }
   .inline-search__panel .calendar-date-stage :is(.demo-day, .demo-day-empty) { min-height: 38px; }
   .calendar-date-stage .calendar-month-nav__current { display: block; }
-  .calendar-date-stage .demo-month h3 { display: none; }
+  .calendar-date-stage .dialog-months > .demo-month h3 { display: none; }
   .inline-search__panel .calendar-dialog.calendar-date-stage .calendar-month-nav button { flex-basis: 44px; width: 44px; height: 44px; }
   .calendar-date-stage__actions button { min-inline-size: 104px; border-radius: 10px; }
 }
