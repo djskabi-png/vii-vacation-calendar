@@ -25,3 +25,9 @@ test("unavailable or empty sources cannot be marked clear; SPA declares a single
   assert.equal(comparePlaceAmenityEvidence(place, evidence(["  חניה  "]), null, false).status, "matches");
   assert.deepEqual(comparePlaceAmenityEvidence(place, evidence(["סאונה"]), null, false).missing, ["סאונה"]);
 });
+
+test("a Hebrew item displayed in a combined label is not a missing facility", () => {
+  const heart = { ...place, published: ["מקלחון - ואמבטיית ג'קוזי", "מיזוג"] };
+  assert.deepEqual(comparePlaceAmenityEvidence(heart, evidence(["ואמבטיית ג'קוזי"]), evidence(["ואמבטיית ג'קוזי"]), true).missing, []);
+  assert.deepEqual(comparePlaceAmenityEvidence(heart, evidence(["מקלחון נגיש"]), evidence(["מקלחון נגיש"]), true).missing, ["מקלחון נגיש"]);
+});

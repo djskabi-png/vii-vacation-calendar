@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   const all = parameters.get("download") === "1";
   try {
     const { bucket } = await runtime();
-    const result = await readAmenityParity(bucket, { id, q, offset: Number(offset), all, view });
+    const result = await readAmenityParity(bucket, { id, q, offset: Number(offset), all, view, completed: parameters.get("completed") === "1" });
     if (!all) return Response.json(result, { headers });
     if (!result) return fail("audit_not_found", 404);
     const { rows, ...manifest } = result;

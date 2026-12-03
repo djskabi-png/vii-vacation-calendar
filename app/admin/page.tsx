@@ -68,7 +68,7 @@ export default function AdminHome() {
     }).catch(() => {
       if (!controller.signal.aborted) setPlaceAmenityGapCount(0);
     });
-    void fetch("/api/admin/quality/amenity-audit", {
+    void fetch("/api/admin/quality/amenity-audit?completed=1", {
       cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
     }).then(async response => {
       const report = response.ok ? await response.json() as { gaps?: number } | null : null;

@@ -19,7 +19,7 @@ export type AmenityParityRow = Pick<Target, "world" | "supplierId" | "name"> & {
 type Job = {
   id: string; startedAt: string; finishedAt?: string; state: "running" | "complete" | "stopped";
   inventory: Target[]; rows: AmenityParityRow[]; generations: Record<string, string>;
-  failures: Partial<Record<PlaceAmenityWorld, string>>; leaseUntil?: number;
+  failures: Partial<Record<PlaceAmenityWorld, string>>; leaseUntil?: number; previousCompleteId?: string;
 };
 const namespace = "vii-place-amenity-parity/v1/";
 const jobKey = namespace + "current.json";
@@ -35,10 +35,18 @@ const normalized = (value: string) => value.normalize("NFC").trim().replace(/\s+
 const digest = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
   byte => byte.toString(16).padStart(2, "0")).join("");
 
+function labelInPublished(label: string, projected: Set<string>) {
+  const key = normalized(label);
+  if (projected.has(key)) return true;
+  // Some accepted Hebrew labels combine a facility with a second item.
+  // Match the second item only when written as an explicit conjunction.
+  return key.startsWith("ו") && [...projected].some(value => value.endsWith(" - " + key));
+}
+
 export function comparePlaceAmenityEvidence(target: Target, short: Source | null, detail: Source | null, independentDetail: boolean): AmenityParityRow {
   const projected = new Set(target.published.map(normalized));
   const detailKeys = new Set((detail?.labels || []).map(normalized));
-  const missing = (independentDetail ? detail?.labels : short?.labels)?.filter(label => !projected.has(normalized(label))) ?? [];
+  const missing = (independentDetail ? detail?.labels : short?.labels)?.filter(label => !labelInPublished(label, projected)) ?? [];
   const shortOnly = independentDetail ? (short?.labels || []).filter(label => !detailKeys.has(normalized(label))) : [];
   const reason = !short || independentDetail && !detail ? "source_unavailable"
     : short.unresolved || detail?.unresolved ? "unmapped_source_attributes"
@@ -63,14 +71,22 @@ function summary(job: Job) {
     }),
   };
 }
-export async function readAmenityParity(bucket: R2Bucket, filter: { id?: string; q?: string; offset?: number; all?: boolean; view?: string } = {}) {
-  const stored = await storedJob(bucket, filter.id ? historyKey(filter.id) : jobKey);
+export async function readAmenityParity(bucket: R2Bucket, filter: { id?: string; q?: string; offset?: number; all?: boolean; view?: string; completed?: boolean } = {}) {
+  let stored = await storedJob(bucket, filter.id ? historyKey(filter.id) : jobKey);
+  if (filter.completed && stored && stored.value.state !== "complete") {
+    stored = stored.value.previousCompleteId ? await storedJob(bucket, historyKey(stored.value.previousCompleteId)) : null;
+  }
   if (!stored) return null;
+  const job = { ...stored.value, rows: stored.value.rows.map(row => {
+    if (!row.missing.some(label => labelInPublished(label, new Set(row.published.map(normalized))))) return row;
+    return comparePlaceAmenityEvidence({ world: row.world, supplierId: row.supplierId, name: row.name, published: row.published },
+      row.short, row.detail, row.world !== "spa");
+  }) };
   const q = (filter.q || "").trim().toLocaleLowerCase("he");
-  const rows = stored.value.rows.filter(row => (!q || String(row.supplierId) === q || row.name?.toLocaleLowerCase("he").includes(q))
+  const rows = job.rows.filter(row => (!q || String(row.supplierId) === q || row.name?.toLocaleLowerCase("he").includes(q))
     && (filter.all || filter.view === "all" || row.status === (filter.view === "review" ? "review" : "gap")));
   const offset = filter.offset ?? 0;
-  return { ...summary(stored.value), generations: stored.value.generations, matching: rows.length,
+  return { ...summary(job), generations: job.generations, matching: rows.length,
     rows: filter.all ? rows : rows.slice(offset, offset + 20), nextOffset: rows.length > offset + 20 ? offset + 20 : null };
 }
 
@@ -84,7 +100,8 @@ export async function startAmenityParity(service: Service, minimumAgeMs = 0) {
     const { world, supplierId, name } = place;
     inventory.push({ world, supplierId, name, published: await projectPlaceAmenityLabels(place) });
   }
-  const current: Job = { id: crypto.randomUUID(), state: "running", startedAt: new Date().toISOString(), inventory, rows: [], failures: {},
+  const previousCompleteId = previous?.value.state === "complete" ? previous.value.id : previous?.value.previousCompleteId;
+  const current: Job = { previousCompleteId, id: crypto.randomUUID(), state: "running", startedAt: new Date().toISOString(), inventory, rows: [], failures: {},
     generations: Object.fromEntries(states.map(state => [state.world, state.runId])) };
   const saved = await putPacedR2Json(service.bucket, jobKey, JSON.stringify(current), { httpMetadata: metadata,
     onlyIf: previous ? { etagMatches: previous.etag } : { etagDoesNotMatch: "*" } }, previous);
