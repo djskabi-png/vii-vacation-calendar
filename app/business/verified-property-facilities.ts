@@ -2,7 +2,7 @@ import { isVerifiedBedroomGroup } from "../lib/verified-sleeping-rooms.ts";
 import type { SupplierCatalogEntry } from "../lib/supplier-catalog-store.ts";
 
 const approvedPlaces = {
-  "vacation-11": { world: "vacations", supplierId: 11 },
+  "vacation-11": { world: "vacations", supplierId: 11, areaSource: "repeated-unit-total" },
   "vacation-2236": { world: "vacations", supplierId: 2236 },
   "event-1085": { world: "events", supplierId: 1085 },
   "hourly-1011": { world: "rooms", supplierId: 1011 },

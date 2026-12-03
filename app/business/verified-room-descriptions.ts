@@ -106,10 +106,16 @@ export function projectBizOnlineFacilities(site: ApprovedFacilitiesSite, source:
     return { id, name, quantity, guests: room.maxGuests, bedrooms: room.bedrooms, bathrooms: room.bathrooms,
       showers: room.showers, builtArea: room.roomSize, featureGroups: scope.groups };
   });
+  // At Hilat Hanof, BizOnline repeats the area of the entire property on every unit.
+  const reportedUnitTotals = detail.rooms.map(value => record(value).totalSize);
+  const firstTotal = reportedUnitTotals[0];
+  const confirmedCompoundArea = "areaSource" in site && site.areaSource === "repeated-unit-total"
+    && typeof firstTotal === "number" && Number.isFinite(firstTotal) && firstTotal > 0
+    && reportedUnitTotals.every(total => total === firstTotal) ? firstTotal : undefined;
   const units = rooms.reduce((sum, room) => sum + room.quantity, 0);
   return {
     entry: { supplierId: site.supplierId, summary: { units, scenario: units === 1 ? "single" : "multi" },
-      detail: { rooms, featureGroups: shared.groups, bathrooms: detail.bathrooms, showers: detail.showers, totalArea: detail.totalSize } },
+      detail: { rooms, featureGroups: shared.groups, bathrooms: detail.bathrooms, showers: detail.showers, totalArea: detail.totalSize ?? confirmedCompoundArea } },
     descriptions,
     sharedDescriptions: Object.fromEntries(shared.descriptions.map(item => [item.title, item.description])),
   };
