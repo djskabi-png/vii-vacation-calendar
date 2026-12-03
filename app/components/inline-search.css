@@ -1112,8 +1112,9 @@ html:has(.inline-search[data-mobile-editor]) { overflow: hidden; }
 .inline-search[data-mobile-editor] .search-calendar-months {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 auto;
   gap: 12px;
-  max-block-size: clamp(228px, calc(var(--destination-height, 100dvh) - 300px), 490px);
+  min-block-size: 0;
   padding: 2px;
   overflow: auto;
   overscroll-behavior-y: contain;
@@ -1134,6 +1135,35 @@ html:has(.inline-search[data-mobile-editor]) { overflow: hidden; }
   flex: 0 0 auto;
   inline-size: 100%;
   margin: 0;
+}
+.inline-search[data-mobile-editor] .inline-search__layout > .inline-search__panel[data-step="dates"] {
+  display: flex;
+  flex: 1 1 0;
+  min-block-size: 180px;
+}
+.inline-search[data-mobile-editor] [data-date-picker-container],
+.inline-search[data-mobile-editor] [data-date-picker-container] > :is(.calendar-dialog, .spa-date-dialog, .event-date-dialog).calendar-date-stage,
+.inline-search[data-mobile-editor] .calendar-date-stage > :has(> .search-calendar-months) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.inline-search[data-mobile-editor] [data-date-picker-container] > :is(.calendar-dialog, .spa-date-dialog, .event-date-dialog).calendar-date-stage {
+  block-size: auto;
+}
+.inline-search[data-mobile-editor] .calendar-date-stage > :is(.calendar-date-stage__modes, .calendar-date-stage__actions),
+.inline-search[data-mobile-editor] .calendar-date-stage :is(.calendar-month-nav__hint, .event-flexibility) {
+  flex: 0 0 auto;
+}
+.inline-search[data-mobile-editor] .calendar-date-stage > :is(.calendar-date-stage__flex, .event-period-picker) {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  border-radius: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #8ba4af transparent;
 }
 .inline-search[data-mobile-editor] .inline-search__layout > :is(.inline-search__location, .inline-search__field-wrap) {
   border: 1px solid var(--search-line);
