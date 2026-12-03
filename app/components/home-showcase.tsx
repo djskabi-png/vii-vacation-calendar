@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { DiscoveryCard } from "./discovery-card";
 import type { Property } from "../data/site-data";
 import type { EventLastMinutePlace } from "../lib/event-last-minute-props";
@@ -16,11 +16,9 @@ import { TrailCard } from "./trail-card";
 import { PinIcon } from "../site-header";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { HomeLiveDeals, type HomeDealsInitialData } from "./home-live-deals";
-import { EventLastMinute } from "./event-last-minute";
 import { HomeManagedDiscovery } from "./home-discovery-sections";
 import { HomeSliderControls } from "./home-slider-controls";
 import { PlacePreviewCard } from "./place-preview-card";
-import { SpaPackageDeals } from "./spa-package-deals";
 import { HomeMobileRail } from "./home-mobile-rail";
 import { homeEventPhotography, homeReviewExcerpt } from "../lib/home-preview-content";
 import { worldTopicMedia, worldTopicImageCopy } from "../lib/world-topic-media";
@@ -32,11 +30,14 @@ import { useWorldAvailability } from "./world-availability-provider";
 import { latinBusinessAlias, localizedBusinessText } from "../i18n/localized-business-content";
 import { localizedPath } from "../i18n/locale-routing";
 
-// These sliders fetch their own availability. They must not wait for the
-// unrelated four-world catalog or below-the-fold review queries.
-export function HomeLiveSections({ initialData, initialHolidayData, fallbackProperties = [], pendingSeed = false }: { initialData?: HomeDealsInitialData | null; initialHolidayData?: HomeDealsInitialData | null; fallbackProperties?: Property[]; pendingSeed?: boolean } = {}) {
+export function HomeLiveSections({ nearby, holidays }: { nearby: HomeDealsInitialData[]; holidays: HomeDealsInitialData[] }) {
   const { enabled } = useWorldAvailability();
-  return enabled("vacation") ? <><HomeLiveDeals deferUntilNearViewport initialData={initialData} fallbackProperties={fallbackProperties} pendingSeed={pendingSeed} /><HomeLiveDeals mode="holidays" deferUntilNearViewport initialData={initialHolidayData} fallbackProperties={fallbackProperties} pendingSeed={pendingSeed} /></> : null;
+  if (!enabled("vacation")) return null;
+  return <>
+    {nearby.length ? <HomeLiveDeals deferUntilNearViewport preparedTabs={nearby}
+      initialData={nearby.find(tab => tab.period === tab.display?.defaultPeriod) ?? nearby[0]} /> : null}
+    {holidays.length ? <HomeLiveDeals mode="holidays" deferUntilNearViewport preparedTabs={holidays} initialData={holidays[0]} /> : null}
+  </>;
 }
 
 export function HomeCatalogLoading() {
@@ -74,12 +75,14 @@ export type HomeRatedPlace = {
 
 type HomeEventPlace = EventLastMinutePlace & { description: string };
 
-export function HomeShowcase({ properties, eventPlaces, hourlyPlaces, providerPreview, attractionPreview }: {
+export function HomeShowcase({ properties, eventPlaces, hourlyPlaces, providerPreview, attractionPreview, spaDeals, eventDeals }: {
   properties: Pick<Property, "slug" | "name" | "location" | "area" | "image" | "videos">[];
   eventPlaces: HomeEventPlace[];
   hourlyPlaces: DiscoveryItem[];
   providerPreview: DiscoveryItem;
   attractionPreview: DiscoveryItem;
+  spaDeals: ReactNode;
+  eventDeals: ReactNode;
 }) {
   const router = useRouter();
   const documentSeed = useDocumentSeed();
@@ -170,11 +173,11 @@ export function HomeShowcase({ properties, eventPlaces, hourlyPlaces, providerPr
       </div>
     </section> : null}
 
-    {enabled("spa") ? <SpaPackageDeals deferUntilNearViewport /> : null}
+    {enabled("spa") ? spaDeals : null}
 
     {enabled("hourly") ? <section className="section home-short-stay" aria-labelledby="home-short-title"><div className="shell"><div className="section-head"><div><h2 id="home-short-title">חדרים לכמה שעות</h2><p>שהייה קצרה, פרטית וגמישה. בוחרים מקום ובודקים את מסגרת הזמן והמחיר.</p></div><div><Link href="/hourly">לכל החדרים</Link><HomeSliderControls railId="home-hourly-rail" label="חדרים לפי שעה" itemSelector=".home-slider__item" /></div></div><div id="home-hourly-rail" className="home-slider__track home-slider__track--discovery" data-horizontal-rail>{featuredHourly.map((item) => <div className="home-slider__item" key={item.id}><DiscoveryCard item={item} /></div>)}</div></div></section> : null}
 
-    {enabled("events") ? <><EventLastMinute places={eventPlaces} sectionId="home-event-deals" deferUntilNearViewport />
+    {enabled("events") ? <>{eventDeals}
     <section className="home-events-world" aria-labelledby="home-events-title">
       <div className="shell home-events-world__head"><div><span className="eyebrow">עולם האירועים</span><h2 id="home-events-title">כל סיבה טובה הופכת כאן לאירוע</h2><p>לופטים ומתחמים לימי הולדת, מסיבות, אירועי חברה וחגיגות פרטיות, עם חיפוש לפי כמות ואופי האירוע.</p></div><Link className="button" href="/events">נכנסים לעולם האירועים</Link></div>
       <div className="shell home-mobile-rail-controls"><HomeSliderControls railId="home-event-stories" label="מקומות לאירועים" itemSelector=".home-event-feature, .home-event-list__card" /></div>

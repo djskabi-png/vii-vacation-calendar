@@ -22,12 +22,13 @@ async function fixture(props={},language='he'){
  '../i18n/locale-provider':{useSiteLanguage:()=>({language,translate:v=>v})},'../i18n/locale-routing':{localizedPath:href=>href},
  './home-slider-controls':{HomeSliderControls:()=>null},'./property-card':{PropertyCard:({property})=>React.createElement('article',{'data-card':property.slug},property.name)},
  '../lib/regional-availability':{regionalAvailabilityRegion:()=>null,regionalAvailabilityTitle:()=>''},'../i18n/regional-availability-copy':{regionalExpansionCopy:{}},
- '../lib/deal-clock':{eligibleDealDate:()=>true},'./use-deal-clock':{useDealClock:()=>clock},
+ '../lib/deal-clock':{eligibleDealDate:()=>true},'./use-deal-clock':{useDealClock:()=>clock},'./use-offer-expiry':{useOfferExpiry:()=>{}},
+ './use-prepared-rail-intent':{usePreparedRailIntent:()=>{}},
  '../lib/discovery-client-cache.ts':{discoveryJson:(url,_scope,options)=>url.includes('/home-holidays?')?Promise.resolve({holidays}):new Promise((resolve,reject)=>requests.push({url,options,resolve,reject}))},
  '../lib/home-slider-contract.ts':{capHomeHolidayTabs:v=>v.slice(0,6)},'./use-document-seed':{useDocumentSeed:()=> 'fixed-seed'},'./use-public-promotion-weights':{usePublicPromotionWeights:()=>weight},
  '../lib/discovery-slider-order':{orderDiscoveryItems:v=>v, orderDiscoveryRail:v=>v.slice(0,20)},'../lib/vacation-online-first':{isHomeDealOnlineEligible:()=>true},'../data/search-taxonomy':{matchesSearchLocation:()=>true},
  '../lib/verified-slider-offers.ts':{canonicalVerifiedItems:v=>v,canonicalVerifiedSliderItems:v=>v},'../lib/home-period-landings.ts':{permanentHomePeriodLandings:Object.fromEntries(periods.map(v=>[v.id,'/period/'+v.id]))},
- '../lib/home-offer-freshness.ts':{HOME_OFFER_MAX_AGE_MS:300_000,homeOfferCheckedAt:v=>Date.parse(v?.cache?.checkedAt||''),isFreshHomeOffer:fresh,validHomeOfferResponse:fresh},
+ '../lib/home-offer-freshness.ts':{homeOfferExpiresAt:v=>v?.cache?.checkedAt?Date.parse(v.cache.checkedAt)+300_000:null,homeOfferCheckedAt:v=>Date.parse(v?.cache?.checkedAt||''),isFreshHomeOffer:fresh,validHomeOfferResponse:fresh},
  '../lib/discovery-recovery-policy.ts':{DISCOVERY_RECOVERY_BUDGET_MS:12_000,discoveryRecoveryDelay:()=>null},'../lib/home-deals-seed.ts':{acceptedHomeDealsSeed:(v,c)=>fresh(v)&&v.period===c.period},'../lib/deal-clock.ts':{dealClockKey:()=>clock.key},
  };
  const module={exports:{}};vm.runInNewContext(code,{module,exports:module.exports,require:n=>{if(n==='react'||n==='react/jsx-runtime')return require(n);if(!(n in modules))throw Error('Unstubbed dependency '+n);return modules[n];},URLSearchParams,AbortController,Date,setTimeout,clearTimeout,console});

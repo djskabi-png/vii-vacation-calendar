@@ -11,5 +11,5 @@ export function homeDealsPreparation(dependencies) {
  const source=readFileSync(new URL('../../app/lib/home-deals-snapshot.ts',import.meta.url),'utf8');
  const js=stripTypeScriptTypes(source.replace(/^import .*;\r?$/gm,''),{mode:'strip'}).replace(/^export /gm,'');
  const deps={runtimeDatabase:async()=>null,regionalAvailabilityRegion,selectRegionalOffers,eligibleDealDate,prioritizeOnlineFirst,isHomeDealOnlineEligible,compareVacationPriority,...dependencies};
- return new Function(...Object.keys(deps),`${js};return {applyHomeDealsCuration,selectHomeDeals,readHomeDealsSnapshot};`)(...Object.values(deps));
+ return new Function(...Object.keys(deps),`${js};return {applyHomeDealsCuration,selectHomeDeals,readHomeDealsTabs};`)(...Object.values(deps));
 }

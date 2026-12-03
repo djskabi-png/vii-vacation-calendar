@@ -32,11 +32,12 @@ test("holiday audience selection has exactly the requested three parties and saf
   assert.deepEqual(holidaySelection(new URLSearchParams()), { audience: "couple", part: "all" });
 });
 
-test("holiday discovery cache uses the same bounded one-hour stale policy as vacation discovery", () => {
+test("near-term holiday discovery uses the vacation limit and returns the calculated expiry", () => {
   const route = readFileSync(new URL("../app/api/vii/home-holiday-deals/route.ts", import.meta.url), "utf8");
   assert.deepEqual(HOLIDAY_DISCOVERY_POLICY, { freshMs: 5 * 60_000, staleMs: 60 * 60_000 });
   assert.deepEqual(HOLIDAY_DISCOVERY_POLICY, VACATION_DISCOVERY_POLICY);
   assert.match(route, /cachedHolidayDiscovery\(\{/);
+  assert.match(route, /expiresAt, availabilityStatus: "verified"/);
 });
 
 test("every holiday entry defaults to two guests without replacing explicit audience or period intent", () => {

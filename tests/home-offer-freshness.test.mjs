@@ -18,7 +18,7 @@ test("failed or future-timestamp refresh cannot resurrect an offer", () => {
 import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 import {homeDealDates,homeDealPeriods} from '../app/lib/vii-home-deals.ts';
-import {homeOfferCheckedAt} from '../app/lib/home-offer-freshness.ts';
+import {homeOfferCheckedAt,homeOfferExpiresAt} from '../app/lib/home-offer-freshness.ts';
 import {acceptedHomeDealsSeed} from "../app/lib/home-deals-seed.ts";
 import {discoveryRecoveryDelay} from '../app/lib/discovery-recovery-policy.ts';
 
@@ -33,6 +33,7 @@ function harness({seed,previous,loaded,failed=false,now=Date.parse(at)+59*60_000
  const transport=()=>failed?Promise.reject(new Error('offline')):Promise.resolve(loaded);
  const deps={initialSeedUsable:Boolean(seed),initialHolidaySeedUsable:false,initialData:seed,seedEnabled:Boolean(seed),dealRetry:0,acceptedHomeDealsSeed,active:true,clock:{key:'day',now:new Date(now)},mode:'near',holidayState:'ready',holidayId:null,holidays:[],fixedPeriod:'tomorrow',period:'tomorrow',language:'he',regionLabel:undefined,guests:2,selectionKey:'selection',lastGoodData:{current:good},automaticRetries:{current:new Map()},automaticRecoveryDelays:[1000],displaySettingsApplied:{current:true},setPeriodTabs(){},setPeriod(){},setData:v=>{data=v;},setState:v=>{state=v;},setDealRetry:fn=>{retries=fn(retries);},isFreshHomeOffer,HOME_OFFER_MAX_AGE_MS,homeOfferCheckedAt,homeDealDates,homeDealPeriods,sliderRequestBudgetMs:2_500,primeHomePeriodDeals:(_period,_language,_clock,_guests,_region,waitBudgetMs)=>{requests.push({timeoutMs:waitBudgetMs,totalTimeoutMs:waitBudgetMs,retries:0});return transport();},primeHomeHolidayDeals:()=>transport(),setTimeout:(fn,ms)=>{const id=++timerId;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)};
  deps.recoveryStartedAt={current:new Map(startedAt===undefined?[]:[['selection',startedAt]])};deps.selectionRecoveryBudgetMs=10_000;deps.discoveryRecoveryDelay=discoveryRecoveryDelay;deps.validHomeOfferResponse=validHomeOfferResponse;
+ deps.preparedTabs=undefined;deps.homeOfferExpiresAt=homeOfferExpiresAt;
  const cleanup=new Function(...Object.keys(deps),`${compiled};return effect();`)(...Object.values(deps));
  return{timers,cleanup,good,requests,get data(){return data;},get state(){return state;},get retries(){return retries;}};
 }

@@ -7,4 +7,15 @@ test('offscreen optional work starts once on approach and never duplicates on la
 test('direct keyboard or pointer interaction activates before observer delivery',()=>{for(const name of ['focusin','pointerdown']){const f=fixture();f.element.dispatchEvent(new Event(name));f.emit(true);assert.equal(f.count(),1);}});
 test('unmounted offscreen sections never start late work',()=>{const f=fixture();f.cleanup();f.emit(true);f.element.dispatchEvent(new Event('focusin'));assert.equal(f.count(),0);});
 test('unsupported observer falls back to complete immediate functionality',()=>{let count=0;observeSectionActivation(new EventTarget(),()=>count++,undefined);assert.equal(count,1);});
-test('only home opts into viewport deferral; standalone period and world pages keep default behavior',()=>{const home=readFileSync('app/components/home-showcase.tsx','utf8');assert.match(home,/<HomeLiveDeals deferUntilNearViewport/);assert.match(home,/<SpaPackageDeals deferUntilNearViewport/);assert.match(home,/sectionId="home-event-deals" deferUntilNearViewport/);for(const file of ['home-live-deals','event-last-minute','spa-package-deals']){const source=readFileSync(`app/components/${file}.tsx`,'utf8');assert.match(source,/deferUntilNearViewport\s*=\s*false/);assert.match(source,/useSectionActivation/);} });
+test('only home opts into viewport deferral; standalone period and world pages keep default behavior',()=>{
+  const home=readFileSync('app/components/home-showcase.tsx','utf8');
+  const seeded=readFileSync('app/components/home-live-sections-seeded.tsx','utf8');
+  assert.match(home,/<HomeLiveDeals deferUntilNearViewport/);
+  assert.match(seeded,/<SpaPackageDeals deferUntilNearViewport/);
+  assert.match(seeded,/sectionId="home-event-deals" deferUntilNearViewport/);
+  for(const file of ['home-live-deals','event-last-minute','spa-package-deals']){
+    const source=readFileSync(`app/components/${file}.tsx`,'utf8');
+    assert.match(source,/deferUntilNearViewport\s*=\s*false/);
+    assert.match(source,/useSectionActivation/);
+  }
+});

@@ -10,6 +10,7 @@ import { applyHolidayDisplaySettings, readHomeDisplaySettings, type HomeDisplayS
 import type { HomeHoliday } from './vii-home-holidays.ts';
 import type { DiscoveryVacationPlace } from './discovery-vacation-catalog.ts';
 import type { D1Database } from '../../types/cloudflare-runtime';
+import { holidayDiscoveryFreshness } from "./holiday-discovery-freshness.ts";
 
 export async function runHolidayWarmJobs<T>(items: (() => Promise<T>)[], options: { limit?: number; deadline?: number; now?: () => number } = {}) {
   const now = options.now ?? Date.now; const limit = options.limit ?? 2; const deadline = options.deadline ?? now() + 90_000;
@@ -18,7 +19,7 @@ export async function runHolidayWarmJobs<T>(items: (() => Promise<T>)[], options
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker)); return out;
 }
 
-export const HOLIDAY_DISCOVERY_POLICY = { freshMs: 5 * 60_000, staleMs: 60 * 60_000 } as const;
+export { HOLIDAY_DISCOVERY_POLICY } from "./holiday-discovery-freshness.ts";
 export function holidayDiscoveryKey(input: { id: number; from: string; till: string; guests: number; part: HolidayPart; requestedFrom?: string; requestedTill?: string; now?: Date }) {
   // Future holiday dates do not change at today's14:00 cutoff. Partition by
   // the actual window instead of discarding every prepared future holiday at
@@ -27,7 +28,9 @@ export function holidayDiscoveryKey(input: { id: number; from: string; till: str
   return ["vacation-holiday-window-v2", input.id, input.from, input.till, input.guests, input.part, input.requestedFrom ?? null, input.requestedTill ?? null] as const;
 }
 export function cachedHolidayDiscovery<T>(input: { db: D1Database | null; id: number; from: string; till: string; guests: number; part: HolidayPart; requestedFrom?: string; requestedTill?: string; now?: Date; load: () => Promise<T>; validate: (value: unknown) => boolean }) {
-  return cachedDiscovery({ key: holidayDiscoveryKey(input), db: input.db, policy: HOLIDAY_DISCOVERY_POLICY, load: input.load, validate: input.validate });
+  return cachedDiscovery({ key: holidayDiscoveryKey(input), db: input.db,
+    policy: holidayDiscoveryFreshness(input.requestedFrom ?? input.from, input.now ?? new Date()),
+    load: input.load, validate: input.validate });
 }
 
 export function holidayWarmSelections(holidays: HomeHoliday[], settings: HomeDisplaySettings) {

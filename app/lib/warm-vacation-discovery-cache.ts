@@ -7,6 +7,13 @@ import { cachedDiscovery } from "./discovery-offer-cache.ts";
 import { getHomeDeals, homeDealDates, homeDealPeriods } from "./vii-home-deals.ts";
 
 export const VACATION_DISCOVERY_POLICY = { freshMs: 5 * 60_000, staleMs: 60 * 60_000 } as const;
+type VacationDiscoveryPeriod = (typeof homeDealPeriods)[number]["id"];
+
+function vacationPeriodRefreshPolicy(period: VacationDiscoveryPeriod) {
+  return period === "thursday" || period === "friday"
+    ? { ...VACATION_DISCOVERY_POLICY, freshMs: 15 * 60_000 }
+    : VACATION_DISCOVERY_POLICY;
+}
 
 export function validVacationDiscoverySnapshot(value: unknown, expected?: { from: string; till: string; nights: number }): value is Awaited<ReturnType<typeof getHomeDeals>> {
   if (!value || typeof value !== "object" || !Array.isArray((value as { deals?: unknown }).deals)) return false;
@@ -27,12 +34,12 @@ async function vacationDiscoveryInputs(db: D1Database | null) {
     resolveCatalog: discoveryVacationCatalog(places, db ?? undefined) };
 }
 
-export async function refreshVacationDiscoveryPeriod(db: D1Database | null, period: (typeof homeDealPeriods)[number]["id"], guests = 2, now = new Date()) {
+export async function refreshVacationDiscoveryPeriod(db: D1Database | null, period: VacationDiscoveryPeriod, guests = 2, now = new Date()) {
   const dates = homeDealDates(period, now);
   return cachedDiscovery({
     key: ["vacation-near", dates.from, dates.till, guests],
     db,
-    policy: VACATION_DISCOVERY_POLICY,
+    policy: vacationPeriodRefreshPolicy(period),
     load: async () => getHomeDeals({ period, now, guests, ...await vacationDiscoveryInputs(db) }),
     validate: value => validVacationDiscoverySnapshot(value, dates),
   });
@@ -48,7 +55,7 @@ export async function warmVacationDiscoveryCache(db: D1Database, now = new Date(
   // for minutes, so today's visible keys stayed cold while distant dates were
   // processed. The ten-minute cron refreshes the active set again after every
   // Israel date boundary; durable stale snapshots cover a supplier incident.
-  const orderedPeriods = ["tomorrow", ...homeDealPeriods.map(item => item.id).filter(id => id !== "tomorrow")] as Array<(typeof homeDealPeriods)[number]["id"]>;
+  const orderedPeriods = ["tomorrow", ...homeDealPeriods.map(item => item.id).filter(id => id !== "tomorrow")] as VacationDiscoveryPeriod[];
   const seen = new Set<string>();
   for (const period of orderedPeriods) {
     const dates = homeDealDates(period, now);
@@ -57,7 +64,7 @@ export async function warmVacationDiscoveryCache(db: D1Database, now = new Date(
     seen.add(key);
     try {
       const cached = await cachedDiscovery({
-        key: ["vacation-near", dates.from, dates.till, 2], db, policy: VACATION_DISCOVERY_POLICY,
+        key: ["vacation-near", dates.from, dates.till, 2], db, policy: vacationPeriodRefreshPolicy(period),
         load: async () => getHomeDeals({ period, now, guests: 2, ...await (inputs ??= vacationDiscoveryInputs(db)) }),
         validate: value => validVacationDiscoverySnapshot(value, dates),
       });

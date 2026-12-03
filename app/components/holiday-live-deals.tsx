@@ -21,7 +21,7 @@ import { orderDiscoveryItems } from "../lib/discovery-slider-order.ts";
 import {usePublicPromotionWeights} from "./use-public-promotion-weights";
 import { useDocumentSeed } from "./use-document-seed.ts";
 import { DISCOVERY_RECOVERY_BUDGET_MS, discoveryRecoveryDelay } from "../lib/discovery-recovery-policy.ts";
-import { HOME_OFFER_MAX_AGE_MS, homeOfferCheckedAt, isFreshHomeOffer, validHomeOfferResponse } from "../lib/home-offer-freshness.ts";
+import { homeOfferExpiresAt, isFreshHomeOffer, validHomeOfferResponse } from "../lib/home-offer-freshness.ts";
 
 const copy = {
   he: { heading: "הדילים שמתאימים לכם", audience: "מי יוצא לחופשה?", family: "משפחה", couple: "זוג", group: "קבוצה גדולה", all: "כל החג", opening: "תחילת החג", middle: "אמצע החג", ending: "סוף החג", period: "מתי יוצאים?", guests: "אורחים", nights: "לילות", loading: "בודקים זמינות ומחיר להרכב שלכם", empty: "לא נמצאו דילים זמינים לבחירה הזאת", emptyHelp: "נסו חלק אחר בחג או שנו את התאריכים וההרכב בחיפוש.", error: "לא הצלחנו לבדוק זמינות כרגע", retry: "לנסות שוב", search: "שינוי תאריכים והרכב", reset: "חזרה לכל החג", count: "מקומות זמינים", basis: "המחירים מחושבים לפי", window: "השהייה עשויה להתחיל בכל תאריך בטווח הזה. התאריכים המדויקים מופיעים בכל דיל." },
@@ -30,8 +30,8 @@ const copy = {
   fr: { heading: "Des offres pour votre séjour", audience: "Avec qui partez-vous ?", family: "Famille", couple: "Couple", group: "Grand groupe", all: "Toutes les fêtes", opening: "Début", middle: "Milieu", ending: "Fin", period: "Quand partez-vous ?", guests: "personnes", nights: "nuits", loading: "Vérification des disponibilités et des prix pour votre groupe", empty: "Aucune offre disponible pour cette sélection", emptyHelp: "Essayez une autre période des fêtes ou modifiez les dates et le nombre de personnes.", error: "Impossible de vérifier les disponibilités pour le moment", retry: "Réessayer", search: "Modifier les dates et le groupe", reset: "Rechercher sur toutes les fêtes", count: "séjours disponibles", basis: "Prix calculés pour", window: "Le séjour peut commencer à toute date de cette période. Chaque offre indique ses dates exactes." },
 } as const;
 const icons = { family: Users, couple: Heart, group: UsersRound };
-type Result = { key: string; status: "loading" | "ready" | "error"; deals: HomeDeal[]; stale?: boolean; cache?: { checkedAt?: string } };
-type HolidayDealResponse = { holiday: HomeHoliday; deals: HomeDeal[]; cache?: { status: string; checkedAt?: string }; availabilityStatus?: "verified" | "refreshing" };
+type Result = { key: string; status: "loading" | "ready" | "error"; deals: HomeDeal[]; stale?: boolean; cache?: { checkedAt?: string }; expiresAt?: string };
+type HolidayDealResponse = { holiday: HomeHoliday; deals: HomeDeal[]; cache?: { status: string; checkedAt?: string }; expiresAt?: string; availabilityStatus?: "verified" | "refreshing" };
 
 export function HolidayLiveDeals({ holiday, initialSelection }: { holiday: HomeHoliday; initialSelection: HolidaySelection }) {
   const clock = useDealClock();
@@ -79,7 +79,8 @@ export function HolidayLiveDeals({ holiday, initialSelection }: { holiday: HomeH
     recoveryStartedAt.current.set(key, startedAt);
     const remainingBudget = () => Math.max(0, DISCOVERY_RECOVERY_BUDGET_MS - (Date.now() - startedAt));
     const request = ++generation.current;
-    setResult((current) => ({ key, status: "loading", cache: current.key === key ? current.cache : undefined, deals: current.key === key && isFreshHomeOffer(current) ? current.deals : [] }));
+    setResult((current) => current.key === key && isFreshHomeOffer(current)
+      ? { ...current, status: "loading" } : { key, status: "loading", deals: [] });
     if (currentHoliday.from >= holiday.till) { setResult({ key, status: "ready", deals: [] }); return () => controller.abort(); }
     if (holiday.id <= 0) { setResult({ key, status: "error", deals: [] }); return () => controller.abort(); }
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -111,14 +112,14 @@ export function HolidayLiveDeals({ holiday, initialSelection }: { holiday: HomeH
         }
         automaticRetries.current.delete(key);
         recoveryStartedAt.current.delete(key);
-        setResult({ key, status: "ready", deals: data.deals, cache: data.cache, stale: data.cache?.status === "stale" });
-        const checkedAt = homeOfferCheckedAt(data);
-        if (checkedAt !== null) expiryTimer = setTimeout(() => {
+        setResult({ key, status: "ready", deals: data.deals, cache: data.cache, expiresAt: data.expiresAt, stale: data.cache?.status === "stale" });
+        const expiresAt = homeOfferExpiresAt(data);
+        if (expiresAt !== null) expiryTimer = setTimeout(() => {
           automaticRetries.current.delete(key);
           recoveryStartedAt.current.delete(key);
           setResult({ key, status: "loading", deals: [] });
           setRetry(value => value + 1);
-        }, Math.max(1, checkedAt + HOME_OFFER_MAX_AGE_MS - Date.now()));
+        }, Math.max(1, expiresAt - Date.now()));
       })
       .catch(() => {
         if (!controller.signal.aborted && request === generation.current) {

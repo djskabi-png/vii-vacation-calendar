@@ -13,10 +13,11 @@ import {firstDealDate} from '../app/lib/deal-clock.ts';
 import {validDate} from '../app/lib/vii-live-search.ts';
 import {prioritizeOnlineFirst,isHomeDealOnlineEligible} from '../app/lib/vacation-online-first.ts';
 import {compareVacationPriority} from '../app/lib/vacation-priority.ts';
+import {holidayDiscoveryFreshness} from '../app/lib/holiday-discovery-freshness.ts';
 
 async function loadRoute(name, dependencies) {
  dependencies.requestStageTiming=requestStageTiming;
-  dependencies={homeDealDates,firstDealDate,validDate,prioritizeOnlineFirst,isHomeDealOnlineEligible,compareVacationPriority,runtimeCatalogDatabase:async()=>null,discoveryVacationCatalog:()=>async()=>new Map(),
+  dependencies={homeDealDates,holidayDiscoveryFreshness,firstDealDate,validDate,prioritizeOnlineFirst,isHomeDealOnlineEligible,compareVacationPriority,runtimeCatalogDatabase:async()=>null,discoveryVacationCatalog:()=>async()=>new Map(),
     verifiedPublicDiscoveryHeaders:()=>({"Cache-Control":"no-store"}),
     VACATION_DISCOVERY_POLICY:{freshMs:30*60_000,staleMs:30*86_400_000},
     getDiscoveryHolidays:async()=>[{id:123,from:'2099-12-05',till:'2099-12-07',nights:1}],cachedDiscovery:async({load})=>({value:await load(),cache:{status:'refreshed',checkedAt:new Date().toISOString()}}),
@@ -59,7 +60,7 @@ for(const name of ['home-deals','home-holiday-deals'])test(`${name} starts indep
   assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
   const deals=(await response.json()).deals;assert.equal(deals.length,1);assert.equal(deals[0].priceGuests,2);assert.equal(deals[0].siteID,1);
 });
-for(const route of ['home-deals','home-holiday-deals'])test(`${route} overlaps independent catalog and publication reads with discovery cache`,async()=>{
+for(const route of ['home-deals','home-holiday-deals'])test(`${route} keeps unrelated reads out of the discovery snapshot path`,async()=>{
   const source=await readFile(new URL(`../app/api/vii/${route}/route.ts`,import.meta.url),'utf8');
   if(route==='home-deals') {
     assert.match(source,/publicDiscoveryCatalogIndex\("vacations", db\)/);
@@ -71,7 +72,8 @@ for(const route of ['home-deals','home-holiday-deals'])test(`${route} overlaps i
     assert.match(source,/readCachedDiscovery/);
     assert.doesNotMatch(source,/supplierToken|getHomeDeals/);
   } else {
-    assert.match(source,/const \[db, index, token\] = await Promise\.all\(\[/);
+    assert.match(source,/const \[db, token\] = await Promise\.all\(\[/);
+    assert.ok(source.indexOf('if (!holiday) throw new Error') < source.indexOf('const { places: names, publishedIds: publicSiteIds }'));
     assert.match(source,/publicDiscoveryCatalogIndex\("vacations", db\)/);
     assert.match(source,/const resolveCatalog = async \(ids: number\[\]\) => discoveryVacationCatalog\(await publicCatalogSummaries/);
     assert.doesNotMatch(source,/publishedSupplierIds\(/);

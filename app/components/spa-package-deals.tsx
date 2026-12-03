@@ -15,7 +15,7 @@ import { localizedSpaPackageTitle, spaDealPeople } from "../i18n/localized-spa-p
 import { latinBusinessAlias, localizedBusinessText } from "../i18n/localized-business-content";
 import { validSpaDealDate } from "../lib/spa-package-deals";
 import { openPlaceInSameTabOnMobile } from "../lib/mobile-place-navigation";
-import { eligibleDealDate, normalizeDealDate } from "../lib/deal-clock";
+import { dealClockKey, eligibleDealDate, normalizeDealDate } from "../lib/deal-clock";
 import { eventDealDate } from "../lib/event-deal-dates";
 import { useDealClock } from "./use-deal-clock";
 import { regionalAvailabilityRegion, regionalAvailabilityTitle } from "../lib/regional-availability";
@@ -29,10 +29,15 @@ import { useDocumentSeed } from "./use-document-seed";
 import { useRailRefreshOrder } from "./use-rail-refresh-order";
 import { scheduleSpaDealFollowup } from "../lib/spa-followup";
 import { spaDealDays, supportedSpaDealDate, spaRailSelectionHref } from "../lib/spa-deal-window.ts";
+import { SPA_DISCOVERY_POLICY } from "../lib/spa-discovery-cache-key.ts";
+import type { PreparedSpaOffers } from "../lib/home-spa-snapshot.ts";
+import { useOfferExpiry } from "./use-offer-expiry";
+import { usePreparedRailIntent } from "./use-prepared-rail-intent";
 import { spaAllPackagesLabel } from "../i18n/spa-deal-link-copy.ts";
 type DealResponse = { cache?:{status:string}; availabilityStatus?:"verified"|"refreshing"; region?:string; expandedRegions?:Record<string,Partial<Record<SpaDealAudience,boolean>>>; checkedAt:string; days:string[]; offers:Record<string,Record<SpaDealAudience,SpaPackageDeal[]>> };
 const audiences:SpaDealAudience[] = ["single","couple","group"];
-export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateOffset,fixedDate,fixedWeekday,sectionTitle,layout="rail",deferUntilNearViewport=false}:{sectionId?:string;region?:string;fixedDateOffset?:0|1;fixedDate?:string;fixedWeekday?:SpaWeekdaySlug;sectionTitle?:string;layout?:"rail"|"grid";deferUntilNearViewport?:boolean}) {
+export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateOffset,fixedDate,fixedWeekday,sectionTitle,layout="rail",deferUntilNearViewport=false,prepared}:{sectionId?:string;region?:string;fixedDateOffset?:0|1;fixedDate?:string;fixedWeekday?:SpaWeekdaySlug;sectionTitle?:string;layout?:"rail"|"grid";deferUntilNearViewport?:boolean;prepared?:PreparedSpaOffers}) {
+ usePreparedRailIntent(sectionId, Boolean(prepared));
  const {language,translate} = useSiteLanguage();
  const active = useSectionActivation(`${sectionId}-title`,deferUntilNearViewport,"900px 0px");
  const clock = useDealClock();
@@ -52,8 +57,17 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
  const unsupportedDate = Boolean(clock && fullDateRequest && !supportedSpaDealDate(requestDate,clock.now,true));
  const requestKey = `${regionLabel || "all"}:${clockKey || "loading"}:${fullDateRequest ? requestDate : "rail"}`;
  const [result,setResult] = useState<{key:string;data:DealResponse|null;status:"loading"|"ready"|"error"}>({key:"",data:null,status:"loading"});
- const data = result.key === requestKey ? result.data : null;
- const status = result.key === requestKey ? result.status : "loading";
+ const now = clock?.now ?? (prepared ? new Date(prepared.renderedAt) : null);
+ const freshnessClock = clock ? Date.now() : now?.getTime() ?? Date.now();
+ const preparedCheckedAt = Date.parse(prepared?.checkedAt ?? "");
+ const preparedExpiry = preparedCheckedAt + SPA_DISCOVERY_POLICY.staleMs;
+ const preparedCurrent = prepared && now && (clockKey ?? dealClockKey(now)) === prepared.clockKey
+  && preparedCheckedAt <= freshnessClock && preparedExpiry > freshnessClock;
+ useOfferExpiry(preparedCurrent ? preparedExpiry : undefined);
+ const data: DealResponse | null = prepared
+  ? preparedCurrent ? { ...prepared, availabilityStatus: "verified" } : null
+  : result.key === requestKey ? result.data : null;
+ const status = preparedCurrent ? "ready" : result.key === requestKey ? result.status : "loading";
  const [unavailableMedia,setUnavailableMedia] = useState<Set<string>>(()=>new Set());
  const [attempt,setAttempt] = useState(0);
  const followupKeyRef = useRef(requestKey);
@@ -61,24 +75,26 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
  useEffect(() => { if (followupKeyRef.current !== requestKey) { followupKeyRef.current = requestKey; followupCountRef.current = 0; } }, [requestKey]);
  const requestedAudience = params.get("spaDealFor") as SpaDealAudience;
  const requestedAudienceValue:SpaDealAudience = audiences.includes(requestedAudience) ? requestedAudience : "single";
- const [audience,setAudience] = useState<SpaDealAudience>(requestedAudienceValue);
+ const [chosenAudience,setAudience] = useState<SpaDealAudience>(requestedAudienceValue);
  const [railDate,setRailDate] = useState(params.get("spaDealDate") || "");
  useEffect(()=>{setAudience(requestedAudienceValue);},[requestedAudienceValue,pathname]);
  const queryDate = params.get("spaDealDate") || "";
  useEffect(()=>{setRailDate(queryDate);},[queryDate,pathname]);
- const days = clock ? spaDealDays(clock.now).filter(day=>!data || data.days.includes(day)) : [];
+ const days = now ? spaDealDays(now).filter(day=>!data || data.days.includes(day)) : [];
  const date = resolvedWeekdayDate || fixedDate || presetDate || (days.includes(railDate) ? railDate : days[0] || "");
+ const availableAudiences = prepared ? audiences.filter(audience => Boolean(data?.offers[date]?.[audience]?.length)) : audiences;
+ const audience = availableAudiences.includes(chosenAudience) ? chosenAudience : availableAudiences[0] ?? chosenAudience;
  const pendingDateRef = useRef(date);
  useEffect(()=>{ if (date) pendingDateRef.current = date; },[date]);
  useEffect(()=>{
-  if(fixedDateOffset !== undefined || fixedDate || fixedWeekday || !clock || !requestedDate || (eligibleDealDate(requestedDate,clock.now) && (!data || data.days.includes(requestedDate)))) return;
+  if(prepared || fixedDateOffset !== undefined || fixedDate || fixedWeekday || !clock || !requestedDate || (eligibleDealDate(requestedDate,clock.now) && (!data || data.days.includes(requestedDate)))) return;
   const nextDate=date || normalizeDealDate(requestedDate,clock.now);
   const query=new URLSearchParams(params.toString());query.set("spaDealDate",nextDate);
   if(layout === "rail") { setRailDate(nextDate); window.history.replaceState(window.history.state,"",`${pathname}?${query.toString()}#${sectionId}`); }
   else router.replace(`${pathname}?${query.toString()}#${sectionId}`,{scroll:false});
- },[clock,data,requestedDate,params,pathname,router,sectionId,date,fixedDateOffset,fixedDate,fixedWeekday,layout]);
+ },[clock,data,requestedDate,params,pathname,router,sectionId,date,fixedDateOffset,fixedDate,fixedWeekday,layout,prepared]);
  useEffect(()=>{
-  if(!clockKey || !active || unsupportedDate) return;
+  if(prepared || !clockKey || !active || unsupportedDate) return;
   const controller = new AbortController();
   let followupTimer: number | undefined;
    // Availability has one transport identity per scope. Putting presentation
@@ -96,11 +112,12 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
     if(followup){followupCountRef.current = followup.nextCount; followupTimer = followup.timer as number; }}})
    .catch(()=>{if(!controller.signal.aborted) setResult(current=>current.key===requestKey&&current.data?{...current,status:"ready"}:{key:requestKey,data:null,status:"error"});});
   return ()=>{controller.abort(); if(followupTimer !== undefined) window.clearTimeout(followupTimer);};
- },[active,attempt,regionLabel,clockKey,requestKey,requestDate,fullDateRequest,unsupportedDate]);
+ },[active,attempt,regionLabel,clockKey,requestKey,requestDate,fullDateRequest,unsupportedDate,prepared]);
  useEffect(()=>{
+  if (prepared) return;
   const refresh=()=>{if(data && Date.now()-Date.parse(data.checkedAt)>300_000){setResult(current=>({...current,status:"loading"}));setAttempt(value=>value+1);}};
   window.addEventListener("focus",refresh); return ()=>window.removeEventListener("focus",refresh);
- },[data]);
+ },[data,prepared]);
  function select(nextDate:string|undefined,nextAudience:SpaDealAudience){
   const targetDate = nextDate || pendingDateRef.current || date;
   if (targetDate) pendingDateRef.current = targetDate;
@@ -133,8 +150,8 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
   ? `${sectionId}:${date}:${audience}:${regionLabel || ""}` : null, offers, offer => offer.siteId);
  const expandedRegion=!!scope && status==="ready" && data?.region===regionLabel && data?.expandedRegions?.[date]?.[audience]===true;
  const linkDate=date || (clock && validSpaDealDate(requestedDate)?normalizeDealDate(requestedDate,clock.now):"");
- const today = clock ? eventDealDate(0,clock.now) : "";
- const tomorrow = clock ? eventDealDate(1,clock.now) : "";
+ const today = now ? eventDealDate(0,now) : "";
+ const tomorrow = now ? eventDealDate(1,now) : "";
  const futureWeekday = date && date !== today && date !== tomorrow ? spaWeekdaySlugs[new Date(`${date}T12:00:00Z`).getUTCDay()] : "";
  const allBase=scope ? spaSearchHref(spaSearchStateFromValues(scope.label,audience)) : date === today ? "/spas/today" : date === tomorrow ? "/spas/tomorrow" : futureWeekday ? spaWeekdayPath(futureWeekday) : "/spas";
  const allQuery=new URLSearchParams({spaDealFor:audience,...(scope && linkDate?{date:linkDate}:{})});
@@ -144,7 +161,9 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
  const railId = `${sectionId}-rail`;
  const hasDateSelector = fixedDateOffset === undefined && days.includes(date);
  const showPriceOrder = layout === "grid" && data?.availabilityStatus !== "refreshing" && !expandedRegion;
- return <section id={sectionId} className={`section shell spa-package-deals${layout==="grid"?" spa-package-deals--grid":""}`} aria-labelledby={`${sectionId}-title`} data-no-translate>
+ if (prepared && !visibleOffers.length) return null;
+ return <section id={sectionId} data-vii-prepared-rail={prepared ? "" : undefined}
+  className={`section shell spa-package-deals${layout==="grid"?" spa-package-deals--grid":""}`} aria-labelledby={`${sectionId}-title`} data-no-translate>
   <div className="section-head spa-package-deals__head">
     <h2 id={`${sectionId}-title`}>{title}</h2>
     {layout === "rail" ? <div className="spa-package-deals__actions">
@@ -154,8 +173,8 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
   </div>
   <div className="spa-package-deals__surface">
   <div className="spa-package-deals__controls">
-   {fixedDateOffset===undefined?<div className="spa-package-deals__days" role="group" aria-label={text.days}>{days.map(day=><button type="button" key={day} aria-pressed={date===day} onClick={()=>select(day,audience)}><strong>{day===eventDealDate(0,clock!.now)?text.today:day===eventDealDate(1,clock!.now)?text.tomorrow:new Intl.DateTimeFormat(language==="he"?"he-IL":language,{weekday:"short",timeZone:"UTC"}).format(new Date(`${day}T12:00:00Z`))}</strong><small>{new Intl.DateTimeFormat(language==="he"?"he-IL":language,{day:"numeric",month:"numeric",timeZone:"UTC"}).format(new Date(`${day}T12:00:00Z`))}</small></button>)}</div>:null}
-   <div className="spa-package-deals__audiences" role="group" aria-label={text.who}><span className="spa-package-deals__audiences-label">{text.who}</span><div className="spa-package-deals__audience-options">{audiences.map(value=><button type="button" key={value} disabled={!clock} aria-pressed={audience===value} onClick={()=>select(undefined,value)}>{text.audiences[value]}</button>)}</div></div>
+   {fixedDateOffset===undefined?<div className="spa-package-deals__days" role="group" aria-label={text.days}>{days.map(day=><button type="button" key={day} data-vii-prepared-choice={prepared ? day : undefined} aria-pressed={date===day} onClick={()=>select(day,audience)}><strong>{day===today?text.today:day===tomorrow?text.tomorrow:new Intl.DateTimeFormat(language==="he"?"he-IL":language,{weekday:"short",timeZone:"UTC"}).format(new Date(`${day}T12:00:00Z`))}</strong><small>{new Intl.DateTimeFormat(language==="he"?"he-IL":language,{day:"numeric",month:"numeric",timeZone:"UTC"}).format(new Date(`${day}T12:00:00Z`))}</small></button>)}</div>:null}
+   <div className="spa-package-deals__audiences" role="group" aria-label={text.who}><span className="spa-package-deals__audiences-label">{text.who}</span><div className="spa-package-deals__audience-options">{availableAudiences.map(value=><button type="button" key={value} data-vii-prepared-choice={prepared ? value : undefined} disabled={!now} aria-pressed={audience===value} onClick={()=>select(undefined,value)}>{text.audiences[value]}</button>)}</div></div>
   </div>
   <div className={refreshing?"spa-package-deals__results is-refreshing":"spa-package-deals__results"} aria-busy={requestPending} aria-live="polite" inert={refreshing || undefined}>
    {unsupportedDate?<p className="event-rail-status" role="status">{{he:"החבילות לתאריך הזה עדיין לא פורסמו",en:"Packages for this date have not been published yet",ru:"Пакеты на эту дату ещё не опубликованы",fr:"Les forfaits pour cette date ne sont pas encore publiés"}[language]}</p>:null}

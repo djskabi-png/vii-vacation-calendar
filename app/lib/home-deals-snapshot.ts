@@ -42,19 +42,25 @@ export function selectHomeDeals(deals: readonly HomeDeal[], index: Awaited<Retur
   return { deals: prioritizeOnlineFirst(selected?.offers ?? ordered, deal => isHomeDealOnlineEligible(deal), (a, b) => compareVacationPriority(a, b, a.siteID, b.siteID, `home-deals:${period}`)), expanded: Boolean(selected?.expanded) };
 }
 
-/** Read-only homepage discovery preparation. It deliberately never calls a supplier.
- * Missing snapshots are returned as null so SSR can stay bounded and the client/API
- * can perform the existing background warming path. */
-export async function readHomeDealsSnapshot(options: { period?: HomeDealPeriod; guests: number; locale: SiteLanguage; region?: string | null; now?: Date }): Promise<HomeDealsSnapshotResponse | null> {
-  const now = options.now ?? new Date();
+type HomeDealsSnapshotOptions = { guests: number; locale: SiteLanguage; now?: Date };
+
+async function homeDealsSnapshotSources(locale: SiteLanguage) {
   const dbPromise = runtimeCatalogDatabase();
-  const [display, db, index] = await Promise.all([
-    runtimeDatabase().then(database => readHomeDisplaySettings(database ?? undefined, options.locale)).catch(() => readHomeDisplaySettings(undefined, options.locale)),
+  const primary = runtimeDatabase().catch(() => null);
+  return Promise.all([
+    primary.then(database => readHomeDisplaySettings(database ?? undefined, locale)).catch(() => readHomeDisplaySettings(undefined, locale)),
     dbPromise,
     dbPromise.then(database => publicDiscoveryCatalogIndex("vacations", database)),
+    primary,
   ]);
+}
+
+/** Read accepted availability without starting another refresh. */
+async function homeDealsSnapshotForPeriod(
+  options: HomeDealsSnapshotOptions, now: Date, requestedPeriod: HomeDealPeriod,
+  [display, db, index, primary]: Awaited<ReturnType<typeof homeDealsSnapshotSources>>,
+): Promise<HomeDealsSnapshotResponse | null> {
   if (!db) return null;
-  const requestedPeriod = options.period ?? display.defaultPeriod;
   const dates = homeDealDates(requestedPeriod, now);
   let cached: Awaited<ReturnType<typeof readCachedDiscovery<{ dates: typeof dates; checkedAt: string | null; deals: HomeDeal[] }>>>;
   try {
@@ -63,10 +69,27 @@ export async function readHomeDealsSnapshot(options: { period?: HomeDealPeriod; 
   // Anonymous home HTML can live for five minutes. Leave six minutes of
   // headroom so a stored document never extends the one-hour offer window.
   const checkedAt = Date.parse(cached.cache.checkedAt);
-  if (!Number.isFinite(checkedAt) || Date.now() - checkedAt >= 54 * 60_000) return null;
-  const curated = await applyHomeDealsCuration(cached.value.deals, requestedPeriod);
-  const selectedDeals = selectHomeDeals(curated, index, dates, options.guests, now, options.region, requestedPeriod);
+  if (!Number.isFinite(checkedAt) || checkedAt > now.getTime() || now.getTime() - checkedAt >= 54 * 60_000) return null;
+  const curated = primary
+    ? await curateHomeDeals(primary, cached.value.deals, requestedPeriod).catch(() => cached.value.deals)
+    : cached.value.deals;
+  const selectedDeals = selectHomeDeals(curated, index, dates, options.guests, now, null, requestedPeriod);
   const deals = selectedDeals.deals;
-  const region = regionalAvailabilityRegion(options.region);
-  return { ...cached.value, period: requestedPeriod, requestedPeriod, locale: options.locale, guests: options.guests, clockKey: dealClockKey(now), renderedAt: now.toISOString(), dates, cache: cached.cache, availabilityStatus: "verified", deals, ...(region ? { region: region.label, expandedRegion: selectedDeals.expanded, regionalOrder: deals.map(deal => deal.siteID) } : {}), display: { periods: display.periods, defaultPeriod: display.defaultPeriod } };
+  return { ...cached.value, period: requestedPeriod, requestedPeriod, locale: options.locale, guests: options.guests, clockKey: dealClockKey(now), renderedAt: now.toISOString(), dates, cache: cached.cache, availabilityStatus: "verified", deals, display: { periods: display.periods, defaultPeriod: display.defaultPeriod } };
+}
+
+export async function readHomeDealsTabs(options: HomeDealsSnapshotOptions) {
+  const now = options.now ?? new Date();
+  const sources = await homeDealsSnapshotSources(options.locale);
+  const display = sources[0];
+  const snapshots = await Promise.all(display.periods.map(({ id }) => homeDealsSnapshotForPeriod(options, now, id, sources)));
+  const active = snapshots.filter((snapshot): snapshot is HomeDealsSnapshotResponse => Boolean(snapshot?.deals.length));
+  const activePeriods = display.periods.filter(({ id }) => active.some(snapshot => snapshot.period === id));
+  if (!activePeriods.length) return [];
+  const defaultPeriod = activePeriods.some(({ id }) => id === display.defaultPeriod) ? display.defaultPeriod : activePeriods[0].id;
+  return active.map(snapshot => ({
+    ...snapshot,
+    deals: snapshot.deals.slice(0, 6),
+    display: { periods: activePeriods, defaultPeriod },
+  }));
 }

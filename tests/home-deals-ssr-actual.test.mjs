@@ -31,6 +31,8 @@ function fixture(clock=null) {
  './use-paced-rail-render':hookModule.exports,
  'react':React,'react/jsx-runtime':jsx,'next/link':{default:({children,href})=>React.createElement('a',{href},children)},
  './use-section-activation':{useSectionActivation:()=>true},
+ './use-offer-expiry':{useOfferExpiry:()=>{}},
+ './use-prepared-rail-intent':{usePreparedRailIntent:()=>{}},
  '../lib/vii-home-deals':{homeDealDates,homeDealPeriods},
  '../i18n/locale-provider':{useSiteLanguage:()=>({language:'he',translate:x=>x})},
  '../i18n/locale-routing':{localizedPath:x=>x},
@@ -64,8 +66,18 @@ test('actual hydrated clock rejects previous cutoff seed',()=>{
  assert.doesNotMatch(fixture({key:dealClockKey(next),now:next})({initialData:seed}),/data-test-card/);
 });
 
-test('streaming fallback preserves rail geometry without interactive controls or network activation',()=>{
- const html=fixture()({pendingSeed:true});assert.match(html,/<section inert="" aria-busy="true"/);assert.match(html,/home-live-deals__loading/);assert.doesNotMatch(html,/data-test-card/);
+test('the prepared homepage rail is omitted without verified offers',()=>{
+ assert.equal(fixture()({preparedTabs:[]}), '');
+ assert.equal(fixture()({initialData:seed,preparedTabs:[{...seed,deals:[]}]}), '');
+});
+
+test('the prepared homepage rail only renders populated date tabs',()=>{
+ const settings={periods:[{id:'tomorrow',label:'Active date'},{id:'weekend',label:'Empty date'}],defaultPeriod:'tomorrow'};
+ const first={...seed,display:settings};
+ const html=fixture()({initialData:first,preparedTabs:[first,{...first,period:'weekend',deals:[]}]});
+ assert.match(html,/Active date/);
+ assert.match(html,/data-test-card="vacation-42"/);
+ assert.doesNotMatch(html,/Empty date|home-live-deals__loading"/);
 });
 
 test('mounted clock cannot resurrect an expired seed even while its date snapshot stays stable',()=>{

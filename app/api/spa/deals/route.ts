@@ -12,7 +12,7 @@ import { getRequestExecutionContext } from "vinext/shims/request-context";
 import { spaDiscoveryInputs } from "../../../lib/spa-discovery-inputs.ts";
 import { spaDealDays } from "../../../lib/spa-deal-window.ts";
 import { verifiedPublicDiscoveryHeaders } from "../../../lib/public-discovery-response.ts";
-import { spaDiscoveryAvailabilityCacheKey } from "../../../lib/spa-discovery-cache-key.ts";
+import { SPA_DISCOVERY_POLICY, spaDiscoveryAvailabilityCacheKey } from "../../../lib/spa-discovery-cache-key.ts";
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const region = regionalAvailabilityRegion(params.get("region"));
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     const audiences: SpaDealAudience[] = ["single", "couple", "group"];
     const { sites, cached, refresh, catalogMs, availabilityMs, elapsedMs } = await spaDiscoveryInputs(
       () => publicCatalogSummaries<SpaPlusSite>("spa"),
-      async () => cachedDiscovery({ key: spaDiscoveryAvailabilityCacheKey, db: await runtimeCatalogDatabase(), load: () => readSpaAvailability(), validate: Array.isArray }), full ? 8_000 : 4_500);
+      async () => cachedDiscovery({ key: spaDiscoveryAvailabilityCacheKey, db: await runtimeCatalogDatabase(), policy: SPA_DISCOVERY_POLICY, load: () => readSpaAvailability(), validate: Array.isArray }), full ? 8_000 : 4_500);
     const timing = `vii-catalog;dur=${catalogMs}, vii-availability;dur=${availabilityMs}, vii-spa-inputs;dur=${elapsedMs}`;
     if (!cached) {
       getRequestExecutionContext()?.waitUntil(refresh.then(() => undefined));

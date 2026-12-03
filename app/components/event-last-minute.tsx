@@ -5,7 +5,7 @@ import { useSectionActivation } from "./use-section-activation";
 import Link from "next/link";
 import type { EventLastMinutePlace } from "../lib/event-last-minute-props";
 import { eventOfferHref, eventPlaceHref } from "../lib/event-place-href";
-import { useViiLiveSearch } from "./use-vii-live-search";
+import { useViiLiveSearch, type LiveSearchState } from "./use-vii-live-search";
 import { EventRail } from "./event-rail";
 import { PlacePreviewCard } from "./place-preview-card";
 import { useSiteLanguage } from "../i18n/locale-provider";
@@ -18,7 +18,7 @@ import { homeEventPhotography } from "../lib/home-preview-content";
 import { matchesSearchLocation } from "../data/search-taxonomy";
 import { regionalAvailabilityRegion } from "../lib/regional-availability";
 import { regionalExpansionCopy } from "../i18n/regional-availability-copy";
-import { normalizeDealDate } from "../lib/deal-clock";
+import { dealClockKey, normalizeDealDate } from "../lib/deal-clock";
 import { useDealClock } from "./use-deal-clock";
 import { orderDiscoveryRail } from "../lib/discovery-slider-order";
 import {usePublicPromotionWeights} from "./use-public-promotion-weights";
@@ -28,7 +28,10 @@ import { useRailRefreshOrder } from "./use-rail-refresh-order";
 import { useStartingPrices } from "../lib/use-starting-prices";
 import { supplierStartingPrice } from "../lib/supplier-starting-price";
 import { CatalogStartingPrice } from "./catalog-starting-price";
-import { uniqueEventVenueItems, eventDealPagePath, type EventDealPresetId } from "../lib/event-discovery-contract.ts";
+import { EVENT_DISCOVERY_MAX_AGE_MS, uniqueEventVenueItems, eventDealPagePath, type EventDealPresetId } from "../lib/event-discovery-contract.ts";
+import type { PreparedEventTab } from "../lib/home-event-snapshot.ts";
+import { useOfferExpiry } from "./use-offer-expiry";
+import { usePreparedRailIntent } from "./use-prepared-rail-intent";
 import { ModernSelect } from "./modern-select";
 import { HomeSliderControls } from "./home-slider-controls";
 
@@ -43,7 +46,8 @@ function displayEventDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value.slice(8, 10)}.${value.slice(5, 7)}.${value.slice(0, 4)}` : value;
 }
 
-export function EventLastMinute({ places, sectionId = "event-last-minute", region, initialGuests = 20, fixedPreset, sectionTitle, layout = "rail", deferUntilNearViewport = false }: { places: EventLastMinutePlace[]; sectionId?: string; region?: string; initialGuests?: number; fixedPreset?: EventDealPresetId; sectionTitle?: string; layout?: "rail" | "grid"; deferUntilNearViewport?: boolean }) {
+export function EventLastMinute({ places, sectionId = "event-last-minute", region, initialGuests = 20, fixedPreset, sectionTitle, layout = "rail", deferUntilNearViewport = false, prepared }: { places: EventLastMinutePlace[]; sectionId?: string; region?: string; initialGuests?: number; fixedPreset?: EventDealPresetId; sectionTitle?: string; layout?: "rail" | "grid"; deferUntilNearViewport?: boolean; prepared?: { tabs: PreparedEventTab[]; renderedAt: string } }) {
+  usePreparedRailIntent(sectionId, Boolean(prepared));
   const { language, translate } = useSiteLanguage();
   const clock = useDealClock();
   const documentSeed = useDocumentSeed();
@@ -65,21 +69,38 @@ export function EventLastMinute({ places, sectionId = "event-last-minute", regio
   const [slotDraft, setSlotDraft] = useState("both");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
+    if (prepared) return;
     const timer = window.setTimeout(() => {
       const preset = eventDealPresets().find((item) => item.id === (fixedPreset || "lastminute"));
       setDate(preset?.date || eventDealDate(1));
       setInitialized(true);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [fixedPreset]);
-  const presets = clock ? eventDealPresets(clock.now) : [];
+  }, [fixedPreset, prepared]);
+  const renderedAt = prepared ? new Date(prepared.renderedAt) : null;
+  const preparedClock = clock?.key ?? (renderedAt ? dealClockKey(renderedAt) : null);
+  const freshnessClock = clock ? Date.now() : renderedAt?.getTime() ?? Date.now();
+  const preparedTabs = prepared?.tabs.filter(tab => {
+    const checkedAt = Date.parse(tab.checkedAt);
+    return tab.clockKey === preparedClock && tab.guests === guests && checkedAt <= freshnessClock
+      && checkedAt + EVENT_DISCOVERY_MAX_AGE_MS > freshnessClock;
+  });
+  useOfferExpiry(preparedTabs?.reduce((soonest, tab) =>
+    Math.min(soonest, Date.parse(tab.checkedAt) + EVENT_DISCOVERY_MAX_AGE_MS), Infinity));
+  const presets = preparedTabs ?? (clock ? eventDealPresets(clock.now) : []);
+  const preparedTab = preparedTabs?.find(tab => tab.id === selectedPreset) ?? preparedTabs?.[0];
   // A client component may survive navigation between preset pages. The route
   // owns its preset immediately, before an effect can reset prior local state.
-  const activePreset = fixedPreset || selectedPreset;
+  const activePreset = preparedTab?.id || fixedPreset || selectedPreset;
   const active = useSectionActivation(sectionId,deferUntilNearViewport,"900px 0px");
-  const date = clock && active && chosenDate ? (presets.find(preset => preset.id === activePreset)?.date || normalizeDealDate(chosenDate, clock.now)) : null;
-  const search = useViiLiveSearch("events", date, date, guests, undefined, undefined, selectedSlot, retry, true, scope?.label);
-  const startingPrices = useStartingPrices("events", active);
+  const requestedDate = !prepared && clock && active && chosenDate ? (presets.find(preset => preset.id === activePreset)?.date || normalizeDealDate(chosenDate, clock.now)) : null;
+  const date = preparedTab?.date ?? requestedDate;
+  const liveSearch = useViiLiveSearch("events", requestedDate, requestedDate, guests, undefined, undefined, selectedSlot, retry, true, scope?.label);
+  const search: LiveSearchState = preparedTab ? {
+    status: "ready", places: preparedTab.places, results: Object.fromEntries(preparedTab.offers.map(offer => [offer.siteID, offer])),
+    resultOrder: preparedTab.offers.map(offer => offer.siteID), checkedAt: preparedTab.checkedAt,
+  } : liveSearch;
+  const startingPrices = useStartingPrices("events", active && !prepared);
   const availablePlaces = search.places || places;
   const placeBySupplierId = new Map(availablePlaces.flatMap((place) => {
     const match = /^event-(\d+)$/.exec(place.slug);
@@ -117,13 +138,13 @@ export function EventLastMinute({ places, sectionId = "event-last-minute", regio
   });
   const pagePath = eventDealPagePath((activePreset || "lastminute") as EventDealPresetId);
   const searchPath = scope ? `${pagePath}?${new URLSearchParams({ region: scope.label })}` : pagePath;
-  const allLabel = ({ he: ["לכל אירועי הרגע האחרון", "לכל המקומות הפנויים לחמישי", "לכל המקומות הפנויים לשישי"], en: ["All last-minute event venues", "All Thursday venues", "All Friday venues"], ru: ["Все площадки в последний момент", "Все площадки в четверг", "Все площадки в пятницу"], fr: ["Tous les lieux de dernière minute", "Tous les lieux du jeudi", "Tous les lieux du vendredi"] } as const)[language][selectedPreset === "thursday" ? 1 : selectedPreset === "friday" ? 2 : 0];
+  const allLabel = ({ he: ["לכל אירועי הרגע האחרון", "לכל המקומות הפנויים לחמישי", "לכל המקומות הפנויים לשישי"], en: ["All last-minute event venues", "All Thursday venues", "All Friday venues"], ru: ["Все площадки в последний момент", "Все площадки в четверг", "Все площадки в пятницу"], fr: ["Tous les lieux de dernière minute", "Tous les lieux du jeudi", "Tous les lieux du vendredi"] } as const)[language][activePreset === "thursday" ? 1 : activePreset === "friday" ? 2 : 0];
   const applyLabel = ({ he: "בדיקת זמינות להרכב", en: "Check this party", ru: "Проверить состав", fr: "Vérifier ce groupe" } as const)[language];
-  const busy = search.status === "loading" || !initialized;
+  const busy = !preparedTab && (search.status === "loading" || !initialized);
   // Browse cards are useful only as a clearly labelled fallback. They must
   // never sit beside verified offers or inherit a selected-date availability
   // label when the live supplier check failed or returned no verified offer.
-  const showBrowseFallback = Boolean(!busy && !candidates.length && additionalPlaces.length && (search.status === "ready" || search.status === "error"));
+  const showBrowseFallback = Boolean(!prepared && !busy && !candidates.length && additionalPlaces.length && (search.status === "ready" || search.status === "error"));
   const visibleAdditionalPlaces = useRailRefreshOrder(refreshScope && showBrowseFallback ? `${refreshScope}:browse` : null,
     showBrowseFallback ? additionalPlaces : [], place => place.slug);
   const railId = `${sectionId}-rail`;
@@ -134,16 +155,19 @@ export function EventLastMinute({ places, sectionId = "event-last-minute", regio
     setSelectedPreset(id);
   }
 
-  return <section className={`section shell event-discovery-section event-deals${layout === "grid" ? " event-deals--grid" : ""}`} aria-labelledby={`${sectionId}-title`}>
+  if (prepared && !hasRailItems) return null;
+
+  return <section id={prepared ? sectionId : undefined} data-vii-prepared-rail={prepared ? "" : undefined}
+    className={`section shell event-discovery-section event-deals${layout === "grid" ? " event-deals--grid" : ""}`} aria-labelledby={`${sectionId}-title`}>
     <div className="section-head"><div><h2 id={`${sectionId}-title`}>{title}</h2></div>{layout === "rail" ? <div><Link href={localizedPath(searchPath, language)}>{allLabel}</Link><HomeSliderControls railId={railId} label={title} itemSelector=".event-rail-card" disabled={busy || !hasRailItems} /></div> : null}</div>
     {!fixedPreset ? <div className="home-live-deals__tabs event-last-minute-tabs" role="tablist" aria-label={text.title}>
-      {presets.map((preset, index) => <button type="button" role="tab" aria-controls={`${sectionId}-results`} aria-selected={selectedPreset === preset.id} tabIndex={selectedPreset === preset.id ? 0 : -1} key={preset.id} onClick={() => choosePreset(preset.id, preset.date)} onKeyDown={(event) => {
+      {presets.map((preset, index) => <button type="button" role="tab" data-vii-prepared-choice={prepared ? preset.id : undefined} aria-controls={`${sectionId}-results`} aria-selected={activePreset === preset.id} tabIndex={activePreset === preset.id ? 0 : -1} key={preset.id} onClick={() => choosePreset(preset.id, preset.date)} onKeyDown={(event) => {
         const next = event.key === "Home" ? 0 : event.key === "End" ? presets.length - 1 : event.key === "ArrowRight" ? (index + (language === "he" ? -1 : 1) + presets.length) % presets.length : event.key === "ArrowLeft" ? (index + (language === "he" ? 1 : -1) + presets.length) % presets.length : -1;
         if (next < 0) return;
         event.preventDefault();
         choosePreset(presets[next].id, presets[next].date);
         event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-      }}>{text.tabs[index]}</button>)}
+      }}>{text.tabs[preset.id === "thursday" ? 1 : preset.id === "friday" ? 2 : 0]}</button>)}
     </div> : null}
     {layout === "grid" && !fixedPreset ? <form className="event-deals__filters" onSubmit={event => { event.preventDefault(); const value = Number(guestDraft); if (Number.isSafeInteger(value) && value >= 1 && value <= 1000) { setGuests(value); setSelectedSlot(slotDraft === "morning" || slotDraft === "evening" ? slotDraft : undefined); } }}>
       <label>{text.people}<input type="number" min="1" max="1000" required value={guestDraft} onChange={event => setGuestDraft(event.target.value)} /></label>

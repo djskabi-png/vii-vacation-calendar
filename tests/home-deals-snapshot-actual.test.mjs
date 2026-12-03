@@ -18,11 +18,11 @@ function fixture({age=0,missing=false}={}){
  return{...homeDealsPreparation(deps),now,offer,get reads(){return reads},get key(){return key},get curationDb(){return curationDb},primary};
 }
 test('actual SSR reader uses CMS default, exact cache key, primary editorial DB and same shared published projection',async()=>{
- const f=fixture();const result=await f.readHomeDealsSnapshot({guests:2,locale:'he',now:f.now});
+ const f=fixture();const [result]=await f.readHomeDealsTabs({guests:2,locale:'he',now:f.now});
  assert.equal(result.period,'weekend');assert.deepEqual(f.key,['vacation-near',result.dates.from,result.dates.till,2]);assert.equal(f.reads,1);assert.equal(f.curationDb,f.primary);assert.deepEqual(result.deals,[f.offer]);assert.equal(result.renderedAt,f.now.toISOString());assert.equal(result.clockKey,dealClockKey(f.now));
 });
-test('actual SSR reader rejects snapshots too old for five-minute HTML lifetime and leaves API recovery untouched',async()=>{
- for(const options of [{age:54*60_000},{missing:true}]){const f=fixture(options);assert.equal(await f.readHomeDealsSnapshot({guests:2,locale:'he',now:f.now}),null);assert.equal(f.reads,1);}
+test('actual SSR reader rejects missing or old snapshots for the five-minute HTML lifetime',async()=>{
+ for(const options of [{age:54*60_000},{missing:true}]){const f=fixture(options);assert.deepEqual(await f.readHomeDealsTabs({guests:2,locale:'he',now:f.now}),[]);assert.equal(f.reads,1);}
 });
 
 test('actual full-page selector preserves every priced and unpriced identity beyond the old twenty-card cap', async()=>{

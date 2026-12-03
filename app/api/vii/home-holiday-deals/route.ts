@@ -4,7 +4,8 @@ import { publicCatalogSummaries } from "../../../lib/public-catalog-read.ts";
 import { curateHomeDeals } from "../../../lib/home-deal-curation.ts";
 import type { D1Database } from "../../../../types/cloudflare-runtime";
 import { holidayForRequestedStay, holidayParts, type HolidayPart } from "../../../lib/holiday-deal-selection.ts";
-import { cachedHolidayDiscovery, HOLIDAY_DISCOVERY_POLICY } from "../../../lib/warm-holiday-discovery-cache.ts";
+import { cachedHolidayDiscovery } from "../../../lib/warm-holiday-discovery-cache.ts";
+import { holidayDiscoveryFreshness } from "../../../lib/holiday-discovery-freshness.ts";
 import { runtimeCatalogDatabase } from "../../../lib/published-supplier-ids.ts";
 import { discoveryVacationCatalog, type DiscoveryVacationPlace } from "../../../lib/discovery-vacation-catalog.ts";
 import { getDiscoveryHolidays } from "../../../lib/discovery-holidays.ts";
@@ -91,7 +92,9 @@ export async function GET(request: Request) {
     }
     const result = cached.value;
     const deals = prioritizeOnlineFirst((await applyCuration(result.deals)).filter(deal => publicSiteIds.has(deal.siteID) && deal.priceGuests === guests && eligibleDealDate(deal.from, now)), deal => isHomeDealOnlineEligible(deal), (a, b) => compareVacationPriority(a, b, a.siteID, b.siteID, `holiday:${id}:${part}`));
-    return respond({ ...result, deals, cache: cached.cache, availabilityStatus: "verified" }, { headers: { ...verifiedPublicDiscoveryHeaders(request, now), "X-VII-Discovery-Cache": cached.cache.status } });
+    const policy = holidayDiscoveryFreshness(params.get("from") ?? holiday.from, now);
+    const expiresAt = new Date(Date.parse(cached.cache.checkedAt) + policy.staleMs).toISOString();
+    return respond({ ...result, deals, cache: cached.cache, expiresAt, availabilityStatus: "verified" }, { headers: { ...verifiedPublicDiscoveryHeaders(request, now), "X-VII-Discovery-Cache": cached.cache.status } });
   } catch (error) {
     const reason = error instanceof Error ? error.message : "supplier_unavailable";
     // Date matching is a discovery probe, not a request for a known holiday.

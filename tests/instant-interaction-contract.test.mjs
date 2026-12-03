@@ -17,7 +17,7 @@ test("live discovery families preserve last good content while refreshing", asyn
   assert.match(vacation, /const refreshing = displayState === "loading" && retainedData !== null/);
   assert.doesNotMatch(spa, /setStatus\("loading"\);\s*setData\(null\)/);
   assert.match(spa, /status==="loading"&&!data/);
-  assert.match(holiday, /deals: current\.key === key && isFreshHomeOffer\(current\) \? current\.deals : \[\]/);
+  assert.match(holiday, /current\.key === key && isFreshHomeOffer\(current\)\s*\? \{ \.\.\.current, status: "loading" \}/);
   assert.match(holiday, /const fail = \(\) => setResult\(current => current\.key === key && isFreshHomeOffer\(current\)/);
   assert.match(holiday, /\? \{ \.\.\.current, status: "ready" \} : \{ key, status: "error", deals: \[\] \}/);
   assert.match(styles, /\.home-live-deals__results\.is-refreshing/);

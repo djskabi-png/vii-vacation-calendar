@@ -28,12 +28,14 @@ import {isHomeDealOnlineEligible} from "../lib/vacation-online-first";
 import {matchesSearchLocation} from "../data/search-taxonomy";
 import { canonicalVerifiedItems } from "../lib/verified-slider-offers.ts";
 import { permanentHomePeriodLandings } from "../lib/home-period-landings.ts";
-import { HOME_OFFER_MAX_AGE_MS, homeOfferCheckedAt, isFreshHomeOffer, validHomeOfferResponse } from "../lib/home-offer-freshness.ts";
+import { homeOfferCheckedAt, homeOfferExpiresAt, isFreshHomeOffer, validHomeOfferResponse } from "../lib/home-offer-freshness.ts";
 import { DISCOVERY_RECOVERY_BUDGET_MS, discoveryRecoveryDelay } from "../lib/discovery-recovery-policy.ts";
 import { acceptedHomeDealsSeed } from "../lib/home-deals-seed.ts";
 import { dealClockKey } from "../lib/deal-clock.ts";
+import { useOfferExpiry } from "./use-offer-expiry";
+import { usePreparedRailIntent } from "./use-prepared-rail-intent";
 
-export type HomeDealsInitialData = { cache?: { status: string; checkedAt?: string }; availabilityStatus?: "verified" | "refreshing"; locale?: string; guests?: number; clockKey?: string; renderedAt?: string; region?: string; expandedRegion?: boolean; regionalOrder?: number[]; period?: HomeDealPeriod; holiday?: HomeHoliday; holidays?: HomeHoliday[]; dates: { from: string; till: string; nights: number }; deals: HomeDeal[]; display?: { periods: HomePeriodTab[]; defaultPeriod: HomeDealPeriod } };
+export type HomeDealsInitialData = { cache?: { status: string; checkedAt?: string }; availabilityStatus?: "verified" | "refreshing"; locale?: string; guests?: number; clockKey?: string; renderedAt?: string; expiresAt?: string; region?: string; expandedRegion?: boolean; regionalOrder?: number[]; period?: HomeDealPeriod; holiday?: HomeHoliday; holidays?: HomeHoliday[]; dates: { from: string; till: string; nights: number }; deals: HomeDeal[]; display?: { periods: HomePeriodTab[]; defaultPeriod: HomeDealPeriod } };
 type ResponseData = HomeDealsInitialData;
 
 const selectionRecoveryBudgetMs = DISCOVERY_RECOVERY_BUDGET_MS;
@@ -189,28 +191,46 @@ export function dealAvailability(deal: HomeDeal): ResolvedAvailability {
   };
 }
 
-export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, sectionTitle, allLinkLabel, layout = "rail", deferUntilNearViewport = false, initialData, fallbackProperties = [], pendingSeed = false }: { mode?: "near" | "holidays"; region?: string; guests?: number; fixedPeriod?: HomeDealPeriod; sectionTitle?: string; allLinkLabel?: string; layout?: "rail" | "grid"; deferUntilNearViewport?: boolean; initialData?: HomeDealsInitialData | null; fallbackProperties?: Property[]; pendingSeed?: boolean }) {
+export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, sectionTitle, allLinkLabel, layout = "rail", deferUntilNearViewport = false, initialData, fallbackProperties = [], preparedTabs }: { mode?: "near" | "holidays"; region?: string; guests?: number; fixedPeriod?: HomeDealPeriod; sectionTitle?: string; allLinkLabel?: string; layout?: "rail" | "grid"; deferUntilNearViewport?: boolean; initialData?: HomeDealsInitialData | null; fallbackProperties?: Property[]; preparedTabs?: readonly HomeDealsInitialData[] }) {
   const clock = useDealClock();
   const documentSeed=useDocumentSeed();
   const promotionWeight=usePublicPromotionWeights("vacations");
   const scope = mode === "near" ? regionalAvailabilityRegion(region) : null;
   const regionLabel = scope?.label;
   const sectionId = scope ? `regional-vacation-${scope.key}` : mode === "holidays" ? "home-holiday-deals" : "home-live-deals";
+  usePreparedRailIntent(sectionId, Boolean(preparedTabs));
   const deferRail = deferUntilNearViewport || (layout === "rail" && scope !== null);
   const activated = useSectionActivation(`${sectionId}-title`, deferRail, "200px 0px");
-  const active = !pendingSeed && activated;
+  const active = activated;
   const { language, translate } = useSiteLanguage();
+  const seedTime = clock?.now ?? new Date(initialData?.renderedAt || "");
+  const seedFreshnessNow = clock ? Date.now() : seedTime.getTime();
+  const eligiblePreparedTabs = preparedTabs?.filter(snapshot =>
+    snapshot.locale === language && snapshot.guests === guests && snapshot.clockKey === dealClockKey(seedTime)
+    && snapshot.availabilityStatus === "verified" && snapshot.deals.length > 0
+    && isFreshHomeOffer(snapshot, seedFreshnessNow));
+  const nextPreparedExpiry = eligiblePreparedTabs?.reduce((next, snapshot) =>
+    Math.min(next, homeOfferExpiresAt(snapshot) ?? Infinity), Infinity);
+  useOfferExpiry(nextPreparedExpiry);
   const [chosenPeriod, setPeriod] = useState<HomeDealPeriod>(fixedPeriod ?? initialData?.display?.defaultPeriod ?? "tomorrow");
-  const period = fixedPeriod ?? chosenPeriod;
-  const [periodTabs, setPeriodTabs] = useState<HomePeriodTab[]>(() => initialData?.display?.periods ?? homeDealPeriods.map((item, index) => ({ id: item.id, label: copy[language].tabs[index] })));
+  const period = fixedPeriod ?? (eligiblePreparedTabs?.some(snapshot => snapshot.period === chosenPeriod) === false
+    ? eligiblePreparedTabs[0]?.period ?? chosenPeriod : chosenPeriod);
+  const [loadedPeriodTabs, setPeriodTabs] = useState<HomePeriodTab[]>(() => initialData?.display?.periods ?? homeDealPeriods.map((item, index) => ({ id: item.id, label: copy[language].tabs[index] })));
+  const periodTabs = eligiblePreparedTabs
+    ? loadedPeriodTabs.filter(tab => eligiblePreparedTabs.some(snapshot => snapshot.period === tab.id))
+    : loadedPeriodTabs;
   const [seedEnabled, setSeedEnabled] = useState(true);
   const [tabsUsed, setTabsUsed] = useState(false);
   const [dealRetry, setDealRetry] = useState(0);
   const [holidayListRetry, setHolidayListRetry] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [scopedData, setScopedData] = useState<{ key: string; value: ResponseData } | null>(null);
-  const [holidays, setHolidays] = useState<HomeHoliday[]>(() => mode === "holidays" ? initialData?.holidays ?? (initialData?.holiday ? [initialData.holiday] : []) : []);
-  const [holidayId, setHolidayId] = useState<number | null>(() => mode === "holidays" ? initialData?.holiday?.id ?? null : null);
+  const [loadedHolidays, setHolidays] = useState<HomeHoliday[]>(() => mode === "holidays" ? initialData?.holidays ?? (initialData?.holiday ? [initialData.holiday] : []) : []);
+  const holidays = eligiblePreparedTabs
+    ? loadedHolidays.filter(holiday => eligiblePreparedTabs.some(snapshot => snapshot.holiday?.id === holiday.id))
+    : loadedHolidays;
+  const [chosenHolidayId, setHolidayId] = useState<number | null>(() => mode === "holidays" ? initialData?.holiday?.id ?? null : null);
+  const holidayId = preparedTabs && !holidays.some(holiday => holiday.id === chosenHolidayId) ? holidays[0]?.id ?? null : chosenHolidayId;
   const [holidayState, setHolidayState] = useState<"loading" | "ready" | "error">(() => mode === "holidays" && initialData?.holiday ? "ready" : "loading");
   const track = useRef<HTMLDivElement>(null);
   const lastGoodData = useRef(new Map<string, ResponseData>());
@@ -222,18 +242,17 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
   const selectionKey = `${language}:${clock?.key || "loading"}:` + (mode === "holidays" ? `holiday:${holidayId ?? "loading"}` : `near:${regionLabel || "all"}:${period}:${guests}`);
   // A serialized render time keeps the server and first hydration identical.
   // Once the shared clock mounts, its current Israel-day/cutoff wins.
-  const seedTime = clock?.now ?? new Date(initialData?.renderedAt || "");
   const seedDates = Number.isFinite(seedTime.getTime()) ? homeDealDates(period, seedTime) : null;
   // SSR validates the serialized snapshot against its own render instant so
   // server and first paint remain identical. Once the live clock mounts, real
   // wall time wins and an hour-old seed cannot be resurrected by a stale date
   // snapshot retained across navigation.
-  const seedFreshnessNow = clock ? Date.now() : seedTime.getTime();
   const initialSeedUsable = seedEnabled && mode === "near" && seedDates !== null && acceptedHomeDealsSeed(initialData, { period, guests, locale: language, region: regionLabel, ...seedDates, clockKey: dealClockKey(seedTime), now: seedFreshnessNow });
   const initialHolidaySeedUsable = Boolean(seedEnabled && mode === "holidays" && initialData?.holiday?.id === holidayId
     && initialData?.guests === guests && initialData?.locale === language && initialData?.clockKey === dealClockKey(seedTime)
     && isFreshHomeOffer(initialData));
-  const data = scopedData?.key === selectionKey && isFreshHomeOffer(scopedData.value)
+  const preparedData = eligiblePreparedTabs?.find(snapshot => mode === "near" ? snapshot.period === period : snapshot.holiday?.id === holidayId);
+  const data = preparedTabs ? preparedData ?? null : scopedData?.key === selectionKey && isFreshHomeOffer(scopedData.value)
     ? scopedData.value
     : scopedData === null && (initialSeedUsable || initialHolidaySeedUsable) ? initialData : null;
   function setData(value: ResponseData | null) {
@@ -249,7 +268,7 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
       : searchDates ? `/search?${new URLSearchParams({ from: searchDates.from, till: searchDates.till, guests: String(guests), ...(regionLabel ? { location: regionLabel } : {}) })}` : regionLabel ? `/search?${new URLSearchParams({ location: regionLabel, guests: String(guests) })}` : "/search";
 
   useEffect(() => {
-    if (!clock || !active) return;
+    if (preparedTabs || !clock || !active) return;
     if (mode !== "holidays") return;
     const controller = new AbortController();
     setHolidayState("loading");
@@ -267,10 +286,10 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
       })
       .catch(() => { if (!controller.signal.aborted) setHolidayState("error"); });
     return () => controller.abort();
-  }, [active, language, mode, holidayListRetry, clock?.key]);
+  }, [active, language, mode, holidayListRetry, clock?.key, preparedTabs]);
 
   useEffect(() => {
-    if (!clock || !active) return;
+    if (preparedTabs || !clock || !active) return;
     if (mode === "holidays" && (holidayState !== "ready" || holidayId === null)) return;
     const controller = new AbortController();
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -307,15 +326,15 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
     let expiryTimer: ReturnType<typeof setTimeout> | undefined;
     const armExpiry = (value: ResponseData | undefined) => {
       if (expiryTimer) clearTimeout(expiryTimer);
-      const checkedAt = homeOfferCheckedAt(value);
-      if (checkedAt === null || !isFreshHomeOffer(value)) return;
+      const expiry = homeOfferExpiresAt(value);
+      if (expiry === null || !isFreshHomeOffer(value)) return;
       expiryTimer = setTimeout(() => {
         lastGoodData.current.delete(selectionKey);
         setData(null);
         setState("loading");
         recoveryStartedAt.current.delete(selectionKey);
         setDealRetry((value) => value + 1);
-      }, Math.max(1, checkedAt + HOME_OFFER_MAX_AGE_MS - Date.now()));
+      }, Math.max(1, expiry - Date.now()));
     };
     armExpiry(accepted);
     const recover = (refreshPending = true) => {
@@ -398,10 +417,10 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
       // the same leased refresh again inside the shared, bounded deadline.
       .catch(() => { if (!controller.signal.aborted) recover(); });
     return () => { controller.abort(); if (retryTimer) clearTimeout(retryTimer); if (recoveryDeadlineTimer) clearTimeout(recoveryDeadlineTimer); if (expiryTimer) clearTimeout(expiryTimer); };
-  }, [active, period, fixedPeriod, holidayId, holidayState, holidays, language, mode, dealRetry, regionLabel, guests, selectionKey, clock?.key]);
+  }, [active, period, fixedPeriod, holidayId, holidayState, holidays, language, mode, dealRetry, regionLabel, guests, selectionKey, clock?.key, preparedTabs]);
 
   useEffect(() => {
-    if (!tabsUsed || !clock || !active || mode !== "near" || fixedPeriod || state !== "ready" || !data) return;
+    if (preparedTabs || !tabsUsed || !clock || !active || mode !== "near" || fixedPeriod || state !== "ready" || !data) return;
     const currentIndex = periodTabs.findIndex((item) => item.id === period);
     if (currentIndex < 0) return;
     const ordered = periodTabs
@@ -418,10 +437,10 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
       }
     }, backgroundPrimeDelayMs);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [active, clock?.key, data, fixedPeriod, guests, language, mode, period, periodTabs, regionLabel, state, tabsUsed]);
+  }, [active, clock?.key, data, fixedPeriod, guests, language, mode, period, periodTabs, regionLabel, state, tabsUsed, preparedTabs]);
 
   useEffect(() => {
-    if (!tabsUsed || !clock || !active || mode !== "holidays" || holidayState !== "ready" || holidayId === null) return;
+    if (preparedTabs || !tabsUsed || !clock || !active || mode !== "holidays" || holidayState !== "ready" || holidayId === null) return;
     const currentIndex = holidays.findIndex((item) => item.id === holidayId);
     if (currentIndex < 0) return;
     // Warm the nearest choices first and keep concurrency at one. This makes
@@ -444,7 +463,7 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
   // Do not restart this sweep when a visitor changes tabs or when a result is
   // painted. The selected request can adopt an in-flight prime; cancelling the
   // sweep on every click was exactly what left later holiday tabs cold.
-  }, [active, clock?.key, holidayState, holidays, mode, tabsUsed]);
+  }, [active, clock?.key, holidayState, holidays, mode, tabsUsed, preparedTabs]);
 
   function choose(value: HomeDealPeriod) {
     if (value === period) return;
@@ -483,7 +502,7 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
   // contents in small paint-separated batches. Rails keep their existing
   // viewport activation and 20-card presentation boundary.
   const renderedCount = usePacedRailRender(selectionKey, displayedDeals.length, active, layout === "grid" || deferUntilNearViewport && layout === "rail");
-  const displayState = mode === "holidays" && holidayState !== "ready" ? holidayState : scopedData && scopedData.key !== selectionKey ? "loading" : data && scopedData === null ? "ready" : state;
+  const displayState = preparedData ? "ready" : mode === "holidays" && holidayState !== "ready" ? holidayState : scopedData && scopedData.key !== selectionKey ? "loading" : data && scopedData === null ? "ready" : state;
   const refreshing = displayState === "loading" && retainedData !== null;
   // Complete result grids must never show real-looking catalog cards and then
   // replace them with a different availability set. Rails may keep their
@@ -543,17 +562,20 @@ export function HomeLiveDeals({ mode = "near", region, guests = 2, fixedPeriod, 
             </div>;
           }), [displayedDeals, renderedCount, mode, renderedHolidayId, period, active]);
 
-  return <section inert={pendingSeed || undefined} aria-busy={pendingSeed || undefined} className={`section home-recommended home-live-deals ${sectionId}${fixedPeriod ? " last-minute-page-deals" : ""}${layout === "grid" ? " home-live-deals--grid" : ""}`} aria-labelledby={`${sectionId}-title`}>
+  if (preparedTabs && !preparedData) return null;
+
+  return <section id={preparedTabs ? sectionId : undefined} data-vii-prepared-rail={preparedTabs ? "" : undefined}
+    className={`section home-recommended home-live-deals ${sectionId}${fixedPeriod ? " last-minute-page-deals" : ""}${layout === "grid" ? " home-live-deals--grid" : ""}`} aria-labelledby={`${sectionId}-title`}>
     <div className="shell">
       <div className="section-head"><div><h2 id={`${sectionId}-title`}>{visibleTitle}</h2></div><div>{layout === "grid" ? <span className="home-live-deals__count" aria-live="polite">{gridStatusLabel}</span> : <><Link href={localizedPath(searchHref, language)} prefetch={false} className="home-live-deals__all-link" suppressHydrationWarning>{allLabel}</Link><HomeSliderControls railId={`${sectionId}-rail`} label={visibleTitle} itemSelector=".home-live-deals__item" disabled={fallbackVisible ? fallbackPlaces.length === 0 : displayState !== "ready" || !displayedDealCount} /></>}</div></div>
       {!fixedPeriod ? <div className={`home-live-deals__tabs${mode === "near" ? " home-live-deals__tabs--near" : ""}`} role="tablist" aria-label={title}>
-        {mode === "near" ? periodTabs.map((item, index) => <button key={item.id} type="button" role="tab" aria-controls={`${sectionId}-results`} aria-selected={period === item.id} aria-busy={period === item.id && displayState === "loading" || undefined} tabIndex={period === item.id ? 0 : -1} onClick={() => choose(item.id)} onKeyDown={(event) => {
+        {mode === "near" ? periodTabs.map((item, index) => <button key={item.id} type="button" role="tab" data-vii-prepared-choice={preparedTabs ? item.id : undefined} aria-controls={`${sectionId}-results`} aria-selected={period === item.id} aria-busy={period === item.id && displayState === "loading" || undefined} tabIndex={period === item.id ? 0 : -1} onClick={() => choose(item.id)} onKeyDown={(event) => {
           const next = event.key === "Home" ? 0 : event.key === "End" ? periodTabs.length - 1 : event.key === "ArrowRight" ? (index + (language === "he" ? -1 : 1) + periodTabs.length) % periodTabs.length : event.key === "ArrowLeft" ? (index + (language === "he" ? 1 : -1) + periodTabs.length) % periodTabs.length : -1;
           if (next < 0) return;
           event.preventDefault();
           choose(periodTabs[next].id);
           event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-        }}>{item.label}</button>) : holidays.map((item, index) => <button key={item.id} type="button" role="tab" aria-controls={`${sectionId}-results`} aria-selected={holidayId === item.id} aria-busy={holidayId === item.id && displayState === "loading" || undefined} tabIndex={holidayId === item.id ? 0 : -1} onClick={() => chooseHoliday(item.id)} onKeyDown={(event) => {
+        }}>{item.label}</button>) : holidays.map((item, index) => <button key={item.id} type="button" role="tab" data-vii-prepared-choice={preparedTabs ? String(item.id) : undefined} aria-controls={`${sectionId}-results`} aria-selected={holidayId === item.id} aria-busy={holidayId === item.id && displayState === "loading" || undefined} tabIndex={holidayId === item.id ? 0 : -1} onClick={() => chooseHoliday(item.id)} onKeyDown={(event) => {
           const next = event.key === "Home" ? 0 : event.key === "End" ? holidays.length - 1 : event.key === "ArrowRight" ? (index + (language === "he" ? -1 : 1) + holidays.length) % holidays.length : event.key === "ArrowLeft" ? (index + (language === "he" ? 1 : -1) + holidays.length) % holidays.length : -1;
           if (next < 0) return;
           event.preventDefault();

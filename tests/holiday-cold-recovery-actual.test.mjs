@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import ts from 'typescript';
 import {execFileSync} from 'node:child_process';
 import {DISCOVERY_RECOVERY_BUDGET_MS,discoveryRecoveryDelay} from '../app/lib/discovery-recovery-policy.ts';
+import {holidayDiscoveryFreshness} from '../app/lib/holiday-discovery-freshness.ts';
 
 const source=fs.readFileSync(new URL('../app/components/home-live-deals.tsx',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const original=execFileSync('git',['show','2376a70cd84d95c65b9c2533a163243e713f6fa9:app/components/home-live-deals.tsx'],{encoding:'utf8'}).replaceAll('\r\n','\n');
@@ -26,10 +27,10 @@ async function simulate(text,readyAt=4_800,{networkError=false,active=true}={}){
  let pendingPrime=null;
  const transport=init=>new Promise((resolve,reject)=>{calls.push({at:now,signal:init.signal});setTimeout(()=>networkError?reject(Error('network')):resolve(now<readyAt?{holiday:{id:114},deals:[],availabilityStatus:'refreshing'}:{holiday:{id:114},dates:{from:'2026-11-08',till:'2026-11-09'},deals:[],availabilityStatus:'verified',cache:{checkedAt:new Date(0).toISOString()}}),2000)});
  const deps={initialSeedUsable:false,initialHolidaySeedUsable:false,initialData:undefined,seedEnabled:false,dealRetry:0,acceptedHomeDealsSeed:()=>false,active,clock,mode:'holidays',holidayState:'ready',holidayId:114,holidays:[{id:114}],selectionKey:'he:day:holiday:114',language:'he',period:'tomorrow',fixedPeriod:undefined,regionLabel:undefined,guests:2,
-  recoveryStartedAt:{current:new Map()},automaticRetries:{current:new Map()},lastGoodData:{current:new Map()},
+  recoveryStartedAt:{current:new Map()},automaticRetries:{current:new Map()},lastGoodData:{current:new Map()},preparedTabs:undefined,
   selectionRecoveryBudgetMs:text===original?10_000:DISCOVERY_RECOVERY_BUDGET_MS,sliderRequestBudgetMs:text===original?5_500:7_500,automaticRecoveryDelays:[1250,2500],discoveryRecoveryDelay,
   Date:DateFake,setTimeout,clearTimeout,AbortController,URLSearchParams,HOME_OFFER_MAX_AGE_MS:3_600_000,
-   homeOfferCheckedAt:value=>value?.cache?0:null,isFreshHomeOffer:value=>!!value?.cache,validHomeOfferResponse:()=>true,pendingHomeHolidayPrime:()=>undefined,waitForHolidayPrime:pending=>pending,cancelPendingHomeHolidayPrime:()=>undefined,
+   homeOfferCheckedAt:value=>value?.cache?0:null,homeOfferExpiresAt:value=>value?.cache?3_600_000:null,isFreshHomeOffer:value=>!!value?.cache,validHomeOfferResponse:()=>true,pendingHomeHolidayPrime:()=>undefined,waitForHolidayPrime:pending=>pending,cancelPendingHomeHolidayPrime:()=>undefined,
   setData:value=>{data=value},setState:value=>{status=value;states.push({at:now,status})},
   discoveryJson:(_url,_scope,init)=>transport(init),
   primeHomeHolidayDeals:()=>{if(pendingPrime)return pendingPrime;const controller=new AbortController();pendingPrime=transport({signal:controller.signal}).finally(()=>{pendingPrime=null});return pendingPrime},
@@ -94,6 +95,7 @@ test('a cached holiday response never reads full-world galleries or calls the su
   publicCatalogSummaries:()=>{throw Error('Full catalog must remain lazy')},getHomeHolidayDeals:()=>{throw Error('Supplier must remain lazy')},runtimeDatabase:async()=>null,prioritizeOnlineFirst:value=>value,isHomeDealOnlineEligible:()=>true,compareVacationPriority:()=>0,eligibleDealDate:()=>true,
    setTimeout:()=>0,getRequestExecutionContext:()=>null,verifiedPublicDiscoveryHeaders:()=>({'Cache-Control':'no-store'})};
  deps.cachedHolidayDiscovery=holidayDiscoveryFixture(deps.cachedDiscovery);
+ deps.holidayDiscoveryFreshness=holidayDiscoveryFreshness;
  const exports={};new Function(...Object.keys(deps),'exports',js)(...Object.values(deps),exports);
  const response=await exports.GET(new Request('https://example.test/?id=114'));assert.equal(response.status,200);const body=await response.json();assert.equal(body.availabilityStatus,'verified');assert.deepEqual(body.deals.map(x=>x.siteID),[12]);assert.ok(response.headers.has('Server-Timing'));
 });

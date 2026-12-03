@@ -10,7 +10,7 @@ const api = fs.readFileSync(new URL("../app/api/vii/home-deals/route.ts", import
 test("SSR discovery seed is snapshot-only and bounded", () => {
   assert.match(helper, /readCachedDiscovery/);
   assert.doesNotMatch(helper, /refreshVacationDiscoveryPeriod|fetch\s*\(/);
-  assert.match(wrapper, /setTimeout\(\(\) => resolve\(null\), 1500\)/);
+  assert.match(wrapper, /setTimeout\(\(\) => resolve\(\[\]\), 1500\)/);
   assert.match(wrapper, /x-vii-locale/);
 });
 

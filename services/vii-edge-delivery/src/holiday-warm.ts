@@ -1,4 +1,5 @@
 import { readJsonBody } from '../../../shared/request-body.ts';
+import { isFreshHomeOffer } from '../../../app/lib/home-offer-freshness.ts';
 
 type Holiday = { id?: unknown; from?: unknown; till?: unknown; exactStay?: unknown };
 type Options = { origin: string; build: string; now?: () => number } & (
@@ -66,8 +67,11 @@ export async function warmHolidaySnapshots({ origin, build, fetcher, ownedFetch,
         if (target.kind === 'holiday' && (body.holiday as Holiday | undefined)?.id !== target.id) throw new Error('holiday_warm_wrong_selection');
         if (target.kind === 'period' && body.period !== target.period) throw new Error('holiday_warm_wrong_period');
         if (body.availabilityStatus === 'refreshing') { report.preparing++; continue; }
-        const checkedAt = Date.parse((body.cache as { checkedAt?: string } | undefined)?.checkedAt || '');
-        if (body.availabilityStatus !== 'verified' || !Array.isArray(body.deals) || !Number.isFinite(checkedAt) || checkedAt > now() || now() - checkedAt >= 60 * 60_000) throw new Error('holiday_warm_unverified');
+        const accepted = {
+          cache: body.cache as { checkedAt?: string } | undefined,
+          expiresAt: target.kind === 'holiday' && typeof body.expiresAt === 'string' ? body.expiresAt : undefined,
+        };
+        if (body.availabilityStatus !== 'verified' || !Array.isArray(body.deals) || !isFreshHomeOffer(accepted, now())) throw new Error('holiday_warm_unverified');
         report.verified++;
       } catch { report.failed++; }
     }
