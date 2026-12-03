@@ -14,6 +14,7 @@ type Entry = {
   sourceMain: HTMLElement;
   originalDisplay: string;
   preview: HTMLElement;
+  releasePreviewLayout: () => void;
   search: HTMLElement;
   keyboard: boolean;
   focused: HTMLElement | null;
@@ -25,6 +26,7 @@ function pathKey(path: string) {
 
 function restoreSource(entry: Entry) {
   if (entry.sourceMain.style.display === "none") entry.sourceMain.style.display = entry.originalDisplay;
+  entry.releasePreviewLayout();
   entry.preview.remove();
 }
 
@@ -77,10 +79,25 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       const preview = document.createElement("main");
       preview.className = "home-page";
       preview.dataset.viiHomeEntry = "";
+      preview.dataset.world = "vacation";
+      preview.dataset.worldSurface = "vacation";
+      preview.style.position = "absolute";
+      preview.style.insetInline = "0";
+      const spacer = document.createElement("div");
+      const positionPreview = () => {
+        if (spacer.isConnected) preview.style.top = `${spacer.getBoundingClientRect().top + window.scrollY}px`;
+        spacer.style.height = `${preview.getBoundingClientRect().height}px`;
+      };
+      const sizeObserver = new ResizeObserver(positionPreview);
+      const releasePreviewLayout = () => {
+        sizeObserver.disconnect();
+        window.removeEventListener("resize", positionPreview);
+        spacer.remove();
+      };
       const search = document.createElement("div");
       search.style.display = "contents";
       const next: Entry = { sourcePath: pathname, destination: home, sourceMain: main,
-        originalDisplay: main.style.display, preview, search, keyboard: event.detail === 0, focused: null };
+        originalDisplay: main.style.display, preview, releasePreviewLayout, search, keyboard: event.detail === 0, focused: null };
       search.addEventListener("focusin", event => {
         if (event.target instanceof HTMLElement) next.focused = event.target;
       });
@@ -88,15 +105,22 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
         if (event.relatedTarget instanceof Element && !search.contains(event.relatedTarget)) next.focused = null;
       });
 
-      main.before(preview);
+      // The router can remove the source page before the destination slot
+      // mounts. Put the interactive preview outside both routed page trees.
+      main.before(spacer);
+      document.body.append(preview);
       main.style.display = "none";
       window.scrollTo(0, 0);
+      positionPreview();
       // Keep the ordinary Link responsible for history and the route request.
       // Only the already available search control is mounted immediately.
       flushSync(() => {
         setTransferredEntry(null);
         setEntry(next);
       });
+      positionPreview();
+      sizeObserver.observe(preview);
+      window.addEventListener("resize", positionPreview);
     }
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
