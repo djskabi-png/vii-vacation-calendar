@@ -117,6 +117,9 @@ function makeRoom(value: unknown, site: Site, descriptions: SupplierRoomDescript
     groups: groups.map(group => ({
       title: group.title,
       items: group.items.filter(label => !described.has(key(label))
+        // A dimension alone is not an amenity. The paired value is shown
+        // alongside the verified attribute when its source ID is available.
+        && !(site.supplierId === 11 && group.title === "מפרט הצימר" && /^\d+\s*[x×]\s*\d+$/iu.test(label))
         && (site.world !== "rooms" || !/^(?:\d+\s+)?מיט(?:ה|ות)(?:\s|$)/u.test(label)))
         .map(label => verifiedLabel(site, group.title, label, id)),
     })),

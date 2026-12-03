@@ -51,3 +51,9 @@ test("the supplier attribute ID pairs a description with its name and its own un
   assert.deepEqual(actual.locations["מסך טלוויזיה LCD"].details, [{ text: tv, rooms: ["צימר 1"] }]);
   assert.deepEqual(actual.locations["מיטה זוגית"].details, [{ text: "160 × 200", rooms: ["צימר 1"] }]);
 });
+
+test("an orphaned dimension stays out of the amenity list until there is an authoritative pairing", () => {
+  const actual = project([{ name: "צימר 1", featureGroups: [group("מפרט הצימר", "200X160"), group("חדר שינה", "מיטה זוגית")] }]);
+  assert.equal(actual.locations["200X160"], undefined);
+  assert.deepEqual(actual.locations["מיטה זוגית"].details, []);
+});
