@@ -47,11 +47,21 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
   const pathname = pathKey(usePathname() || "/");
   const { language, translate } = useSiteLanguage();
   const [entry, setEntry] = useState<Entry | null>(null);
+  const [transferredEntry, setTransferredEntry] = useState<Entry | null>(null);
   const home = pathKey(localizedPath("/", language));
   const arrived = entry?.destination === pathname;
   const pending = entry?.sourcePath === pathname;
+  const previewVisible = pending || arrived && transferredEntry !== entry;
+  const attachPreviewSearch = useCallback((slot: HTMLDivElement | null) => {
+    if (slot && entry && !entry.search.isConnected) moveSearch(slot, entry);
+  }, [entry]);
   const attachSearch = useCallback((slot: HTMLDivElement | null) => {
-    if (slot && entry) moveSearch(slot, entry);
+    if (!slot || !entry) return;
+    moveSearch(slot, entry);
+    // On Safari the active popover closes if its host leaves the document.
+    // Keep the preview attached until the real slot has received that host.
+    restoreSource(entry);
+    setTransferredEntry(entry);
   }, [entry]);
 
   useEffect(() => {
@@ -83,7 +93,10 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       window.scrollTo(0, 0);
       // Keep the ordinary Link responsible for history and the route request.
       // Only the already available search control is mounted immediately.
-      flushSync(() => setEntry(next));
+      flushSync(() => {
+        setTransferredEntry(null);
+        setEntry(next);
+      });
     }
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
@@ -97,11 +110,10 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
         heading?.setAttribute("tabindex", "-1");
         heading?.focus({ preventScroll: true });
       }
-    } else if (arrived) {
-      restoreSource(entry);
-    } else {
+    } else if (!arrived) {
       restoreSource(entry);
       setEntry(null);
+      setTransferredEntry(null);
     }
   }, [entry, pending, arrived]);
 
@@ -114,7 +126,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
   }, [entry]);
 
   useEffect(() => {
-    if (!entry || !pending) return;
+    if (!entry || !previewVisible) return;
     const timeout = window.setTimeout(() => setEntry(null), 8000);
     const pageLeft = () => setEntry(null);
     window.addEventListener("popstate", pageLeft, { once: true });
@@ -122,12 +134,12 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       window.clearTimeout(timeout);
       window.removeEventListener("popstate", pageLeft);
     };
-  }, [entry, pending]);
+  }, [entry, previewVisible]);
 
   return <HomeEntrySearchContext.Provider value={arrived ? attachSearch : null}>
     {children}
-    {pending && entry ? createPortal(
-      <HomeEntrySearchContext.Provider value={attachSearch}>
+    {previewVisible && entry ? createPortal(
+      <HomeEntrySearchContext.Provider value={attachPreviewSearch}>
         <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")} />
       </HomeEntrySearchContext.Provider>, entry.preview,
     ) : null}
