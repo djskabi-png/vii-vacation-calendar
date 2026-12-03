@@ -894,10 +894,13 @@ export function SearchBox({ mode: routeMode = "vacation", compact = false, homeP
       searchTimeout.current = window.setTimeout(finishSearch, NAVIGATION_RECOVERY_DELAY_MS);
       window.dispatchEvent(new CustomEvent(NAVIGATION_START_EVENT, { detail: { href: target, retry: "manual" } }));
       if (mode === "vacation") {
-        const params = new URL(target, window.location.origin).searchParams;
-        startExactVacationDiscovery(params, language);
-        startVacationHolidayMatch(params, language);
-        void fetchPublishedSearchCatalog("vacations").catch(() => {});
+        // Preloading is optional. Let the destination load its own data if it fails.
+        void Promise.resolve().then(() => {
+          const params = new URL(target, window.location.origin).searchParams;
+          startExactVacationDiscovery(params, language);
+          startVacationHolidayMatch(params, language);
+          return fetchPublishedSearchCatalog("vacations");
+        }).catch(() => {});
       }
       router.push(target);
       reportSearch();

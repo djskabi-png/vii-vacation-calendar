@@ -2,7 +2,7 @@ import sergey from "../../data/sergey-public-catalog.json" with { type: "json" }
 import { acceptedSergeySummaries, acceptedSergeyDetail } from "../../lib/accepted-bundled-catalog.ts";
 import hourly from "../../data/sergey-hourly-catalog.json" with { type: "json" };
 import spa from "../../data/spaplus-catalog.json" with { type: "json" };
-import { readSupplierCatalogEntry, readSupplierCatalogState, readSupplierCatalogSummaries, type SupplierCatalogWorld } from "../../lib/supplier-catalog-store.ts";
+import { readSupplierCatalogEntry, readSupplierCatalogPlaceSummaries, readSupplierCatalogState, readSupplierCatalogSummaries, type SupplierCatalogWorld } from "../../lib/supplier-catalog-store.ts";
 import type { D1Database } from "../../../types/cloudflare-runtime";
 import { searchPlaceInventory } from "../../data/search-place-inventory.ts";
 import { projectSpaCatalogEntries } from "../../lib/spa-editorial-policy.ts";
@@ -121,7 +121,17 @@ export async function catalogResponse(request: Request, db: D1Database | null): 
     if (snapshot) return Response.json(snapshot, { headers: publicCatalogCache });
   }
 
-  if (db) {
+  if (db && view === "lookup" && world !== "spa") {
+    try {
+      // The picker needs labels and canonical links, never full summaries or room details.
+      const catalog = await readSupplierCatalogPlaceSummaries(db, world);
+      if (catalog) return Response.json({ world, source: "runtime", fetchedAt: catalog.acceptedAt,
+        places: searchPlaceInventory(world === "vacations" ? "vacation" : world === "rooms" ? "hourly" : world,
+          catalog.places.filter(publicCatalogEntryAllowed)) }, { headers: publicCatalogCache });
+    } catch {
+      console.error("VII runtime catalog lookup unavailable", world);
+    }
+  } else if (db) {
     try {
       const state = await readSupplierCatalogState(db, world);
       if (state?.activeRunId) {
@@ -139,8 +149,7 @@ export async function catalogResponse(request: Request, db: D1Database | null): 
         const publicEntries = catalog.entries.filter((entry) => publicEntryAllowed(world, entry));
         const entries = world === "spa" ? await projectSpaCatalogEntries(publicEntries) : world === "rooms" ? publicEntries.map((entry) => projectHourlyEntry(entry as { supplierId: number; summary: { id?: string; description?: string | null } })) : publicEntries.map(projectSergeyPublicCatalogValue);
         if (view === "lookup") return Response.json({ world, source: "runtime", fetchedAt: catalog.acceptedAt,
-          places: searchPlaceInventory(world === "vacations" ? "vacation" : world === "rooms" ? "hourly" : world,
-            entries.map((entry) => entry.summary)) }, { headers: publicCatalogCache });
+          places: searchPlaceInventory("spa", entries.map((entry) => entry.summary)) }, { headers: publicCatalogCache });
         if (view === "search") {
           const searchWorld = world as "vacations" | "events";
           const projected = await projectPublicSearchCatalogEntries(searchWorld, publicEntries.map((entry) => entry.summary), await readPublishedItems(db, world === "vacations" ? "vacation" : "events").catch(() => []));

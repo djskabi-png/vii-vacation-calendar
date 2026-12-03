@@ -15,16 +15,22 @@ test('actual nearby choice preserves the browser point for ranking and does not 
  await actualFunction('chooseNearbyLocation',ctx)();assert.deepEqual(selection,['כל הארץ',true]);
  ctx.requestNearbyOrigin=async()=>{throw Error('denied')};selection=undefined;await actualFunction('chooseNearbyLocation',ctx)();assert.equal(selection,undefined);assert.match(status,/לא הצלחנו/);
 });
-for(const mode of ['vacation','events','spa','hourly'])test(`actual ${mode} submission uses the canonical nearby page without coordinates and retains date/party context`,()=>{
+for(const mode of ['vacation','events','spa','hourly'])test(`actual ${mode} submission uses the canonical nearby page without coordinates and retains date/party context`,async()=>{
  let target,tracking,recent;const emptyRange={from:'2026-11-26',till:'2026-11-28',to:'2026-11-28'};
+ const warmups=[];
  const ctx={hasLocationQuery:false,isSearchingRef:{current:false},clearedSearchRef:{current:false},setIsSearching:()=>{},closeEditor:()=>{},searchNavigationOrigin:{current:null},locationValueRef:{current:'כל הארץ'},canonicalSearchLocation:value=>value,
  maximumPriceRef:{current:0},spaAudience:null,spaDateRef:{current:{date:'2026-11-26',withoutDate:false}},guests:5,eventDateRangeRef:{current:emptyRange},vacationPartyRef:{current:{adults:3,children:2,infants:0,pets:0,rooms:2}},vacationDateRangeRef:{current:emptyRange},vacationFlexibleSearchRef:{current:null},
  mode,routeMode:mode,isHourly:mode==='hourly',vacationType:mode==='vacation'?'וילות':undefined,cleanAccommodationPath:()=>'/villas',cleanVacationPath:()=>'/vacations',spaSearchHref:()=>'/spas/spa-with-pool',spaSearchStateFromValues:()=>({}),initialSpaFeatures:mode==='spa'?['pool','heated-pool']:[],eventSearchHref:()=>'/events/search',hourlySearchHref:()=>'/hourly',basePath:undefined,initialLocation:undefined,
  mergeSearchHref:(route,params)=>route+(params.size?'?'+params:''),applyVacationBedroomSelection,searchParamsKey:'',language:'he',isWholeCountrySelection:value=>value==='כל הארץ',nearbySelectionRef:{current:true},
  window:{location:{origin:'https://vii.spaplus.co',pathname:'/old',search:''},setTimeout:()=>0,dispatchEvent:()=>{}},CustomEvent,NAVIGATION_START_EVENT:'vii:navigation-start',NAVIGATION_RECOVERY_DELAY_MS:8000,searchTimeout:{current:undefined},finishSearch:()=>{},trackSearchSubmitted:value=>{tracking=value},recordRecentSearch:value=>{recent=value},localizedPath:path=>path,router:{push:value=>{target=value}}};
  ctx.semanticNearbyPath=semanticNearbyPath;
+ ctx.startExactVacationDiscovery=params=>warmups.push(['exact',params.get('from')]);
+ ctx.startVacationHolidayMatch=params=>warmups.push(['holiday',params.get('from')]);
+ ctx.fetchPublishedSearchCatalog=async world=>{warmups.push(['catalog',world]);};
  actualFunction('search',ctx)();assert.ok(target);assert.deepEqual(recent,{mode,location:'כל הארץ',href:target});const url=new URL(target,'https://vii.spaplus.co');assert.equal(url.searchParams.has('sort'),false);assert.equal(url.searchParams.has('location'),false);assert.equal(url.searchParams.has('lat'),false);assert.equal(url.searchParams.has('lng'),false);assert.doesNotMatch(target,/32\.08|34\.78/);
  assert.equal(url.pathname,{vacation:'/vacations/near-me',events:'/events/near-me',spa:'/spas/near-me',hourly:'/hourly/near-me'}[mode]);
+ await Promise.resolve();
+ assert.deepEqual(warmups,mode==='vacation'?[['exact','2026-11-26'],['holiday','2026-11-26'],['catalog','vacations']]:[]);
  if(mode==='vacation')assert.equal(url.searchParams.get('type'),'וילות');
  if(mode==='spa')assert.equal(url.searchParams.get('features'),'pool,heated-pool');
  assert.equal(tracking.location,'כל הארץ');if(mode==='vacation'){assert.equal(url.searchParams.get('from'),'2026-11-26');assert.equal(url.searchParams.get('children'),'2');assert.equal(url.searchParams.get('rooms'),'2')}
@@ -42,7 +48,10 @@ for(const mode of ['vacation','events','spa','hourly'])test(`actual ${mode} subm
  ctx.eventDateRangeRef.current={from:null,to:null};
  ctx.vacationDateRangeRef.current={from:null,till:null};
  ctx.vacationPartyRef.current={adults:2,children:0,infants:0,pets:0,rooms:1};
+ ctx.startExactVacationDiscovery=()=>{throw new Error('Unavailable search warmup');};
+ target=undefined;
  actualFunction('search',ctx)();
+ assert.ok(target,'preloading is optional and must never block navigation');
  const cleared=new URL(target,'https://vii.spaplus.co');
  assert.equal(cleared.pathname,{vacation:'/vacations',events:'/events/search',spa:'/spas',hourly:'/hourly'}[mode]);
  assert.equal(cleared.search,'');

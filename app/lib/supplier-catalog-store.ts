@@ -829,6 +829,27 @@ export async function readSupplierCatalogSummaries(db: D1Database, world: Suppli
     entries: rows.results.map((row) => ({ supplierId: row.supplierId, summary: decodeCatalogSummary(row.summaryJson, row.maxUnitBedrooms) })) };
 }
 
+export async function readSupplierCatalogPlaceSummaries(db: D1Database, world: Exclude<SupplierCatalogWorld, "spa">) {
+  type PlaceRow = {
+    activeRunId: string | null; activeCount: number; acceptedAt: string | null; supplierId: number | null;
+    id: string | number | null; slug: string | null; name: string | null; title: string | null;
+    location: string | null; area: string | null; sourcePropertySlug: string | null;
+  };
+  const read = await db.prepare(`SELECT s.active_run_id AS activeRunId, s.active_count AS activeCount, s.accepted_at AS acceptedAt,
+      e.supplier_id AS supplierId, json_extract(e.summary_json, '$.id') AS id,
+      json_extract(e.summary_json, '$.slug') AS slug, json_extract(e.summary_json, '$.name') AS name,
+      json_extract(e.summary_json, '$.title') AS title, json_extract(e.summary_json, '$.location') AS location,
+      json_extract(e.summary_json, '$.area') AS area, json_extract(e.summary_json, '$.sourcePropertySlug') AS sourcePropertySlug
+    FROM supplier_catalog_state s
+    LEFT JOIN supplier_catalog_entries e ON e.run_id=s.active_run_id AND e.world=s.world
+    WHERE s.world=? ORDER BY e.supplier_id`).bind(world).all<PlaceRow>();
+  const state = read.results[0];
+  if (!state?.activeRunId) return null;
+  const places = read.results.filter(row => row.supplierId !== null);
+  if (places.length !== state.activeCount) throw new Error("catalog_active_generation_incomplete");
+  return { acceptedAt: state.acceptedAt, places };
+}
+
 /**
  * Lightweight accepted-generation inventory projection for admin reports.
  * Do not parse the full summary JSON when only identity fields are needed.

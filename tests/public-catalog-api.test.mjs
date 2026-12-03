@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { catalogResponse } from "../app/api/catalog/route.ts";
 
 function request(query) {
@@ -115,21 +116,47 @@ test("accepted runtime rooms are projected without mutating stored source or los
 });
 
 test("named-place lookup uses only the accepted D1 generation", async () => {
-  const summary = { slug: "vacation-9999", name: "מקום חדש", location: "חיפה", area: "חיפה" };
-  const db = {
-    prepare(sql) {
-      return {
-        bind() { return this; },
-        async first() { return sql.includes("supplier_catalog_state")
-          ? { activeRunId: "accepted", activeCount: 1, acceptedAt: "2026-10-12T12:00:00Z" } : null; },
-        async all() { return { results: [{ supplierId: 9999, summaryJson: JSON.stringify(summary) }] }; },
-      };
-    },
-  };
-  const response = await catalogResponse(request("world=vacations&view=lookup"), db);
-  const body = await response.json();
-  assert.equal(body.source, "runtime");
-  assert.deepEqual(body.places.map((place) => place.id), ["vacation-9999"]);
+  const sqlite = new DatabaseSync(":memory:");
+  try {
+    sqlite.exec(`CREATE TABLE supplier_catalog_state (world TEXT, active_run_id TEXT, active_count INTEGER, accepted_at TEXT);
+      CREATE TABLE supplier_catalog_entries (world TEXT, run_id TEXT, supplier_id INTEGER, summary_json TEXT, detail_json TEXT);`);
+    const acceptedAt = "2026-10-12T12:00:00Z";
+    const state = sqlite.prepare("INSERT INTO supplier_catalog_state VALUES (?,?,?,?)");
+    const entry = sqlite.prepare("INSERT INTO supplier_catalog_entries VALUES (?,?,?,?,?)");
+    const queries = [];
+    const db = {
+      prepare(sql) {
+        queries.push(sql);
+        return { bind(...args) {
+          return { async all() { return { results: sqlite.prepare(sql).all(...args) }; } };
+        } };
+      },
+    };
+    const examples = [
+      ["vacations", { slug: "vacation-9999" }, "/business?id=vacation-9999"],
+      ["events", { slug: "event-9999", sourcePropertySlug: "vacation-123" }, "/business?id=vacation-123&mode=events"],
+      ["rooms", { id: "hourly-9999" }, "/discover/place/hourly-9999"],
+    ];
+    for (const [world, identity, href] of examples) {
+      state.run(world, "accepted", 2, acceptedAt);
+      const summary = { ...identity, name: "מקום חדש", location: "חיפה", area: "חיפה", images: ["gallery.jpg"] };
+      entry.run(world, "accepted", 9999, JSON.stringify(summary), "{}");
+      entry.run(world, "old", 9998, JSON.stringify({ ...summary, name: "מקום ישן" }), "{}");
+      entry.run(world, "accepted", 9997, JSON.stringify({ ...summary, name: "test9997" }), "{}");
+      const before = queries.length;
+      const response = await catalogResponse(request(`world=${world}&view=lookup`), db);
+      const body = await response.json();
+      assert.equal(body.source, "runtime");
+      assert.equal(body.fetchedAt, acceptedAt);
+      assert.deepEqual(body.places.map(place => [place.name, place.href]), [["מקום חדש", href]]);
+      assert.equal(queries.length - before, 1);
+      assert.doesNotMatch(queries.at(-1), /detail_json|summary_json AS/);
+    }
+    sqlite.prepare("UPDATE supplier_catalog_state SET active_count=3 WHERE world='vacations'").run();
+    const fallback = await (await catalogResponse(request("world=vacations&view=lookup"), db)).json();
+    assert.equal(fallback.source, "bundled-fallback");
+    assert.ok(!fallback.places.some(place => place.id === "vacation-9999"));
+  } finally { sqlite.close(); }
 });
 
 test("runtime fixture rows stay out of list, lookup, search, and direct detail responses", async () => {
@@ -143,7 +170,11 @@ test("runtime fixture rows stay out of list, lookup, search, and direct detail r
           if (sql.includes("supplier_catalog_state")) return { activeRunId: "accepted", activeCount: 1, acceptedAt: "2026-10-12T12:00:00Z" };
           return null;
         },
-        async all() { return { results: [{ supplierId: 389, summaryJson: JSON.stringify(fixture) }] }; },
+        async all() {
+          return { results: [sql.includes("AS sourcePropertySlug")
+            ? { supplierId: 389, activeRunId: "accepted", activeCount: 1, ...fixture }
+            : { supplierId: 389, summaryJson: JSON.stringify(fixture) }] };
+        },
       };
     },
   };
