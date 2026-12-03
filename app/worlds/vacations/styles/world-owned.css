@@ -961,10 +961,7 @@
   padding: clamp(10px, 1.25vw, 16px);
   border: 1px solid var(--action-blue-border);
   border-radius: 18px;
-  background:
-    radial-gradient(ellipse 42% 52% at 23% 122%, #e6f2fc 97%, transparent 100%),
-    radial-gradient(ellipse 38% 49% at 76% 125%, #e9f4fc 98%, transparent 100%),
-    linear-gradient(165deg, #fff 40%, #f5faff 100%);
+  background: #fff;
   box-shadow: 0 8px 22px rgba(21,95,155,.10);
 }
 .vacation-booking-hub__card .vacation-booking-hub__launcher--selected {
@@ -1019,7 +1016,21 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.vacation-booking-hub__available > span { display: grid; place-items: center; inline-size: 17px; block-size: 17px; border-radius: 50%; color: #fff; background: #168254; }
+.vacation-booking-hub__available > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 17px;
+  block-size: 17px;
+  border-radius: 50%;
+  color: #fff;
+  background: #168254;
+}
+.vacation-booking-hub__available > span > svg {
+  display: block;
+  inline-size: 12px;
+  block-size: 12px;
+}
 .vacation-booking-hub__result-price strong { color: var(--ink); font-size: clamp(1.48rem, 2.8vw, 2.25rem); font-weight: 760; line-height: 1.08; }
 .vacation-booking-hub__result-price bdi { white-space: nowrap; }
 .vacation-booking-hub__result small { color: var(--ink-soft); font-size: .8rem; line-height: 1.4; }
