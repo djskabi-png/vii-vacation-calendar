@@ -333,6 +333,34 @@ test('co-located browser navigation uses the app cache without a second edge cat
  } finally { h.restore(); }
 });
 
+test('co-located public documents skip a second R2 lookup after the edge checked the full variant', async () => {
+ const h = harness({ headers: headers() });
+ const skips = [];
+ const reads = [];
+ const env = {
+  VII_ORIGIN_MODE: 'owned', COLOCATED_APP: true, EXPECTED_BUILD: 'test-build',
+  PUBLIC_CACHE: { async get(key) { reads.push(key); return null; }, async put() {} },
+  OWNED_APP: { async fetch(request, skipPersistentCacheRead) {
+   skips.push([new URL(request.url).pathname, Boolean(skipPersistentCacheRead)]);
+   return new Response('<html>complete</html>', { headers: headers() });
+  } },
+ };
+ const request = (path, headers = {}) => new Request('https://vii.spaplus.co'+path,
+  { headers: { Accept: 'text/html', ...headers } });
+ try {
+  for (const path of ['/', '/vacations/north', '/events', '/hourly', '/spas', '/business?id=vacation-2004']) {
+   assert.equal(await (await worker.fetch(request(path), env, h.ctx)).text(), '<html>complete</html>');
+  }
+  assert.equal(reads.length, 6);
+  assert.deepEqual(skips.map(([,skip])=>skip), Array(6).fill(true));
+  await worker.fetch(request('/booking?place=vacation-2004'), env, h.ctx);
+  await worker.fetch(request('/vacations/center?from=2026-12-09&till=2026-12-10'), env, h.ctx);
+  await worker.fetch(request('/spas', { Authorization: 'synthetic' }), env, h.ctx);
+  await worker.fetch(request('/discover/place/spa-6?date=2026-12-09&package=12'), env, h.ctx);
+  assert.deepEqual(skips.slice(6).map(([,skip])=>skip), [false, false, false, false]);
+ } finally { h.restore(); }
+});
+
 test('canonical and legacy redirects remain visible 301 responses instead of being followed inside the proxy',async()=>{
  const h=harness({headers:headers()});const old=globalThis.fetch;const target='https://vii.spaplus.co/vacations/search/karmiel?pool=1';
  globalThis.fetch=async request=>{assert.equal(request.redirect,'manual');return new Response(null,{status:301,headers:{Location:target}});};

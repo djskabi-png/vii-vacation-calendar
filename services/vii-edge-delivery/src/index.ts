@@ -15,7 +15,7 @@ import type { D1Database } from "../../../types/cloudflare-runtime";
 type OriginFetch = (request: Request) => Promise<Response>;
 export type DeliveryEnv=QualityGatewayEnvironment & ExperienceGatewayEnvironment & {
   ORIGIN?:string;EXPECTED_BUILD?:string;PUBLIC_CACHE?:PublicCacheBucket;CATALOG_REVISIONS?:string;
-  VII_ORIGIN_MODE?:string;VII_PRIMARY_HOST_ENABLED?:string;OWNED_APP?:{fetch:(request:Request, sharedSearchCacheChecked?:boolean)=>Promise<Response>};
+  VII_ORIGIN_MODE?:string;VII_PRIMARY_HOST_ENABLED?:string;OWNED_APP?:{fetch:(request:Request, sharedPersistentCacheChecked?:boolean)=>Promise<Response>};
   CATALOG_DB?: Pick<D1Database, "prepare">;
   COLOCATED_APP?: boolean;
 };
@@ -499,14 +499,16 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const origin = new URL(url.pathname + (canonicalSpaPackageDocument ? "" : url.search), documentOrigin);
   const lookupMs = Math.round(performance.now() - lookupStarted);
   const originStarted = performance.now();
-  // Only the co-located app can skip its second persistent cache read.
-  // Keep routing, revision validation, memory, and regional cache unchanged.
+  // Once the edge has tried the full canonical document in R2, the co-located
+  // app still checks its memory and Cache API but need not wait on R2 again.
+  // The special SPA package rewrite asks the app for a different document.
+  const colocatedDocument = env.COLOCATED_APP && ordinaryDocument && !canonicalSpaPackageDocument;
   const regionalSearchFlight = url.pathname.endsWith(".rsc") && !catalogNavigationHint
     && regionalWarmPaths.includes(url.pathname.slice(0, -4).replace(/^\/(?:en|ru|fr)(?=\/)/, ""));
   const mainSearchDocument = ordinaryDocument && /^\/(?:en\/|ru\/|fr\/)?search\/?$/.test(url.pathname);
-  const sharedSearchCacheChecked = Boolean(ownedApp && owned && env.PUBLIC_CACHE && globalVariant
-    && !refresh && (mainSearchDocument || regionalSearchFlight));
-  const readOrigin: OriginFetch = sharedSearchCacheChecked && ownedApp
+  const sharedPersistentCacheChecked = Boolean(ownedApp && owned && env.PUBLIC_CACHE && globalVariant
+    && !refresh && (colocatedDocument || mainSearchDocument || regionalSearchFlight));
+  const readOrigin: OriginFetch = sharedPersistentCacheChecked && ownedApp
     ? upstream => ownedApp.fetch(upstream, true) : fetchOrigin;
   let response = publicDocumentRedirect(await fetchPublicRead(request, origin, readOrigin, staleGlobal), origin, url);
   response = qualifyDatedSpaPackageEntry(response, url, expectedBuild);

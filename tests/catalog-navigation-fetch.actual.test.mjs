@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {catalogNavigationFetch} from '../app/lib/catalog-navigation-fetch.ts';
-import {PUBLIC_CATALOG_NAVIGATION_HEADER as header} from '../shared/public-catalog-navigation.ts';
+import {PUBLIC_CATALOG_NAVIGATION_HEADER as header, publishedCatalogForNavigation} from '../shared/public-catalog-navigation.ts';
+
+test('only shared public catalog destinations start the catalog on navigation intent', () => {
+ for (const path of ['/vacations/north','/en/vacations/kinneret/','/fr/vacations/south-negev']) {
+  assert.equal(publishedCatalogForNavigation(path), 'vacations');
+ }
+ assert.equal(publishedCatalogForNavigation('/events'), 'events');
+ assert.equal(publishedCatalogForNavigation('/ru/events/'), 'events');
+ for (const path of ['/','/vacations','/events/place/event-2','/business','/booking','/spas','/hourly','/admin/events']) {
+  assert.equal(publishedCatalogForNavigation(path), null);
+ }
+});
 
 test('actual fetch adapter annotates only fresh same-origin regional navigation and preserves every fetch option',async()=>{
  const calls=[];let fresh=true,probes=0;

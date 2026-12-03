@@ -5,7 +5,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { NAVIGATION_END_EVENT, NAVIGATION_START_EVENT, NAVIGATION_RECOVERY_DELAY_MS, recoverStalledNavigation } from "../lib/navigation-recovery";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { catalogNavigationFetch } from '../lib/catalog-navigation-fetch';
-import { hasFreshPublishedSearchCatalog } from '../lib/published-catalog-client-cache';
+import { fetchPublishedSearchCatalog, hasFreshPublishedSearchCatalog } from '../lib/published-catalog-client-cache';
+import { publishedCatalogForNavigation } from '../../shared/public-catalog-navigation';
 
 declare const __VII_CACHE_BUILD_ID__: string;
 
@@ -79,6 +80,11 @@ export function NavigationProgress() {
       const intent = { href: next.href };
       const sourceHref = window.location.href;
       pendingHref.current = intent;
+      const catalog = publishedCatalogForNavigation(next.pathname);
+      if (catalog) {
+        // Start the same read the results view subscribes to while its route loads.
+        void Promise.resolve().then(() => fetchPublishedSearchCatalog(catalog)).catch(() => undefined);
+      }
       document.documentElement.dataset.navigationPending = "true";
       setActive(true);
       setRetryHref(null);

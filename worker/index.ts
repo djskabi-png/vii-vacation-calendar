@@ -673,7 +673,7 @@ export default {
         CATALOG_REVISIONS: "1",
         CATALOG_DB: env.DB,
         COLOCATED_APP: true,
-        OWNED_APP: { fetch: (upstream, sharedSearchCacheChecked) => worker.fetch(upstream, env, ctx, false, sharedSearchCacheChecked) },
+        OWNED_APP: { fetch: (upstream, sharedPersistentCacheChecked) => worker.fetch(upstream, env, ctx, false, sharedPersistentCacheChecked) },
       }, ctx);
     }
     if (!seed || response.status !== 200 || !response.headers.get("Content-Type")?.includes("text/html")) return response;
