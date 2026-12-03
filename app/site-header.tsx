@@ -359,7 +359,7 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
     <>
       <header className="site-header">
         <div className="site-header__inner shell">
-          <Link className="brand" href={homeHref} prefetch={false} aria-label={translate("וי פור ויקיישן, דף הבית")} data-global-feedback="true" data-loading-label={homeLoadingLabel}>
+          <Link className="brand" href={homeHref} prefetch={false} data-vii-home-entry aria-label={translate("וי פור ויקיישן, דף הבית")} data-global-feedback="true" data-loading-label={homeLoadingLabel}>
             <img src="/vii-logo.png" alt={translate("וי פור ויקיישן")} title={translate("וי פור ויקיישן")} />
           </Link>
 

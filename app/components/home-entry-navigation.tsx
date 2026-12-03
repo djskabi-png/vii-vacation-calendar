@@ -1,0 +1,139 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { createPortal, flushSync } from "react-dom";
+import { usePathname } from "next/navigation";
+import { localizedPath, stripLanguagePrefix } from "../i18n/locale-routing";
+import { useSiteLanguage } from "../i18n/locale-provider";
+import { HomeEntrySearchContext, HomeSearchHero } from "./home-search-hero";
+import { SearchBox } from "./search-box";
+import { useWorldAvailability } from "./world-availability-provider";
+
+type Entry = {
+  sourcePath: string;
+  destination: string;
+  sourceMain: HTMLElement;
+  originalDisplay: string;
+  preview: HTMLElement;
+  search: HTMLElement;
+  keyboard: boolean;
+  focused: HTMLElement | null;
+};
+
+function pathKey(path: string) {
+  return path.replace(/\/+$/, "") || "/";
+}
+
+function restoreSource(entry: Entry) {
+  if (entry.sourceMain.style.display === "none") entry.sourceMain.style.display = entry.originalDisplay;
+  entry.preview.remove();
+}
+
+function moveSearch(slot: HTMLElement, entry: Entry) {
+  const { search } = entry;
+  if (search.parentElement === slot) return;
+  const focused = search.contains(document.activeElement) && document.activeElement instanceof HTMLElement
+    ? document.activeElement : entry.focused;
+  const mover = slot as HTMLElement & { moveBefore?: (node: Node, reference: Node | null) => void };
+  if (search.isConnected && focused && mover.moveBefore) mover.moveBefore(search, null);
+  else {
+    slot.append(search);
+    const editor = search.querySelector<HTMLElement>('[data-mobile-editor="true"][popover="manual"]');
+    if (editor?.showPopover && !editor.matches(":popover-open")) editor.showPopover();
+    if (focused && search.contains(focused)) focused.focus({ preventScroll: true });
+  }
+}
+
+export function HomeEntryNavigation({ children }: { children: ReactNode }) {
+  const pathname = pathKey(usePathname() || "/");
+  const { language, translate } = useSiteLanguage();
+  const { state } = useWorldAvailability();
+  const vacationEnabled = state?.vacation !== false;
+  const [entry, setEntry] = useState<Entry | null>(null);
+  const home = pathKey(localizedPath("/", language));
+  const arrived = entry?.destination === pathname;
+  const pending = entry?.sourcePath === pathname;
+  const attachSearch = useCallback((slot: HTMLDivElement | null) => {
+    if (slot && entry) moveSearch(slot, entry);
+  }, [entry]);
+
+  useEffect(() => {
+    if (!vacationEnabled || entry || !/^\/(events|spas|hourly)(?:\/|$)/.test(stripLanguagePrefix(pathname))) return;
+    function onClick(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-vii-home-entry]") : null;
+      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      const destination = new URL(link.href);
+      if (destination.origin !== location.origin || pathKey(destination.pathname) !== home || destination.search || destination.hash) return;
+      const main = document.querySelector<HTMLElement>("#main-content");
+      if (!main) return;
+      const preview = document.createElement("main");
+      preview.className = "home-page";
+      preview.dataset.viiHomeEntry = "";
+      const search = document.createElement("div");
+      search.style.display = "contents";
+      const next: Entry = { sourcePath: pathname, destination: home, sourceMain: main,
+        originalDisplay: main.style.display, preview, search, keyboard: event.detail === 0, focused: null };
+      search.addEventListener("focusin", event => {
+        if (event.target instanceof HTMLElement) next.focused = event.target;
+      });
+      search.addEventListener("focusout", event => {
+        if (event.relatedTarget instanceof Element && !search.contains(event.relatedTarget)) next.focused = null;
+      });
+
+      main.before(preview);
+      main.style.display = "none";
+      window.scrollTo(0, 0);
+      // Keep the ordinary Link responsible for history and the route request.
+      // Only the already available search control is mounted immediately.
+      flushSync(() => setEntry(next));
+    }
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [entry, home, pathname, vacationEnabled]);
+
+  useLayoutEffect(() => {
+    if (!entry) return;
+    if (pending) {
+      if (entry.keyboard) {
+        const heading = entry.preview.querySelector("h1");
+        heading?.setAttribute("tabindex", "-1");
+        heading?.focus({ preventScroll: true });
+      }
+    } else if (arrived) {
+      restoreSource(entry);
+    } else {
+      restoreSource(entry);
+      setEntry(null);
+    }
+  }, [entry, pending, arrived]);
+
+  useEffect(() => {
+    if (!entry) return;
+    return () => {
+      restoreSource(entry);
+      entry.search.remove();
+    };
+  }, [entry]);
+
+  useEffect(() => {
+    if (!entry || !pending) return;
+    const timeout = window.setTimeout(() => setEntry(null), 8000);
+    const pageLeft = () => setEntry(null);
+    window.addEventListener("popstate", pageLeft, { once: true });
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("popstate", pageLeft);
+    };
+  }, [entry, pending]);
+
+  return <HomeEntrySearchContext.Provider value={arrived ? attachSearch : null}>
+    {children}
+    {pending && entry ? createPortal(
+      <HomeEntrySearchContext.Provider value={attachSearch}>
+        <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")} />
+      </HomeEntrySearchContext.Provider>, entry.preview,
+    ) : null}
+    {entry ? createPortal(<SearchBox homePreview showWorlds homeEntryPath={entry.destination} />, entry.search) : null}
+  </HomeEntrySearchContext.Provider>;
+}

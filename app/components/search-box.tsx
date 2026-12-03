@@ -225,11 +225,15 @@ function normalizeHourlyPrice(value: string | null) {
   return HOURLY_PRICE_OPTIONS.includes(price as typeof HOURLY_PRICE_OPTIONS[number]) ? price : 0;
 }
 
-export function SearchBox({ mode: routeMode = "vacation", compact = false, homePreview = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0, onEditorClose }: { mode?: SearchMode; compact?: boolean; homePreview?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number; onEditorClose?: () => void }) {
+const emptyHomeSearchParams = new URLSearchParams();
+
+export function SearchBox({ homeEntryPath, mode: routeMode = "vacation", compact = false, homePreview = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0, onEditorClose }: { homeEntryPath?: string; mode?: SearchMode; compact?: boolean; homePreview?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number; onEditorClose?: () => void }) {
   const router = useRouter();
   const { enabled } = useWorldAvailability();
-  const searchParams = useSearchParams();
-  const pathname = usePathname();
+  const routeSearchParams = useSearchParams();
+  const routePathname = usePathname();
+  const searchParams = homeEntryPath ? emptyHomeSearchParams : routeSearchParams;
+  const pathname = homeEntryPath || routePathname;
   const searchParamsKey = searchParams.toString();
   const [draftMode, setDraftMode] = useState<SearchMode | null>(null);
   const mode = draftMode ?? routeMode;
