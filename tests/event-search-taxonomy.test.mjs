@@ -37,6 +37,13 @@ test("only affirmative supplier suitability labels add multiple event occasions"
     ["ימי הולדת", "בר או בת מצווה", "אירועים משפחתיים"]);
 });
 
+test("a family label matches only when it is a structured event supplier facility", () => {
+  const base = { eventTypes: [], features: ["משפחות"], description: "מתאים למשפחות" };
+  assert.deepEqual(eventSearchOccasions(base), []);
+  assert.deepEqual(eventSearchOccasions({ ...base, eventFacilityLabels: ["משפחות"] }), ["אירועים משפחתיים"]);
+  assert.deepEqual(eventSearchOccasions({ ...base, eventFacilityLabels: ["ללא משפחות"] }), []);
+});
+
 test("generic supplier labels are replaced while verified supplier taxonomy is preserved", () => {
   const generic = events.find((place) => place.name.includes("לופט"));
   assert.ok(generic);

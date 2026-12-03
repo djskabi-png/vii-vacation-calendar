@@ -146,6 +146,9 @@ export function eventSearchOccasions(place: EventSearchSource) {
   const known = new Set(legacyEventOccasions.map(({ label }) => label));
   const labels = eventFacetLabels(place);
   const fromFacilities = labels.map(normalizeEventOccasion).filter((label) => known.has(label));
+  if (place.eventFacilityLabels?.some((label) => normalizedAmenityLabel(label) === "משפחות")) {
+    fromFacilities.push("אירועים משפחתיים");
+  }
   // Accepted supplier feature rows sometimes list multiple supported occasions
   // with an explicit suitability label. Descriptions and generic customer
   // references are never sufficient to establish a search match.
