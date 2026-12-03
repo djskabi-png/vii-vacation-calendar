@@ -1,4 +1,4 @@
-import { getHomeDealsForDates } from "./vii-home-deals.ts";
+import { getHomeDealsForDates, type HomeDeal } from "./vii-home-deals.ts";
 import { availableHolidayParts, holidayDealWindow, holidayParts, holidayStayPlan, type HolidayPart } from "./holiday-deal-selection.ts";
 import { firstDealDate } from "./deal-clock.ts";
 
@@ -57,6 +57,7 @@ export async function getHomeHolidayDeals(options: {
   id: number; token: string; publicSiteIds: ReadonlySet<number>; publicNames?: ReadonlyMap<number, string>; now?: Date; fetchImpl?: typeof fetch; from?: string; till?: string; guests?: number; part?: HolidayPart;
   holidays?: HomeHoliday[];
   resolveCatalog?: Parameters<typeof getHomeDealsForDates>[0]["resolveCatalog"];
+  sequentialDateQueries?: boolean;
 }) {
   const guests = options.guests ?? 2;
   if (![2, 6, 20].includes(guests) || (options.part && !holidayParts.includes(options.part))) throw new Error("invalid_selection");
@@ -74,18 +75,27 @@ export async function getHomeHolidayDeals(options: {
   }
   const window = holidayDealWindow(holiday, options.part ?? "all");
   const plan = holidayStayPlan(holiday, options.part ?? "all");
-  const results = await Promise.all(plan.map((query) => getHomeDealsForDates({
+  const load = (query: typeof plan[number]) => getHomeDealsForDates({
     ...options,
     guests,
     dates: query.dates,
     ...(query.window ? { window: query.window } : {}),
-  })));
-  const bySite = new Map<number, typeof results[number]["deals"][number]>();
-  for (const result of results) for (const deal of result.deals) {
-    const current = bySite.get(deal.siteID);
-    if (!current || deal.nights < current.nights || deal.nights === current.nights && (deal.total ?? Infinity) < (current.total ?? Infinity)) bySite.set(deal.siteID, deal);
+  });
+  const bySite = new Map<number, HomeDeal>();
+  let checkedAt: string | null = null;
+  function merge(result: Awaited<ReturnType<typeof load>>) {
+    if (!checkedAt && result.checkedAt) checkedAt = result.checkedAt;
+    for (const deal of result.deals) {
+      const current = bySite.get(deal.siteID);
+      if (!current || deal.nights < current.nights || deal.nights === current.nights && (deal.total ?? Infinity) < (current.total ?? Infinity)) bySite.set(deal.siteID, deal);
+    }
+  }
+  if (options.sequentialDateQueries) {
+    for (const query of plan) merge(await load(query));
+  } else {
+    for (const result of await Promise.all(plan.map(load))) merge(result);
   }
   const dates = { from: window.from, till: new Date(Date.parse(`${window.from}T00:00:00Z`) + window.nights * 86_400_000).toISOString().slice(0, 10), nights: window.nights };
-  return { holiday, dates, checkedAt: results.map((result) => result.checkedAt).find(Boolean) ?? null, deals: [...bySite.values()],
+  return { holiday, dates, checkedAt, deals: [...bySite.values()],
     stayPlan: { minNights: plan[0]?.dates.nights ?? window.nights, maxNights: plan.at(-1)?.dates.nights ?? window.nights } };
 }

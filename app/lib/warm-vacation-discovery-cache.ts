@@ -40,7 +40,7 @@ export async function warmVacationDiscoveryCache(db: D1Database, now = new Date(
     supplierToken(),
   ]);
   const publicNames = new Map(places.map(place => [place.supplierId, place.name]));
-  const resolveCatalog = discoveryVacationCatalog(places);
+  const resolveCatalog = discoveryVacationCatalog(places, db);
   const warmed: Array<{ period: string; status: "fresh" | "refreshed" | "stale" | "unavailable"; count: number }> = [];
   // Warm the five keys visitors can select now, with the default rail first.
   // The previous seven-day cross product could occupy the scheduled worker

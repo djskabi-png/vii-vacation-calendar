@@ -107,6 +107,19 @@ interface ExecutionContext {
 // dangerouslyAllowSVG: true in next.config.js and uncomment below:
 // const imageConfig: ImageConfig = { dangerouslyAllowSVG: true };
 
+async function scheduledPhase<T>(runAt: number, phase: string, work: () => Promise<T>): Promise<T> {
+  const started = performance.now();
+  console.log("VII scheduled phase start", { runAt, phase });
+  try {
+    const result = await work();
+    console.log("VII scheduled phase finish", { runAt, phase, ms: Math.round(performance.now() - started) });
+    return result;
+  } catch (error) {
+    console.error("VII scheduled phase failed", { runAt, phase, ms: Math.round(performance.now() - started) });
+    throw error;
+  }
+}
+
 const worker = {
   async scheduled(controller: { scheduledTime: number }, env: Env, ctx: ExecutionContext) {
     const database = cloudflareDatabaseForEnv(env);
@@ -119,9 +132,9 @@ const worker = {
     const { runSupplierCatalogScheduleTick } = await import("../app/lib/supplier-catalog-retry-runner.ts");
     const scheduledAt = new Date(controller.scheduledTime);
     try {
-      const { scheduled, retries, activations } = await runSupplierCatalogScheduleTick(database, {
+      const { scheduled, retries, activations } = await scheduledPhase(controller.scheduledTime, "catalog", () => runSupplierCatalogScheduleTick(database, {
         now: scheduledAt, mediaArchive: { bucket: env.UPLOADS },
-      });
+      }));
       for (const result of [...retries, ...scheduled, ...activations]) {
         if (result.status === "failed" || result.status === "rejected") {
           console.error("VII scheduled catalog sync did not publish", result.id, result.errorCode);
@@ -154,27 +167,23 @@ const worker = {
     }).catch((error) => {
       console.error("VII automatic quality run unavailable", error);
     }));
-    // One shared, leased daily probe, not a probe per visitor or geography.
-    ctx.waitUntil(cachedOnlineCapabilities(database).catch(() => {
-      console.error("VII online capability refresh unavailable");
-    }));
-    // Refresh the active discovery keys on every ten-minute tick. The vacation
-    // warmer is deliberately bounded to the five visible period keys, so this
-    // no longer launches the former seven-day cross product.
+    // Run the vacation readers on one lane. Starting all three together makes
+    // their supplier and D1 response bodies compete for the same isolate heap.
+    ctx.waitUntil(withServerRequestReads(async () => {
+      const runAt = controller.scheduledTime;
+      await scheduledPhase(runAt, "vacation-holidays", () => warmHolidayDiscoveryCache(database, scheduledAt))
+        .catch(() => console.error("VII holiday discovery refresh unavailable"));
+      await scheduledPhase(runAt, "vacation-periods", () => warmVacationDiscoveryCache(database, scheduledAt))
+        .catch(() => console.error("VII vacation discovery refresh unavailable"));
+      await scheduledPhase(runAt, "vacation-booking-capabilities", () => cachedOnlineCapabilities(database))
+        .catch(() => console.error("VII online capability refresh unavailable"));
+    }, ctx));
     ctx.waitUntil(Promise.allSettled([
-      warmVacationDiscoveryCache(database, scheduledAt),
       warmEventDiscoveryCache(database, scheduledAt),
       warmSpaDiscoveryCache(database, scheduledAt, env.BIZONLINE_SPA_AVAILABILITY_TOKEN),
     ]).then((results) => {
-      if (results[0].status === "rejected") console.error("VII vacation discovery refresh unavailable");
-      if (results[1].status === "rejected") console.error("VII event discovery refresh unavailable");
-      if (results[2].status === "rejected") console.error("VII spa discovery refresh unavailable");
-    }));
-    // All visible holiday rails need an accepted snapshot before a visitor
-    // opens a distant tab. Run with the existing10-minute tick, independently
-    // of the near-date half-hour batch. The loader shares the request lease.
-    ctx.waitUntil(warmHolidayDiscoveryCache(database, scheduledAt).catch(() => {
-      console.error('VII holiday discovery refresh unavailable');
+      if (results[0].status === "rejected") console.error("VII event discovery refresh unavailable");
+      if (results[1].status === "rejected") console.error("VII spa discovery refresh unavailable");
     }));
     if (isWeeklyMapSnapshotWindow(scheduledAt)) {
       ctx.waitUntil(reconcileMapSnapshots({

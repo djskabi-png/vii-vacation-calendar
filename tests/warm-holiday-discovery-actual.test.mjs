@@ -1,6 +1,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import { runHolidayWarmJobs, holidayWarmSelections, holidayDiscoveryKey } from "../app/lib/warm-holiday-discovery-cache.ts";
 import { readFileSync } from "node:fs";
 import { defaultHomeDisplaySettings } from '../app/lib/home-display-settings.ts';
+import { getHomeHolidayDeals } from '../app/lib/vii-home-holidays.ts';
 test("holiday warm jobs run max two concurrently and isolate one failure", async () => {
   let active = 0, max = 0; const jobs = Array.from({ length: 18 }, (_, i) => async () => { active++; max = Math.max(max, active); await new Promise(r => setTimeout(r, 2)); active--; if (i === 4) throw new Error("one failure"); return i; });
   const result = await runHolidayWarmJobs(jobs, { limit: 2 });
@@ -12,9 +13,39 @@ test("deadline stops admitting new holiday jobs", async () => {
   assert.ok(started <= 4); assert.equal(result.length, started);
 });
 
-test("the production holiday warmer admits four bounded workers so all visible couple tabs are prepared before a visitor arrives", () => {
+test("the production holiday warmer caps date probes across its two active holidays", () => {
   const source = readFileSync(new URL("../app/lib/warm-holiday-discovery-cache.ts", import.meta.url), "utf8");
-  assert.match(source, /runHolidayWarmJobs\(jobs, \{ limit: 4, deadline \}\)/);
+  assert.match(source, /runHolidayWarmJobs\(jobs, \{ limit: 2, deadline \}\)/);
+  assert.match(source, /sequentialDateQueries: true/);
+});
+
+test('cold holiday warming processes at most two supplier ranges together and returns the same offers', async () => {
+  const holiday = {id: 5, name: 'Fixture', from: '2027-01-04', till: '2027-01-14', nights: 1, windowSearch: true};
+  async function run(sequentialDateQueries) {
+    let active = 0;
+    let max = 0;
+    const fetchImpl = async (url, init) => {
+      assert.match(url, /vacations\/search$/);
+      const { nights, rooms } = JSON.parse(init.body);
+      active++;
+      max = Math.max(max, active);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      active--;
+      return Response.json({ created: `range-${nights}`, sites: [{ siteID: 20, available: true, minTotal: rooms[0].adults * 100,
+        cheapest: { from: holiday.from, till: `2027-01-0${4+nights}`, rooms: [{roomID: 2}] } }] });
+    };
+    const resolveCatalog = async () => new Map([[20,{ name:'Fixture', images:['/fixture.webp'], city:'City', area:'Area',
+      score:9, reviews:3, rooms:[{roomID:2,basisGuests:8,maxGuests:30}] }]]);
+    const offers = await runHolidayWarmJobs([2,6].map(guests=>()=>getHomeHolidayDeals({
+      id:5, holidays:[holiday], token:'fixture', publicSiteIds:new Set([20]), guests, fetchImpl, resolveCatalog, sequentialDateQueries,
+    })),{limit:2});
+    return { max, offers:offers.sort((a,b)=>a.deals[0].priceGuests-b.deals[0].priceGuests) };
+  }
+  const before = await run(false);
+  const after = await run(true);
+  assert.equal(before.max,8);
+  assert.equal(after.max,2);
+  assert.deepEqual(after.offers,before.offers);
 });
 
 test('visible CMS holidays are all prepared for two guests before larger parties; hidden and exact dates are respected', () => {
