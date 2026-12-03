@@ -955,7 +955,7 @@
 /* VII_FRAGMENT_BEGIN VACATIONS_220 */
 .vacation-booking-hub__card {
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(14rem, .8fr) minmax(0, 1.45fr);
   align-items: center;
   gap: 12px clamp(14px, 2vw, 24px);
   padding: clamp(10px, 1.25vw, 16px);
@@ -970,6 +970,7 @@
 .vacation-booking-hub__card .vacation-booking-hub__launcher--selected {
   min-inline-size: 0;
   min-height: 56px;
+  width: 100%;
   padding: 0;
   background: transparent;
 }
@@ -981,6 +982,7 @@
 }
 .vacation-booking-hub__card .vacation-booking-hub__launcher-copy strong {
   font-size: clamp(.91rem, 1.45vw, 1.16rem);
+  font-weight: 720;
   overflow-wrap: anywhere;
 }
 .vacation-booking-hub__card .vacation-booking-hub__launcher-action {
@@ -1018,7 +1020,7 @@
   white-space: nowrap;
 }
 .vacation-booking-hub__available > span { display: grid; place-items: center; inline-size: 17px; block-size: 17px; border-radius: 50%; color: #fff; background: #168254; }
-.vacation-booking-hub__result-price strong { color: var(--ink); font-size: clamp(1.48rem, 2.8vw, 2.25rem); line-height: 1.08; }
+.vacation-booking-hub__result-price strong { color: var(--ink); font-size: clamp(1.48rem, 2.8vw, 2.25rem); font-weight: 760; line-height: 1.08; }
 .vacation-booking-hub__result-price bdi { white-space: nowrap; }
 .vacation-booking-hub__result small { color: var(--ink-soft); font-size: .8rem; line-height: 1.4; }
 .vacation-booking-hub__result > .vacation-booking-hub__contact-actions { justify-self: stretch; }
@@ -1037,10 +1039,23 @@
   text-decoration: none;
 }
 .vacation-booking-hub__contact-actions .stay-card__contact svg { flex-shrink: 0; }
+@media (min-width: 961px) {
+  .vacation-booking-hub__result:has(> .vacation-booking-hub__contact-actions) .vacation-booking-hub__result-copy:has(.vacation-booking-hub__available) small {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  .vacation-booking-hub__card { grid-template-columns: minmax(0, 1fr); }
+  .vacation-booking-hub__result {
+    padding: 10px 0 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--action-blue-border);
+  }
+}
 /* VII_FRAGMENT_END VACATIONS_220 */
 
 /* VII_FRAGMENT_BEGIN VACATIONS_221 */
-.vacation-booking-hub__quick-book { display: inline-flex; justify-content: center; gap: 9px; min-width: 146px; min-height: 50px; padding-inline: 15px; border-radius: 12px; text-decoration: none; text-align: center; }
+.vacation-booking-hub__quick-book { display: inline-flex; justify-content: center; gap: 9px; min-width: 146px; min-height: 50px; padding-inline: 15px; border-radius: 12px; font-weight: 720; text-decoration: none; text-align: center; }
 .vacation-booking-hub__quick-book > svg { inline-size: 21px; block-size: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; }
 /* VII_FRAGMENT_END VACATIONS_221 */
 
@@ -1642,6 +1657,11 @@ body:has(.vacation-booking-dialog-layer) .detail-sticky-wrap { display: none; }
 .vacation-booking-hub__result:has(> .vacation-booking-hub__contact-actions) .vacation-booking-hub__result-main { display: grid; justify-content: stretch; }
 .vacation-booking-hub__result > .vacation-booking-hub__contact-actions { width: 100%; }
 .vacation-booking-hub__result .stay-card__contact { padding-inline: 7px; white-space: normal; }
+@media (max-width: 370px) {
+  .vacation-booking-hub__card .vacation-booking-hub__launcher--selected { gap: 6px; }
+  .vacation-booking-hub__card .vacation-booking-hub__launcher-action { gap: 4px; padding-inline: 0; }
+  .vacation-booking-hub__card .vacation-booking-hub__launcher-copy strong { font-size: .85rem; }
+}
 .vacation-booking-dialog__footer-actions:has(.vacation-booking-hub__contact-actions) {
   grid-template-columns: minmax(0, 1fr);
 }
