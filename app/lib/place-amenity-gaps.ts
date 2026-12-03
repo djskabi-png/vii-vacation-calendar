@@ -19,11 +19,23 @@ export type PlaceAmenityGap = {
   world: PlaceAmenityWorld;
   supplierId: number;
   name: string | null;
+  evidence?: { facility: string; href: string };
 };
 
 export function isPlaceAmenityWorld(value: string | null): value is PlaceAmenityWorld {
   return placeAmenityWorlds.some(world => world === value);
 }
+
+export type PlaceAmenityGapView = "confirmed" | "unverified";
+
+// Use separately verified shared facilities only. Unit attributes, package
+// attributes and search tags do not establish a venue-level omission.
+const verifiedVacationFacilities = new Map([
+  [2746, { name: "ג'רוזלם גרנד בוטיק - Jerusalem Grand Boutique", facility: "חניה פרטית", href: "https://www.vii.co.il/Jerusalem_Grand_Boutique" }],
+  [2747, { name: "מיקונוס על הים", facility: "חניה פרטית לארבעה רכבים", href: "https://www.vii.co.il/Mykonos_by_the_Sea" }],
+  [2755, { name: "משק נוי", facility: "בריכה מחוממת ומקורה", href: "https://www.vii.co.il/mishek_noy" }],
+  [2759, { name: "פרמידות מעל הענן", facility: "מטבח מרכזי משותף", href: "https://www.zimercard.co.il/Pyramids_Above_the_Clouds" }],
+]);
 
 type Facts = Pick<SupplierPlaceDetail, "features" | "featureGroups" | "rooms"> & {
   _viiCatalog?: unknown;
@@ -59,7 +71,10 @@ function vacationDisplaysAmenities(place: Candidate, facts: Facts, liveGroups?: 
     ...highlights.flatMap(value => value?.label ? [value.label] : []),
     ...(facts.rooms || []).flatMap(room => room.features || []),
   ];
-  return propertyAmenityGroupsForDisplay(groups, facts.features || [], shownElsewhere).length > 0;
+  const displaysAmenities = propertyAmenityGroupsForDisplay(groups, facts.features || [], shownElsewhere).length > 0;
+  const displaysSharedHighlights = (facts.features || []).some(feature =>
+    highlights.some(highlight => typeof highlight?.label === "string" && highlight.label.trim() === feature.trim()));
+  return displaysAmenities || displaysSharedHighlights;
 }
 
 async function publishedFacts(world: "vacations" | "events", id: number, facts: Facts) {
@@ -75,7 +90,7 @@ async function publishedFacts(world: "vacations" | "events", id: number, facts: 
 
 export async function readPlaceAmenityGaps(
   db: D1Database,
-  filter: { world: PlaceAmenityWorld | null; supplierId: number | null; name: string; offset: number },
+  filter: { world: PlaceAmenityWorld | null; supplierId: number | null; name: string; offset: number; view?: PlaceAmenityGapView },
   supplierToken = "",
 ) {
   const worlds = filter.world ? [filter.world] : placeAmenityWorlds;
@@ -84,7 +99,7 @@ export async function readPlaceAmenityGaps(
       AND active_run_id IS NOT NULL`).bind(...worlds).all<{ world: PlaceAmenityWorld; runId: string }>();
   if (!states.success) throw new Error("place_amenity_catalog_unavailable");
   const unavailableWorlds = worlds.filter(world => !states.results.some(state => state.world === world));
-  if (!states.results.length) return { rows: [], total: 0, checked: 0, nextOffset: null, unavailableWorlds };
+  if (!states.results.length) return { rows: [], confirmed: 0, unverified: 0, checked: 0, nextOffset: null, unavailableWorlds };
 
   // Read the small presentation fields only. Never request each place from BizOnline.
   const result = await db.prepare(`WITH generations(world, run_id) AS (
@@ -123,7 +138,8 @@ export async function readPlaceAmenityGaps(
   if (!result.success) throw new Error("place_amenity_gaps_unavailable");
 
   const published = result.results.filter(place => place.world === "spa" || publicCatalogEntryAllowed(place));
-  const gaps: PlaceAmenityGap[] = [];
+  const confirmed: PlaceAmenityGap[] = [];
+  const unverified: PlaceAmenityGap[] = [];
   const missingVacations: { place: Candidate; facts: Facts }[] = [];
   for (const place of published) {
     const facts = JSON.parse(place.scope || "{}") as Facts & Pick<SpaPlusSite, "facilityIds" | "optionalFeatures">;
@@ -144,7 +160,7 @@ export async function readPlaceAmenityGaps(
       const event = eventVenueAmenities(detail);
       displaysAmenities = hasLabels(event.features, event.featureGroups);
     }
-    if (!displaysAmenities) gaps.push({ world: place.world, supplierId: place.supplierId, name: place.name });
+    if (!displaysAmenities) unverified.push({ world: place.world, supplierId: place.supplierId, name: place.name });
   }
   const revision = states.results.find(state => state.world === "vacations")?.runId;
   const live = revision && missingVacations.length && supplierToken
@@ -152,13 +168,20 @@ export async function readPlaceAmenityGaps(
       .catch(() => null)
     : null;
   for (const { place, facts } of missingVacations) {
-    if (!vacationDisplaysAmenities(place, facts, live?.get(place.supplierId)?.groups)) {
-      gaps.push({ world: place.world, supplierId: place.supplierId, name: place.name });
+    if (vacationDisplaysAmenities(place, facts, live?.get(place.supplierId)?.groups)) continue;
+    const row = { world: place.world, supplierId: place.supplierId, name: place.name };
+    const proof = verifiedVacationFacilities.get(place.supplierId);
+    if (proof && place.name === proof.name) {
+      confirmed.push({ ...row, evidence: { facility: proof.facility, href: proof.href } });
+    } else {
+      unverified.push(row);
     }
   }
+  const gaps = filter.view === "unverified" ? unverified : confirmed;
   return {
     rows: gaps.slice(filter.offset, filter.offset + pageSize),
-    total: gaps.length,
+    confirmed: confirmed.length,
+    unverified: unverified.length,
     checked: published.length,
     nextOffset: gaps.length > filter.offset + pageSize ? filter.offset + pageSize : null,
     unavailableWorlds,

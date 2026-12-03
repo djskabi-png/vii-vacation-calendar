@@ -5,7 +5,7 @@ import { readPlaceAmenityGaps } from "../app/lib/place-amenity-gaps.ts";
 import { discoveryCacheIdentity } from "../app/lib/discovery-offer-cache.ts";
 import { createHash } from "node:crypto";
 
-test("place alerts use all active catalogs and keep unit details and card highlights separate", async () => {
+test("place alerts separate verified shared facilities from missing information in all active catalogs", async () => {
   const sqlite = new DatabaseSync(":memory:");
   try {
     sqlite.exec(`CREATE TABLE supplier_catalog_state (world TEXT, active_run_id TEXT);
@@ -18,8 +18,8 @@ test("place alerts use all active catalogs and keep unit details and card highli
     const add = (world, id, summary, detail = null, generation = "current") =>
       insert.run(world, generation, id, JSON.stringify(summary), detail && JSON.stringify(detail));
 
-    add("vacations", 2755, { name: "משק נוי", features: ["בריכה"], highlights: ["בריכה"] },
-      { features: [], featureGroups: [], rooms: [{ features: ["בריכה"] }] });
+    add("vacations", 2755, { name: "משק נוי", features: ["בריכה"], highlights: [{ label: "בריכה" }] },
+      { summary: "לרשות האורחים חצר משותפת מלאה באטרקציות.", features: [], featureGroups: [], rooms: [{ features: ["בריכה"] }] });
     add("vacations", 2004, { name: "רפאל בכרם" }, { features: [], featureGroups: [{ items: ["חניה"] }] });
     add("vacations", 9000, { name: "הוסר", active: false }, {});
     add("vacations", 9001, { name: "דור קודם" }, {}, "retired");
@@ -34,21 +34,29 @@ test("place alerts use all active catalogs and keep unit details and card highli
 
     const base = { world: null, supplierId: null, name: "", offset: 0 };
     const all = await readPlaceAmenityGaps(db, base);
-    assert.deepEqual(all.rows.map(row => [row.world, row.supplierId]), [
-      ["events", 30], ["rooms", 90040], ["spa", 90050], ["vacations", 2755],
+    assert.deepEqual(all.rows.map(row => [row.world, row.supplierId, row.evidence?.facility]), [
+      ["vacations", 2755, "בריכה מחוממת ומקורה"],
     ]);
-    assert.equal(all.total, 4);
+    assert.equal(all.confirmed, 1);
+    assert.equal(all.unverified, 3);
+    const unverified = await readPlaceAmenityGaps(db, { ...base, view: "unverified" });
+    assert.deepEqual(unverified.rows.map(row => [row.world, row.supplierId, row.evidence]), [
+      ["events", 30, undefined], ["rooms", 90040, undefined], ["spa", 90050, undefined],
+    ]);
     assert.equal(all.checked, 10);
     assert.deepEqual(all.unavailableWorlds, []);
     assert.equal((await readPlaceAmenityGaps(db, { ...base, supplierId: 2755 })).rows[0].name, "משק נוי");
     assert.equal((await readPlaceAmenityGaps(db, { ...base, world: "vacations", name: "משק" })).rows[0].supplierId, 2755);
     assert.deepEqual((await readPlaceAmenityGaps(db, { ...base, name: "%" })).rows, []);
 
+    add("vacations", 2759, { name: "מזהה קיים ששויך לשם אחר" }, { summary: "מטבח פרטי בתוך כל סוויטה." });
+    add("vacations", 9002, { name: "בריכה בעיקרי המקום", highlights: [{ label: "בריכה" }] }, { features: ["בריכה"] });
     for (let id = 6000; id < 6020; id++) add("vacations", id, { name: `מקום ${id}` }, {});
-    const first = await readPlaceAmenityGaps(db, { ...base, world: "vacations" });
-    const next = await readPlaceAmenityGaps(db, { ...base, world: "vacations", offset: first.nextOffset });
+    const first = await readPlaceAmenityGaps(db, { ...base, world: "vacations", view: "unverified" });
+    const next = await readPlaceAmenityGaps(db, { ...base, world: "vacations", view: "unverified", offset: first.nextOffset });
     assert.equal(first.rows.length, 20);
-    assert.equal(first.total, 21);
+    assert.equal(first.unverified, 21);
+    assert.equal(first.confirmed, 1);
     assert.deepEqual(next.rows.map(row => row.supplierId), [6019]);
     assert.equal(next.nextOffset, null);
 
@@ -70,7 +78,7 @@ test("a place drops from the review list when its current-generation live facili
       CREATE TABLE vii_discovery_offer_cache_v1 (cache_key TEXT, payload TEXT, checked_at INTEGER,
         stale_until INTEGER, retry_after INTEGER, lease_until INTEGER);
       INSERT INTO supplier_catalog_state VALUES ('vacations','current');
-      INSERT INTO supplier_catalog_entries VALUES ('vacations','current',2755,'{"name":"משק נוי"}','{}');`);
+      INSERT INTO supplier_catalog_entries VALUES ('vacations','current',2755,'{"name":"משק נוי"}','{"summary":"חצר משותפת"}');`);
     const db = {
       prepare: sql => ({ bind: (...args) => ({ all: async () => ({ success: true, results: sqlite.prepare(sql).all(...args) }) }) }),
       batch: queries => Promise.all(queries.map(query => query.all())),
@@ -83,10 +91,10 @@ test("a place drops from the review list when its current-generation live facili
     sqlite.prepare("INSERT INTO vii_discovery_offer_cache_v1 VALUES (?,?,?,?,0,0)")
       .run(key, payload, now - 100, now + 60_000);
     const filters = { world: "vacations", supplierId: 2755, name: "", offset: 0 };
-    assert.equal((await readPlaceAmenityGaps(db, filters, token)).total, 0);
-    assert.equal((await readPlaceAmenityGaps(db, filters, "different-credential")).total, 1);
+    assert.equal((await readPlaceAmenityGaps(db, filters, token)).confirmed, 0);
+    assert.equal((await readPlaceAmenityGaps(db, filters, "different-credential")).confirmed, 1);
     sqlite.prepare("UPDATE vii_discovery_offer_cache_v1 SET stale_until = ?").run(now - 1);
-    assert.equal((await readPlaceAmenityGaps(db, filters, token)).total, 1);
+    assert.equal((await readPlaceAmenityGaps(db, filters, token)).confirmed, 1);
   } finally {
     sqlite.close();
   }

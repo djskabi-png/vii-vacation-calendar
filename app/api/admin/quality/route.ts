@@ -76,12 +76,14 @@ export async function GET(request: Request) {
       const world = query.get("world");
       const term = (query.get("q") || "").trim();
       const offset = query.get("offset") ?? "0";
-      if ((world !== null && !isPlaceAmenityWorld(world)) || term.length > 80 || !/^\d{1,5}$/.test(offset)) {
+      const view = query.get("view") ?? "confirmed";
+      if ((world !== null && !isPlaceAmenityWorld(world)) || term.length > 80 ||
+          !/^\d{1,5}$/.test(offset) || (view !== "confirmed" && view !== "unverified")) {
         return Response.json({ error: "invalid_place_amenity_query" }, { status: 400, headers });
       }
       const supplierId = /^[1-9]\d{0,9}$/.test(term) ? Number(term) : null;
       return Response.json(await readPlaceAmenityGaps(db, {
-        world, supplierId, name: supplierId === null ? term : "", offset: Number(offset),
+        world, supplierId, name: supplierId === null ? term : "", offset: Number(offset), view,
       }, world === null || world === "vacations" ? await supplierToken() : ""), { headers });
     }
     if (query.get("unitGaps") === "1") {

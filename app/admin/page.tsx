@@ -62,8 +62,8 @@ export default function AdminHome() {
     void fetch("/api/admin/quality?placeAmenityGaps=1", {
       cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
     }).then(async response => {
-      const result = response.ok ? await response.json() as { total?: number } : null;
-      if (!controller.signal.aborted) setPlaceAmenityGapCount(result?.total ?? 0);
+      const result = response.ok ? await response.json() as { confirmed?: number } : null;
+      if (!controller.signal.aborted) setPlaceAmenityGapCount(result?.confirmed ?? 0);
     }).catch(() => {
       if (!controller.signal.aborted) setPlaceAmenityGapCount(0);
     });
@@ -82,7 +82,7 @@ export default function AdminHome() {
   const priorities = useMemo(() => {
     if (!overview) return [];
     const rows: Array<{ title: string; detail: string; href: string; icon: typeof ListChecks }> = [];
-    if (placeAmenityGapCount) rows.push({ title: "מאפייני מתחם לבדיקה", detail: `${number(placeAmenityGapCount)} מקומות לבדיקה`, href: "/admin/quality#place-amenity-gaps", icon: CircleAlert });
+    if (placeAmenityGapCount) rows.push({ title: "פערים מאומתים במתקני מתחם", detail: placeAmenityGapCount === 1 ? "מקום אחד עם פער מאומת" : `${number(placeAmenityGapCount)} מקומות עם פער מאומת`, href: "/admin/quality#place-amenity-gaps", icon: CircleAlert });
     if (overview.search?.pending) rows.push({ title: `${number(overview.search.pending)} עמודים מחכים לטיפול`, detail: "מבוסס על חיפושים אמיתיים", href: "/admin/content-queue", icon: ListChecks });
     if (overview.search?.zeroResults) rows.push({ title: `${number(overview.search.zeroResults)} חיפושים ללא תוצאה`, detail: `${overview.periodDays} הימים האחרונים`, href: "/admin/search-analytics", icon: Search });
     if (overview.business?.pageViews) rows.push({ title: "בדיקת ביצועי העסקים", detail: `${number(overview.business.pageViews)} כניסות לעמודי עסק`, href: "/admin/business-performance", icon: TrendingUp });

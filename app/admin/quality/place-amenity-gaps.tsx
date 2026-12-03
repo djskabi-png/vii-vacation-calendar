@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { PlaceAmenityGap, PlaceAmenityWorld, readPlaceAmenityGaps } from "../../lib/place-amenity-gaps";
+import type { PlaceAmenityGap, PlaceAmenityGapView, PlaceAmenityWorld, readPlaceAmenityGaps } from "../../lib/place-amenity-gaps";
 import styles from "./quality.module.css";
 
 const worldLabels: Record<PlaceAmenityWorld, string> = {
@@ -16,12 +16,13 @@ const placePaths: Record<PlaceAmenityWorld, (id: number) => string> = {
 };
 
 type Result = Awaited<ReturnType<typeof readPlaceAmenityGaps>>;
-type Filters = { world: string; term: string; offset: number };
+type Filters = { world: string; term: string; offset: number; view: PlaceAmenityGapView };
 
 function Gap({ place }: { place: PlaceAmenityGap }) {
   return <li>
     <h3>{place.name || "מקום ללא שם"}</h3>
     <p>{worldLabels[place.world]} · מספר מקום <bdi>{place.supplierId}</bdi></p>
+    {place.evidence ? <p>מתקן המתחם שמופיע במקור: {place.evidence.facility}. <a href={place.evidence.href}>פתיחת המקור</a></p> : null}
     <a href={placePaths[place.world](place.supplierId)}>פתיחת דף המקום</a>
   </li>;
 }
@@ -33,6 +34,7 @@ export default function PlaceAmenityGaps() {
   const [result, setResult] = useState<Result | null>(null);
   const [failed, setFailed] = useState(false);
   const nextOffset = result?.nextOffset ?? null;
+  const view = filters?.view ?? "confirmed";
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
@@ -41,13 +43,13 @@ export default function PlaceAmenityGaps() {
     const initialWorld = Object.hasOwn(worldLabels, queryWorld) ? queryWorld : "";
     setDraft(initialTerm);
     setWorld(initialWorld);
-    setFilters({ world: initialWorld, term: initialTerm, offset: 0 });
+    setFilters({ world: initialWorld, term: initialTerm, offset: 0, view: query.get("view") === "unverified" ? "unverified" : "confirmed" });
   }, []);
 
   useEffect(() => {
     if (!filters) return;
     const controller = new AbortController();
-    const query = new URLSearchParams({ placeAmenityGaps: "1", offset: String(filters.offset) });
+    const query = new URLSearchParams({ placeAmenityGaps: "1", view: filters.view, offset: String(filters.offset) });
     if (filters.world) query.set("world", filters.world);
     if (filters.term) query.set("q", filters.term);
     setResult(null);
@@ -65,11 +67,11 @@ export default function PlaceAmenityGaps() {
   }, [filters]);
 
   return <section id="place-amenity-gaps" className={`${styles.section} ${styles.unitGaps}`} aria-labelledby="place-amenity-gaps-title">
-    <h2 id="place-amenity-gaps-title">מקומות בלי מאפייני מתחם</h2>
-    <p>המקומות שברשימה דורשים בדיקה. לא נמצאה עבורם רשימת מתקני מתחם בנתונים הזמינים לתצוגה. פתחו את דף המקום כדי לראות מה מוצג לגולשים.</p>
+    <h2 id="place-amenity-gaps-title">מאפייני מתחם</h2>
+    <p>פער מאומת מופיע כשיש תיעוד של מתקן משותף, אבל רשימת מתקני המתחם בדף ריקה.</p>
     <form onSubmit={event => {
       event.preventDefault();
-      setFilters({ world, term: draft.trim(), offset: 0 });
+      setFilters({ world, term: draft.trim(), offset: 0, view });
     }}>
       <label htmlFor="place-gap-world">תחום</label>
       <select id="place-gap-world" value={world} onChange={event => setWorld(event.target.value)}>
@@ -85,13 +87,20 @@ export default function PlaceAmenityGaps() {
       onClick={() => setFilters(current => current && { ...current })}>ניסיון חוזר</button></p> : null}
     {!result && !failed ? <p role="status">טוענים את רשימת החוסרים…</p> : null}
     {result?.unavailableWorlds.length ? <p role="status">לא ניתן לבדוק כרגע: {result.unavailableWorlds.map(key => worldLabels[key]).join(", ")}.</p> : null}
-    {result && result.total > 0 ? <p className={styles.placeGapNotice} role="status">
-      {result.total.toLocaleString("he-IL")} מתוך {result.checked.toLocaleString("he-IL")} מקומות דורשים בדיקה.
-    </p> : null}
+    {result ? <>
+      <p className={result.confirmed ? styles.placeGapNotice : undefined} role="status">
+        פערים מאומתים: {result.confirmed.toLocaleString("he-IL")} · מקומות שנסרקו: {result.checked.toLocaleString("he-IL")}
+      </p>
+      {result.unverified || view === "unverified" ? <p><button type="button"
+        onClick={() => setFilters(current => current && { ...current, offset: 0, view: view === "confirmed" ? "unverified" : "confirmed" })}>
+        {view === "confirmed" ? `הצגת מקומות בלי מספיק מידע (${result.unverified.toLocaleString("he-IL")})` : "חזרה לפערים המאומתים"}
+      </button></p> : null}
+      {view === "unverified" ? <p>אין מידע שמאשר כי אמורה להופיע בדף רשימת מתקנים משותפים. ייתכן שיש מאפיינים ליחידות או לחבילות.</p> : null}
+    </> : null}
     {result?.rows.length ? <>
       <ul className={styles.unitGapList}>{result.rows.map(place => <Gap key={`${place.world}-${place.supplierId}`} place={place} />)}</ul>
     </> : result && !result.unavailableWorlds.length ? <p role="status">
-      {result.total ? "לא נמצאו חוסרים בעמוד זה." : "לא נמצאו חוסרים לפי הסינון הזה."}
+      {view === "confirmed" ? "אין פערים מאומתים להצגה לפי הסינון הזה." : "אין מקומות להצגה לפי הסינון הזה."}
     </p> : null}
     {result && filters && (filters.offset > 0 || nextOffset !== null) ? <div className={styles.unitGapPagination}>
       {filters.offset > 0 ? <button type="button" onClick={() => setFilters({ ...filters, offset: Math.max(0, filters.offset - 20) })}>הקודם</button> : null}
