@@ -13,6 +13,7 @@ import {matchesSearchLocation} from '../app/data/search-taxonomy.ts';
 import {worldLocationPath} from '../app/lib/world-location-path.ts';
 import {publicVacationSearchProperties} from '../app/lib/public-vacation-search.ts';
 import * as publicUrl from '../app/lib/public-url.ts';
+import * as seedTransport from '../app/lib/vacation-seed-transport.ts';
 
 const require=createRequire(import.meta.url);
 function load(file,dependencies={}){
@@ -32,7 +33,7 @@ function load(file,dependencies={}){
 const seo=load('app/lib/seo.ts',{'./public-url':publicUrl,'./listing-offerings':{getListingOfferings(){throw Error('unrelated detail read');}}});
 const {StructuredData}=load('app/components/structured-data.tsx');
 const {RegionalSearchLoading}=load('app/components/regional-search-loading.tsx');
-const seed=load('app/lib/published-catalog-seed.tsx');
+const seed=load('app/lib/published-catalog-seed.tsx',{'./vacation-seed-transport.ts':seedTransport});
 const header=()=>React.createElement('header',{'data-real-shell':true},'VII navigation');
 const footer=()=>React.createElement('footer',null,'VII footer');
 const empty=()=>null;
@@ -63,6 +64,7 @@ function fixture(gate){
   '../../shared/public-catalog-navigation.ts':hint,'next/navigation':{notFound(){throw Error('not_found');}},
   'next/headers':{headers:async()=>new Headers({Accept:'text/html'})},
   '../search/page':{SearchExperience:Search},'../lib/published-catalog-seed':seed,
+  '../lib/vacation-seed-transport.ts':seedTransport,
   './structured-data':{StructuredData},'../lib/seo':seo,
   '../data/vacation-landings':regions,'../lib/nearby-recommendations.ts':nearby,
   '../data/search-taxonomy.ts':{matchesSearchLocation},'../lib/world-location-path.ts':{worldLocationPath},

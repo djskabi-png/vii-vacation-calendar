@@ -1,4 +1,5 @@
 import * as catalogHint from '../shared/public-catalog-navigation.ts';
+import * as seedTransport from '../app/lib/vacation-seed-transport.ts';
 import * as publicUrl from '../app/lib/public-url.ts';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -45,6 +46,7 @@ function fixture(headerValues={},gate=null){
     if(name.includes('search-taxonomy'))return{matchesSearchLocation};
     if(name.includes('world-location-path'))return{worldLocationPath};
     if(name.includes('published-catalog-seed'))return{PublishedCatalogSeed:Seed};
+    if(name.includes('vacation-seed-transport'))return seedTransport;
     if(name.includes('search/page'))return{SearchExperience:Search};
     if(name.includes('structured-data'))return{StructuredData:Structured};
     if(name.includes('page-shell'))return{PageShell};

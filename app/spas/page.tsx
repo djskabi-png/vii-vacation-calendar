@@ -41,7 +41,10 @@ export default async function SpasPage({ searchParams }: { searchParams?: Promis
   }
   const page = await publishedSearchPage("/spas");
   const { translate } = await serverPublicCopy();
-  const spaPlaces = spaPlacesFromSites(await bundledPublicCatalogSummaries<SpaPlusSite>("spa"));
+  // Spa filters consume supplier facilities and offer indexes. The legacy
+  // narrative search text is not used by this landing's cards, filters or map.
+  const spaPlaces = spaPlacesFromSites(await bundledPublicCatalogSummaries<SpaPlusSite>("spa"))
+    .map(({ filterText: _filterText, searchTerms: _searchTerms, ...place }) => place);
   const hasTransactionalSearch = Object.entries(params || {}).some(([key, value]) => key !== "location" && value !== undefined && value !== "" && (!Array.isArray(value) || value.length > 0));
   return <>
     <StructuredData data={breadcrumbSchema([

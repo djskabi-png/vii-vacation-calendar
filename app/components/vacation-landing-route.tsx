@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { SearchExperience } from "../search/page";
 import { PublishedCatalogSeed } from "../lib/published-catalog-seed";
+import { packVacationSeed } from "../lib/vacation-seed-transport.ts";
 import { StructuredData } from "./structured-data";
 import { breadcrumbSchema, collectionSchema } from "../lib/seo";
 import { vacationRegionBySlug, vacationRegionListings } from "../data/vacation-landings";
@@ -76,7 +77,7 @@ export async function VacationLandingRoute({ regionSlug, locationOverride }: { r
     // Complete regional metadata keeps first-document counts and filters truthful.
     return <>
       <StructuredData data={collectionSchema(title, description, path, initialListings.map((property) => ({ name: property.name, path: `/business?id=${property.slug}`, image: property.image })))} />
-      <PublishedCatalogSeed world="vacations" entries={initialListings} complete={false}><SearchExperience embedded={streamShell} landing={{ path, title, description, breadcrumb: title, type: "הכל", area: location, listingSlugs: listings.map((property) => property.slug), guideTitle, guideParagraphs, faqs }} /></PublishedCatalogSeed>
+      <PublishedCatalogSeed world="vacations" {...packVacationSeed(initialListings)} complete={false}><SearchExperience embedded={streamShell} landing={{ path, title, description, breadcrumb: title, type: "הכל", area: location, listingSlugs: listings.map((property) => property.slug), guideTitle, guideParagraphs, faqs }} /></PublishedCatalogSeed>
     </>;
   };
   if (streamShell) return <PageShell searchDestination={location}>
