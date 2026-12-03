@@ -48,6 +48,15 @@ test("multi-unit pricing is accepted only from the verified availability resolve
   assert.match(hub, /המחיר המאומת כולל את היחידות שבהמלצה/);
 });
 
+test("the selected stay result shows a positive badge, total and quick booking only for an unrestricted quote", async () => {
+  const hub = await readFile(new URL("app/components/vacation-booking-hub.tsx", root), "utf8");
+  assert.match(hub, /const showAvailableBadge = state === "available-price" && !stayRestricted/);
+  assert.match(hub, /const quickBooking = state === "available-price" && bookingEnabled && !stayRestricted/);
+  assert.match(hub, /state === "available-price" && !stayRestricted && totalPrice > 0/);
+  assert.match(hub, /vacation-booking-hub__result-main" role="status" aria-live="polite"/);
+  assert.match(hub, /showDirectContact \? contactActions/);
+});
+
 test("the booking entry opens one calm responsive dialog with a reachable primary action", async () => {
   const hub = await readFile(new URL("app/components/vacation-booking-hub.tsx", root), "utf8");
   const css = await readEffectiveWorldCss();
