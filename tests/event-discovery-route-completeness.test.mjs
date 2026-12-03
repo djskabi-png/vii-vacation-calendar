@@ -7,6 +7,7 @@ import { EVENT_DISCOVERY_VERSION } from "../app/lib/event-discovery-contract.ts"
 import { regionalAvailabilityRegion, selectRegionalOffers } from "../app/lib/regional-availability.ts";
 import { eligibleDealDate } from "../app/lib/deal-clock.ts";
 import { validDate } from "../app/lib/vii-live-search.ts";
+import { EXACT_VACATION_DISCOVERY_HEADER } from "../app/lib/exact-vacation-discovery.ts";
 
 const date = "2026-11-05";
 const places = Array.from({length:35}, (_, i) => ({ supplierId:i+1, slug:`event-${i+1}`, name:`Venue${i+1}`, image:"/real.jpg", images:[], guests:100, location:"נתניה", area:"מרכז" }));
@@ -15,7 +16,7 @@ const raw = places.map(p => ({ siteID:p.supplierId, available:null, reason:"no_p
 
 function actualHandler(extra) {
   const dependencies = { eventDiscoveryKey, eventDiscoveryValidator, eventOffersForSlot, EVENT_DISCOVERY_POLICY, EVENT_DISCOVERY_VERSION,
-    validDate, eligibleDealDate, regionalAvailabilityRegion, selectRegionalOffers,
+    validDate, eligibleDealDate, regionalAvailabilityRegion, selectRegionalOffers, EXACT_VACATION_DISCOVERY_HEADER,
     Date:class extends Date {constructor(...args){super(...(args.length?args:["2026-11-04T09:00:00Z"]));}},
     supplierToken:async()=>"fixture", publishedSupplierIds:async()=>new Set(places.map(p=>p.supplierId)),
     runtimeCatalogDatabase:async()=>null, publicCatalogSummaries:async()=>places,
