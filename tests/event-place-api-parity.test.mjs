@@ -25,7 +25,7 @@ test("an explicitly empty venue list does not duplicate space amenities from an 
 });
 
 test("event projection preserves supplier gallery groups, grouped facilities and room measurements", () => {
-  assert.match(projector, /const sourceGroups = detail\?\.galleryGroups\?\.length \? detail\.galleryGroups : base\.galleryGroups/);
+  assert.match(projector, /const gallery = acceptedEventGallery\(detail\) \?\? base/);
   assert.match(projector, /roomOptions: roomOptions\.length \? roomOptions : base\.roomOptions/);
   assert.match(projector, /builtArea: room\.builtArea/);
   assert.match(projector, /totalArea: room\.totalArea/);
@@ -33,6 +33,19 @@ test("event projection preserves supplier gallery groups, grouped facilities and
   assert.match(client, /completeFeatureGroups\(room\.featureGroups, room\.features\)/);
   assert.match(client, /שטח בנוי/);
   assert.match(client, /שטח כללי/);
+});
+
+test("current event galleries do not append retired bundled photos", () => {
+  const base = {
+    image: "/retired-cover.jpg",
+    images: ["/retired-cover.jpg", "/retired-room.jpg"],
+    galleryGroups: [{ title: "כללי", images: ["/retired-cover.jpg"] }],
+  };
+  const current = { images: ["/current-photo.jpg"], galleryGroups: [{ title: "כללי", images: ["/current-cover.jpg"] }] };
+  assert.deepEqual(projectEventGallery(base, current).images, ["/current-cover.jpg", "/current-photo.jpg"]);
+  assert.deepEqual(projectEventGallery(base, { images: current.images }).images, current.images);
+  assert.equal(projectEventGallery(base, { images: [], galleryGroups: [{ title: "מקום האירוע", images: current.images }] }).image, current.images[0]);
+  assert.deepEqual(projectEventGallery(base, { images: [] }).images, base.images);
 });
 
 test("event 1503 shares the first general gallery photo and preserves the named albums", () => {

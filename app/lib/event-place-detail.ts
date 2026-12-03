@@ -10,11 +10,16 @@ function isGeneralEventAlbum(title: string) {
 }
 
 export function eventGalleryCover(base: Pick<EventPlace, "image" | "images" | "galleryGroups">, detail?: Pick<SupplierPlaceDetail, "images" | "galleryGroups"> | null) {
-  const groups = detail?.galleryGroups?.length ? detail.galleryGroups : base.galleryGroups;
+  const gallery = acceptedEventGallery(detail) ?? base;
+  const groups = gallery.galleryGroups;
   return groups?.find(group => isGeneralEventAlbum(group.title) && group.images.some(Boolean))?.images.find(Boolean)
-    || detail?.images?.find(Boolean)
-    || base.images.find(Boolean)
+    || gallery.images?.find(Boolean)
+    || groups?.find(group => group.images.some(Boolean))?.images.find(Boolean)
     || base.image;
+}
+
+function acceptedEventGallery(detail?: Pick<SupplierPlaceDetail, "images" | "galleryGroups"> | null) {
+  return detail && (detail.images?.some(Boolean) || detail.galleryGroups?.some(group => group.images.some(Boolean))) ? detail : null;
 }
 
 export function eventFeatureGroups(detail: Pick<SupplierPlaceDetail, "featureGroups">): ListingFeatureGroup[] {
@@ -59,10 +64,13 @@ export function eventRoomOptions(detail: SupplierPlaceDetail): StayOption[] {
 
 export function projectEventGallery(base: EventPlace, detail?: Pick<SupplierPlaceDetail, "images" | "galleryGroups"> | null): EventPlace {
   const image = eventGalleryCover(base, detail);
-  const sourceGroups = detail?.galleryGroups?.length ? detail.galleryGroups : base.galleryGroups;
+  // A current gallery replaces the bundled generation. Appending old photos
+  // after the current album can resurrect files the supplier has replaced.
+  const gallery = acceptedEventGallery(detail) ?? base;
+  const sourceGroups = gallery.galleryGroups;
   const galleryGroups = sourceGroups && [...sourceGroups].sort((left, right) =>
     Number(isGeneralEventAlbum(right.title)) - Number(isGeneralEventAlbum(left.title)));
-  const images = [...new Set([image, ...(galleryGroups?.flatMap(group => group.images) || []), ...(detail?.images || []), ...base.images].filter(Boolean))];
+  const images = [...new Set([image, ...(galleryGroups?.flatMap(group => group.images) || []), ...(gallery.images || [])].filter(Boolean))];
   return { ...base, image, images, galleryGroups };
 }
 
