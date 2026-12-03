@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { PageShell } from "./components/page-shell";
 import { HomeShowcase, HomeTrails } from "./components/home-showcase";
-import { HomeEventDealsSeeded, HomeLiveSectionsSeeded, HomeSpaDealsSeeded } from "./components/home-live-sections-seeded";
+import { HomeEventDealsSeeded, HomeHolidayDealsSeeded, HomeNearbyDealsSeeded, HomeSpaDealsSeeded } from "./components/home-live-sections-seeded";
 import { MasuExperience } from "./components/masu-experience";
 import { HomeSearchHero } from "./components/home-search-hero";
 import { HomeQuickSearches } from "./components/home-discovery-sections";
@@ -53,7 +53,8 @@ export default async function HomePage() {
           <Suspense fallback={null}><HomeManagedSearches language={language} /></Suspense>
         </HomeSearchHero>
 
-        <Suspense fallback={null}><HomeLiveSectionsSeeded /></Suspense>
+        <Suspense fallback={null}><HomeNearbyDealsSeeded locale={language} /></Suspense>
+        <Suspense fallback={null}><HomeHolidayDealsSeeded locale={language} /></Suspense>
         <HomeShowcase properties={homeShowcaseProperties} eventPlaces={homeShowcaseEvents}
           hourlyPlaces={homeShowcaseHourly} providerPreview={homeShowcaseProvider} attractionPreview={homeShowcaseAttraction}
           spaDeals={<Suspense fallback={null}><HomeSpaDealsSeeded /></Suspense>}

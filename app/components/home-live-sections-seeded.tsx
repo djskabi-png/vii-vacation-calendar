@@ -6,24 +6,18 @@ import { readHomeEventTabs } from "../lib/home-event-snapshot";
 import { readWorldAvailability } from "../lib/world-availability";
 import { SpaPackageDeals } from "./spa-package-deals";
 import { EventLastMinute } from "./event-last-minute";
-import { headers } from "next/headers";
+import type { SiteLanguage } from "../i18n/locale-routing";
 
-/** One read-only D1 attempt inside a streamed boundary. Native D1 reads are not
- * abortable: after the UI deadline a single outstanding read may finish, but
- * no supplier call or retry loop is started by this server component. */
-export async function HomeLiveSectionsSeeded() {
-  const requested = (await headers()).get("x-vii-locale") || "he";
-  const locale = (["he", "en", "ru", "fr"].includes(requested) ? requested : "he") as "he" | "en" | "ru" | "fr";
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const now = new Date();
-    const deadline = new Promise<[]>(resolve => { timer = setTimeout(() => resolve([]), 1500); });
-    const [nearby, holidays] = await Promise.all([
-      Promise.race([readHomeDealsTabs({ guests: 2, locale, now }).catch(() => []), deadline]),
-      Promise.race([readHomeHolidayTabs({ guests: 2, locale, now }).catch(() => []), deadline]),
-    ]);
-    return <HomeLiveSections nearby={nearby} holidays={holidays} />;
-  } finally { if (timer !== undefined) clearTimeout(timer); }
+// These sections stream independently of the search shell. A slow D1 read
+// must settle before we can treat a section as having no verified offers.
+export async function HomeNearbyDealsSeeded({ locale }: { locale: SiteLanguage }) {
+  const nearby = await readHomeDealsTabs({ guests: 2, locale }).catch(() => []);
+  return nearby.length ? <HomeLiveSections nearby={nearby} holidays={[]} /> : null;
+}
+
+export async function HomeHolidayDealsSeeded({ locale }: { locale: SiteLanguage }) {
+  const holidays = await readHomeHolidayTabs({ guests: 2, locale }).catch(() => []);
+  return holidays.length ? <HomeLiveSections nearby={[]} holidays={holidays} /> : null;
 }
 
 export async function HomeSpaDealsSeeded() {

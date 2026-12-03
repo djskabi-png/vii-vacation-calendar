@@ -1,17 +1,49 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import ts from "typescript";
 
 const helper = fs.readFileSync(new URL("../app/lib/home-deals-snapshot.ts", import.meta.url), "utf8");
 const client = fs.readFileSync(new URL("../app/components/home-live-deals.tsx", import.meta.url), "utf8");
 const wrapper = fs.readFileSync(new URL("../app/components/home-live-sections-seeded.tsx", import.meta.url), "utf8");
 const api = fs.readFileSync(new URL("../app/api/vii/home-deals/route.ts", import.meta.url), "utf8");
 
-test("SSR discovery seed is snapshot-only and bounded", () => {
+test("each streamed discovery seed uses the page locale and waits for its snapshot", () => {
   assert.match(helper, /readCachedDiscovery/);
   assert.doesNotMatch(helper, /refreshVacationDiscoveryPeriod|fetch\s*\(/);
-  assert.match(wrapper, /setTimeout\(\(\) => resolve\(\[\]\), 1500\)/);
-  assert.match(wrapper, /x-vii-locale/);
+  assert.match(wrapper, /function HomeNearbyDealsSeeded[\s\S]*?await readHomeDealsTabs\(\{ guests: 2, locale \}\)/);
+  assert.match(wrapper, /function HomeHolidayDealsSeeded[\s\S]*?await readHomeHolidayTabs\(\{ guests: 2, locale \}\)/);
+  assert.doesNotMatch(wrapper, /Promise\.race|setTimeout|refreshVacationDiscoveryPeriod|fetch\s*\(/);
+});
+
+test("a late verified section is kept while the other section settles independently", async (t) => {
+  const { outputText } = ts.transpileModule(wrapper, {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
+  });
+  const nearby = [{ period: "tomorrow", deals: [{ siteID: 1 }] }];
+  const holiday = [{ holiday: { id: 2 }, deals: [{ siteID: 3 }] }];
+  let completeNearby;
+  const waitingNearby = new Promise((resolve) => { completeNearby = resolve; });
+  const sections = {
+    "react/jsx-runtime": { jsx: (_component, props) => props },
+    "./home-showcase": { HomeLiveSections: () => {} },
+    "../lib/home-deals-snapshot": { readHomeDealsTabs: () => waitingNearby },
+    "../lib/home-holiday-snapshot": { readHomeHolidayTabs: async () => holiday },
+  };
+  const exports = {};
+  new Function("exports", "require", outputText)(exports, (path) => sections[path] ?? {});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let nearSettled = false;
+  const nearResult = exports.HomeNearbyDealsSeeded({ locale: "he" }).then((value) => {
+    nearSettled = true;
+    return value;
+  });
+  assert.deepEqual(await exports.HomeHolidayDealsSeeded({ locale: "he" }), { nearby: [], holidays: holiday });
+  t.mock.timers.tick(2000);
+  await Promise.resolve();
+  assert.equal(nearSettled, false);
+  completeNearby(nearby);
+  assert.deepEqual(await nearResult, { nearby, holidays: [] });
 });
 
 test("seed cannot cross date, locale, region, period or freshness boundaries", () => {
