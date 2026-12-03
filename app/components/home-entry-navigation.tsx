@@ -7,7 +7,6 @@ import { localizedPath, stripLanguagePrefix } from "../i18n/locale-routing";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { HomeEntrySearchContext, HomeSearchHero } from "./home-search-hero";
 import { SearchBox } from "./search-box";
-import { useWorldAvailability } from "./world-availability-provider";
 
 type Entry = {
   sourcePath: string;
@@ -44,11 +43,9 @@ function moveSearch(slot: HTMLElement, entry: Entry) {
   }
 }
 
-export function HomeEntryNavigation({ children }: { children: ReactNode }) {
+export function HomeEntryNavigation({ children, vacationEnabled }: { children: ReactNode; vacationEnabled: boolean }) {
   const pathname = pathKey(usePathname() || "/");
   const { language, translate } = useSiteLanguage();
-  const { state } = useWorldAvailability();
-  const vacationEnabled = state?.vacation !== false;
   const [entry, setEntry] = useState<Entry | null>(null);
   const home = pathKey(localizedPath("/", language));
   const arrived = entry?.destination === pathname;

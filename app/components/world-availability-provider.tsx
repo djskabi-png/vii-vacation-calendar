@@ -2,13 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { HomeEntryNavigation } from "./home-entry-navigation";
 import type { ControllableWorld, WorldAvailability } from "../lib/world-availability";
 import { contactVisibilityChangedEvent, emptyContactVisibility, isContactVisible, worldAvailabilityStorageKey, type ContactVisibility } from "../lib/contact-visibility";
 
 const Context = createContext<WorldAvailability | null>(null);
 const ContactsContext = createContext({ policy: emptyContactVisibility, whatsappVerified: false });
 
-export function WorldAvailabilityProvider({ initial, initialContacts = emptyContactVisibility, children }: { initial: WorldAvailability; initialContacts?: ContactVisibility; children: React.ReactNode }) {
+export function WorldAvailabilityProvider({ initial, initialContacts = emptyContactVisibility, enableHomeEntry = false, children }: { initial: WorldAvailability; initialContacts?: ContactVisibility; enableHomeEntry?: boolean; children: React.ReactNode }) {
   const [state, setState] = useState(initial);
   const [contacts, setContacts] = useState(initialContacts);
   const [verifiedPath, setVerifiedPath] = useState<string | null>(null);
@@ -59,7 +60,10 @@ export function WorldAvailabilityProvider({ initial, initialContacts = emptyCont
     };
   }, [refresh]);
   const whatsappVerified = verifiedPath !== null && verifiedPath === pathname;
-  return <Context.Provider value={state}><ContactsContext.Provider value={{ policy: contacts, whatsappVerified }}>{children}</ContactsContext.Provider></Context.Provider>;
+  // Keep the home experience behind this existing client reference for open tabs across releases.
+  return <Context.Provider value={state}><ContactsContext.Provider value={{ policy: contacts, whatsappVerified }}>
+    {enableHomeEntry ? <HomeEntryNavigation vacationEnabled={state.vacation}>{children}</HomeEntryNavigation> : children}
+  </ContactsContext.Provider></Context.Provider>;
 }
 
 export function useContactVisibility(world: string, placeId: string) {

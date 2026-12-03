@@ -22,7 +22,7 @@ test('the candidate browser registry can load the retained framework shims', asy
     assert.ok(references.has(id), `candidate browser is missing the retained shim ${id}`);
   }
 });
-for(const [path,world] of [['/spas','spa'],['/hourly','hourly'],['/events','events'],['/vacations/kinneret?guests=2','vacations'],['/events/place/event-779','events'],['/business?id=vacation-164','all']]){
+for(const [path,world] of [['/','all'],['/spas','spa'],['/hourly','hourly'],['/events','events'],['/vacations/kinneret?guests=2','vacations'],['/events/place/event-779','events'],['/business?id=vacation-164','all']]){
  test(`predecessor client understands actual next-release Flight for ${path}`,async()=>{
   const url=new URL(path,'https://vii.spaplus.co');url.pathname+='.rsc';url.searchParams.set('_rsc','KsQaSH2L7Z4e6Q5N');
   const {default:worker}=await workerPromise;
