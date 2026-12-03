@@ -9,13 +9,15 @@ const business=readFileSync(new URL('../app/business/client-page.tsx',import.met
 const parse=text=>ts.createSourceFile('component.tsx',text,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 function initializer(text,name){const tree=parse(text);let out;const visit=n=>{if(ts.isVariableDeclaration(n)&&n.name.getText(tree)===name)out=n.initializer.getText(tree);ts.forEachChild(n,visit);};visit(tree);assert.ok(out,name);return out;}
 test('retained fixed-period navigation immediately overrides the previous selected tab',()=>{
- const fn=new Function('fixedPeriod','chosenPeriod',`return ${initializer(source,'period')}`);
+ const fn=new Function('fixedPeriod','chosenPeriod','eligiblePreparedTabs',`return ${initializer(source,'period')}`);
  assert.equal(fn('friday','thursday'),'friday');assert.equal(fn(undefined,'thursday'),'thursday');
+ assert.equal(fn(undefined,'thursday',[{period:'tomorrow'}]),'tomorrow');
 });
 test('changing dates, party, region, language or period hides previous-scope offers synchronously',()=>{
- const evaluate=new Function('scopedData','selectionKey','isFreshHomeOffer',`return ${initializer(source,'data')}`);
+ const evaluate=new Function('scopedData','selectionKey','isFreshHomeOffer','preparedTabs','preparedData',`return ${initializer(source,'data')}`);
  const fn=(scoped,key)=>evaluate(scoped,key,isFreshHomeOffer);
  const value={cache:{checkedAt:new Date(Date.now()-1000).toISOString()},deals:[{siteID:618}]};
+ assert.equal(evaluate({key:'same',value},'same',isFreshHomeOffer,[],null),null);
  assert.equal(fn({key:'old',value},'new'),null);assert.equal(fn({key:'same',value},'same'),value);
  assert.equal(fn({key:'same',value:{...value,cache:{checkedAt:new Date(Date.now()-3600000).toISOString()}}},'same'),null);
  const key=initializer(source,'selectionKey');

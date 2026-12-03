@@ -101,7 +101,9 @@ test("scheduled vacation sync warms ordinary and holiday slider snapshots", asyn
 
 test("scheduled discovery also warms spa and injects gallery storage into catalog sync", async () => {
   const worker = await readFile(new URL("worker/index.ts", root), "utf8");
-  assert.match(worker, /warmSpaDiscoveryCache\(database, scheduledAt, env\.BIZONLINE_SPA_AVAILABILITY_TOKEN\)/);
+  assert.match(worker, /runHomeSliderSync\(database, scheduledAt, \{ spaToken: env\.BIZONLINE_SPA_AVAILABILITY_TOKEN \}\)/);
+  const scheduler = await readFile(new URL("app/lib/home-slider-sync.ts", root), "utf8");
+  assert.match(scheduler, /target\.group === "spa"[^\n]+readSpaAvailability\(spaToken\)/);
   assert.match(worker, /runSupplierCatalogScheduleTick\(database, \{\s*now: scheduledAt, mediaArchive: \{ bucket: env\.UPLOADS \}/);
   const client = await readFile(new URL("app/components/spa-package-deals.tsx", root), "utf8");
   assert.doesNotMatch(client, /rotation:String\(/, "SPA transport cache identity is canonical across presentation seeds");

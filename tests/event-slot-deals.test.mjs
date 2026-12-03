@@ -18,7 +18,7 @@ test("dedicated last-minute page keeps a truthful browse fallback without claimi
 
 test("event discovery exposes exactly one truthful result family after a failed live check", () => {
   const source = readFileSync(new URL("../app/components/event-last-minute.tsx", import.meta.url), "utf8");
-  assert.match(source, /const showBrowseFallback = Boolean\(!busy && !candidates\.length && additionalPlaces\.length && \(search\.status === "ready" \|\| search\.status === "error"\)\)/);
+  assert.match(source, /const showBrowseFallback = Boolean\(!prepared && !busy && !candidates\.length && additionalPlaces\.length && \(search\.status === "ready" \|\| search\.status === "error"\)\)/);
   assert.match(source, /const visibleAdditionalPlaces = useRailRefreshOrder\([\s\S]*?showBrowseFallback \? additionalPlaces : \[\]/);
   assert.match(source, /role=\{showBrowseFallback \? "status" : "alert"\}/);
   assert.match(source, /title=\{showBrowseFallback \? text\.fallbackTitle : title\}/);
@@ -99,7 +99,7 @@ test("both discovery surfaces use real event deals, preserving slot and particip
   assert.match(slider, /slot: offer.slot!/);
   assert.match(slider, /guests: String\(guests\)/);
   assert.match(slider, /search.status === "error"/);
-  assert.match(readFileSync(new URL("../app/components/home-showcase.tsx", import.meta.url), "utf8"), /<EventLastMinute places=\{eventPlaces\}/);
+  assert.match(readFileSync(new URL("../app/components/home-live-sections-seeded.tsx", import.meta.url), "utf8"), /<EventLastMinute places=\{\[\]\}[\s\S]*?prepared=\{\{ tabs,/);
   assert.match(readFileSync(new URL("../app/events/page.tsx", import.meta.url), "utf8"), /<EventLastMinute places=\{eventLastMinuteProps\(eventPlaces\)\}/);
   assert.match(readFileSync(new URL("../app/components/search-box.tsx", import.meta.url), "utf8"), /params.set\("slot", selectedEventSlot\)/);
   assert.match(slider, /const availablePlaces = search\.places \|\| places/);
@@ -127,7 +127,7 @@ test("event rail keeps quick date tabs and preset pages open directly on results
   assert.match(slider, /confirmed\.has\(place\.slug\)/);
   assert.match(slider, /event-deals__card--browse/);
   assert.match(slider, /const active = useSectionActivation\(sectionId,deferUntilNearViewport,"900px 0px"\)/);
-  assert.match(slider, /useStartingPrices\("events", active\)/);
+  assert.match(slider, /useStartingPrices\("events", active && !prepared\)/);
   assert.match(slider, /supplierStartingPrice\(startingPrices\[place\.slug\] \|\| place\)/);
   assert.match(slider, /const additionalPlaces = orderDiscoveryRail[\s\S]*?rotateEligible: true,[\s\S]*?limit: Math\.max\(0, 20 - candidates\.length\)/);
   assert.match(slider, /<CatalogStartingPrice amount=\{startingPrice\}/);

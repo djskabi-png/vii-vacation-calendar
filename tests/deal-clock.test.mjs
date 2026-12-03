@@ -102,6 +102,6 @@ test('shared clock ticks and focus re-evaluate the 14:00 cutoff, share one timer
 
 test('SPA labelsfollowactualdates notfilteredindices; allsharedrail clientsuseclock',()=>{
  const spa=readFileSync(new URL('../app/components/spa-package-deals.tsx',import.meta.url),'utf8');
- assert.doesNotMatch(spa,/index===0\?text.today/);assert.match(spa,/day===eventDealDate\(0,clock!\.now\)/);assert.match(spa,/spaDealDays\(clock.now\)\.filter\(day=>!data \|\| data.days.includes\(day\)\)/);
+ assert.doesNotMatch(spa,/index===0\?text.today/);assert.match(spa,/const today = now \? eventDealDate\(0,now\)/);assert.match(spa,/spaDealDays\(now\)\.filter\(day=>!data \|\| data.days.includes\(day\)\)/);
  for(const name of ['spa-package-deals','home-live-deals','event-last-minute','holiday-live-deals'])assert.match(readFileSync(new URL(`../app/components/${name}.tsx`,import.meta.url),'utf8'),/useDealClock/);
 });

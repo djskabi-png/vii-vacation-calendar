@@ -154,7 +154,7 @@ test("two failed retries exhaust the bounded retry budget and preserve an audita
 
 test("the runtime checks durable retry work every 10 minutes", async () => {
   const config = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");
-  assert.match(config, /crons: \["\*\/10 \* \* \* \*"\]/);
+  assert.match(config, /crons: \[[^\]]*"\*\/10 \* \* \* \*"[^\]]*\]/);
 });
 
 test("catalog retry work is owned by the scheduler and never by a public request", async () => {

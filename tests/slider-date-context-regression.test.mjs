@@ -30,7 +30,7 @@ test('dated discovery requests partition HTTP cache on the same clock as compone
   assert.match(source,/clock:\s*clock(?:\.key|Key)/,file);
  }
  const spa=readFileSync(new URL('../app/components/spa-package-deals.tsx',import.meta.url),'utf8');
- assert.match(spa,/const data = result\.key === requestKey \? result\.data : null/);
+ assert.match(spa,/const data: DealResponse \| null = prepared[\s\S]*?: result\.key === requestKey \? result\.data : null/);
  assert.match(spa,/availabilityStatus===?"verified"/);
  const home=readFileSync(new URL('../app/components/home-live-deals.tsx',import.meta.url),'utf8');
  assert.match(home,/result\.period !== period/);
