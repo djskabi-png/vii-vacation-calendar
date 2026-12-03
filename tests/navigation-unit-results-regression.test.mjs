@@ -8,9 +8,12 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 test("customer navigation never starts catalog or QQQAAA maintenance", async () => {
   const worker = await read("worker/index.ts");
   const fetchBody = worker.slice(worker.indexOf("async fetch("));
-  assert.doesNotMatch(fetchBody, /visitor catalog heartbeat|visitor quality heartbeat|qualityHeartbeatWindow|shouldStartQualityHeartbeat/);
+  assert.doesNotMatch(fetchBody, /visitor catalog heartbeat|visitor quality heartbeat|qualityHeartbeatWindow|shouldStartQualityHeartbeat|runScheduledMaintenance|runQualityChecks|runSupplierCatalogScheduleTick/);
   const scheduled = worker.slice(worker.indexOf("scheduled("), worker.indexOf("async fetch("));
-  assert.match(scheduled, /runQualityChecks/);
+  const maintenance = worker.slice(worker.indexOf("async function runScheduledMaintenance"), worker.indexOf("const worker ="));
+  assert.match(maintenance, /runQualityChecks/);
+  assert.match(maintenance, /getUTCMinutes\(\) % 4 === 0[\s\S]*warmHolidayDiscoveryCache[\s\S]*else \{[\s\S]*warmVacationDiscoveryCache/);
+  assert.match(scheduled, /ctx.waitUntil\(runScheduledMaintenance\(/);
   assert.match(scheduled, /runSupplierCatalogScheduleTick/);
 });
 

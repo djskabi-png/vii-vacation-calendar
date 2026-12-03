@@ -17,30 +17,31 @@ export function validVacationDiscoverySnapshot(value: unknown, expected?: { from
   return !expected || (actual.from === expected.from && actual.till === expected.till && actual.nights === expected.nights);
 }
 
-export async function refreshVacationDiscoveryPeriod(db: D1Database | null, period: (typeof homeDealPeriods)[number]["id"], guests = 2, now = new Date()) {
+async function vacationDiscoveryInputs(db: D1Database | null) {
   const [places, publicSiteIds, token] = await Promise.all([
     publicCatalogSummaries<DiscoveryVacationPlace>("vacations"),
-    publishedSupplierIds("vacations"),
+    publishedSupplierIds("vacations", db),
     supplierToken(),
   ]);
+  return { token, publicSiteIds, publicNames: new Map(places.map(place => [place.supplierId, place.name])),
+    resolveCatalog: discoveryVacationCatalog(places, db ?? undefined) };
+}
+
+export async function refreshVacationDiscoveryPeriod(db: D1Database | null, period: (typeof homeDealPeriods)[number]["id"], guests = 2, now = new Date()) {
   const dates = homeDealDates(period, now);
   return cachedDiscovery({
     key: ["vacation-near", dates.from, dates.till, guests],
     db,
     policy: VACATION_DISCOVERY_POLICY,
-    load: () => getHomeDeals({ period, now, guests, token, publicSiteIds, publicNames: new Map(places.map(place => [place.supplierId, place.name])), resolveCatalog: discoveryVacationCatalog(places) }),
+    load: async () => getHomeDeals({ period, now, guests, ...await vacationDiscoveryInputs(db) }),
     validate: value => validVacationDiscoverySnapshot(value, dates),
   });
 }
 
 export async function warmVacationDiscoveryCache(db: D1Database, now = new Date()) {
-  const [places, publicSiteIds, token] = await Promise.all([
-    publicCatalogSummaries<DiscoveryVacationPlace>("vacations"),
-    publishedSupplierIds("vacations"),
-    supplierToken(),
-  ]);
-  const publicNames = new Map(places.map(place => [place.supplierId, place.name]));
-  const resolveCatalog = discoveryVacationCatalog(places, db);
+  // The normal tick reads fresh snapshots. Prepare the catalog once, and only
+  // if the shared cache awards this caller a refresh.
+  let inputs: ReturnType<typeof vacationDiscoveryInputs> | undefined;
   const warmed: Array<{ period: string; status: "fresh" | "refreshed" | "stale" | "unavailable"; count: number }> = [];
   // Warm the five keys visitors can select now, with the default rail first.
   // The previous seven-day cross product could occupy the scheduled worker
@@ -57,7 +58,8 @@ export async function warmVacationDiscoveryCache(db: D1Database, now = new Date(
     try {
       const cached = await cachedDiscovery({
         key: ["vacation-near", dates.from, dates.till, 2], db, policy: VACATION_DISCOVERY_POLICY,
-        load: () => getHomeDeals({ period, now, guests: 2, token, publicSiteIds, publicNames, resolveCatalog }), validate: value => validVacationDiscoverySnapshot(value, dates),
+        load: async () => getHomeDeals({ period, now, guests: 2, ...await (inputs ??= vacationDiscoveryInputs(db)) }),
+        validate: value => validVacationDiscoverySnapshot(value, dates),
       });
       warmed.push({ period, status: cached.cache.status, count: cached.value.deals.length });
     } catch {

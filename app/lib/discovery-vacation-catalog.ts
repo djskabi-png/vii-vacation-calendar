@@ -45,7 +45,10 @@ async function readDiscoveryVacationDetails(db: D1Database, ids: readonly number
 }
 
 export function discoveryVacationCatalog(places: DiscoveryVacationPlace[], database?: D1Database) {
-  const byId = new Map(places.map(place => [place.supplierId, place]));
+  const byId = new Map(places.map(({ supplierId, name, image, images, location, area, contact }) => [supplierId, {
+    name, images: [...new Set([image, ...(images || [])].filter((url): url is string => Boolean(url)))].slice(0, 10),
+    location, area, contact,
+  }]));
   return async (requestedIds: number[]): Promise<ReadonlyMap<number, HomeDealCatalogPlace>> => {
     const ids = [...new Set(requestedIds)].filter(id => byId.has(id));
     const result = new Map<number, HomeDealCatalogPlace>();
@@ -56,13 +59,14 @@ export function discoveryVacationCatalog(places: DiscoveryVacationPlace[], datab
       const accepted = db ? await readDiscoveryVacationDetails(db, chunk).catch(() => null) : null;
       const details = accepted ?? await publicCatalogDetails<PublicDetail>("vacations", chunk);
       for (const id of chunk) {
-      const place = byId.get(id)!;
-      result.set(id, { name: place.name, images: [...new Set([place.image, ...(place.images || [])].filter((image): image is string => Boolean(image)))].slice(0, 10),
-        city: place.location || "", area: place.area || "", phone: place.contact?.phone, whatsapp: place.contact?.whatsapp,
-        score: typeof details.get(id)?.score === "number" ? details.get(id)?.score : null,
-        reviews: typeof details.get(id)?.reviews === "number" ? details.get(id)?.reviews : accepted ? 0 : undefined,
-        rooms: (details.get(id)?.rooms || []).map(room => ({ roomID: room.id, roomName: room.name ?? undefined, bedrooms: room.bedrooms ?? undefined, maxGuests: room.guests ?? undefined, basisGuests: room.basisGuests ?? undefined })),
-      });
+        const place = byId.get(id)!;
+        const detail = details.get(id);
+        result.set(id, { name: place.name, images: place.images,
+          city: place.location || "", area: place.area || "", phone: place.contact?.phone, whatsapp: place.contact?.whatsapp,
+          score: typeof detail?.score === "number" ? detail.score : null,
+          reviews: typeof detail?.reviews === "number" ? detail.reviews : accepted ? 0 : undefined,
+          rooms: (detail?.rooms || []).map(room => ({ roomID: room.id, roomName: room.name ?? undefined, bedrooms: room.bedrooms ?? undefined, maxGuests: room.guests ?? undefined, basisGuests: room.basisGuests ?? undefined })),
+        });
       }
     }
     return result;

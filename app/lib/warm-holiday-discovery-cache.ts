@@ -46,15 +46,21 @@ export async function warmHolidayDiscoveryCache(db: D1Database, now = new Date()
   const deadline = Date.now() + 90_000;
   const token = await supplierToken();
   const [holidays, settings] = await Promise.all([getDiscoveryHolidays(token, now), readHomeDisplaySettings(db, 'he')]);
-  const index = await publicDiscoveryCatalogIndex("vacations", db);
-  const names = new Map(index.places.map(place => [place.supplierId, place.name]));
-  const catalog = discoveryVacationCatalog(await publicCatalogSummaries<DiscoveryVacationPlace>("vacations"), db);
+  async function readInputs() {
+    const index = await publicDiscoveryCatalogIndex("vacations", db);
+    return {
+      publicSiteIds: index.publishedIds,
+      publicNames: new Map(index.places.map(place => [place.supplierId, place.name])),
+      resolveCatalog: discoveryVacationCatalog(await publicCatalogSummaries<DiscoveryVacationPlace>("vacations"), db),
+    };
+  }
+  let inputs: ReturnType<typeof readInputs> | undefined;
   const jobs = holidayWarmSelections(holidays, settings).map(({ holiday, guests, requestedFrom, requestedTill }) => async () => {
     const snapshot = await cachedHolidayDiscovery({
       db, id: holiday.id, from: holiday.from, till: holiday.till, guests, part: "all", requestedFrom, requestedTill, now,
-      load: () => getHomeHolidayDeals({ id: holiday.id, token, holidays, now, publicSiteIds: index.publishedIds,
-        publicNames: names, resolveCatalog: catalog, guests, part: "all", from: requestedFrom, till: requestedTill,
-        sequentialDateQueries: true }),
+      load: async () => getHomeHolidayDeals({ id: holiday.id, token, holidays, now,
+        guests, part: "all", from: requestedFrom, till: requestedTill, sequentialDateQueries: true,
+        ...await (inputs ??= readInputs()) }),
       validate: value => Boolean(value && typeof value === "object" && Array.isArray((value as { deals?: unknown }).deals)),
     });
     return snapshot.cache.status;

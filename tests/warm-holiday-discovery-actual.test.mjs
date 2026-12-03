@@ -1,5 +1,6 @@
 import test from "node:test"; import assert from "node:assert/strict"; import { runHolidayWarmJobs, holidayWarmSelections, holidayDiscoveryKey } from "../app/lib/warm-holiday-discovery-cache.ts";
 import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { defaultHomeDisplaySettings } from '../app/lib/home-display-settings.ts';
 import { getHomeHolidayDeals } from '../app/lib/vii-home-holidays.ts';
 test("holiday warm jobs run max two concurrently and isolate one failure", async () => {
@@ -46,6 +47,21 @@ test('cold holiday warming processes at most two supplier ranges together and re
   assert.equal(before.max,8);
   assert.equal(after.max,2);
   assert.deepEqual(after.offers,before.offers);
+});
+
+test('near-date warming never reads the full catalog or supplier token for fresh snapshots', async () => {
+  const source = readFileSync(new URL('../app/lib/warm-vacation-discovery-cache.ts', import.meta.url), 'utf8');
+  const compiled = stripTypeScriptTypes(source.replace(/^import .*;\r?$/gm,'').replace(/^export /gm,''), {mode:'strip'});
+  let checks = 0;
+  const factory = new Function('cachedDiscovery','homeDealDates','homeDealPeriods','publicCatalogSummaries','supplierToken',
+    `${compiled};return warmVacationDiscoveryCache;`);
+  const rejectRead = () => { throw new Error('snapshot hit must stay lightweight'); };
+  const warm = factory(async () => { checks++; return {cache:{status:'fresh'},value:{deals:[{}]}}; },
+    period => ({from:period,till:period,nights:1}), ['tomorrow','weekend','friday','thursday'].map(id=>({id:id})),
+    rejectRead, rejectRead);
+  const rows = await warm({});
+  assert.equal(checks,4);
+  assert.ok(rows.every(row=>row.status==='fresh'&&row.count===1));
 });
 
 test('visible CMS holidays are all prepared for two guests before larger parties; hidden and exact dates are respected', () => {

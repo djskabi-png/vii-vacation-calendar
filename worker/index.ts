@@ -120,6 +120,80 @@ async function scheduledPhase<T>(runAt: number, phase: string, work: () => Promi
   }
 }
 
+let scheduledMaintenanceActive = false;
+
+async function runScheduledMaintenance(database: NonNullable<Env["DB"]>, env: Env, scheduledAt: Date) {
+  // A slow tick can still be running in this isolate when the next trigger
+  // arrives. Skip only optional cache/QA work; catalog scheduling runs first.
+  if (scheduledMaintenanceActive) {
+    console.info("VII scheduled phase skipped", { runAt: scheduledAt.getTime(), phase: "maintenance-overlap" });
+    return;
+  }
+  scheduledMaintenanceActive = true;
+  const run = (phase: string, work: () => Promise<unknown>) =>
+    scheduledPhase(scheduledAt.getTime(), phase, work).catch(error => console.error("VII scheduled maintenance unavailable", phase, error));
+  try {
+    // The trigger runs every two minutes. Separate the two vacation families
+    // into four-minute cycles within their five-minute freshness window.
+    if (scheduledAt.getUTCMinutes() % 4 === 0) {
+      await run("vacation-holidays", async () => {
+        const { warmHolidayDiscoveryCache } = await import("../app/lib/warm-holiday-discovery-cache.ts");
+        await warmHolidayDiscoveryCache(database, scheduledAt);
+      });
+    } else {
+      await run("vacation-periods", async () => {
+        const { warmVacationDiscoveryCache } = await import("../app/lib/warm-vacation-discovery-cache.ts");
+        await warmVacationDiscoveryCache(database, scheduledAt);
+      });
+    }
+    await run("events", async () => {
+      const { warmEventDiscoveryCache } = await import("../app/lib/warm-event-discovery-cache.ts");
+      await warmEventDiscoveryCache(database, scheduledAt);
+    });
+    await run("spa", async () => {
+      const { warmSpaDiscoveryCache } = await import("../app/lib/warm-spa-discovery-cache.ts");
+      await warmSpaDiscoveryCache(database, scheduledAt, env.BIZONLINE_SPA_AVAILABILITY_TOKEN);
+    });
+    await run("vacation-booking-capabilities", async () => {
+      const { cachedOnlineCapabilities } = await import("../app/lib/online-booking-capability-cache.ts");
+      await cachedOnlineCapabilities(database);
+    });
+    await run("quality", async () => {
+      const { runQualityChecks, flushQueuedQualityNotifications } = await import("../app/lib/quality-platform.ts");
+      const { resumeDueQualityJobs } = await import("../app/lib/quality-job-platform.ts");
+      await resumeDueQualityJobs(database, env).catch(() => console.error("VII quality job resume unavailable"));
+      await flushQueuedQualityNotifications(database, env).catch(() => console.error("VII quality notification outbox unavailable"));
+      await runQualityChecks(database, {
+        origin: env.VII_QUALITY_ORIGIN || temporaryOrigin, trigger: "scheduled", scheduledAt,
+        releaseId: publicCacheBuild, actor: "cloudflare-scheduler", notificationEnv: env,
+      });
+    });
+    const { isWeeklyMapSnapshotWindow, reconcileMapSnapshots } = await import("../app/lib/map-snapshot-store.ts");
+    if (isWeeklyMapSnapshotWindow(scheduledAt)) {
+      await run("weekly-map", async () => {
+        const { bundledMapSnapshotCandidates } = await import("../app/lib/map-snapshot-catalog.ts");
+        const result = await reconcileMapSnapshots({
+          db: database, bucket: env.UPLOADS, env, candidates: bundledMapSnapshotCandidates(), now: scheduledAt, limit: 50,
+        });
+        if (result.failed) console.error("VII weekly map snapshot reconciliation incomplete", result.failed, result.failures.slice(0, 5));
+      });
+    }
+    await run("spa-media", async () => {
+      const [{ readSupplierCatalog }, { bundledCatalogBaseline }, { runSupplierMediaBackfill }] = await Promise.all([
+        import("../app/lib/supplier-catalog-store.ts"),
+        import("../app/lib/supplier-catalog-runtime.ts"),
+        import("../app/lib/supplier-media-backfill.ts"),
+      ]);
+      const accepted = await readSupplierCatalog(database, "spa");
+      const entries = accepted?.entries?.length ? accepted.entries : await bundledCatalogBaseline("spa");
+      const state = await runSupplierMediaBackfill(entries, env.UPLOADS);
+      if (state.status === "blocked") console.error("VII supplier media backfill blocked", state.failures.slice(0, 3));
+    });
+  } finally {
+    scheduledMaintenanceActive = false;
+  }
+}
+
 const worker = {
   async scheduled(controller: { scheduledTime: number }, env: Env, ctx: ExecutionContext) {
     const database = cloudflareDatabaseForEnv(env);
@@ -144,72 +218,7 @@ const worker = {
     } catch (error) {
       console.error("VII scheduled catalog sync unavailable", error);
     }
-    const { runQualityChecks, flushQueuedQualityNotifications } = await import("../app/lib/quality-platform.ts");
-    const { cachedOnlineCapabilities } = await import("../app/lib/online-booking-capability-cache.ts");
-    const { bundledMapSnapshotCandidates } = await import("../app/lib/map-snapshot-catalog.ts");
-    const [{ warmVacationDiscoveryCache }, { warmEventDiscoveryCache }, { warmHolidayDiscoveryCache }, { warmSpaDiscoveryCache }, { isWeeklyMapSnapshotWindow, reconcileMapSnapshots }] = await Promise.all([
-      import("../app/lib/warm-vacation-discovery-cache.ts"), import("../app/lib/warm-event-discovery-cache.ts"), import("../app/lib/warm-holiday-discovery-cache.ts"), import("../app/lib/warm-spa-discovery-cache.ts"), import("../app/lib/map-snapshot-store.ts"),
-    ]);
-    const { resumeDueQualityJobs } = await import("../app/lib/quality-job-platform.ts");
-    ctx.waitUntil(resumeDueQualityJobs(database, env).catch(() => {
-      console.error("VII quality job resume unavailable");
-    }));
-    ctx.waitUntil(flushQueuedQualityNotifications(database, env).catch(() => {
-      console.error("VII quality notification outbox unavailable");
-    }));
-    ctx.waitUntil(runQualityChecks(database, {
-      origin: env.VII_QUALITY_ORIGIN || temporaryOrigin,
-      trigger: "scheduled",
-      scheduledAt,
-      releaseId: publicCacheBuild,
-      actor: "cloudflare-scheduler",
-      notificationEnv: env,
-    }).catch((error) => {
-      console.error("VII automatic quality run unavailable", error);
-    }));
-    // Run the vacation readers on one lane. Starting all three together makes
-    // their supplier and D1 response bodies compete for the same isolate heap.
-    ctx.waitUntil(withServerRequestReads(async () => {
-      const runAt = controller.scheduledTime;
-      await scheduledPhase(runAt, "vacation-holidays", () => warmHolidayDiscoveryCache(database, scheduledAt))
-        .catch(() => console.error("VII holiday discovery refresh unavailable"));
-      await scheduledPhase(runAt, "vacation-periods", () => warmVacationDiscoveryCache(database, scheduledAt))
-        .catch(() => console.error("VII vacation discovery refresh unavailable"));
-      await scheduledPhase(runAt, "vacation-booking-capabilities", () => cachedOnlineCapabilities(database))
-        .catch(() => console.error("VII online capability refresh unavailable"));
-    }, ctx));
-    ctx.waitUntil(Promise.allSettled([
-      warmEventDiscoveryCache(database, scheduledAt),
-      warmSpaDiscoveryCache(database, scheduledAt, env.BIZONLINE_SPA_AVAILABILITY_TOKEN),
-    ]).then((results) => {
-      if (results[0].status === "rejected") console.error("VII event discovery refresh unavailable");
-      if (results[1].status === "rejected") console.error("VII spa discovery refresh unavailable");
-    }));
-    if (isWeeklyMapSnapshotWindow(scheduledAt)) {
-      ctx.waitUntil(reconcileMapSnapshots({
-        db: database,
-        bucket: env.UPLOADS,
-        env,
-        candidates: bundledMapSnapshotCandidates(),
-        now: scheduledAt,
-        limit: 50,
-      }).then((result) => {
-        if (result.failed) console.error("VII weekly map snapshot reconciliation incomplete", result.failed, result.failures.slice(0, 5));
-      }).catch((error) => {
-        console.error("VII weekly map snapshot reconciliation unavailable", error);
-      }));
-    }
-    ctx.waitUntil((async () => {
-      const [{ readSupplierCatalog }, { bundledCatalogBaseline }, { runSupplierMediaBackfill }] = await Promise.all([
-        import("../app/lib/supplier-catalog-store.ts"),
-        import("../app/lib/supplier-catalog-runtime.ts"),
-        import("../app/lib/supplier-media-backfill.ts"),
-      ]);
-      const accepted = await readSupplierCatalog(database, "spa");
-      const entries = accepted?.entries?.length ? accepted.entries : await bundledCatalogBaseline("spa");
-      const state = await runSupplierMediaBackfill(entries, env.UPLOADS);
-      if (state.status === "blocked") console.error("VII supplier media backfill blocked", state.failures.slice(0, 3));
-    })().catch((error) => console.error("VII supplier media backfill unavailable", error)));
+    ctx.waitUntil(runScheduledMaintenance(database, env, scheduledAt));
   },
   async fetch(request: Request, env: Env, ctx: ExecutionContext, refreshPublic = false, skipPersistentCacheRead = false): Promise<Response> {
     return withServerRequestReads(async () => {
