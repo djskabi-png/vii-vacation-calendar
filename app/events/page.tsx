@@ -68,12 +68,20 @@ export default async function EventsPage() {
   // every venue. The complete gallery remains available on the place page.
   // Bounding these client props prevents cold multilingual renders from
   // exceeding the Worker resource limit while preserving every venue.
-  const eventPlaces = sourceEventPlaces.map((place) => ({
-    ...place,
-    images: (place.images?.length ? place.images : [place.image]).slice(0, 3),
-    description: place.description?.slice(0, 260) || "",
-    features: place.features?.slice(0, 6) || [],
-  }));
+  // Read photos from the same accepted generation as search when available.
+  // The bundled cards can outlive a provider's replacement of a gallery.
+  const searchPlacesBySlug = new Map(searchPlaces.map(place => [place.slug, place]));
+  const eventPlaces = sourceEventPlaces.map((place) => {
+    const accepted = searchPlacesBySlug.get(place.slug);
+    const media = accepted?.image ? accepted : place;
+    return {
+      ...place,
+      image: media.image,
+      images: (media.images?.length ? media.images : [media.image]).slice(0, 3),
+      description: place.description?.slice(0, 260) || "",
+      features: place.features?.slice(0, 6) || [],
+    };
+  });
   const presentation = {
     ...sourcePresentation,
     title: translate(sourcePresentation.title),

@@ -25,7 +25,11 @@ test("event listing pages bound preview galleries without dropping venues", () =
   assert.match(eventsPage, /bundledPublicCatalogSummaries<EventPlace>\("events"\)/, "the events landing must not block first paint on the live catalog database");
   assert.doesNotMatch(eventsPage, /publicCatalogSummaries<EventPlace>\("events"\)/);
   assert.match(eventsPage, /sourceEventPlaces\.map\(\(place\) =>/);
-  assert.match(eventsPage, /images: \(place\.images\?\.length \? place\.images : \[place\.image\]\)\.slice\(0, 3\)/);
+  assert.match(eventsPage, /new Map\(searchPlaces\.map\(place => \[place\.slug, place\]\)\)/);
+  assert.match(eventsPage, /const accepted = searchPlacesBySlug\.get\(place\.slug\)/);
+  assert.match(eventsPage, /const media = accepted\?\.image \? accepted : place/);
+  assert.match(eventsPage, /image: media\.image/);
+  assert.match(eventsPage, /images: \(media\.images\?\.length \? media\.images : \[media\.image\]\)\.slice\(0, 3\)/);
   assert.match(eventsPage, /eventPlaces\.map\(\(place\)/);
   assert.doesNotMatch(eventsPage, /sourceEventPlaces\.slice/);
 });

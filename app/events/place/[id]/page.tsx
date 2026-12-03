@@ -82,7 +82,7 @@ export default async function Page({ params, searchParams }: Props) {
   const localized = localizedEventPlace(publicPlace, language, translate);
   const relatedContent = <Suspense fallback={null}><EventRelatedSlotAsync place={place} /></Suspense>;
   return <>
-    <ViewedItemBootstrap id={place.slug} world="events" name={place.name} location={`${place.location}, ${place.area}`} image={place.image} href={eventPlaceHref(place)} meta={`${place.type} · עד ${place.guests} אורחים${place.capacityScope === "unit" ? " ביחידה הגדולה" : ""}`} />
+    <ViewedItemBootstrap id={place.slug} world="events" name={place.name} location={`${place.location}, ${place.area}`} image={publicPlace.image} href={eventPlaceHref(place)} meta={`${place.type} · עד ${place.guests} אורחים${place.capacityScope === "unit" ? " ביחידה הגדולה" : ""}`} />
     <StructuredData data={eventVenueSchema(localized)} />
     <StructuredData data={breadcrumbSchema([
       { name: "ראשי", path: "/" },
