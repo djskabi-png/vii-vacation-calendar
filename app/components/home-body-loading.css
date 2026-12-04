@@ -7,7 +7,7 @@
   background: var(--page, #f5f9f9);
 }
 
-.home-body-loading__mark {
+.vii-loading-mark {
   display: grid;
   place-items: center;
   inline-size: 100px;
@@ -17,14 +17,14 @@
   background: rgba(255, 255, 255, .72);
 }
 
-.home-body-loading__mark img {
+.vii-loading-mark img {
   inline-size: 69px;
   block-size: 54px;
   object-fit: contain;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .home-body-loading__mark {
+  .vii-loading-mark {
     animation: home-body-loading-in .18s ease-out .12s both;
   }
 

@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { useNearbySort, NearbySortStatus } from "../../components/use-nearby-sort";
+import { ResultsLoading } from "../../components/results-loading";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -103,11 +104,11 @@ function EventCapacityFilter({ guests, onCommit }: { guests: number; onCommit: (
 }
 
 export default function EventSearchPage({ initialArea, landingTitle, landingDescription, initialSearchParams, managedPath, managedBody, managedFaq, beforeResults }: { initialArea?: string; landingTitle?: string; landingDescription?: string; initialSearchParams?: Record<string, string>; managedPath?: string; managedBody?: string; managedFaq?: Array<{ question: string; answer: string }>; beforeResults?: ReactNode }) {
-  const { items: eventPlaces, error: catalogError, loading: catalogLoading } = usePublishedCatalog("events", runtimeEventPlace);
+  const { items: eventPlaces, error: catalogError, loading: catalogLoading } = usePublishedCatalog("events", runtimeEventPlace, undefined, true);
   const router = useRouter();
   const searchParams = useSearchParams();
   const nearby = useNearbySort();
-  const { language } = useSiteLanguage();
+  const { language, translate } = useSiteLanguage();
   const breadcrumbNames = language === "he"
     ? { home: "ראשי", events: "אירועים", results: "מקומות לאירועים" }
     : language === "en"
@@ -402,7 +403,6 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
           <StructuredData data={collectionSchema("מקומות לאירועים בישראל", "מקומות לאירועים עם תמונות ומתקנים. התאמה לכמות המשתתפים נבדקת מול המקום.", localizedPath("/events/search", language), filtered.map((place) => ({ name: place.name, path: localizedPath(eventPlaceHref(place), language), image: place.image })))} />
         </> : null}
         <UnavailablePlaceNotice world="events" />
-        {catalogLoading ? <p className="shell" role="status">טוענים מקומות...</p> : null}
         {catalogError ? <p className="shell" role="alert">לא ניתן לטעון את המקומות כרגע.</p> : null}
         <div className="results-search shell"><SearchBox mode="events" compact initialLocation={area === "הכל" ? undefined : area} initialGuests={guests || undefined} /></div>
         <BreadcrumbTrail items={managedPath?.endsWith("/near-me") ? [{ name:"ראשי",path:"/" },{ name:"אירועים",path:"/events" },{ name:landingTitle || "מקומות לאירועים קרובים אליי" }] : [{ name: "ראשי", path: "/" }, { name: "אירועים", path: "/events" }, { name: "מקומות לאירועים", path: eventBreadcrumbFilters.length ? "/events/search" : undefined }, ...(eventBreadcrumbFilters.length ? [{ name: eventBreadcrumbFilters.join(" · ") }] : [])]} />
@@ -425,12 +425,13 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
           </aside>
           <section className={`event-list results-view results-view--${viewMode}${mapOpen ? " event-list--map-open" : ""}`}>
             <section className="results-heading"><div><h1>{landingTitle && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? landingTitle : eventHeading}</h1><div className="results-heading__meta">{!resultsPending && !eventAvailabilityError ? <p className="discovery-results-count">{displayed.length} מקומות מתאימים לחיפוש</p> : null}{landingDescription && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? <p>{landingDescription}</p> : null}</div></div></section>
-            {datedEventSearch && (eventAvailabilityPending || eventAvailabilityNeedsRetry || !resultSet.length) ? <div className="online-booking-filter-notice" role={eventAvailabilityNeedsRetry ? "alert" : "status"} aria-busy={eventAvailabilityPending}>
-              <p>{eventAvailabilityPending ? "בודקים אילו מקומות פנויים למועד ולכמות המשתתפים שבחרתם..." : eventAvailabilityNeedsRetry ? "לא הצלחנו לבדוק זמינות כרגע. אפשר לנסות שוב או לשנות את החיפוש." : "לא נמצאו מקומות פנויים בבחירה הזו."}</p>
+            {datedEventSearch && !resultsPending && (eventAvailabilityNeedsRetry || !resultSet.length) ? <div className="online-booking-filter-notice" role={eventAvailabilityNeedsRetry ? "alert" : "status"}>
+              <p>{eventAvailabilityNeedsRetry ? "לא הצלחנו לבדוק זמינות כרגע. אפשר לנסות שוב או לשנות את החיפוש." : "לא נמצאו מקומות פנויים בבחירה הזו."}</p>
               {eventAvailabilityNeedsRetry ? <button className="button secondary" type="button" onClick={() => setLiveRetry((value) => value + 1)}>לנסות שוב</button> : null}
             </div> : null}
             {!resultsPending && resultSet.length > filtered.length ? <NearbySearchNotice dated={Boolean(eventFrom)} /> : null}
             <div className="results-toolbar"><div className="results-toolbar__actions"><button type="button" className={`event-filter-toggle ${filtersOpen ? "active" : ""}`} aria-controls="event-result-filters" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg><span>סינון</span></button><ResultsViewToggle value={viewMode} onChange={setViewMode} />{resultSet.length > 0 && <button className={`results-map-control mobile-map-fab ${mapOpen ? "active" : ""}`} type="button" aria-label={mapOpen ? "חזרה לתוצאות" : "הצגת תוצאות על המפה"} aria-pressed={mapOpen} data-map-interactive={mapInteractive} disabled={!mapInteractive} onPointerEnter={preloadListingMap} onFocus={preloadListingMap} onTouchStart={preloadListingMap} onClick={toggleResultsMap}><MapIcon /><span className="results-map-control__desktop">{mapOpen ? "חזרה לתוצאות" : "תצוגה על המפה"}</span><span className="results-map-control__mobile" aria-hidden="true">מפה</span></button>}</div><ModernSelect className="results-toolbar__sort discovery-sort-control compact-result-select" compact label={discoverySortLabel(language)} value={sort} onChange={(value) => changeFilter("sort", value)} options={sortOptions} /></div>
+            {resultsPending ? <ResultsLoading label={translate(eventAvailabilityPending ? "בודקים אילו מקומות פנויים למועד ולכמות המשתתפים שבחרתם..." : "טוענים מקומות שמתאימים לחיפוש...")} /> : null}
             {!resultsPending && <RecommendedPlacesBanner world="events" items={filtered.map(place=>({id:place.slug,name:place.name,image:place.image,location:place.location,href:detailHref(place)}))} />}
             {!resultsPending && (mapOpen ? <div className="airbnb-map-split event-map-split"><MapSplitResultList items={displayed} getId={(place) => place.slug} activeId={activeMapPlaceId} className={`airbnb-map-split__results event-map-results results-view results-view--${viewMode}`}>{(place) => <EventResultCard key={place.slug} place={place} href={detailHref(place)} supplierStatus={supplierStatus(place.slug)} startingPrice={undatedSearch ? supplierStartingPrice(startingPrices[place.slug] ?? place) : null} mapActive={activeMapPlaceId === place.slug} onActiveChange={(active) => setActiveMapPlaceId(active ? place.slug : null)} />}</MapSplitResultList><div className="airbnb-map-split__map event-map-pane"><DeferredListingMap focusKey={area} listings={resultSet} mode="events" autoLoad priceById={mapPriceById} onClose={closeResultsMap} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div> : displayed.map((place) => <EventResultCard key={place.slug} place={place} href={detailHref(place)} supplierStatus={supplierStatus(place.slug)} startingPrice={undatedSearch ? supplierStartingPrice(startingPrices[place.slug] ?? place) : null} />))}
             {!datedEventSearch && !catalogLoading && !catalogError && displayed.length === 0 && <div className="empty-state"><h2>לא נמצאה התאמה או מקום קרוב</h2><p>אפשר להפחית את כמות המשתתפים או להסיר סינון.</p><button className="button primary" type="button" onClick={reset}>ניקוי סינונים</button></div>}

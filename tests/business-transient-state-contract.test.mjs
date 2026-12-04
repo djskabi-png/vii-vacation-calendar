@@ -8,7 +8,7 @@ const quoteHook = await readFile(new URL("../app/components/use-vii-stay-quote.t
 const bookingHub = await readFile(new URL("../app/components/vacation-booking-hub.tsx", import.meta.url), "utf8");
 const newTabPolicy = await readFile(new URL("../app/lib/new-tab-policy.ts", import.meta.url), "utf8");
 const newTabNavigation = await readFile(new URL("../app/components/new-tab-navigation.tsx", import.meta.url), "utf8");
-const loading = await readFile(new URL("../app/loading.tsx", import.meta.url), "utf8");
+const loading = await readFile(new URL("../app/components/public-route-loading.tsx", import.meta.url), "utf8");
 const css = await readEffectiveWorldCss();
 
 test("a changed stay cannot retain a second deal-status owner", () => {
@@ -33,5 +33,6 @@ test("vacation detail links retain the requested new-tab policy and a stable loa
   assert.match(newTabNavigation, /anchor.target = "_blank"/);
   assert.match(newTabNavigation, /attributeFilter: \["target", "rel"\]/);
   assert.match(loading, /global-route-loading/);
-  assert.match(css, /\.global-route-loading \{[^}]*min-height: 100dvh;[^}]*background: #f7fbfb;/);
+  assert.match(loading, /<SiteHeader variant=\{variant\} \/>/);
+  assert.match(css, /\.global-route-loading \{[^}]*min-height: calc\(100svh - 62px\);[^}]*background: #f7fbfb;/);
 });

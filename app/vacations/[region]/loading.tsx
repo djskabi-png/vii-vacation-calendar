@@ -5,6 +5,7 @@ import { vacationRegionBySlug } from "../../data/vacation-landings";
 import { useSiteLanguage } from "../../i18n/locale-provider";
 import { stripLanguagePrefix } from "../../i18n/locale-routing";
 import { SiteHeader } from '../../site-header';
+import { RegionalSearchLoading } from "../../components/regional-search-loading";
 
 const copy = {
   he: "טוענים מקומות באזור",
@@ -14,14 +15,8 @@ const copy = {
 } as const;
 
 export default function VacationRegionLoading() {
-  const { language } = useSiteLanguage();
+  const { language, translate } = useSiteLanguage();
   const pathname = stripLanguagePrefix(usePathname());
   const region = vacationRegionBySlug(pathname.split("/").filter(Boolean).at(-1));
-  return <><SiteHeader variant="vacation" searchDestination={region?.label} /><main id="main-content" className="vacation-route-loading" aria-busy="true" aria-live="polite">
-    <div className="vacation-route-loading__mark" aria-hidden="true"><span /><span /><span /></div>
-    <h2>{copy[language]}</h2>
-    <div className="vacation-route-loading__cards" aria-hidden="true">
-      <span /><span /><span />
-    </div>
-  </main></>;
+  return <><SiteHeader variant="vacation" searchDestination={region?.label} /><RegionalSearchLoading title={region ? translate(`נופש ב${region.label}`) : copy[language]} status={copy[language]} /></>;
 }

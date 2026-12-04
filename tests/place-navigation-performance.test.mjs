@@ -24,20 +24,22 @@ test("place cards open detail destinations in a new tab", async () => {
 });
 
 test("every place-detail route has an immediate shared loading state", async () => {
-  const [business, events, discovery, component, styles, progress, layout] = await Promise.all([
+  const [business, events, discovery, component, shared, styles, progress, layout] = await Promise.all([
     source("app/business/loading.tsx"),
     source("app/events/place/loading.tsx"),
     source("app/discover/place/loading.tsx"),
     source("app/components/place-page-loading.tsx"),
-    source("app/components/place-page-loading.css"),
+    source("app/components/public-route-loading.tsx"),
+    source("app/components/home-body-loading.css"),
     source("app/components/navigation-progress.tsx"),
     source("app/layout.tsx"),
   ]);
   for (const route of [business, events, discovery]) assert.match(route, /PlacePageLoading/);
-  assert.match(component, /aria-busy="true"/);
-  assert.match(component, /טוענים את פרטי המקום/);
+  assert.match(component, /<PublicRouteLoading kind="place"/);
+  assert.match(shared, /aria-busy="true"/);
+  assert.match(shared, /טוענים את פרטי המקום/);
+  assert.match(shared, /<SiteLoadingMark \/>/);
   assert.match(styles, /prefers-reduced-motion/);
-  assert.match(styles, /@media\(max-width:720px\)/);
   assert.match(progress, /document\.addEventListener\("click", start, true\)/);
   assert.match(progress, /link\.target && link\.target\.toLowerCase\(\) !== "_self"\) return/);
   assert.match(progress, /navigationProgressReady = "true"/);

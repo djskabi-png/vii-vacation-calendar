@@ -54,7 +54,8 @@ export function GlobalActionFeedback() {
       if (element instanceof HTMLAnchorElement && element.dataset.globalFeedback === "true") {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || element.target === "_blank" || element.hasAttribute("download")) return;
         const next = new URL(element.href, window.location.href);
-        if (next.pathname === window.location.pathname && next.search === window.location.search && next.origin === window.location.origin) { reset(); return; }
+        // Same-tab navigation already owns its feedback in the shared shell.
+        if (next.origin === window.location.origin) { reset(); return; }
         showIfStillWaiting(element.dataset.loadingLabel || "פותחים את התוצאות...", 320);
       } else if (element.dataset.feedbackLabel && element.dataset.feedbackSilent !== "true") {
         show(element.dataset.feedbackLabel);

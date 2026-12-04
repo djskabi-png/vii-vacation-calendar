@@ -7726,26 +7726,14 @@ button:is(.property-gallery__mobile-arrow,.story-gallery__tap):is(:active,.is-ac
 /* VII_WORLD_STYLE_VACATIONS_195 */
 /* VII_WORLD_STYLE_VACATIONS_196 */
 /* VII_WORLD_STYLE_VACATIONS_197 */
-.global-route-loading { min-height: 100dvh; width: 100%; margin: 0; padding: 104px max(16px,calc((100% - 1180px)/2)) 64px; background: #f7fbfb; }
-.global-route-loading__mark { display: flex; justify-content: center; gap: 12px; height: 32px; margin-bottom: 24px; }
-.global-route-loading__mark span { width: 10px; height: 10px; border-radius: 50%; background: var(--teal); animation: vacation-route-pulse 1s ease-in-out infinite; }
-.global-route-loading__mark span:nth-child(1) { animation-delay: -.2s; }
-.global-route-loading__mark span:nth-child(3) { animation-delay: .2s; }
-.global-route-loading__hero,.global-route-loading__cards { display: grid; gap: 16px; }
-.global-route-loading__hero { grid-template-columns: 1.2fr .8fr; margin-bottom: 22px; }
-.global-route-loading__cards { grid-template-columns: repeat(3,1fr); }
-.global-route-loading__hero i,.global-route-loading__cards i { display: block; border: 1px solid rgba(6,105,119,.08); background: linear-gradient(105deg,#e9f1f1 20%,#f8fbfb 38%,#e9f1f1 56%); background-size: 220% 100%; animation: vacation-route-shimmer 1.2s ease-in-out infinite; }
-.global-route-loading__hero i { min-height: 180px; border-radius: 28px; }
-.global-route-loading__cards i { min-height: 270px; border-radius: 24px; }
-@media (max-width:760px) {
-  .global-route-loading { width: calc(100% - 24px); padding-top: 86px; }
-  .global-route-loading__hero { grid-template-columns: 1fr; }
-  .global-route-loading__hero i:last-child { display: none; }
-  .global-route-loading__hero i { min-height: 150px; }
-  .global-route-loading__cards { grid-template-columns: 1fr; }
-  .global-route-loading__cards i { min-height: 220px; }
-  .global-route-loading__cards i:not(:first-child) { display: none; }
-}
+.global-route-loading { min-height: calc(100svh - 62px); width: 100%; margin: 0; padding: clamp(88px, 18svh, 154px) 16px 48px; background: #f7fbfb; display: grid; align-content: start; justify-items: center; }
+.global-route-loading[data-vii-route-loading="place"] { padding-block-start: clamp(88px, 20svh, 176px); }
+.site-page--spa .global-route-loading { background: var(--page, #fbf8fc); }
+.regional-search-loading { min-block-size: calc(100svh - 62px); }
+.regional-search-loading__feedback { display: grid; justify-items: center; padding-block: clamp(42px, 10svh, 88px); }
+.vii-results-loading { min-block-size: 220px; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 22px; color: var(--ink-soft); text-align: center; }
+.vii-results-loading .vii-loading-mark { inline-size: 68px; block-size: 68px; }
+.vii-results-loading .vii-loading-mark img { inline-size: 47px; block-size: 38px; }
 @keyframes vacation-route-pulse { 0%,100% { transform: translateY(0) scale(.8); opacity: .45; } 50% { transform: translateY(-7px) scale(1); opacity: 1; } }
 @keyframes vacation-route-shimmer { to { background-position-x: -220%; } }
 
@@ -7795,7 +7783,7 @@ button:is(.property-gallery__mobile-arrow,.story-gallery__tap):is(:active,.is-ac
 @keyframes search-submit-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .global-action-feedback.is-visible > span,.search-submit__icon > i,.home-vacation-card__pending i { animation-duration: 1.8s; }
-  .vacation-route-loading__mark span,.vacation-route-loading__cards span,.global-route-loading__mark span,.global-route-loading__hero i,.global-route-loading__cards i { animation: none; }
+  .vacation-route-loading__mark span,.vacation-route-loading__cards span { animation: none; }
   button:not(:disabled):active,a[href]:active,[role="button"]:active,.is-action-pressed { transform: none; }
 }
 

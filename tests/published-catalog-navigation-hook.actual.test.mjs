@@ -24,8 +24,8 @@ function hookFixture(seed=null){
   const code=ts.transpileModule(readFileSync('app/lib/use-published-catalog.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const module={exports:{}};new Function('require','module','exports',code)(req,module,module.exports);
   const snapshots=[];
-  function View({world='vacations',view,tick=0}){
-    const value=module.exports.usePublishedCatalog(world,identity,view);
+  function View({world='vacations',view,tick=0,keepVisibleSnapshot=false}){
+    const value=module.exports.usePublishedCatalog(world,identity,view,keepVisibleSnapshot);
     snapshots.push({items:value.items,loading:value.loading,error:value.error,tick});
     return React.createElement('pre',null,JSON.stringify({items:value.items,loading:value.loading}));
   }
@@ -72,6 +72,20 @@ test('actual server seed wins, even when a seed record has its own summary field
   await React.act(async()=>root.render(React.createElement(fixture.View)));
   assert.deepEqual(fixture.snapshots[0].items,[record]);
   assert.equal(fixture.snapshots[0].loading,false);assert.equal(fixture.peeks(),0);
+}));
+
+test('a settled visible results snapshot is not replaced by an idle or focus refresh',()=>environment(async e=>{
+  const record={id:42,name:'Visible result'};
+  const fixture=hookFixture({entries:[record],complete:true});
+  const root=createRoot(e.install());e.setRoot(root);
+  let idleScheduled=0;
+  window.requestIdleCallback=()=>++idleScheduled;
+  await React.act(async()=>root.render(React.createElement(fixture.View,{keepVisibleSnapshot:true})));
+  e.advance(600_000);
+  document.dispatchEvent(new window.Event('visibilitychange'));
+  assert.equal(idleScheduled,0);
+  assert.equal(e.reads(),0);
+  assert.deepEqual(fixture.snapshots.at(-1).items,[record]);
 }));
 
 test('real SSR and hydration preserve the server snapshot despite a populated browser cache',()=>environment(async e=>{

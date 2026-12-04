@@ -10,7 +10,7 @@ const subscribeToClient = () => () => undefined;
 const clientSnapshot = () => true;
 const serverSnapshot = () => false;
 
-export function usePublishedCatalog<T>(world: SupplierCatalogWorld, map: (value: unknown) => T, view?: "cards") {
+export function usePublishedCatalog<T>(world: SupplierCatalogWorld, map: (value: unknown) => T, view?: "cards", keepVisibleSnapshot = false) {
   const seedState = usePublishedCatalogSeed(world);
   const seed = seedState?.entries ?? null;
   const seedComplete = seedState?.complete ?? false;
@@ -22,8 +22,12 @@ export function usePublishedCatalog<T>(world: SupplierCatalogWorld, map: (value:
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState((seed === null || !seedComplete) && !browserCatalog);
   const seededAt = useRef(Date.now());
-  const hasAcceptedContent = useRef(seed !== null || browserCatalog !== null);
+  const hasAcceptedContent = useRef((seed !== null && (!keepVisibleSnapshot || seedComplete)) || browserCatalog !== null);
   useEffect(() => {
+    // Interactive results hold one accepted publication for the current
+    // view. Reload/navigation receives fresh data and availability still
+    // has its own request and freshness rules.
+    if (keepVisibleSnapshot && (seedComplete || browserCatalog)) return;
     const controller = new AbortController();
     let fetching = false;
     async function load() {
@@ -79,13 +83,13 @@ export function usePublishedCatalog<T>(world: SupplierCatalogWorld, map: (value:
     const refreshOnReturn = () => {
       if (document.visibilityState === "visible" && Date.now() - seededAt.current >= 5 * 60_000) void load();
     };
-    document.addEventListener("visibilitychange", refreshOnReturn);
+    if (!keepVisibleSnapshot) document.addEventListener("visibilitychange", refreshOnReturn);
     return () => {
       controller.abort();
       if (idleHandle !== undefined && "cancelIdleCallback" in window) window.cancelIdleCallback(idleHandle);
       if (timerHandle !== undefined) globalThis.clearTimeout(timerHandle);
       document.removeEventListener("visibilitychange", refreshOnReturn);
     };
-  }, [world, map, seed, seedComplete, view, browserCatalog]);
+  }, [world, map, seed, seedComplete, view, browserCatalog, keepVisibleSnapshot]);
   return { items, error, loading };
 }

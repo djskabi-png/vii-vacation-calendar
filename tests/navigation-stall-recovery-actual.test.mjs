@@ -16,6 +16,7 @@ function fixture(){
  Date:{now:()=>100000},setTimeout:(callback,ms)=>{tasks.set(++next,{callback,ms});return next;},clearTimeout:id=>tasks.delete(id),window:{location,sessionStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},addEventListener:(k,v)=>events.set(k,v),removeEventListener:k=>events.delete(k)},document:{documentElement:{dataset:{}},addEventListener:(k,v)=>events.set(k,v),removeEventListener:k=>events.delete(k)}};
  const callbacks=effects.map(effect=>new Function('ctx',`with(ctx){return ${ts.transpileModule(`const effect=${effect.getText(ast)};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText.replace(/^const effect\s*=\s*/,'').replace(/;\s*$/,'')};}`)(ctx));
  ctx.document.querySelector=selector => selector === '[data-vii-home-entry-engaged]' && ctx.homeSearchEngaged.current ? {} : null;
+ ctx.setShowPageMark=value=>{ctx.showPageMark=value;};
  const listenerIndex=effects.findIndex(effect=>effect.getText(ast).includes('window.addEventListener(NAVIGATION_START_EVENT'));
  const commitIndex=effects.findIndex(effect=>effect.getText(ast).includes('committedRoute.current = committed'));
  assert.ok(listenerIndex>=0&&commitIndex>=0,'the actual recovery/commit effects must exist');
@@ -71,7 +72,7 @@ test('an engaged home preview survives automatic recovery while other routes ret
  f.cleanup();
 });
 test('visible commit and superseded navigation cancel recovery rather than sending the user backwards',()=>{
- const f=fixture();f.start('/events');f.start('/trails?area=North');assert.equal(f.tasks.size,2);f.ctx.pathname='/trails';f.ctx.searchParams=new URLSearchParams('area=North');f.commit();assert.equal(f.tasks.size,0);assert.equal(f.ctx.active,false);assert.equal(f.ctx.pendingHref.current,null);
+ const f=fixture();f.start('/events');f.start('/trails?area=North');assert.equal(f.tasks.size,1);f.ctx.pathname='/trails';f.ctx.searchParams=new URLSearchParams('area=North');f.commit();assert.equal(f.tasks.size,0);assert.equal(f.ctx.active,false);assert.equal(f.ctx.pendingHref.current,null);
  f.start('/spas');f.start('/trails?area=North');assert.equal(f.tasks.size,0);assert.equal(f.ctx.pendingHref.current,null);assert.equal(f.replaced.length,0);f.cleanup();
 });
 test('external, API and storage-denied recoveries never navigate or replay an action',()=>{

@@ -7,6 +7,7 @@ import { useSiteLanguage } from "../i18n/locale-provider";
 import { catalogNavigationFetch } from '../lib/catalog-navigation-fetch';
 import { fetchPublishedSearchCatalog, hasFreshPublishedSearchCatalog } from '../lib/published-catalog-client-cache';
 import { publishedCatalogForNavigation } from '../../shared/public-catalog-navigation';
+import { SiteLoadingMark } from "./site-loading-mark";
 
 declare const __VII_CACHE_BUILD_ID__: string;
 
@@ -32,9 +33,9 @@ export function NavigationProgress() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [active, setActive] = useState(false);
+  const [showPageMark, setShowPageMark] = useState(false);
   const [retryHref, setRetryHref] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const committedRoute = useRef(`${pathname}?${searchParams.toString()}`);
 
   useEffect(() => {
@@ -51,9 +52,7 @@ export function NavigationProgress() {
       setActive(false);
       setRetryHref(null);
       if (timer.current) clearTimeout(timer.current);
-      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
       timer.current = null;
-      feedbackTimer.current = null;
       pendingHref.current = null;
     }
   }, [pathname, searchParams]);
@@ -68,9 +67,7 @@ export function NavigationProgress() {
       if (pendingHref.current?.href === next.href) return;
       if (`${next.pathname}?${next.searchParams.toString()}` === committedRoute.current) {
         if (timer.current) clearTimeout(timer.current);
-        if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
         timer.current = null;
-        feedbackTimer.current = null;
         delete document.documentElement.dataset.navigationPending;
         pendingHref.current = null;
         setActive(false);
@@ -87,29 +84,22 @@ export function NavigationProgress() {
       }
       document.documentElement.dataset.navigationPending = "true";
       setActive(true);
+      setShowPageMark(!manualRetry);
       setRetryHref(null);
       if (timer.current) clearTimeout(timer.current);
-      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-      // Feedback must never become a permanent blur. Recovery remains armed
-      // independently below, but the current page is always usable.
-      feedbackTimer.current = setTimeout(() => {
-        if (pendingHref.current !== intent) return;
-        if (manualRetry) setRetryHref(next.href);
-        else {
-          delete document.documentElement.dataset.navigationPending;
-          setActive(false);
-        }
-      }, manualRetry ? NAVIGATION_RECOVERY_DELAY_MS : 4_000);
-      if (manualRetry) return;
+      // Keep the current page usable throughout the wait. Once the recovery
+      // window expires, offer a retry instead of leaving an indefinite mark.
       timer.current = setTimeout(() => {
         if (pendingHref.current !== intent || window.location.href !== sourceHref) return;
+        if (manualRetry) { setRetryHref(next.href); return; }
         // The home preview already owns an active form. Replacing the whole
         // document here discards typed input while its route is still loading.
         if (/^\/(?:(?:en|ru|fr)\/?)?$/.test(next.pathname)
           && document.querySelector("[data-vii-home-entry-engaged]")) return;
         try {
-          recoverStalledNavigation(next.href, { currentHref: window.location.href, now: Date.now(), storage: window.sessionStorage, replace: value => window.location.replace(value) });
+          if (recoverStalledNavigation(next.href, { currentHref: window.location.href, now: Date.now(), storage: window.sessionStorage, replace: value => window.location.replace(value) })) return;
         } catch { /* Browser storage policy can disable automatic recovery. */ }
+        setRetryHref(next.href);
       }, NAVIGATION_RECOVERY_DELAY_MS);
     };
     const transition = (event: Event) => {
@@ -122,9 +112,7 @@ export function NavigationProgress() {
       setRetryHref(null);
       pendingHref.current = null;
       if (timer.current) clearTimeout(timer.current);
-      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
       timer.current = null;
-      feedbackTimer.current = null;
     };
     const start = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -146,24 +134,24 @@ export function NavigationProgress() {
       window.removeEventListener(NAVIGATION_END_EVENT, finish);
       window.removeEventListener("popstate", finish);
       if (timer.current) clearTimeout(timer.current);
-      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
       delete document.documentElement.dataset.navigationPending;
       delete document.documentElement.dataset.navigationProgressReady;
     };
   }, []);
 
   const copy = {
-    he: ["פותחים את העמוד", "החיפוש מתעכב", "ניסיון חוזר"],
-    en: ["Opening the page", "Search is taking longer", "Try again"],
-    ru: ["Открываем страницу", "Поиск занимает больше времени", "Повторить"],
-    fr: ["Ouverture de la page", "La recherche prend plus de temps", "Réessayer"],
+    he: ["פותחים את העמוד", "הפתיחה מתעכבת", "ניסיון חוזר", "החיפוש מתעכב"],
+    en: ["Opening the page", "The page is taking longer", "Try again", "Search is taking longer"],
+    ru: ["Открываем страницу", "Страница загружается дольше", "Повторить", "Поиск занимает больше времени"],
+    fr: ["Ouverture de la page", "La page tarde à s’ouvrir", "Réessayer", "La recherche prend plus de temps"],
   }[language];
 
   return <div className={active ? "navigation-progress is-active" : "navigation-progress"}>
     {!retryHref && <span className="navigation-progress__bar" aria-hidden="true" />}
+    {active && showPageMark && !retryHref && <div className="navigation-progress__waiting"><SiteLoadingMark /></div>}
     <span className="sr-only" role="status">{active && !retryHref ? copy[0] : ""}</span>
     {active && retryHref && <span className="navigation-progress__panel" dir={language === "he" ? "rtl" : "ltr"}>
-      <span className="navigation-progress__label" role="status">{copy[1]}</span>
+      <span className="navigation-progress__label" role="status">{showPageMark ? copy[1] : copy[3]}</span>
       <a className="navigation-progress__retry" href={retryHref}>{copy[2]}</a>
     </span>}
   </div>;

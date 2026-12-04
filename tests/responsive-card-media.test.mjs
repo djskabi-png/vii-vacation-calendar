@@ -75,7 +75,7 @@ test("shared cards use responsive sources, original recovery and bounded priorit
     readFile(new URL("../app/components/property-card.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/search/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../worker/index.ts", import.meta.url), "utf8"),
-    readFile(new URL("../app/loading.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/public-route-loading.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(component, /setFailedOptimizedSource\(src\)/);
   assert.match(component, /failedOptimizedSource === src/);

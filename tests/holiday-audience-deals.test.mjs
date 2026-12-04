@@ -164,7 +164,7 @@ test("holiday change-search handoff opens the real date editor after hydration w
   assert.match(search, /useViiHolidayLiveSearch\(explicitHolidaySearchId, guests, holidayPart, onlineSearchRetry, inferredHolidayCandidate\)/);
   assert.match(search, /holidayDetectionPending/);
   assert.match(search, /resultsPending/);
-  assert.match(search, /className="holiday-search-loading"/);
+  assert.match(search, /<ResultsLoading label=/);
   assert.match(search, /!resultsPending && resultSet\.length > filtered\.length/);
   assert.match(search, /!resultsPending && !mapOpen && <ProgressiveResults/);
   assert.match(search, /מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר/);
@@ -178,9 +178,11 @@ test("holiday change-search handoff opens the real date editor after hydration w
 
 test("holiday transition loader is branded, responsive, and motion-safe", () => {
   const source = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(source, /\.holiday-search-loading \{/);
-  assert.match(source, /@keyframes holiday-search-pulse/);
-  assert.match(source, /prefers-reduced-motion: reduce/);
+  const shared = readFileSync(new URL("../app/components/results-loading.tsx", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../app/components/home-body-loading.css", import.meta.url), "utf8");
+  assert.match(source, /\.vii-results-loading \{/);
+  assert.match(shared, /<SiteLoadingMark \/>/);
+  assert.match(styles, /prefers-reduced-motion: no-preference/);
 });
 
 test("direct holiday detection and the multi-night snapshot resolve atomically without a stale one-night phase", () => {

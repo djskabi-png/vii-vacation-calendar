@@ -6,8 +6,8 @@ import { usePublishedCatalog } from "../lib/use-published-catalog";
 const Context = createContext<DiscoveryItem[] | null>(null);
 const card = (value: unknown) => value as DiscoveryItem;
 
-export function SpaCatalogProvider({ children }: { children: ReactNode }) {
-  const { items } = usePublishedCatalog("spa", card, "cards");
+export function SpaCatalogProvider({ children, keepVisibleSnapshot = false }: { children: ReactNode; keepVisibleSnapshot?: boolean }) {
+  const { items } = usePublishedCatalog("spa", card, "cards", keepVisibleSnapshot);
   return <Context.Provider value={items}>{children}</Context.Provider>;
 }
 export function useSpaCatalogItems() { return useContext(Context); }

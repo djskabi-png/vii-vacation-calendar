@@ -36,12 +36,11 @@ test('critical projection retains original cascade order, nested media, fonts an
 test('critical styles also retain streamed loading surfaces before the complete world stylesheet arrives', () => {
   for (const world of ['all', 'vacations', 'events', 'spa', 'hourly']) {
     assert.ok(virtual.criticalStyles[world].includes('.global-route-loading{'), world);
-    assert.ok(virtual.criticalStyles[world].includes('.global-route-loading__cards'), world);
+    assert.ok(virtual.criticalStyles[world].includes('.vii-results-loading{'), world);
   }
   for (const world of ['all', 'vacations']) {
-    assert.ok(virtual.criticalStyles[world].includes('.vacation-route-loading{'), world);
-    assert.ok(virtual.criticalStyles[world].includes('.vacation-route-loading h2{'), world);
-    assert.ok(virtual.criticalStyles[world].includes('.vacation-route-loading__cards'), world);
+    assert.ok(virtual.criticalStyles[world].includes('.regional-search-loading{'), world);
+    assert.ok(virtual.criticalStyles[world].includes('.regional-search-loading__feedback{'), world);
   }
 });
 
