@@ -1,7 +1,7 @@
 import { EVENT_SEARCH_REQUEST_HEADER } from "./event-search-request.ts";
 
 const endpoint = "/api/vii/live-search";
-const budgetMs = 5_000;
+export const EVENT_VENUE_QUOTE_TIMEOUT_MS = 7_000;
 const eligibleForMs = 12_000;
 
 type EarlyQuote = {
@@ -43,7 +43,7 @@ export function earlyEventVenueQuoteBootstrap() {
       if(previous)previous.controller.abort();
       var controller=new AbortController();
       var entry={path:url.pathname,body:body,startedAt:Date.now(),controller:controller,promise:null};
-      var timer=setTimeout(function(){controller.abort()},${budgetMs});
+      var timer=setTimeout(function(){controller.abort()},${EVENT_VENUE_QUOTE_TIMEOUT_MS});
       entry.promise=nativeFetch.call(window,${JSON.stringify(endpoint)},{
         method:'POST',cache:'no-store',credentials:'same-origin',signal:controller.signal,
         headers:{'Content-Type':'application/json',Accept:'application/json',${JSON.stringify(EVENT_SEARCH_REQUEST_HEADER)}:'1'},body:body

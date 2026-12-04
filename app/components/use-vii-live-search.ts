@@ -9,7 +9,7 @@ import { exactVacationDiscoveryBody } from "../lib/exact-vacation-discovery.ts";
 import { exactVacationDiscovery } from "../lib/exact-vacation-discovery-client.ts";
 import { matchVacationHoliday } from "../lib/vacation-holiday-match-client.ts";
 import { EVENT_SEARCH_REQUEST_HEADER } from "../lib/event-search-request.ts";
-import { consumeEarlyEventVenueQuote } from "../lib/event-venue-quote-preload";
+import { consumeEarlyEventVenueQuote, EVENT_VENUE_QUOTE_TIMEOUT_MS } from "../lib/event-venue-quote-preload";
 
 export type LiveSearchState = {
   status: "idle" | "loading" | "ready" | "error";
@@ -69,6 +69,7 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
       // lease-protected recovery. Give that bounded recovery enough time while
       // keeping transactional detail and booking checks on the shorter default.
       ...(world === "events" && includePlaces ? { timeoutMs: 12_000, totalTimeoutMs: 18_000, retries: 1, retrySafe: true, freshMs: 60_000, staleMs: EVENT_DISCOVERY_MAX_AGE_MS } : {}),
+      ...(liveEventVenue ? { timeoutMs: EVENT_VENUE_QUOTE_TIMEOUT_MS, retries: 0 } : {}),
       shouldCache: (value: unknown) => !liveEventVenue && (!includePlaces || eventDiscoveryResponseMatches(value, from, guests, region)),
       signal: controller.signal,
     };
@@ -77,10 +78,11 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
     // in-flight or cached response.
     const fetchQuote = () => discoveryJson("/api/vii/live-search", `${world}:${from}:${till}:${includePlaces ? "places" : "results"}:${roomKey}`, init);
     const earlyQuote = liveEventVenue ? consumeEarlyEventVenueQuote(body) : undefined;
-    const request = exactBody ? exactVacationDiscovery(exactBody)
-      : earlyQuote ? earlyQuote.then(value => value ?? fetchQuote()) : fetchQuote();
+    // A matching early request already started a live check. Retrying it here
+    // on a slow or lost response would start another supplier check.
+    const request = exactBody ? exactVacationDiscovery(exactBody) : earlyQuote ?? fetchQuote();
     (request as Promise<{ discoveryVersion?: number; scope?: {date:string;guests:number}; cache?:{status:string;checkedAt?:string}; region?: string; expandedRegion?: boolean; regionalOrder?: number[]; checkedAt: string | null; results: LiveSearchResult[]; places?: EventDealPlace[] }>).then((result) => {
-      if (!Array.isArray(result.results) || (includePlaces && (result.region || undefined) !== region)) throw new Error("invalid_result");
+      if (!Array.isArray(result?.results) || (includePlaces && (result.region || undefined) !== region)) throw new Error("invalid_result");
       if (includePlaces && !eventDiscoveryResponseMatches(result, from, guests, region)) throw new Error("expired_event_snapshot");
       if (!controller.signal.aborted) setValue({ key, state: {
         status: "ready",
