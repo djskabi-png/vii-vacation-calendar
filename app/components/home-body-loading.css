@@ -72,5 +72,8 @@ html[data-locale]:not([data-vii-locale-unavailable]) .home-page:has(> [data-vii-
 .regional-search-loading { min-block-size: calc(100svh - 62px); }
 .regional-search-loading__feedback { display: grid; justify-items: center; padding-block: clamp(42px, 10svh, 88px); }
 .vii-results-loading { min-block-size: 220px; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 22px; color: var(--ink-soft); text-align: center; }
+/* Keep the editorial sections after vacation results below the first screen
+   while the result row is waiting for its real inventory. */
+.vacation-results-page .vii-results-loading { min-block-size: max(220px, calc(100svh - 200px)); }
 .vii-results-loading .vii-loading-mark { inline-size: 68px; block-size: 68px; }
 .vii-results-loading .vii-loading-mark img { inline-size: 47px; block-size: 38px; }

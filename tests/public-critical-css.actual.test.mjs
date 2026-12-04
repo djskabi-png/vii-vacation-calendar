@@ -62,7 +62,7 @@ test('SPA and home rails keep their complete card geometry before deferred style
 });
 
 test('real initial HTML orders critical before full resources and supplies a no-JavaScript fallback', () => {
-  const markup = html('/vacations/kinneret', false);
+  const markup = html('/', false);
   const document = new JSDOM(markup).window.document;
   const styles = [...document.head.querySelectorAll('style,link[rel=stylesheet]')];
   assert.equal(styles[0].tagName, 'STYLE');
@@ -70,12 +70,12 @@ test('real initial HTML orders critical before full resources and supplies a no-
   const full = document.querySelector('link[data-vii-deferred-style]');
   assert.equal(full.media, 'print');
   assert.equal(full.dataset.precedence, 'vii-public');
-  const activeFullLinks = [...document.head.querySelectorAll(`link[rel=stylesheet][href="${virtual.default.vacations}"]`)].filter(link => !link.closest('noscript'));
+  const activeFullLinks = [...document.head.querySelectorAll(`link[rel=stylesheet][href="${virtual.default.all}"]`)].filter(link => !link.closest('noscript'));
   assert.equal(activeFullLinks.length, 1);
   assert.equal(activeFullLinks[0].media, 'print');
-  assert.equal(document.querySelector('noscript link[rel=stylesheet]')?.getAttribute('href'), virtual.default.vacations);
-  assert.ok(virtual.criticalStyles.vacations.length < 220_000);
-  assert.ok(virtual.criticalStyles.vacations.includes('Rubik'));
+  assert.equal(document.querySelector('noscript link[rel=stylesheet]')?.getAttribute('href'), virtual.default.all);
+  assert.ok(virtual.criticalStyles.all.length < 240_000);
+  assert.ok(virtual.criticalStyles.all.includes('Rubik'));
 });
 
 test('Flight and uncaptured templates keep native blocking stylesheet delivery with no new client reference', () => {
@@ -103,11 +103,18 @@ test('the three additional world roots have real desktop/mobile captures and bou
   }
 });
 
-test('every enabled regional critical template names an actual approved regional route', () => {
+test('regional results use the complete stylesheet before first paint', () => {
   const data = readFileSync('app/data/vacation-landings.ts', 'utf8');
   const regions = [...data.matchAll(/\{ slug: "([^"]+)", label:/g)].map(match => match[1]);
   assert.equal(regions.length, 11);
-  for (const region of regions) assert.equal(hasQualifiedCriticalTemplate('/vacations/' + region), true);
+  for (const region of regions) {
+    const pathname = '/vacations/' + region;
+    assert.equal(hasQualifiedCriticalTemplate(pathname), false);
+    const document = new JSDOM(html(pathname, false)).window.document;
+    const stylesheet = document.querySelector('link[data-precedence="vii-public"]');
+    assert.equal(stylesheet?.getAttribute('href'), virtual.default.vacations);
+    assert.equal(stylesheet?.media, '');
+  }
   assert.equal(hasQualifiedCriticalTemplate('/vacations/not-a-region'), false);
 });
 
