@@ -9,6 +9,7 @@ export type DiscoveryWorldHeroProps = {
   presentation: WorldLandingPresentation;
   breadcrumbs: BreadcrumbTrailItem[];
   count?: number;
+  countValue?: ReactNode;
   countLabel?: string;
   targetId: string;
   className?: string;
@@ -16,7 +17,7 @@ export type DiscoveryWorldHeroProps = {
   children?: ReactNode;
 };
 
-export function DiscoveryWorldHeroView({ type, presentation, breadcrumbs, count, countLabel, targetId, className = "", showBreadcrumbs = true, actionLabel, children }: DiscoveryWorldHeroProps & { actionLabel?: string }) {
+export function DiscoveryWorldHeroView({ type, presentation, breadcrumbs, count, countValue, countLabel, targetId, className = "", showBreadcrumbs = true, actionLabel, children }: DiscoveryWorldHeroProps & { actionLabel?: string }) {
   return <section className={`discovery-world-hero ${className}`.trim()} data-world={type}>
     <div className="shell discovery-world-hero__layout">
       <div className="discovery-world-hero__content">
@@ -25,7 +26,7 @@ export function DiscoveryWorldHeroView({ type, presentation, breadcrumbs, count,
         <h1>{presentation.title}</h1>
         <p>{presentation.description}</p>
         <div className="discovery-world-hero__proof" aria-label="מידע מרכזי">
-          {typeof count === "number" || type === "hourly" && countLabel ? <span><b>{count}</b> {countLabel}</span> : null}
+          {typeof count === "number" || countValue || type === "hourly" && countLabel ? <span><b>{countValue ?? count}</b> {countLabel}</span> : null}
           {presentation.proof.map((item) => <span key={item}>{item}</span>)}
         </div>
         {!children ? <Link className="button primary discovery-world-hero__action" href={`#${targetId}`}>{actionLabel}</Link> : null}

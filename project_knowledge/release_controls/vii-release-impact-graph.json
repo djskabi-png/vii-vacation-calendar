@@ -974,6 +974,7 @@
         "app/components/discovery-world-hero.tsx",
         "app/components/discovery-world-hero-view.tsx",
         "app/components/national-world-heroes.tsx",
+        "app/components/place-entry-heading.tsx",
         "app/favorites/",
         "app/public-fonts.css",
         "public/fonts/rubik/",

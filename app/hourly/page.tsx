@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { WorldLanding } from "../components/world-landing";
 import { hourlyPlacesFromCatalog } from "../data/world-data";
@@ -24,32 +25,21 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export async function HourlyLanding({ initialLocation, hidePopularSearches }: { initialLocation?: string; hidePopularSearches?: boolean }) {
   const path = hourlySearchHref(initialLocation);
-  const [catalog, page] = await Promise.all([publicCatalogSummaries<(typeof hourlyCatalog.places)[number]>("rooms"), publishedSearchPage(path)]);
-  const hourlyPlaces = hourlyPlacesFromCatalog(catalog);
+  const hourlyPlaces = publicCatalogSummaries<(typeof hourlyCatalog.places)[number]>("rooms").then(hourlyPlacesFromCatalog);
+  const page = await publishedSearchPage(path);
   const title = initialLocation ? `חדרים לפי שעה ב${initialLocation}` : "חדרים לפי שעה";
   const description = initialLocation
     ? `חדרים וסוויטות לשהייה קצרה ב${initialLocation}, עם סינון לפי מחיר ומאפייני המקום.`
     : "בוחרים אזור ומחייגים ישירות למקום, בלי להזמין לילה שלם.";
   const displayTitle = page?.title || title;
   const displayDescription = page?.description || description;
-  const matchingItems = initialLocation
-    ? hourlyPlaces.filter((place) => matchesSearchLocation(place, initialLocation))
-    : hourlyPlaces;
-  const representedItems = initialLocation
-    ? completePlaceSearchResults(matchingItems, nearbySearchRecommendations(hourlyPlaces, initialLocation, [], {
-      key: (place) => place.id,
-      origin: { location: initialLocation, area: initialLocation },
-      expandToNearest: true,
-    }), (place) => place.id)
-    : matchingItems;
-
   return <>
     <StructuredData data={breadcrumbSchema([
       { name: "ראשי", path: "/" },
       { name: "חדרים לפי שעה", path: "/hourly/" },
       ...(initialLocation ? [{ name: displayTitle, path }] : []),
     ])} />
-    <StructuredData data={collectionSchema(displayTitle, displayDescription, path, representedItems.map((place) => ({ name: place.name, path: `/discover/place/${place.id}`, image: place.image })))} />
+    <Suspense fallback={null}><HourlyCollection inventory={hourlyPlaces} {...{initialLocation, displayTitle, displayDescription, path}} /></Suspense>
     <WorldLanding
       world="hourly"
       title={displayTitle}
@@ -82,4 +72,27 @@ export default async function HourlyPage({ searchParams }: { searchParams?: Prom
     key !== "location" && key !== "area" && key !== "region" && Boolean(Array.isArray(value) ? value.join(",") : value),
   );
   return <HourlyLanding hidePopularSearches={hidePopularSearches} />;
+}
+
+
+async function HourlyCollection({ inventory, initialLocation, displayTitle, displayDescription, path }: {
+  inventory: Promise<ReturnType<typeof hourlyPlacesFromCatalog>>;
+  initialLocation?: string;
+  displayTitle: string;
+  displayDescription: string;
+  path: string;
+}) {
+  const hourlyPlaces = await inventory;
+  const matchingItems = initialLocation
+    ? hourlyPlaces.filter((place) => matchesSearchLocation(place, initialLocation))
+    : hourlyPlaces;
+  const representedItems = initialLocation
+    ? completePlaceSearchResults(matchingItems, nearbySearchRecommendations(hourlyPlaces, initialLocation, [], {
+      key: (place) => place.id,
+      origin: { location: initialLocation, area: initialLocation },
+      expandToNearest: true,
+    }), (place) => place.id)
+    : matchingItems;
+
+  return <StructuredData data={collectionSchema(displayTitle, displayDescription, path, representedItems.map((place) => ({ name: place.name, path: `/discover/place/${place.id}`, image: place.image })))} />;
 }

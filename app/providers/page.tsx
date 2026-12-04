@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { WorldLanding } from "../components/world-landing";
 import { providerProfiles } from "../data/world-data";
@@ -28,10 +29,16 @@ export default async function ProvidersPage({ searchParams }: ProvidersPageProps
     }
     redirect(await serverLocalePath(`${providerCategoryHref(legacyCategory)}${nextParams.size ? `?${nextParams}` : ""}`));
   }
-  const providers = await managedDiscoveryItems(providerProfiles, "providers");
+  const providers = managedDiscoveryItems(providerProfiles, "providers");
   return <>
     <StructuredData data={breadcrumbSchema([{ name: "ראשי", path: "/" }, { name: "ספקים", path: "/providers" }])} />
-    <StructuredData data={collectionSchema("ספקים לאירוח ולאירועים", "שפים, מוזיקה, צילום, עיצוב ופעילויות במקום אחד.", "/providers", providers.map((item) => ({ name: item.name, path: `/discover/place/${item.id}`, image: item.image })))} />
+    <Suspense fallback={null}><ProviderCollection inventory={providers} /></Suspense>
     <WorldLanding world="providers" title="ספקים לאירוח ולאירועים" description="שפים, מוזיקה, צילום, עיצוב ופעילויות במקום אחד." items={providers} providerCategory="all" />
   </>;
+}
+
+
+async function ProviderCollection({ inventory }: { inventory: ReturnType<typeof managedDiscoveryItems> }) {
+  const providers = await inventory;
+  return <StructuredData data={collectionSchema("ספקים לאירוח ולאירועים", "שפים, מוזיקה, צילום, עיצוב ופעילויות במקום אחד.", "/providers", providers.map((item) => ({ name: item.name, path: `/discover/place/${item.id}`, image: item.image })))} />;
 }

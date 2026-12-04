@@ -64,7 +64,9 @@ html[data-locale]:not([data-vii-locale-unavailable]) .home-page:has(> [data-vii-
   align-content: start;
   justify-items: center;
 }
-.global-route-loading[data-vii-route-loading="place"] { padding-block-start: clamp(88px, 20svh, 176px); }
+.global-route-loading[data-vii-route-loading="place"] { position: relative; padding: 0 0 48px; }
+.global-route-loading[data-vii-route-loading="place"] > .vii-loading-mark { position: absolute; inset-block-start: clamp(160px, 24svh, 220px); }
+.place-entry-heading { justify-self: center; }
 .site-page--spa .global-route-loading[data-vii-route-loading] { background: var(--page, #fbf8fc); }
 .regional-search-loading { min-block-size: calc(100svh - 62px); }
 .regional-search-loading__feedback { display: grid; justify-items: center; padding-block: clamp(42px, 10svh, 88px); }
@@ -74,3 +76,4 @@ html[data-locale]:not([data-vii-locale-unavailable]) .home-page:has(> [data-vii-
 .vacation-results-page .vii-results-loading { min-block-size: max(220px, calc(100svh - 200px)); }
 .vii-results-loading .vii-loading-mark { inline-size: 68px; block-size: 68px; }
 .vii-results-loading .vii-loading-mark img { inline-size: 47px; block-size: 38px; }
+.discovery-count-space { display: inline-block; inline-size: 2ch; }

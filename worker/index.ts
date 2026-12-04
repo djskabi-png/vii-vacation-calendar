@@ -443,6 +443,11 @@ const worker = {
     if (!catalogNavigation) requestHeaders.delete(PUBLIC_CATALOG_NAVIGATION_HEADER);
     requestHeaders.set("x-vii-pathname", documentPathname);
     requestHeaders.set("x-vii-locale", localeMatch?.[1] || "he");
+    requestHeaders.delete("x-vii-entry-place");
+    if (/^\/(?:en\/|ru\/|fr\/)?business\/?$/.test(documentPathname)) {
+      const ids = url.searchParams.getAll("id");
+      if (ids.length === 1 && /^vacation-[1-9]\d{0,8}$/.test(ids[0])) requestHeaders.set("x-vii-entry-place", ids[0]);
+    }
 
     const appLoadStarted = performance.now();
     const handler = await appHandler();

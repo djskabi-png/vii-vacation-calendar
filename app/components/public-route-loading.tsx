@@ -4,6 +4,8 @@ import { worldForPath } from "../lib/world-availability";
 import { worldSurfaceAttributes } from "../lib/world-surface-contract";
 import { languageFromPathname, stripLanguagePrefix } from "../i18n/locale-routing";
 import { SiteLoadingMark } from "./site-loading-mark";
+import { Suspense } from "react";
+import { PlaceEntryHeading } from "./place-entry-heading";
 
 const loadingLabels = {
   he: { page: "טוענים את העמוד", results: "טוענים תוצאות", place: "טוענים את פרטי המקום", booking: "טוענים את פרטי ההזמנה" },
@@ -32,6 +34,7 @@ export async function PublicRouteLoading({ kind, world }: {
   return <div {...worldSurfaceAttributes(variant)}>
     <SiteHeader variant={variant} />
     <main id="main-content" className="global-route-loading" data-vii-route-loading={profile} aria-busy="true">
+      {profile === "place" && language === "he" ? <Suspense fallback={null}><PlaceEntryHeading path={path} vacationId={request.get("x-vii-entry-place")} /></Suspense> : null}
       <SiteLoadingMark />
       <span className="sr-only" role="status">{label}</span>
     </main>
