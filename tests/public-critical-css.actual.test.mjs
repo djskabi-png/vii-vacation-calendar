@@ -44,6 +44,13 @@ test('critical styles also retain streamed loading surfaces before the complete 
   }
 });
 
+test('the shared header retains its first-paint geometry without venue review controls', () => {
+  for (const world of ['all', 'vacations', 'events', 'spa', 'hourly']) {
+    assert.match(virtual.criticalStyles[world], /\.header-saved-places\{display:none\}/, world);
+    assert.doesNotMatch(virtual.criticalStyles[world], /\.review-experience__controls button:disabled/, world);
+  }
+});
+
 test('opening the destination picker before deferred CSS keeps its input and results stacked', () => {
   for (const world of ['all', 'vacations', 'events', 'spa', 'hourly']) {
     assert.match(virtual.criticalStyles[world], /\.location-list--progressive>\.location-list__body\{[^}]*flex-direction:column/);

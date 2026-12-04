@@ -32,6 +32,12 @@ export function criticalCssProjection(source) {
       if (parent.type === 'atrule' && /keyframes$/i.test(parent.name)) return;
       parent = parent.parent;
     }
+    // Place detail pages load the full sheet before painting. Review controls
+    // do not belong to the landing-page critical styles, including their hidden states.
+    if (rule.selector.split(',').every(selector => /\.review-experience(?:__|\b)/.test(selector))) {
+      rule.remove();
+      return;
+    }
     const sharedInteraction = /\.(?:site-header|mobile-menu|search-|location-|modern-select|sr-only|cookie-|locale-|language-|world-dock|world-mark|header-|icon-button|menu-button|brand|saved-viewed|accessibility-|calendar-|demo-month|compact-|flexible-|guest-|party-|counter-|dialog-backdrop|event-calendar|vacation-party|spa-calendar|spa-package-deals|spa-deal-card|regional-search-loading|global-route-loading|vii-results-loading|vii-loading-mark|home-body-loading)/.test(rule.selector);
     // A hidden element cannot be selected by a visible-viewport capture. Its
     // hiding rule is nevertheless critical: omitting it reveals closed drawers
