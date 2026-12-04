@@ -57,10 +57,11 @@ test('the event discovery snapshot is reused for its exact date and group and le
   assert.equal(exactEventAvailability({...query,guests:0}),null);
   assert.notDeepEqual(exactEventAvailability(query).key,exactEventAvailability({...query,guests:20}).key);
   assert.notDeepEqual(exactEventAvailability(query).key,exactEventAvailability({...query,slot:'morning'}).key);
-  const DB={prepare:()=>({bind:()=>({first:async()=>{
-    const now=Date.now();
-    return {payload:JSON.stringify({results:[{siteID:61,available:true,total:4000}],checkedAt:new Date(now).toISOString()}),checked_at:now,stale_until:now+300_000};
-  }})})};
+  const checkedAt=Date.now()-1_000;
+  const DB={prepare:()=>({bind:()=>({first:async()=>({
+    payload:JSON.stringify({results:[{siteID:61,available:true,total:4000}],checkedAt:new Date(checkedAt).toISOString()}),
+    checked_at:checkedAt,stale_until:checkedAt+300_000,
+  })})})};
   const worker=instance({database:env=>env.DB,loadApp:()=>assert.fail('fresh event discovery loaded the application')});
   const probe=new Request('https://vii.spaplus.co/api/vii/live-search',{method:'POST',headers:{[EVENT_SEARCH_REQUEST_HEADER]:'1',origin:'https://vii.spaplus.co'},body:JSON.stringify({...query,discoverySearch:true})});
   const result=await worker.fetch(probe,{DB},ctx);
