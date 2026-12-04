@@ -34,6 +34,11 @@
   }
 }
 
-[data-vii-home-entry-source] ~ :not([data-vii-home-entry]) { display: none; }
+[data-vii-home-entry-host] { display: contents; }
+
+[data-vii-home-entry-source],
+[data-vii-home-entry-source] ~ :not([data-vii-home-entry-host]) { display: none; }
+
+[data-vii-home-entry-pending] body { min-block-size: var(--vii-home-entry-height, 100svh); }
 
 [data-vii-home-entry-pending] .site-header .header-results-search { visibility: hidden; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { stripLanguagePrefix } from "../i18n/locale-routing";
@@ -15,7 +15,6 @@ type Entry = {
   sourcePath: string;
   destination: string;
   sourceMain: HTMLElement;
-  originalDisplay: string;
   preview: HTMLElement;
   releasePreviewLayout: () => void;
   search: HTMLElement;
@@ -30,7 +29,6 @@ function pathKey(path: string) {
 }
 
 function restoreSource(entry: Entry) {
-  if (entry.sourceMain.style.display === "none") entry.sourceMain.style.display = entry.originalDisplay;
   delete entry.sourceMain.dataset.viiHomeEntrySource;
   delete document.documentElement.dataset.viiHomeEntryPending;
   entry.releasePreviewLayout();
@@ -56,6 +54,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
   const pathname = pathKey(usePathname() || "/");
   const router = useRouter();
   const { translate } = useSiteLanguage();
+  const previewContainer = useRef<HTMLDivElement>(null);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [transferredEntry, setTransferredEntry] = useState<Entry | null>(null);
   const atHome = stripLanguagePrefix(pathname) === "/";
@@ -112,7 +111,9 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       const destinationPath = pathKey(destination.pathname);
       if (destination.origin !== location.origin || stripLanguagePrefix(destinationPath) !== "/" || destination.search || destination.hash) return;
       const main = document.querySelector<HTMLElement>("#main-content") ?? document.querySelector<HTMLElement>("main");
-      if (!main) return;
+      const header = link.closest("header");
+      const container = previewContainer.current;
+      if (!main || !header || !container) return;
       event.preventDefault();
       const preview = document.createElement("main");
       preview.className = "home-page";
@@ -121,21 +122,21 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       preview.dataset.worldSurface = "vacation";
       preview.style.position = "absolute";
       preview.style.insetInline = "0";
-      const spacer = document.createElement("div");
       const positionPreview = () => {
-        if (spacer.isConnected) preview.style.top = `${spacer.getBoundingClientRect().top + window.scrollY}px`;
-        spacer.style.height = `${preview.getBoundingClientRect().height}px`;
+        const top = header.getBoundingClientRect().bottom + window.scrollY;
+        preview.style.top = `${top}px`;
+        document.body.style.setProperty("--vii-home-entry-height", `${top + preview.getBoundingClientRect().height}px`);
       };
       const sizeObserver = new ResizeObserver(positionPreview);
       const releasePreviewLayout = () => {
         sizeObserver.disconnect();
         window.removeEventListener("resize", positionPreview);
-        spacer.remove();
+        document.body.style.removeProperty("--vii-home-entry-height");
       };
       const search = document.createElement("div");
       search.style.display = "contents";
       const next: Entry = { sourcePath: pathname, destination: destinationPath, sourceMain: main,
-        originalDisplay: main.style.display, preview, releasePreviewLayout, search, keyboard: event.detail === 0, focused: null, interacted: false };
+        preview, releasePreviewLayout, search, keyboard: event.detail === 0, focused: null, interacted: false };
       const noteInteraction = () => {
         next.interacted = true;
         preview.dataset.viiHomeEntryEngaged = "";
@@ -149,13 +150,11 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
         if (event.relatedTarget instanceof Element && !search.contains(event.relatedTarget)) next.focused = null;
       });
 
-      // The router can remove the source page before the destination slot
-      // mounts. Put the interactive preview outside both routed page trees.
-      main.before(spacer);
-      document.body.append(preview);
+      // Keep the preview outside the routed page. A source Suspense boundary
+      // may still be hydrating when its shared logo is already interactive.
+      container.append(preview);
       main.dataset.viiHomeEntrySource = "";
       document.documentElement.dataset.viiHomeEntryPending = "";
-      main.style.display = "none";
       window.scrollTo(0, 0);
       positionPreview();
       // The shared host owns this transition as soon as it can mount the
@@ -218,6 +217,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
 
   return <HomeEntrySearchContext.Provider value={arrived ? attachSearch : null}>
     {children}
+    <div ref={previewContainer} data-vii-home-entry-host />
     {previewVisible && entry ? createPortal(
       <HomeEntrySearchContext.Provider value={attachPreviewSearch}>
         <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")} />
