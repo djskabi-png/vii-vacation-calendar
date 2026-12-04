@@ -79,6 +79,7 @@ export async function WorldLanding({
   providerCategory,
   beforeResults,
   nationalSpaSearch = false,
+  hourlyBrowseRail = false,
   initialFilters,
   managedBody,
   managedFaq,
@@ -101,6 +102,7 @@ export async function WorldLanding({
   providerCategory?: ProviderCategoryId;
   beforeResults?: ReactNode;
   nationalSpaSearch?: boolean;
+  hourlyBrowseRail?: boolean;
   initialFilters?: Record<string, string | number | boolean>;
   managedBody?: string;
   managedFaq?: Array<{ question: string; answer: string }>;
@@ -171,7 +173,8 @@ export async function WorldLanding({
           {searchMode && world !== "spa" && world !== "hourly" && <WorldQuickSearches mode={searchMode} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} />}
         </section>
       </>}
-      {nationalSpaSearch ? <SpaCatalogProvider nationalSlot="popular">{popularSearches}</SpaCatalogProvider> : !hasTransactionalLandingState ? popularSearches : null}
+      {hourlyBrowseRail ? <div className="shell world-popular-searches" data-hourly-browse-rail={hasTransactionalLandingState ? "filtered" : "browse"}><ManagedHomeQuickSearches world="hourly" /></div>
+        : nationalSpaSearch ? <SpaCatalogProvider nationalSlot="popular">{popularSearches}</SpaCatalogProvider> : !hasTransactionalLandingState ? popularSearches : null}
       {world === "providers" && <SpecialWorldSearch active="providers" targetId="world-results" description="שם, שירות או תחום" showPopular={false} nameSearchLabel="חיפוש ספק" nearbyHref={hidePopularSearches ? undefined : await serverLocalePath("/providers/near-me")} />}
       {nationalSpaSearch ? <SpaCatalogProvider nationalSlot="rail"><div hidden={Boolean(spaSearchDate)}>{beforeResults}</div></SpaCatalogProvider> : beforeResults}
       <Suspense fallback={<section id="world-results" className="section shell"><ResultsLoading label="טוענים תוצאות" /></section>}>

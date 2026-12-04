@@ -18,6 +18,7 @@ import { deploymentMediaAliases } from "../app/lib/deployment-media-aliases.gene
 import { optimizedMediaSource } from "./optimized-media-source.ts";
 import { transformResponsiveImage, type NativeImageBinding } from "./responsive-image-transform.ts";
 import { EXACT_VACATION_DISCOVERY_HEADER } from "../app/lib/exact-vacation-discovery.ts";
+import { EVENT_SEARCH_REQUEST_HEADER } from "../app/lib/event-search-request.ts";
 
 declare const __VII_CACHE_BUILD_ID__: string;
 const publicCacheBuild = typeof __VII_CACHE_BUILD_ID__ === "string" ? __VII_CACHE_BUILD_ID__ : "local";
@@ -358,6 +359,19 @@ const worker = {
         request.headers.get(EXACT_VACATION_DISCOVERY_HEADER) === "1") {
       const { exactVacationDiscoveryResponse } = await import("./exact-vacation-discovery.ts");
       const response = await exactVacationDiscoveryResponse(request, cloudflareDatabaseForEnv(env));
+      if (response) {
+        response.headers.set("X-VII-App-Build", publicCacheBuild);
+        response.headers.set("X-VII-Data-Origin", "cloudflare-d1");
+        return appendServerTiming(response, [`vii-worker-entry;dur=${Math.round(performance.now() - workerStarted)}`]);
+      }
+    }
+
+    if (database && url.origin === temporaryOrigin && request.method === "POST"
+      && url.pathname === "/api/vii/live-search" && !url.search
+      && request.headers.get(EVENT_SEARCH_REQUEST_HEADER) === "1"
+      && !["Authorization", "Next-Action", "X-Server-Action", "RSC"].some(name => request.headers.has(name))) {
+      const { eventSearchAvailabilityResponse } = await import("./event-search-availability.ts");
+      const response = await eventSearchAvailabilityResponse(request, database);
       if (response) {
         response.headers.set("X-VII-App-Build", publicCacheBuild);
         response.headers.set("X-VII-Data-Origin", "cloudflare-d1");

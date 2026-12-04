@@ -60,10 +60,11 @@ export function HourlyResults({ items, initialLocation, initialFilters }: { item
   const requestedFeatures = (searchParams.get("features") || String(initialFilters?.features || "")).split(",").filter((id) => featureFilters.some((filter) => filter.id === id));
   const requestedSort = nearbyDefaultSort(pathname, searchParams.get("sort") || String(initialFilters?.sort || ""));
   const view = useResultsViewMode("hourly");
-  return <HourlyResultsPanel key={`${requestedLocation}-${requestedPrice}-${requestedFeatures.join(",")}-${requestedSort}`} items={items} requestedLocation={requestedLocation} requestedPrice={requestedPrice} requestedFeatures={requestedFeatures} requestedSort={requestedSort} initialFilters={initialFilters} navigate={navigate} view={view} />;
+  const filteredSearch = [...searchParams].some(([key, value]) => key !== "location" && key !== "area" && key !== "region" && Boolean(value));
+  return <HourlyResultsPanel key={`${requestedLocation}-${requestedPrice}-${requestedFeatures.join(",")}-${requestedSort}`} items={items} requestedLocation={requestedLocation} requestedPrice={requestedPrice} requestedFeatures={requestedFeatures} requestedSort={requestedSort} filteredSearch={filteredSearch} initialFilters={initialFilters} navigate={navigate} view={view} />;
 }
 
-function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requestedFeatures, requestedSort, initialFilters, navigate, view }: { items: DiscoveryItem[]; requestedLocation: string; requestedPrice: number; requestedFeatures: string[]; requestedSort: string; initialFilters?: Record<string, string | number | boolean>; navigate: (href: string) => void; view: ReturnType<typeof useResultsViewMode> }) {
+function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requestedFeatures, requestedSort, filteredSearch, initialFilters, navigate, view }: { items: DiscoveryItem[]; requestedLocation: string; requestedPrice: number; requestedFeatures: string[]; requestedSort: string; filteredSearch: boolean; initialFilters?: Record<string, string | number | boolean>; navigate: (href: string) => void; view: ReturnType<typeof useResultsViewMode> }) {
   const { language, translate } = useSiteLanguage();
   const documentSeed = useDocumentSeed();
   const promotionWeight=usePublicPromotionWeights("rooms");
@@ -202,7 +203,7 @@ function HourlyResultsPanel({ items, requestedLocation, requestedPrice, requeste
     closeMap();
   }
 
-  return <div className="hourly-results"><NearbySortStatus state={nearby} />
+  return <div className="hourly-results" data-vii-hourly-search-results data-hourly-query-state={filteredSearch ? "filtered" : "browse"} tabIndex={-1}><NearbySortStatus state={nearby} />
     {resultItems.length > filtered.length && <NearbySearchNotice />}
     <div className="hourly-results__toolbar" aria-label={translate("סינון תוצאות של חדרים לפי שעה")}>
       <div className="hourly-results__heading">

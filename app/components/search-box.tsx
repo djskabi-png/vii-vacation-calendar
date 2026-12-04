@@ -51,6 +51,7 @@ import { cleanVacationPath } from "../data/vacation-landings";
 import { cleanAccommodationPath } from "../data/accommodation-landings";
 import { spaSearchHref, spaSearchStateFromValues } from "../data/spa-search-landings";
 import { isSpaDateOnlyNavigation, warmSpaSearchDate } from "../lib/spa-search-availability-client";
+import { canUpdateWorldSearchLocally } from "../lib/local-world-search-navigation";
 import { canonicalSearchLocation, uniqueSearchLocations } from "../lib/geographic-names.ts";
 import { eventSearchHref, hourlySearchHref, mergeSearchHref } from "../data/world-search-landings";
 import "./inline-search.css";
@@ -855,7 +856,7 @@ function SearchBoxBody({ homeEntryPath, mode: routeMode = "vacation", compact = 
       if (mode === "events") {
         if (selectedEventDateRange.from) params.set("from", selectedEventDateRange.from);
         if (selectedEventDateRange.to) params.set("to", selectedEventDateRange.to);
-        if (selectedEventGuests > 0) params.set("guests", String(selectedEventGuests));
+        if (selectedEventGuests > 0 || selectedEventDateRange.from) params.set("guests", String(selectedEventGuests || 20));
         const selectedEventSlot = retainedParams.get("slot");
         if (selectedEventSlot === "morning" || selectedEventSlot === "evening") params.set("slot", selectedEventSlot);
       } else if (mode === "spa") {
@@ -907,14 +908,18 @@ function SearchBoxBody({ homeEntryPath, mode: routeMode = "vacation", compact = 
         searchTimeout.current = window.setTimeout(finishSearch, 240);
         return;
       }
-      if (mode === "spa") {
-        const mountedResults = document.querySelector<HTMLElement>("main [data-vii-spa-calendar-results]");
-        if (mountedResults && isSpaDateOnlyNavigation(new URL(location.href), new URL(target, location.origin))) {
+      if (mode === "spa" || mode === "events" || mode === "hourly") {
+        const mountedResults = document.querySelector<HTMLElement>(`main [data-vii-${mode === "spa" ? "spa-calendar" : mode + "-search"}-results]`);
+        const currentUrl = new URL(current + (window.location.hash || ""), window.location.origin);
+        const targetUrl = new URL(target, window.location.origin);
+        const localUpdate = mode === "spa" ? isSpaDateOnlyNavigation(currentUrl, targetUrl)
+          : canUpdateWorldSearchLocally(currentUrl, targetUrl, mode);
+        if (mountedResults && localUpdate) {
           window.history.pushState(window.history.state, "", target);
           closeEditor();
           reportSearch();
           window.requestAnimationFrame(() => {
-            if (!mountedResults.isConnected || location.pathname + location.search !== target) return;
+            if (!mountedResults.isConnected || window.location.pathname + window.location.search !== target) return;
             mountedResults.focus({ preventScroll: true });
             mountedResults.scrollIntoView({ block: "start" });
           });

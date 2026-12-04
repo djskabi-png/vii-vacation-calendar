@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title, description, alternates: { canonical }, openGraph: { type: "website", url: canonical, title, description } };
 }
 
-export async function HourlyLanding({ initialLocation, hidePopularSearches }: { initialLocation?: string; hidePopularSearches?: boolean }) {
+export async function HourlyLanding({ initialLocation, hidePopularSearches, hourlyBrowseRail }: { initialLocation?: string; hidePopularSearches?: boolean; hourlyBrowseRail?: boolean }) {
   const path = hourlySearchHref(initialLocation);
   const hourlyPlaces = publicCatalogSummaries<(typeof hourlyCatalog.places)[number]>("rooms").then(hourlyPlacesFromCatalog);
   const page = await publishedSearchPage(path);
@@ -48,6 +48,7 @@ export async function HourlyLanding({ initialLocation, hidePopularSearches }: { 
       searchMode="hourly"
       initialSearchLocation={initialLocation}
       hidePopularSearches={hidePopularSearches}
+      hourlyBrowseRail={hourlyBrowseRail}
       collectionTitle={initialLocation ? `חדרים וסוויטות לפי שעה ב${initialLocation}` : "חדרים וסוויטות לפי שעה בישראל"}
     />
   </>;
@@ -71,7 +72,7 @@ export default async function HourlyPage({ searchParams }: { searchParams?: Prom
   const hidePopularSearches = Object.entries(params || {}).some(([key, value]) =>
     key !== "location" && key !== "area" && key !== "region" && Boolean(Array.isArray(value) ? value.join(",") : value),
   );
-  return <HourlyLanding hidePopularSearches={hidePopularSearches} />;
+  return <HourlyLanding hidePopularSearches={hidePopularSearches} hourlyBrowseRail />;
 }
 
 

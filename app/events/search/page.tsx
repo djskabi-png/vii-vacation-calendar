@@ -239,8 +239,11 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
     return [...common.slice(0, -1), { value: "capacity", label: language === "he" ? "קיבולת גבוהה" : language === "en" ? "Highest capacity" : language === "ru" ? "Наибольшая вместимость" : "Plus grande capacité" }, common[common.length - 1]];
   }, [eventPlaces, language, sortModel]);
   const eventTo = searchParams.get("to") || eventFrom;
-  const datedEventSearch = Boolean(eventFrom && eventTo && guests > 0);
-  const supplierSearch = useViiLiveSearch("events", guests > 0 ? eventFrom : null, guests > 0 ? eventTo : null, guests, undefined, undefined, slot, liveRetry, false, undefined, datedEventSearch);
+  const availabilityGuests = eventGuestCount(initialGuests) || (eventFrom ? 20 : 0);
+  const routeSlot = initialParams.get("slot");
+  const availabilitySlot = routeSlot === "morning" || routeSlot === "evening" ? routeSlot : undefined;
+  const datedEventSearch = Boolean(eventFrom && eventTo && availabilityGuests > 0);
+  const supplierSearch = useViiLiveSearch("events", availabilityGuests > 0 ? eventFrom : null, availabilityGuests > 0 ? eventTo : null, availabilityGuests, undefined, undefined, availabilitySlot, liveRetry, false, undefined, datedEventSearch);
   const eventAvailabilityPending = datedEventSearch && supplierSearch.status === "loading";
   const eventAvailabilityError = datedEventSearch && supplierSearch.status === "error";
   const resultsPending = catalogLoading || eventAvailabilityPending;
@@ -249,12 +252,12 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
     if (!eventFrom || searchParams.get("guests")) return;
     const timer = window.setTimeout(() => {
       const url = new URL(window.location.href);
-      if (url.searchParams.has("guests")) return;
-      url.searchParams.set("guests", "20");
-      router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
+      if (url.searchParams.has("guests") || url.searchParams.get("from") !== eventFrom) return;
+      url.searchParams.set("guests", String(availabilityGuests));
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [eventFrom, router, searchParams]);
+  }, [eventFrom, availabilityGuests, searchParams]);
   const supplierStatus = (slug: string) => {
     if (!eventFrom || !eventTo || !guests || !/^event-\d+$/.test(slug)) return null;
     if (supplierSearch.status !== "ready") return null;
@@ -423,7 +426,7 @@ export default function EventSearchPage({ initialArea, landingTitle, landingDesc
             <div className="filter-panel__actions"><button className="button primary filter-apply" type="button" onClick={() => setFiltersOpen(false)}>{`הצגת ${filtered.length} מקומות`}</button>
             </div>
           </aside>
-          <section className={`event-list results-view results-view--${viewMode}${mapOpen ? " event-list--map-open" : ""}`}>
+          <section data-vii-events-search-results tabIndex={-1} className={`event-list results-view results-view--${viewMode}${mapOpen ? " event-list--map-open" : ""}`}>
             <section className="results-heading"><div><h1>{landingTitle && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? landingTitle : eventHeading}</h1><div className="results-heading__meta">{!resultsPending && !eventAvailabilityError ? <p className="discovery-results-count">{displayed.length} מקומות מתאימים לחיפוש</p> : null}{landingDescription && (initialSearchParams || area === initialArea && type === "הכל" && eventType === "הכל") ? <p>{landingDescription}</p> : null}</div></div></section>
             {datedEventSearch && !resultsPending && (eventAvailabilityNeedsRetry || !resultSet.length) ? <div className="online-booking-filter-notice" role={eventAvailabilityNeedsRetry ? "alert" : "status"}>
               <p>{eventAvailabilityNeedsRetry ? "לא הצלחנו לבדוק זמינות כרגע. אפשר לנסות שוב או לשנות את החיפוש." : "לא נמצאו מקומות פנויים בבחירה הזו."}</p>

@@ -8,6 +8,7 @@ import { EVENT_DISCOVERY_VERSION, EVENT_DISCOVERY_MAX_AGE_MS, eventDiscoveryResp
 import { exactVacationDiscoveryBody } from "../lib/exact-vacation-discovery.ts";
 import { exactVacationDiscovery } from "../lib/exact-vacation-discovery-client.ts";
 import { matchVacationHoliday } from "../lib/vacation-holiday-match-client.ts";
+import { EVENT_SEARCH_REQUEST_HEADER } from "../lib/event-search-request.ts";
 
 export type LiveSearchState = {
   status: "idle" | "loading" | "ready" | "error";
@@ -43,7 +44,10 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
     const controller = new AbortController();
     const init = {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/json", Accept: "application/json",
+        ...(world === "events" && !includePlaces ? { [EVENT_SEARCH_REQUEST_HEADER]: "1" } : {}),
+      },
       body,
       cache: "no-store" as const,
       ...(datedDiscovery ? {

@@ -1095,6 +1095,8 @@
         "app/lib/new-tab-policy.ts",
         "app/lib/search-opportunities.ts",
         "app/lib/event-search-features.ts",
+        "app/lib/event-search-request.ts",
+        "app/lib/local-world-search-navigation.ts",
         "app/components/modern-select.tsx",
         "app/lib/event-search-taxonomy.ts",
         "app/lib/legacy-event-type-memberships.ts",
@@ -1394,6 +1396,7 @@
         "shared/catalog-place-revision.ts",
         "worker/index.ts",
         "worker/exact-vacation-discovery.ts",
+        "worker/event-search-availability.ts",
         "shared/public-catalog-navigation.ts"
         ,"shared/public-discovery-cache.ts"
         ,"app/lib/public-discovery-response.ts"

@@ -1,5 +1,7 @@
 /* VII_FRAGMENT_BEGIN HOURLY_001 */
 .hourly-results { display: grid; gap: 18px; }
+.world-page--hourly:not(:has([data-hourly-query-state="browse"])) > [data-hourly-browse-rail="filtered"],
+.world-page--hourly:has([data-hourly-query-state="filtered"]) > [data-hourly-browse-rail] { display: none; }
 /* VII_FRAGMENT_END HOURLY_001 */
 
 /* VII_FRAGMENT_BEGIN HOURLY_002 */

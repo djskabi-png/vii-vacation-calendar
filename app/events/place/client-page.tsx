@@ -6,7 +6,7 @@ import { localizedPlaceBreadcrumbs } from "../../lib/localized-place-breadcrumbs
 import { nearbyRecommendations } from "../../lib/nearby-recommendations";
 import { eventBreadcrumbsForLocation } from "../../data/world-search-landings";
 
-import { FormEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { eventWhatsAppDestination, startEventWhatsAppInquiry } from "../../lib/event-whatsapp-inquiry";
 import Link from "next/link";
 import { UnifiedAmenityList } from "../../components/unified-amenity-list";
@@ -76,9 +76,19 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
   const [dateOpenRequest, setDateOpenRequest] = useState(0);
   const openEventCalendar = () => { submitLock.current = false; setSubmitState("idle"); setSubmissionId(""); setDateOpenRequest(value => value + 1); };
   const [eventGuests, setEventGuests] = useState(selectedGuests);
+  const [settledGuests, setSettledGuests] = useState(Number(selectedGuests));
+  const guestCount = Number(eventGuests);
+  const validGuestCount = Number.isSafeInteger(guestCount) && guestCount >= 1 && guestCount <= 1000;
+  useEffect(() => {
+    if (!validGuestCount || settledGuests === guestCount) return;
+    const timer = window.setTimeout(() => setSettledGuests(guestCount), 250);
+    return () => window.clearTimeout(timer);
+  }, [guestCount, settledGuests, validGuestCount]);
   const [eventSlot, setEventSlot] = useState<EventSlot | undefined>(selectedSlot);
   const slotCopy = eventSlotCopy[language];
-  const supplierSearch = useViiLiveSearch("events", eventDate && Number(eventGuests) > 0 ? eventDate : null, eventDate && Number(eventGuests) > 0 ? eventDate : null, Number(eventGuests), undefined, undefined, eventSlot);
+  const quotePendingInput = validGuestCount && guestCount !== settledGuests;
+  const quoteDate = eventDate && validGuestCount && !quotePendingInput ? eventDate : null;
+  const supplierSearch = useViiLiveSearch("events", quoteDate, quoteDate, settledGuests, undefined, undefined, eventSlot);
   const supplierResult = /^event-\d+$/.test(initialSlug) ? supplierSearch.results[Number(initialSlug.slice(6))] : undefined;
   const eventQuoteCopy = {
     he: { loading: "בודקים זמינות ומחיר...", error: "לא הצלחנו לבדוק זמינות כרגע. נסו שוב.", noPrice: "אין מחיר מאומת לתאריך ולהרכב שבחרתם", unavailable: "אין זמינות מאומתת לתאריך ולהרכב שבחרתם", inquiry: "הזמינות והמחיר יאושרו מול המקום", available: (start: string, total: number) => `פנוי החל מ־${start} · ₪ ${total.toLocaleString("he-IL")} לאירוע` },
@@ -86,7 +96,7 @@ export default function EventPlacePage({ initialSlug, initialPlace, relatedPlace
     ru: { loading: "Проверяем наличие и цену...", error: "Не удалось проверить наличие мест. Попробуйте ещё раз.", noPrice: "Для выбранной даты и состава нет подтверждённой цены", unavailable: "Для выбранной даты и состава нет подтверждённой доступности", inquiry: "Площадка подтвердит наличие и цену", available: (start: string, total: number) => `Доступно с ${start} · ₪${total.toLocaleString("ru-RU")} за мероприятие` },
     fr: { loading: "Vérification de la disponibilité et du prix", error: "La vérification est momentanément indisponible", noPrice: "Aucun prix vérifié pour la date et le groupe choisis", unavailable: "Aucune disponibilité vérifiée pour la date et le groupe choisis", inquiry: "Le lieu confirmera la disponibilité et le prix", available: (start: string, total: number) => `Disponible à partir de ${start} · ${total.toLocaleString("fr-FR")} ₪ pour l’événement` },
   }[language];
-  const eventQuote = supplierSearch.status === "loading" ? eventQuoteCopy.loading
+  const eventQuote = quotePendingInput || supplierSearch.status === "loading" ? eventQuoteCopy.loading
     : supplierSearch.status === "error" ? eventQuoteCopy.error
     : supplierResult?.available === true && supplierResult.total && supplierResult.start
       ? `${eventQuoteCopy.available(displayEventDate(supplierResult.start), supplierResult.total)} · ${supplierResult.slot ? slotCopy[supplierResult.slot] : ""}`

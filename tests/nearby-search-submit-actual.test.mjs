@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import ts from 'typescript';
 import { semanticNearbyPath } from '../app/lib/homepage-search-href.ts';
 import { applyVacationBedroomSelection } from '../app/lib/vacation-party.ts';
+import { canUpdateWorldSearchLocally } from '../app/lib/local-world-search-navigation.ts';
+import { isSpaDateOnlyNavigation } from '../app/lib/spa-search-availability-client.ts';
 const source=fs.readFileSync(new URL('../app/components/search-box.tsx',import.meta.url),'utf8');
 const ast=ts.createSourceFile('search-box.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 function actualFunction(name,ctx){let found;function visit(node){if(ts.isFunctionDeclaration(node)&&node.name?.text===name)found=node;ts.forEachChild(node,visit)}visit(ast);assert.ok(found,name);
@@ -22,7 +24,7 @@ for(const mode of ['vacation','events','spa','hourly'])test(`actual ${mode} subm
  maximumPriceRef:{current:0},spaAudience:null,spaDateRef:{current:{date:'2026-11-26',withoutDate:false}},guests:5,eventDateRangeRef:{current:emptyRange},vacationPartyRef:{current:{adults:3,children:2,infants:0,pets:0,rooms:2}},vacationDateRangeRef:{current:emptyRange},vacationFlexibleSearchRef:{current:null},
  mode,routeMode:mode,isHourly:mode==='hourly',vacationType:mode==='vacation'?'וילות':undefined,cleanAccommodationPath:()=>'/villas',cleanVacationPath:()=>'/vacations',spaSearchHref:()=>'/spas/spa-with-pool',spaSearchStateFromValues:()=>({}),initialSpaFeatures:mode==='spa'?['pool','heated-pool']:[],eventSearchHref:()=>'/events/search',hourlySearchHref:()=>'/hourly',basePath:undefined,initialLocation:undefined,
  mergeSearchHref:(route,params)=>route+(params.size?'?'+params:''),applyVacationBedroomSelection,searchParamsKey:'',language:'he',isWholeCountrySelection:value=>value==='כל הארץ',nearbySelectionRef:{current:true},
- document:{querySelector:()=>null},window:{location:{origin:'https://vii.spaplus.co',pathname:'/old',search:''},setTimeout:()=>0,dispatchEvent:()=>{}},CustomEvent,NAVIGATION_START_EVENT:'vii:navigation-start',NAVIGATION_RECOVERY_DELAY_MS:8000,searchTimeout:{current:undefined},finishSearch:()=>{},trackSearchSubmitted:value=>{tracking=value},recordRecentSearch:value=>{recent=value},localizedPath:path=>path,router:{push:value=>{target=value}}};
+ document:{querySelector:()=>null},isSpaDateOnlyNavigation,canUpdateWorldSearchLocally,window:{location:{origin:'https://vii.spaplus.co',pathname:'/old',search:''},setTimeout:()=>0,dispatchEvent:()=>{}},CustomEvent,NAVIGATION_START_EVENT:'vii:navigation-start',NAVIGATION_RECOVERY_DELAY_MS:8000,searchTimeout:{current:undefined},finishSearch:()=>{},trackSearchSubmitted:value=>{tracking=value},recordRecentSearch:value=>{recent=value},localizedPath:path=>path,router:{push:value=>{target=value}}};
  ctx.semanticNearbyPath=semanticNearbyPath;
  ctx.startExactVacationDiscovery=params=>warmups.push(['exact',params.get('from')]);
  ctx.startVacationHolidayMatch=params=>warmups.push(['holiday',params.get('from')]);
@@ -55,6 +57,18 @@ for(const mode of ['vacation','events','spa','hourly'])test(`actual ${mode} subm
  const cleared=new URL(target,'https://vii.spaplus.co');
  assert.equal(cleared.pathname,{vacation:'/vacations',events:'/events/search',spa:'/spas',hourly:'/hourly'}[mode]);
  assert.equal(cleared.search,'');
+});
+
+test('mounted event and hourly result destinations accept only changes they can render from the current inventory',()=>{
+ const u=path=>new URL(path,'https://vii.spaplus.co');
+ assert.equal(canUpdateWorldSearchLocally(u('/events/search'),u('/events/search?from=2026-12-09&to=2026-12-09&guests=20'),'events'),true);
+ assert.equal(canUpdateWorldSearchLocally(u('/fr/events/search/north?view=list'),u('/fr/events/search/north?guests=20&view=list'),'events'),true);
+ assert.equal(canUpdateWorldSearchLocally(u('/events/place/event-1085'),u('/events/search?from=2026-12-09&guests=20'),'events'),false);
+ assert.equal(canUpdateWorldSearchLocally(u('/events/search?type=villas'),u('/events/search?guests=20'),'events'),false);
+ assert.equal(canUpdateWorldSearchLocally(u('/hourly'),u('/hourly?maxPrice=250'),'hourly'),true);
+ assert.equal(canUpdateWorldSearchLocally(u('/hourly?maxPrice=250'),u('/hourly'),'hourly'),true);
+ assert.equal(canUpdateWorldSearchLocally(u('/hourly/search/north?features=jacuzzi'),u('/hourly/search/north?maxPrice=250&features=jacuzzi'),'hourly'),true);
+ assert.equal(canUpdateWorldSearchLocally(u('/hourly'),u('/hourly/search/north?maxPrice=250'),'hourly'),false);
 });
 test('actual location choice advances to the correct step and never submits',()=>{
  for(const isHourly of [false,true]){

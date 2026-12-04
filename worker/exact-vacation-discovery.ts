@@ -2,7 +2,7 @@ import type { D1Database } from "../types/cloudflare-runtime";
 import { DATED_DISCOVERY_POLICY, exactVacationDiscoveryKey, validDatedSnapshot } from "../app/lib/exact-vacation-discovery.ts";
 import { readCachedDiscovery } from "../app/lib/discovery-offer-cache.ts";
 
-async function readSmallBody(request: Request) {
+export async function readSmallBody(request: Request) {
   const reader = request.clone().body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder();

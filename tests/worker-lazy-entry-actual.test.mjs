@@ -18,6 +18,9 @@ import { rewriteOriginStream } from '../worker/stream-origin.ts';
 import { mayHaveLegacyRedirect } from '../app/lib/redirect-path-policy.ts';
 import { spaSearchAvailabilityResponse } from '../app/lib/spa-search-availability.ts';
 import { eventDealDate } from '../app/lib/event-deal-dates.ts';
+import { EVENT_SEARCH_REQUEST_HEADER, exactEventAvailability } from '../app/lib/event-search-request.ts';
+import { EXACT_VACATION_DISCOVERY_HEADER } from '../app/lib/exact-vacation-discovery.ts';
+import { eventSearchAvailabilityResponse } from '../worker/event-search-availability.ts';
 
 const source=await readFile(new URL('../worker/index.ts',import.meta.url),'utf8');
 const transform=context=>root=>{
@@ -28,6 +31,7 @@ const transform=context=>root=>{
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/.well-known/vii-quality-jwks.json/route.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadQualityKeys'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/api/vii/quick-choices/route.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadQuickChoices'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/lib/spa-search-availability.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadSpaAvailability'),undefined,[]);
+    if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='./event-search-availability.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadEventAvailability'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/lib/legacy-route-map.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadLegacy'),undefined,[]);
     return ts.visitEachChild(node,visit,context);
   };
@@ -35,7 +39,7 @@ const transform=context=>root=>{
 };
 const executable=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},transformers:{before:[transform]}}).outputText.replace(/^export \{\};?\s*$/gm,'');
 function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter,database=()=>undefined,loadLegacy=async()=>({legacyDisposition:()=>null,looksLikeUninventoriedLegacyPath:()=>false})}){
-  const dependencies={PUBLIC_CATALOG_NAVIGATION_HEADER,isCatalogNavigationHintCandidate,catalogPlaceWorld,loadApp,loadGallery:async()=>({servePublicGalleryMedia}),loadQualityKeys:async()=>({GET:publicQualityKeys}),loadQuickChoices:async()=>({publicQuickChoicesResponse}),loadSpaAvailability:async()=>({spaSearchAvailabilityResponse}),readPublishedQuickChoices,cloudflareDatabaseForEnv:database,deploymentMediaAliases:{},shouldCheckRedirect:()=>false,
+  const dependencies={PUBLIC_CATALOG_NAVIGATION_HEADER,EVENT_SEARCH_REQUEST_HEADER,EXACT_VACATION_DISCOVERY_HEADER,isCatalogNavigationHintCandidate,catalogPlaceWorld,loadApp,loadGallery:async()=>({servePublicGalleryMedia}),loadQualityKeys:async()=>({GET:publicQualityKeys}),loadQuickChoices:async()=>({publicQuickChoicesResponse}),loadSpaAvailability:async()=>({spaSearchAvailabilityResponse}),loadEventAvailability:async()=>({eventSearchAvailabilityResponse}),readPublishedQuickChoices,cloudflareDatabaseForEnv:database,deploymentMediaAliases:{},shouldCheckRedirect:()=>false,
     mayHaveLegacyRedirect,loadLegacy,publicCachePolicy,
     readPublicCache:async(...args)=>{onCacheRead();return read(...args);},refreshPublicCacheAhead:()=> 'fresh',
     storePublicCache:response=>response,editorialWorldLinks:[],withServerRequestReads,rewriteCanonicalStream,rewriteOriginStream,HTMLRewriter:htmlRewriter};
@@ -43,6 +47,27 @@ function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter,da
 }
 const ctx={waitUntil(){}};
 const request=path=>new Request(`https://vii.spaplus.co${path}`,{headers:{Accept:'text/html'}});
+
+test('the event discovery snapshot is reused for its exact date and group and leaves a venue quote live', async () => {
+  const date=eventDealDate(2);
+  const query={world:'events',from:date,till:date,guests:25,slot:'evening'};
+  assert.equal(exactEventAvailability(query).discovery,false);
+  assert.equal(exactEventAvailability({...query,discoverySearch:true}).discovery,true);
+  assert.equal(exactEventAvailability({...query,includePlaces:true}),null);
+  assert.equal(exactEventAvailability({...query,guests:0}),null);
+  assert.notDeepEqual(exactEventAvailability(query).key,exactEventAvailability({...query,guests:20}).key);
+  assert.notDeepEqual(exactEventAvailability(query).key,exactEventAvailability({...query,slot:'morning'}).key);
+  const DB={prepare:()=>({bind:()=>({first:async()=>{
+    const now=Date.now();
+    return {payload:JSON.stringify({results:[{siteID:61,available:true,total:4000}],checkedAt:new Date(now).toISOString()}),checked_at:now,stale_until:now+300_000};
+  }})})};
+  const worker=instance({database:env=>env.DB,loadApp:()=>assert.fail('fresh event discovery loaded the application')});
+  const probe=new Request('https://vii.spaplus.co/api/vii/live-search',{method:'POST',headers:{[EVENT_SEARCH_REQUEST_HEADER]:'1',origin:'https://vii.spaplus.co'},body:JSON.stringify({...query,discoverySearch:true})});
+  const result=await worker.fetch(probe,{DB},ctx);
+  assert.equal(result.status,200);
+  assert.equal(result.headers.get('X-VII-Discovery-Cache'),'fresh');
+  assert.deepEqual((await result.json()).results,[{siteID:61,available:true,total:4000}]);
+});
 
 test('the exact public SPA date reaches the accepted snapshot without loading the application', async () => {
   const date = eventDealDate(2);
