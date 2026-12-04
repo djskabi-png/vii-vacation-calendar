@@ -31,8 +31,8 @@ test('regional Spa rail follows the complete world-results section; national slo
   ordered(source, ['{beforeResults}', '<WorldLandingResults {...']);
   ordered(source.slice(source.indexOf('function WorldLandingResults(')), ['<section id="world-results"', '<WorldMapResults', '</section>\n      {managedBody', '<RegionalAvailability world="spa"', '<SearchAfterResults']);
   assert.equal(source.match(/<RegionalAvailability world="spa"/g)?.length, 1);
-  assert.match(source, /world === "spa" && !hasBeforeResults && !initialSpaAudience && !initialSpaFilters\?\.length/);
-  assert.match(read('app/spas/page.tsx'), /beforeResults=\{<SpaPackageDeals sectionId="spa-world-package-deals"/);
+  assert.match(source, /world === "spa" && !hasBeforeResults && showRegionalAvailability/);
+  assert.match(read('app/spas/page.tsx'), /beforeResults=\{params\?\.date \? undefined : <SpaPackageDeals sectionId="spa-world-package-deals"/);
 });
 
 test('other worlds keep discovery sliders after their actual results', () => {

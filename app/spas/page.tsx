@@ -57,6 +57,6 @@ export default async function SpasPage({ searchParams }: { searchParams?: Promis
       { name: "בתי ספא", path: "/spas/" },
     ])} />
     <StructuredData data={collectionSchema(page?.title || "בתי ספא בישראל", page?.description || "בתי ספא וחבילות לפי אזור וסוג החוויה.", "/spas", spaPlaces.map((place) => ({ name: place.name, path: `/discover/place/${place.id}`, image: place.image })))} />
-    <PublishedCatalogSeed world="spa" entries={spaPlaces} complete={false}><SpaCatalogProvider keepVisibleSnapshot><WorldLanding world="spa" title={translate(page?.title || "בתי ספא בישראל")} description={translate(page?.description || "בוחרים אזור, תאריך וסוג חוויה ומוצאים את הספא שמתאים לכם.")} items={spaPlaces} searchMode="spa" beforeResults={<SpaPackageDeals sectionId="spa-world-package-deals" stableLandingLayout />} hidePopularSearches={hasTransactionalSearch} /></SpaCatalogProvider></PublishedCatalogSeed>
+    <PublishedCatalogSeed world="spa" entries={spaPlaces} complete={false}><SpaCatalogProvider keepVisibleSnapshot><WorldLanding world="spa" title={translate(page?.title || "בתי ספא בישראל")} description={translate(page?.description || "בוחרים אזור, תאריך וסוג חוויה ומוצאים את הספא שמתאים לכם.")} items={spaPlaces} searchMode="spa" beforeResults={params?.date ? undefined : <SpaPackageDeals sectionId="spa-world-package-deals" stableLandingLayout />} hidePopularSearches={hasTransactionalSearch} /></SpaCatalogProvider></PublishedCatalogSeed>
   </>;
 }

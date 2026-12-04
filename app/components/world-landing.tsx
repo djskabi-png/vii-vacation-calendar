@@ -165,7 +165,7 @@ export async function WorldLanding({
       {world === "providers" && <SpecialWorldSearch active="providers" targetId="world-results" description="שם, שירות או תחום" showPopular={false} nameSearchLabel="חיפוש ספק" nearbyHref={hidePopularSearches ? undefined : await serverLocalePath("/providers/near-me")} />}
       {beforeResults}
       <Suspense fallback={<section id="world-results" className="section shell"><ResultsLoading label="טוענים תוצאות" /></section>}>
-        <WorldLandingResults {...{ world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq }} hasBeforeResults={Boolean(beforeResults)} inventory={items} />
+        <WorldLandingResults {...{ world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq }} hasBeforeResults={Boolean(beforeResults)} showRegionalAvailability={!hasTransactionalLandingState} inventory={items} />
       </Suspense>
       {crossSell && <section className="section section-tint world-cross-sell"><div className="shell"><h2>{crossSell.title}</h2><p>{crossSell.description}</p><div>{crossSell.links.filter(link => allowAttractions || link.href !== "/attractions").map((link, index) => <Link key={link.href} className={`button ${index === 0 ? "primary" : "secondary"}`} href={link.href}>{link.label}</Link>)}</div></div></section>}
     </main>
@@ -190,6 +190,7 @@ type WorldLandingResultsProps = {
   managedBody?: string;
   effectiveManagedFaq: Array<{ question: string; answer: string }>;
   hasBeforeResults: boolean;
+  showRegionalAvailability: boolean;
   inventory: DiscoveryItem[] | Promise<DiscoveryItem[]>;
 };
 
@@ -198,7 +199,7 @@ async function DeferredWorldLandingResults({ inventory, ...props }: WorldLanding
 }
 
 function WorldLandingResults(props: WorldLandingResultsProps) {
-  const { world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq, hasBeforeResults, inventory } = props;
+  const { world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq, hasBeforeResults, showRegionalAvailability, inventory } = props;
   if (!Array.isArray(inventory)) return <DeferredWorldLandingResults {...props} />;
   const items = inventory;
   return <>
@@ -208,7 +209,7 @@ function WorldLandingResults(props: WorldLandingResultsProps) {
       </section>
       {managedBody ? <section className="section shell managed-search-editorial" aria-labelledby="managed-search-content"><h2 id="managed-search-content">מה חשוב לדעת</h2>{managedBody.split(/\n{2,}/).filter(Boolean).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</section> : null}
       {effectiveManagedFaq.length ? <><StructuredData data={faqSchema(effectiveManagedFaq)} /><section className="section shell managed-search-faq" aria-labelledby="managed-search-faq"><h2 id="managed-search-faq">שאלות נפוצות</h2>{effectiveManagedFaq.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section></> : null}
-      {world === "spa" && !hasBeforeResults && !initialSpaAudience && !initialSpaFilters?.length ? <RegionalAvailability world="spa" region={initialSearchLocation} /> : null}
+      {world === "spa" && !hasBeforeResults && showRegionalAvailability ? <RegionalAvailability world="spa" region={initialSearchLocation} /> : null}
       {(world === "hourly" || world === "spa" || world === "providers" || world === "activities") ? <SearchAfterResults hideFaq={effectiveManagedFaq.length > 0} world={world} location={initialSearchLocation} baseParams={{ ...(initialSpaAudience ? { spaFor: initialSpaAudience } : {}), ...(initialSpaFilters?.length ? { features: initialSpaFilters.join(",") } : {}) }} inventory={items.map(item => ({ location: item.location, area: world === "activities" ? activityRegion(item) || "" : item.area, type: world === "activities" ? activityType(item) || undefined : undefined, serviceAreas: item.serviceAreas }))} reviewHighlights={items.filter((item) => typeof item.rating === "number").sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 3).map((item) => ({ name: item.name, href: `/discover/place/${item.id}`, rating: item.rating || 0, context: item.sourceName ? `דירוג מתוך ${item.sourceName}` : undefined }))} /> : null}
   </>;
 }

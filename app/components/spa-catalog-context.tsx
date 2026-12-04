@@ -8,7 +8,7 @@ const card = (value: unknown) => value as DiscoveryItem;
 
 export function SpaCatalogProvider({ children, keepVisibleSnapshot = false }: { children: ReactNode; keepVisibleSnapshot?: boolean }) {
   const { items, loading } = usePublishedCatalog("spa", card, "cards", keepVisibleSnapshot);
-  return <Context.Provider value={{ items, loading }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ items, loading: loading && items.length === 0 }}>{children}</Context.Provider>;
 }
 export function useSpaCatalogItems() { return useContext(Context)?.items ?? null; }
 export function useSpaCatalogLoading() { return useContext(Context)?.loading ?? false; }

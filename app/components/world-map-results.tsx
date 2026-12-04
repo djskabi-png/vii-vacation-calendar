@@ -25,6 +25,7 @@ import { nearbySearchRecommendations, completePlaceSearchResults, PLACE_SEARCH_M
 import { useManagedGeography } from "./use-managed-geography";
 import { NearbySearchNotice } from "./nearby-search-notice";
 import { publicAvailabilityNotice } from "../lib/public-availability-notice";
+import { spaSearchDateMode } from "../lib/spa-deal-window";
 import { matchesSearchLocation } from "../data/search-taxonomy";
 import { SelectedResultFilters } from "./selected-result-filters";
 import { ModernSelect } from "./modern-select";
@@ -82,7 +83,8 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
   const requestedMinPrice=Math.max(0,Number(searchParams.get("minPrice"))||0);
   const requestedMaxPrice=searchParams.has("maxPrice")?Math.max(0,Number(searchParams.get("maxPrice"))||0):Infinity;
   useEffect(()=>{setMinimumPrice(searchParams.get("minPrice")||"");setMaximumPrice(searchParams.get("maxPrice")||"");setPriceError(false);},[searchQuery]);
-  const [availability, setAvailability] = useState<{ status: "idle" | "loading" | "ready" | "unavailable"; checkedDate: string; dates: string[]; sites: Map<number, number> }>({ status: "idle", checkedDate: "", dates: [], sites: new Map() });
+  const dateMode = requestedDate ? spaSearchDateMode(requestedDate) : null;
+  const [availability, setAvailability] = useState<{ status: "idle" | "loading" | "ready" | "unavailable"; checkedDate: string; sites: Set<number> }>({ status: "idle", checkedDate: "", sites: new Set() });
   const [availabilityRetry, setAvailabilityRetry] = useState(0);
   const [location, setLocation] = useState(requestedLocation);
   const managedGeography = useManagedGeography(location !== "כל הארץ");
@@ -109,28 +111,27 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [filtersOpen]);
   useEffect(() => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) return;
+    if (dateMode !== "check") return;
     const controller = new AbortController();
     let active = true;
     const deadline = window.setTimeout(() => controller.abort(new DOMException("Spa availability timed out", "TimeoutError")), 12_000);
-    const timer = window.setTimeout(() => setAvailability({ status: "loading", checkedDate: requestedDate, dates: [], sites: new Map() }), 0);
-    fetch("/api/spa/availability", { signal: controller.signal })
+    const timer = window.setTimeout(() => setAvailability({ status: "loading", checkedDate: requestedDate, sites: new Set() }), 0);
+    const endpoint = "/api/spa/search-availability";
+    fetch(`${endpoint}?${new URLSearchParams({ date: requestedDate })}`, { signal: controller.signal })
       .then((response) => { if (!response.ok) throw new Error("availability_unavailable"); return response.json(); })
-      .then((body: { availability?: Array<{ siteID: number; date: string; available: number }> }) => {
+      .then((body: { mode?: string; availableSiteIds?: number[] }) => {
         if (controller.signal.aborted) return;
-        if (!Array.isArray(body.availability)) throw new Error("invalid_availability");
-        const dates = [...new Set(body.availability.map((row) => row.date))];
-        const sites = new Map(body.availability.filter((row) => row.date === requestedDate && row.available > 0).map((row) => [row.siteID, row.available]));
+        if (body.mode !== "check" || !Array.isArray(body.availableSiteIds)) throw new Error("invalid_availability");
         window.clearTimeout(timer);
-        setAvailability({ status: "ready", checkedDate: requestedDate, dates, sites });
+        setAvailability({ status: "ready", checkedDate: requestedDate, sites: new Set(body.availableSiteIds) });
       })
       .catch(() => {
         window.clearTimeout(timer);
-        if (active) setAvailability({ status: "unavailable", checkedDate: requestedDate, dates: [], sites: new Map() });
+        if (active) setAvailability({ status: "unavailable", checkedDate: requestedDate, sites: new Set() });
       })
       .finally(() => window.clearTimeout(deadline));
     return () => { active = false; window.clearTimeout(timer); window.clearTimeout(deadline); controller.abort(); };
-  }, [requestedDate, availabilityRetry]);
+  }, [requestedDate, dateMode, availabilityRetry]);
   const [visibleMapCount, setVisibleMapCount] = useState(0);
   const [mapVisibleIds, setMapVisibleIds] = useState<string[] | null>(null);
   const [activeMapPlaceId, setActiveMapPlaceId] = useState<string | null>(null);
@@ -161,25 +162,25 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     });
   }, [items, selectedFilters, spaAudience, requestedMinPrice, requestedMaxPrice, requestedDate]);
 
-  const dateCovered = availability.status === "ready" && availability.checkedDate === requestedDate && availability.dates.includes(requestedDate);
-  const checkingDate = Boolean(requestedDate) && (availability.checkedDate !== requestedDate || availability.status === "idle" || availability.status === "loading");
+  const dateCovered = dateMode === "check" && availability.status === "ready" && availability.checkedDate === requestedDate;
+  const checkingDate = dateMode === "check" && (availability.checkedDate !== requestedDate || availability.status === "idle" || availability.status === "loading");
   const resultsPending = catalogLoading || checkingDate;
-  const availabilityFailed = Boolean(requestedDate) && availability.status === "unavailable";
-  const datedAvailabilityReady = Boolean(requestedDate) && dateCovered;
+  const availabilityFailed = dateMode === "invalid" || (dateMode === "check" && availability.checkedDate === requestedDate && availability.status === "unavailable");
+  const browseWithoutDateCheck = dateMode === null || dateMode === "browse";
   const filtered = useMemo(() => amenityFiltered.filter((item) => (
     !checkingDate &&
     !availabilityFailed &&
     matchesSearchLocation(item, location)
-    && (!requestedDate || (datedAvailabilityReady && availability.sites.has(Number(item.id.replace("spa-", "")))))
-  )), [amenityFiltered, location, requestedDate, datedAvailabilityReady, checkingDate, availabilityFailed, availability.sites]);
+    && (browseWithoutDateCheck || (dateCovered && availability.sites.has(Number(item.id.replace("spa-", "")))))
+  )), [amenityFiltered, location, browseWithoutDateCheck, dateCovered, checkingDate, availabilityFailed, availability.sites]);
 
   const nearbyRecovery = useMemo(() => {
     if (filtered.length >= PLACE_SEARCH_MINIMUM_RESULTS || checkingDate || availabilityFailed || location === "כל הארץ") return [];
     const origin = items.find((item) => matchesSearchLocation(item, location));
-    const eligible = amenityFiltered.filter((item) => !requestedDate || (datedAvailabilityReady && availability.sites.has(Number(item.id.replace("spa-", "")))));
+    const eligible = amenityFiltered.filter((item) => browseWithoutDateCheck || (dateCovered && availability.sites.has(Number(item.id.replace("spa-", "")))));
     return nearbySearchRecommendations(eligible, location, managedGeography, { key: (item) => item.id,
       origin: { location, area: location, lat: origin?.location === location ? origin.lat : undefined, lng: origin?.location === location ? origin.lng : undefined } });
-  }, [amenityFiltered, availability.sites, availabilityFailed, checkingDate, datedAvailabilityReady, filtered.length, items, location, managedGeography, requestedDate]);
+  }, [amenityFiltered, availability.sites, availabilityFailed, checkingDate, dateCovered, browseWithoutDateCheck, filtered.length, items, location, managedGeography]);
   const rankedItems = useMemo(() => {
     const ordered = sort==='recommended'?orderGroupedDiscoveryResults(filtered,nearbyRecovery,sort,`${documentSeed}:spa-search`,sortModel,item=>item.id):orderDiscoveryResults(completePlaceSearchResults(filtered, nearbyRecovery, (item) => item.id), sort, `${documentSeed}:spa-search`, sortModel);
     const exact = new Set(filtered.map(item=>item.id));
@@ -321,7 +322,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     ? `${visibleMapCount} בתי ספא באזור המוצג במפה`
     : `${displayed.length} בתי ספא${mapVisibleIds ? " באזור שבחרתם במפה" : location === "כל הארץ" ? " בישראל" : ` ב${location}`}`;
 
-  const availabilityNotice = publicAvailabilityNotice({ requestedDate, checkingDate, status: availability.status, dateCovered }, language);
+  const availabilityNotice = publicAvailabilityNotice({ requestedDate, checkingDate, status: availabilityFailed ? "unavailable" : availability.status, dateCovered, browseWithoutDateCheck: dateMode === "browse" }, language);
   return <div className="world-map-results world-map-results--spa spa-results"><NearbySortStatus state={nearby} />
     {!resultsPending && resultItems.length > filtered.length && <NearbySearchNotice dated={Boolean(requestedDate)} />}
     {availabilityNotice && !resultsPending && <p className="source-note" role="status" data-no-translate>{availabilityNotice.text}</p>}
