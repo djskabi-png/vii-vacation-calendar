@@ -30,6 +30,7 @@ export const homeEntryIntentBootstrap = `(function(){
       ||(link.target&&link.target!=='_self')||link.hasAttribute('download')) return;
     var to=new URL(link.href,location.href);
     if(to.origin!==location.origin||to.search||to.hash||!/^\\/(?:(?:en|fr|ru)\\/?)?$/.test(to.pathname)) return;
+    if(location.pathname.replace(/\\/+$/, '')===to.pathname.replace(/\\/+$/, '')) return;
     event.preventDefault();
     if(pending) return;
     pending={link:link,href:to.href,source:location.href,detail:event.detail};

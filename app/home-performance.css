@@ -2,8 +2,8 @@
    `content-visibility:auto` left large intrinsic placeholders on iOS/Safari
    and in full-page captures, so sliders could appear as long blank blocks
    until a later scroll/layout pass. Images remain independently lazy-loaded. */
-.home-page > section,
-.home-page > .home-page-section {
+.home-page > :is(section, .home-page-section),
+.home-page > [data-vii-home-body] > :is(section, .home-page-section) {
   content-visibility: visible;
   contain-intrinsic-size: none;
 }

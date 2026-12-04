@@ -12,7 +12,8 @@
 
 @media (max-width:760px) {
   .home-page { --home-mobile-gap:32px; }
-  .home-page > .section,.home-page > .home-events-world { padding-block:var(--home-mobile-gap); }
+  .home-page > :is(.section, .home-events-world),
+  .home-page > [data-vii-home-body] > :is(.section, .home-events-world) { padding-block:var(--home-mobile-gap); }
   .home-page .home-vacation-discovery:has(+ .home-trust-discovery) { padding-block-end:16px; }
   .home-page .home-vacation-discovery + .home-trust-discovery { padding-block-start:16px; }
   .home-page .home-trust-discovery:has(+ .spa-package-deals) { padding-block-end:16px; }

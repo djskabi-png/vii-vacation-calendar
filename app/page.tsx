@@ -7,6 +7,7 @@ import { HomeShowcase, HomeTrails } from "./components/home-showcase";
 import { HomeEventDealsSeeded, HomeHolidayDealsSeeded, HomeNearbyDealsSeeded, HomeSpaDealsSeeded } from "./components/home-live-sections-seeded";
 import { MasuExperience } from "./components/masu-experience";
 import { HomeSearchHero } from "./components/home-search-hero";
+import { HomeBodyLoading } from "./components/home-body-loading";
 import { HomeQuickSearches } from "./components/home-discovery-sections";
 import { magazineArticles } from "./data/magazine-data";
 import { managedMagazineArticles } from "./lib/managed-public-content";
@@ -36,7 +37,7 @@ async function HomeMagazineSection() {
 async function HomeManagedSearches({ language }: { language: SiteLanguage }) {
   const presentation = await runtimeDatabase().then(db => readHomepagePresentation(db, language, "vacation"))
     .catch(() => readHomepagePresentation(undefined, language, "vacation"));
-  return <HomeQuickSearches initialPresentation={presentation} />;
+  return presentation.popular.length > 0 ? <div className="section shell home-page-section"><HomeQuickSearches initialPresentation={presentation} /></div> : null;
 }
 
 async function HomeOptionalWorlds() {
@@ -44,41 +45,44 @@ async function HomeOptionalWorlds() {
   return <>{worldAvailability["gift-card"] || worldAvailability.corporate ? <section className="section home-corporate-gift"><div className="shell">{worldAvailability["gift-card"] ? <Link className="home-corporate-gift__card home-corporate-gift__card--gift" href="/gift-card"><span className="home-corporate-gift__visual"><GiftIcon /></span><div><h2>גיפט קארד לכל העולמות של וי</h2><p>נופש, ספא, אירועים, אטרקציות ושירותים, במתנה אחת.</p><strong>יוצרים גיפט קארד</strong></div></Link> : null}{worldAvailability.corporate ? <Link className="home-corporate-gift__card home-corporate-gift__card--corporate" href="/corporate"><span className="home-corporate-gift__visual"><PeopleIcon /></span><div><span className="eyebrow">למנהלות רווחה ולעסקים</span><h2>אירועי חברה, רווחה ומתנות לעובדים</h2><p>{worldAvailability["gift-card"] ? "מקום, תוכן, ספקים וגיפט קארד במסלול אחד." : "מקום, תוכן וספקים במסלול אחד."}</p><strong>למרכז הארגוני</strong></div></Link> : null}</div></section> : null}</>;
 }
 
+function HomeBody({ language }: { language: SiteLanguage }) {
+  return <div data-vii-home-body style={{ display: "contents" }}>
+    <HomeManagedSearches language={language} />
+    <HomeNearbyDealsSeeded locale={language} />
+    <HomeHolidayDealsSeeded locale={language} />
+    <HomeShowcase properties={homeShowcaseProperties} eventPlaces={homeShowcaseEvents}
+      hourlyPlaces={homeShowcaseHourly} providerPreview={homeShowcaseProvider} attractionPreview={homeShowcaseAttraction}
+      spaDeals={<HomeSpaDealsSeeded />}
+      eventDeals={<HomeEventDealsSeeded />} />
+
+    <HomeOptionalWorlds />
+
+    <div className="section shell home-page-section"><MasuExperience context="stay" /></div>
+
+    <section className="section shell home-page-section" aria-labelledby="destination-title">
+      <div className="section-head"><div><h2 id="destination-title">יעדים שכיף לברוח אליהם</h2></div><Link href="/destinations">לכל היעדים</Link></div>
+      <div className="destination-grid">{destinations.map((destination, index) => <Link key={destination.name} className={`destination-tile destination-tile--${index + 1}`} href={localizedPath(destination.href, language)} prefetch={false}><img src={destination.image} alt={destination.name} title={destination.name} loading="lazy" decoding="async" /><span><strong>{destination.name}</strong><small>{destination.subtitle}</small></span></Link>)}</div>
+    </section>
+
+    <section className="section shell why-section home-page-section" aria-labelledby="why-title">
+      <div><h2 id="why-title">פרטי המקום, בלי ללכת לאיבוד</h2><p>בוחרים אזור והרכב, משווים תמונות ומתקנים ובודקים מחיר וזמינות לפני שמזמינים.</p><Link className="button primary" href={localizedPath("/search", language)} prefetch={false} data-global-feedback="true" data-loading-label="פותחים את החיפוש...">מתחילים לחפש</Link></div>
+      <div className="benefit-grid"><article><b>01</b><h3>חיפוש ממוקד</h3><p>מצמצמים את החיפוש לפי האזור, מספר האורחים ומה שחשוב לכם.</p></article><article><b>02</b><h3>מידע על המקום</h3><p>משווים תמונות, מתקנים ופרטי אירוח לפני שבוחרים.</p></article><article><b>03</b><h3>בדיקה לפני הזמנה</h3><p>בודקים את התאריך, המחיר והתנאים לפני שמתחייבים.</p></article></div>
+    </section>
+
+    <HomeMagazineSection />
+    <HomeTrails />
+  </div>;
+}
+
 export default async function HomePage() {
   const { language, translate } = await serverPublicCopy();
   return (
     <PageShell>
       <main id="main-content" className="home-page">
-        <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")}>
-          <Suspense fallback={null}><HomeManagedSearches language={language} /></Suspense>
-        </HomeSearchHero>
-        <div data-vii-home-entry-offer-slot style={{ display: "contents" }} />
-
-        <Suspense fallback={null}><HomeNearbyDealsSeeded locale={language} /></Suspense>
-        <Suspense fallback={null}><HomeHolidayDealsSeeded locale={language} /></Suspense>
-        <HomeShowcase properties={homeShowcaseProperties} eventPlaces={homeShowcaseEvents}
-          hourlyPlaces={homeShowcaseHourly} providerPreview={homeShowcaseProvider} attractionPreview={homeShowcaseAttraction}
-          spaDeals={<Suspense fallback={null}><HomeSpaDealsSeeded /></Suspense>}
-          eventDeals={<Suspense fallback={null}><HomeEventDealsSeeded /></Suspense>} />
-
-        <Suspense fallback={null}><HomeOptionalWorlds /></Suspense>
-
-        <div className="section shell home-page-section"><MasuExperience context="stay" /></div>
-
-        <section className="section shell home-page-section" aria-labelledby="destination-title">
-          <div className="section-head"><div><h2 id="destination-title">יעדים שכיף לברוח אליהם</h2></div><Link href="/destinations">לכל היעדים</Link></div>
-          <div className="destination-grid">{destinations.map((destination, index) => <Link key={destination.name} className={`destination-tile destination-tile--${index + 1}`} href={localizedPath(destination.href, language)} prefetch={false}><img src={destination.image} alt={destination.name} title={destination.name} loading="lazy" decoding="async" /><span><strong>{destination.name}</strong><small>{destination.subtitle}</small></span></Link>)}</div>
-        </section>
-
-        <section className="section shell why-section home-page-section" aria-labelledby="why-title">
-          <div><h2 id="why-title">פרטי המקום, בלי ללכת לאיבוד</h2><p>בוחרים אזור והרכב, משווים תמונות ומתקנים ובודקים מחיר וזמינות לפני שמזמינים.</p><Link className="button primary" href={localizedPath("/search", language)} prefetch={false} data-global-feedback="true" data-loading-label="פותחים את החיפוש...">מתחילים לחפש</Link></div>
-          <div className="benefit-grid"><article><b>01</b><h3>חיפוש ממוקד</h3><p>מצמצמים את החיפוש לפי האזור, מספר האורחים ומה שחשוב לכם.</p></article><article><b>02</b><h3>מידע על המקום</h3><p>משווים תמונות, מתקנים ופרטי אירוח לפני שבוחרים.</p></article><article><b>03</b><h3>בדיקה לפני הזמנה</h3><p>בודקים את התאריך, המחיר והתנאים לפני שמתחייבים.</p></article></div>
-        </section>
-
-        <Suspense fallback={null}><HomeMagazineSection /></Suspense>
-
-        <HomeTrails />
-
+        <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")} />
+        <Suspense fallback={<HomeBodyLoading label={translate("פותחים את דף הבית...")} />}>
+          <HomeBody language={language} />
+        </Suspense>
       </main>
     </PageShell>
   );

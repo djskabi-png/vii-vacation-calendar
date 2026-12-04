@@ -8,8 +8,8 @@ import { SpaPackageDeals } from "./spa-package-deals";
 import { EventLastMinute } from "./event-last-minute";
 import type { SiteLanguage } from "../i18n/locale-routing";
 
-// These sections stream independently of the search shell. A slow D1 read
-// must settle before we can treat a section as having no verified offers.
+// The search shell stays interactive while these readers produce the lower
+// page. Home reveals the sections together so a later rail cannot shift them.
 export async function HomeNearbyDealsSeeded({ locale }: { locale: SiteLanguage }) {
   const nearby = await readHomeDealsTabs({ guests: 2, locale }).catch(() => []);
   return nearby.length ? <HomeLiveSections nearby={nearby} holidays={[]} /> : null;

@@ -3,14 +3,15 @@ import test from "node:test";
 import vm from "node:vm";
 import { HOME_ENTRY_READY_EVENT, homeEntryIntentBootstrap } from "../app/lib/home-entry-intent.ts";
 
-function browser() {
+function browser(pathname = "/fr/events") {
   const events = new Map();
   const timers = new Map();
   const renderedClicks = [];
   const fullNavigations = [];
   let next = 0;
   const location = {
-    href: "https://vii.spaplus.co/fr/events",
+    href: "https://vii.spaplus.co" + pathname,
+    pathname,
     origin: "https://vii.spaplus.co",
     assign: href => fullNavigations.push(href),
   };
@@ -74,4 +75,20 @@ test("back cancels an early logo click", async () => {
   assert.equal(fixture.timers.size, 0);
   assert.deepEqual(fixture.renderedClicks, []);
   assert.deepEqual(fixture.fullNavigations, []);
+});
+
+test("logo intent is available from public place, results, magazine and account URLs", () => {
+  for (const path of ["/fr/business", "/fr/vacations/kinneret", "/fr/guides/weekend", "/fr/account", "/fr/trails"]) {
+    const fixture = browser(path);
+    assert.equal(fixture.click(1).defaultPrevented, true, path);
+    assert.equal(fixture.timers.size, 1, path);
+  }
+});
+
+test("clicking the logo on the localized homepage follows the normal link", () => {
+  for (const path of ["/fr", "/fr/"]) {
+    const fixture = browser(path);
+    assert.equal(fixture.click(1).defaultPrevented, undefined, path);
+    assert.equal(fixture.timers.size, 0, path);
+  }
 });

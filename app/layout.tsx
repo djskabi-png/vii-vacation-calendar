@@ -18,7 +18,6 @@ import { NavigationProgress } from "./components/navigation-progress";
 import { navigationProgressCriticalCss } from "./components/navigation-progress-style";
 import { ExperienceCollector } from './components/experience-collector';
 import { preparedRailIntentBootstrap } from "./lib/prepared-rail-intent";
-import { readHomeEntryDeals } from "./lib/home-entry-offers";
 import { homeEntryIntentBootstrap } from "./lib/home-entry-intent";
 
 const baseMetadata: Metadata = {
@@ -156,13 +155,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const normalizedPathname = stripLocale(pathname);
   const isAdmin = normalizedPathname === "/admin" || normalizedPathname.startsWith("/admin/");
   const isFlight = requestHeaders.get('rsc') === '1' || (requestHeaders.get('accept') || '').includes('text/x-component');
-  const homeEntrySource = /^\/(events|spas|hourly)(?:\/|$)/.test(normalizedPathname);
   preloadRegionalVacationCatalog(normalizedPathname, isAdmin, hasCatalogNavigationHint(requestHeaders));
-  const worlds = readWorldAvailability();
-  const [worldAvailability, contactVisibility, homeEntryDeals] = await Promise.all([
-    worlds,
+  const [worldAvailability, contactVisibility] = await Promise.all([
+    readWorldAvailability(),
     readContactVisibility(),
-    homeEntrySource ? readHomeEntryDeals(locale, worlds) : null,
   ]);
   const requestedWorld = isAdmin ? null : worldForPath(normalizedPathname);
   if (requestedWorld && !worldAvailability[requestedWorld]) {
@@ -179,12 +175,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     ? '(function(){document.addEventListener("click",function(event){if(!event.isTrusted)return;var target=event.target;if(!(target instanceof Element))return;var header=target.closest("button[data-vii-header-search]");if(header&&!header.disabled)window.__viiEarlyHeaderSearch={url:location.pathname+location.search,at:Date.now()};var button=target.closest("button[data-vii-search-filters]");if(button&&!button.disabled)window.__viiEarlySearchFilter={button:button,url:location.pathname+location.search,at:Date.now()};var field=target.closest("[data-vii-search-location]");if(field&&!field.disabled)window.__viiEarlySearchLocation={button:field,url:location.pathname+location.search,at:Date.now(),event:event};var price=target.closest("button[data-vii-hourly-price]");if(price&&!price.disabled){var intent={id:price.id,url:location.pathname+location.search,at:Date.now(),event:event};window.__viiEarlyHourlyPrice=intent;setTimeout(function(){if(window.__viiEarlyHourlyPrice===intent)window.dispatchEvent(new Event("vii:hourly-price-intent"))},0)}},true)})();'
     : "";
   const publicIntents = searchFilterIntentBootstrap + (isAdmin ? "" : preparedRailIntentBootstrap)
-    + (homeEntrySource && worldAvailability.vacation && !isFlight ? homeEntryIntentBootstrap : "");
+    + (!isAdmin && worldAvailability.vacation && !isFlight ? homeEntryIntentBootstrap : "");
   const calendarIntentBootstrap = normalizedPathname === "/business"
     ? '(function(){document.addEventListener("click",function(event){var target=event.target;var trigger=target instanceof Element && target.closest("[data-vii-calendar-launch]");if(trigger&&!trigger.disabled)window.__viiEarlyCalendarIntent={url:location.pathname+location.search,at:Date.now()}},true)})();'
     : null;
   const cookieChoiceBootstrap = `(function(){try{var c=localStorage.getItem('vii-cookie-choice');if(c==='all'||c==='essential')document.documentElement.dataset.viiCookieChoice='saved';}catch(_){}})();`;
-  const worldTree = <WorldAvailabilityProvider initial={worldAvailability} initialContacts={contactVisibility} enableHomeEntry={!isAdmin} homeEntryDeals={worldAvailability.vacation ? homeEntryDeals : null}>
+  const worldTree = <WorldAvailabilityProvider initial={worldAvailability} initialContacts={contactVisibility} enableHomeEntry={!isAdmin}>
     {!isAdmin ? <NavigationProgress /> : null}{children}
   </WorldAvailabilityProvider>;
   return <html lang={locale} dir={direction} data-locale-pending={locale === "he" ? undefined : ""} suppressHydrationWarning><head><PublicStyleResources initialPath={pathname} isFlight={isFlight} />{!isFlight && hasQuickChoicesDocumentSeed(pathname) ? <script id={QUICK_CHOICES_DOCUMENT_SEED} type="application/json" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} /> : null}{!isAdmin ? <><style id="vii-navigation-progress-critical">{navigationProgressCriticalCss}</style>{locale === "he" ? <link rel="preload" href="/fonts/rubik/rubik-hebrew-v31.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /> : null}{locale === "ru" ? <link rel="preload" href="/fonts/rubik/rubik-cyrillic-v31.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /> : null}<link rel="preload" href="/fonts/rubik/rubik-latin-v31.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /></> : null}<link rel="preconnect" href="https://www.vii.co.il" /><link rel="preload" href="/vii-logo.png" as="image" type="image/png" fetchPriority="high" />{isAdmin ? <><link rel="preload" href="/fonts/heebo/heebo-hebrew-v28.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /><link rel="preload" href="/fonts/heebo/heebo-latin-v28.woff2" as="font" type="font/woff2" crossOrigin="anonymous" /><style id="vii-admin-font-critical" dangerouslySetInnerHTML={{ __html: adminFontCriticalCss }} /></> : null}<script dangerouslySetInnerHTML={{ __html: localeBootstrap }} /><script dangerouslySetInnerHTML={{ __html: cookieChoiceBootstrap }} /><script dangerouslySetInnerHTML={{ __html: apiHydrationGate }} />{calendarIntentBootstrap ? <script dangerouslySetInnerHTML={{ __html: calendarIntentBootstrap }} /> : null}{publicIntents ? <script dangerouslySetInnerHTML={{ __html: publicIntents }} /> : null}</head><body data-vii-surface={isAdmin ? "admin" : "public"}>

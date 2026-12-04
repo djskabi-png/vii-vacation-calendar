@@ -64,7 +64,15 @@ test('cold path starts published overlays in parallel and does not reload the ac
   const shell = page.split('export default async function HomePage()')[1];
   assert.match(shell,/await serverPublicCopy\(\)/);
   assert.doesNotMatch(shell,/await (?:publicCatalog|homeRatedPlaces|homeShowcaseProperties)/);
-  assert.match(page,/<Suspense fallback=\{null\}><HomeNearbyDealsSeeded locale=\{language\} \/><\/Suspense>\s*<Suspense fallback=\{null\}><HomeHolidayDealsSeeded locale=\{language\} \/><\/Suspense>\s*<HomeShowcase properties=\{homeShowcaseProperties\}/);
+  // Show the same ordered body in one reveal; a late rail must never push
+  // content that was already on screen during the home transition.
+  const body = page.split('function HomeBody(')[1].split('export default async function HomePage()')[0];
+  assert.match(body, /<HomeNearbyDealsSeeded locale=\{language\} \/>\s*<HomeHolidayDealsSeeded locale=\{language\} \/>\s*<HomeShowcase properties=\{homeShowcaseProperties\}/);
+  assert.doesNotMatch(body, /<Suspense/);
+  assert.match(shell, /<HomeSearchHero[^\n]+\/>\s*<Suspense fallback=\{<HomeBodyLoading[^\n]+\/>\}>\s*<HomeBody language=\{language\} \/>/);
+  const transition = await readFile(new URL('../app/components/home-entry-navigation.tsx',import.meta.url),'utf8');
+  assert.match(transition, /<HomeSearchHero[^\n]+\/>\s*<HomeBodyLoading/);
+  assert.doesNotMatch(transition, /offerHost|data-vii-home-entry-offers/);
   assert.match(page,/from "\.\/data\/home-showcase-fallback"/);
   assert.doesNotMatch(page,/createRequestCatalogReader|bundledPublicCatalogSummaries|HomeCatalogLoading|HomeRatings/);
 });
