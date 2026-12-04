@@ -9,6 +9,7 @@ import { exactVacationDiscoveryBody } from "../lib/exact-vacation-discovery.ts";
 import { exactVacationDiscovery } from "../lib/exact-vacation-discovery-client.ts";
 import { matchVacationHoliday } from "../lib/vacation-holiday-match-client.ts";
 import { EVENT_SEARCH_REQUEST_HEADER } from "../lib/event-search-request.ts";
+import { consumeEarlyEventVenueQuote } from "../lib/event-venue-quote-preload";
 
 export type LiveSearchState = {
   status: "idle" | "loading" | "ready" | "error";
@@ -36,6 +37,7 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
   const key = from && till ? `${world}|${from}|${till}|${guests}|${world === "events" ? slot || "both" : hours || ""}|${roomKey}|${retry}|${includePlaces}|${region || ""}|${datedDiscovery}` : "";
   const exactBody = world === "vacations" && datedDiscovery && !includePlaces && from && till && rooms?.length
     ? exactVacationDiscoveryBody(from, till, guests, rooms) : null;
+  const liveEventVenue = world === "events" && !includePlaces && !datedDiscovery;
   const body = exactBody ?? JSON.stringify({ world, from, till, guests, ...(datedDiscovery ? { discoverySearch: true } : {}), ...(world === "events" && slot ? { slot } : {}), ...(world === "events" && includePlaces ? { includePlaces: true, discoveryVersion: EVENT_DISCOVERY_VERSION, ...(region ? { region } : {}) } : {}), ...(world === "vacations" && rooms?.length ? { rooms } : {}) });
   const [value, setValue] = useState<{ key: string; state: LiveSearchState } | null>(null);
 
@@ -67,13 +69,16 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
       // lease-protected recovery. Give that bounded recovery enough time while
       // keeping transactional detail and booking checks on the shorter default.
       ...(world === "events" && includePlaces ? { timeoutMs: 12_000, totalTimeoutMs: 18_000, retries: 1, retrySafe: true, freshMs: 60_000, staleMs: EVENT_DISCOVERY_MAX_AGE_MS } : {}),
-      shouldCache: (value: unknown) => !includePlaces || eventDiscoveryResponseMatches(value, from, guests, region),
+      shouldCache: (value: unknown) => !liveEventVenue && (!includePlaces || eventDiscoveryResponseMatches(value, from, guests, region)),
       signal: controller.signal,
     };
     // Party composition is part of availability identity. Without roomKey,
     // simultaneous whole-villa and multi-unit checks could share the wrong
     // in-flight or cached response.
-    const request = exactBody ? exactVacationDiscovery(exactBody) : discoveryJson("/api/vii/live-search", `${world}:${from}:${till}:${includePlaces ? "places" : "results"}:${roomKey}`, init);
+    const fetchQuote = () => discoveryJson("/api/vii/live-search", `${world}:${from}:${till}:${includePlaces ? "places" : "results"}:${roomKey}`, init);
+    const earlyQuote = liveEventVenue ? consumeEarlyEventVenueQuote(body) : undefined;
+    const request = exactBody ? exactVacationDiscovery(exactBody)
+      : earlyQuote ? earlyQuote.then(value => value ?? fetchQuote()) : fetchQuote();
     (request as Promise<{ discoveryVersion?: number; scope?: {date:string;guests:number}; cache?:{status:string;checkedAt?:string}; region?: string; expandedRegion?: boolean; regionalOrder?: number[]; checkedAt: string | null; results: LiveSearchResult[]; places?: EventDealPlace[] }>).then((result) => {
       if (!Array.isArray(result.results) || (includePlaces && (result.region || undefined) !== region)) throw new Error("invalid_result");
       if (includePlaces && !eventDiscoveryResponseMatches(result, from, guests, region)) throw new Error("expired_event_snapshot");
@@ -93,7 +98,7 @@ export function useViiLiveSearch(world: LiveSearchWorld, from: string | null, ti
         : { key, state: { status: "error", results: {}, resultOrder: [], checkedAt: null } });
     });
     return () => controller.abort();
-  }, [key, body, world, from, till, guests, roomKey, includePlaces, region, datedDiscovery, exactBody]);
+  }, [key, body, world, from, till, guests, roomKey, includePlaces, region, datedDiscovery, exactBody, liveEventVenue]);
 
   if (!key) return idle;
   return value?.key === key ? value.state : { ...idle, status: "loading" as const };

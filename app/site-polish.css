@@ -325,3 +325,18 @@ h1, h2, h3, h4 { letter-spacing: 0; }
 .calendar-dialog.mode-business .demo-day.state-open:not(.range-start, .range-end) .demo-availability {
   color: #21754f;
 }
+
+.site-header .header-saved-places { display:none; }
+
+@media (min-width:821px) {
+  .site-header .header-actions .menu-button { width:48px; min-width:48px; height:46px; border-radius:12px; }
+  .site-header .header-actions .menu-button svg { width:27px; height:27px; stroke-width:1.75; stroke-linecap:round; }
+  .site-header .header-actions .header-saved-places {
+    display:grid; place-items:center; width:44px; height:44px; border-radius:12px; color:var(--ink);
+  }
+  .site-header .header-saved-places svg {
+    width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linejoin:round;
+  }
+  .site-header .header-saved-places:hover { color:var(--teal-dark); background:#edf9fa; }
+  .site-header .header-saved-places:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+}

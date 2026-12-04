@@ -375,6 +375,7 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
           </button>}
           <div className="header-actions">
             <button ref={menuButtonRef} className="menu-button" type="button" aria-expanded={menuOpen} aria-haspopup="dialog" aria-label={translate("פתיחת תפריט")} onClick={() => setMenuOpen(true)}><MenuIcon /></button>
+            <Link className="header-saved-places" href={localizedPath("/favorites?view=saved", language)} prefetch={false} aria-label={translate("המקומות שאהבתי")} title={translate("המקומות שאהבתי")}><HeartIcon /></Link>
           </div>
         </div>
       </header>

@@ -1096,6 +1096,7 @@
         "app/lib/search-opportunities.ts",
         "app/lib/event-search-features.ts",
         "app/lib/event-search-request.ts",
+        "app/lib/event-venue-quote-preload.ts",
         "app/lib/local-world-search-navigation.ts",
         "app/components/modern-select.tsx",
         "app/lib/event-search-taxonomy.ts",

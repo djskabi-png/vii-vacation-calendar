@@ -14,6 +14,7 @@ export function exactEventAvailability(body: Record<string, unknown>) {
   if (days < 0 || days > 62) return null;
   return {
     discovery: discoverySearch === true,
+    from, till, guests, slot,
     key: ["dated-search", "events", EVENT_DISCOVERY_VERSION, from, till, guests, slot ?? "both", null] as const,
   };
 }

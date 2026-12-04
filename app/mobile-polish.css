@@ -207,9 +207,21 @@
   .site-page .review-card--published { align-self:start; width:100%; height:auto; min-width:0; max-inline-size:100%; padding:20px; }
   .site-page .review-card--expandable:not(.is-expanded) .review-card__original { max-height:10.5em; overflow:hidden; }
   .site-page .review-card__toggle { display:inline-flex; align-items:center; justify-self:start; min-height:44px; padding:8px 12px; border:1px solid #b8d4d9; border-radius:12px; color:#125c6c; background:#f5fafb; font:inherit; font-size:.85rem; cursor:pointer; }
-  .site-page .review-experience__controls { display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px; }
-  .site-page .review-experience__controls button { border:1px solid #b8d4d9; color:#125c6c; background:#fff; cursor:pointer; }
-  .site-page .review-experience__controls button:disabled { color:#a9bfc4; border-color:#deebee; background:#f7fafb; cursor:default; }
+  .site-page .review-experience__actions .gallery-action-button {
+    min-height:44px; height:auto; padding:6px 8px !important; border-radius:12px !important;
+  }
+  .site-page .review-experience__actions .gallery-action-content {
+    display:flex; align-items:center; justify-content:center; gap:5px; min-width:0;
+  }
+  .site-page .review-experience__actions .gallery-action-content__label { display:block; }
+  .site-page .review-experience__actions .gallery-action-content > svg { width:17px; height:17px; flex:none; }
+  .site-page .review-experience__published-wrap { position:relative; }
+  .site-page .review-experience__controls { display:flex; position:absolute; inset:8px 8px auto; height:44px; z-index:1; margin:0; pointer-events:none; }
+  .site-page .review-experience__controls button { position:absolute; width:44px; height:44px; border:1px solid #b8d4d9; color:#125c6c; background:#fff; cursor:pointer; pointer-events:auto; }
+  .site-page .review-experience__controls button:first-child { inset-inline-start:0; }
+  .site-page .review-experience__controls button:last-child { inset-inline-end:0; }
+  .site-page .review-experience__controls button:disabled { visibility:hidden; }
+  .site-page .review-experience__published .review-card > header { min-height:36px; padding-inline:36px; }
   .discovery-detail--hourly .hourly-rate-grid button { padding:38px 12px 14px; align-content:start; }
   .discovery-detail--hourly .hourly-rate-grid button span { width:100%; min-width:0; white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.5; }
   .discovery-detail--hourly #hourly-amenities ul { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
