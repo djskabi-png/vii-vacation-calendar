@@ -28,13 +28,13 @@ type Context = { waitUntil(promise: Promise<unknown>): unknown };
  * primes the full family once. This steady-state pass is sequential and stops after two
  * origin MISSes or the first failure, so a broken cache cannot recreate the old 66-read
  * origin fan-out incident. The rotating start prevents one route from always being last. */
-export async function warmCoreDocuments(read: (request: Request, ctx: Context) => Promise<Response>, ctx: Context, cycleStart = 0) {
+export async function warmCoreDocuments(read: (request: Request, ctx: Context) => Promise<Response>, ctx: Context, cycleStart = 0, routes: readonly string[] = publicWarmRoutes, missLimit = 2) {
   const started = Date.now();
   const report = { policy: 'core-html-v1', attempted: 0, completed: 0, hits: 0, misses: 0, failed: 0, skipped: 0, failedPath: '', elapsedMs: 0 };
-  const offset = Math.floor(cycleStart / 120_000) % publicWarmRoutes.length;
-  const targets = [...publicWarmRoutes.slice(offset), ...publicWarmRoutes.slice(0, offset)];
+  const offset = Math.floor(cycleStart / 120_000) % routes.length;
+  const targets = [...routes.slice(offset), ...routes.slice(0, offset)];
   for (const path of targets) {
-    if (Date.now() - started >= 30_000 || report.misses >= 2 || report.failed) break;
+    if (Date.now() - started >= 30_000 || report.misses >= missLimit || report.failed) break;
     report.attempted++;
     const controller = new AbortController();
     const tasks = new Set<Promise<unknown>>();

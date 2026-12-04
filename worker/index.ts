@@ -127,7 +127,7 @@ async function runScheduledMaintenance(database: NonNullable<Env["DB"]>, env: En
   // arrives. Skip only optional cache/QA work; catalog scheduling runs first.
   if (scheduledMaintenanceActive) {
     console.info("VII scheduled phase skipped", { runAt: scheduledAt.getTime(), phase: "maintenance-overlap" });
-    return;
+    return false;
   }
   scheduledMaintenanceActive = true;
   const run = (phase: string, work: () => Promise<unknown>) =>
@@ -165,6 +165,7 @@ async function runScheduledMaintenance(database: NonNullable<Env["DB"]>, env: En
       });
       if (state.status === "blocked") console.error("VII supplier media backfill blocked", state.failures.slice(0, 3));
     });
+    return true;
   } finally {
     scheduledMaintenanceActive = false;
   }
@@ -180,11 +181,12 @@ const worker = {
       return;
     }
     const scheduledAt = new Date(controller.scheduledTime);
-    ctx.waitUntil(scheduledPhase(controller.scheduledTime, "home-slider-sync", async () => {
+    const sliderSync = scheduledPhase(controller.scheduledTime, "home-slider-sync", async () => {
       const { runHomeSliderSync } = await import("../app/lib/home-slider-sync.ts");
       const outcome = await runHomeSliderSync(database, scheduledAt, { spaToken: env.BIZONLINE_SPA_AVAILABILITY_TOKEN });
       console.info("VII home slider sync", { runAt: controller.scheduledTime, ...outcome });
-    }).catch(() => undefined));
+    }).catch(() => undefined);
+    ctx.waitUntil(sliderSync);
     if (controller.cron === "* * * * *") return;
     const { runSupplierCatalogScheduleTick } = await import("../app/lib/supplier-catalog-retry-runner.ts");
     try {
@@ -202,16 +204,25 @@ const worker = {
     }
     // Use the existing scheduled Worker only, outside customer requests.
     ctx.waitUntil((async () => {
-      await runScheduledMaintenance(database, env, scheduledAt);
+      const maintenanceCompleted = await runScheduledMaintenance(database, env, scheduledAt);
       try {
         const { scheduledAmenityParity } = await import("../app/lib/place-amenity-parity.ts");
         await scheduledAmenityParity({ db: database, bucket: env.UPLOADS, env });
       } catch (error) {
         console.error("VII amenity audit schedule unavailable", error instanceof Error ? error.name : "unknown");
       }
+      if (maintenanceCompleted && env.VII_COLOCATED_EDGE === "1" && env.PUBLIC_CACHE && controller.cron === "*/2 * * * *") {
+        // Do not compete with supplier sync or its image and snapshot work.
+        await sliderSync;
+        await scheduledPhase(controller.scheduledTime, "public-document-warming", async () => {
+          const { warmColocatedPublicDocuments } = await import("../services/vii-edge-delivery/src/index.ts");
+          const report = await warmColocatedPublicDocuments(colocatedDeliveryEnvironment(env, ctx, true), ctx, controller.scheduledTime);
+          console.info("VII colocated document warming", { runAt: controller.scheduledTime, ...report });
+        }).catch(() => undefined);
+      }
     })());
   },
-  async fetch(request: Request, env: Env, ctx: ExecutionContext, refreshPublic = false, skipPersistentCacheRead = false): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext, refreshPublic = false, skipPersistentCacheRead = false, warming = false): Promise<Response> {
     return withServerRequestReads(async () => {
     const workerStarted = performance.now();
     // Vinext's local production server does not provide Cloudflare bindings.
@@ -395,7 +406,7 @@ const worker = {
             `vii-worker-policy;dur=${policyMs}`,
             `vii-worker-entry;dur=${Math.round(performance.now() - workerStarted)}`,
           ]);
-          timed.headers.set("X-VII-Cache-Refresh", refreshPublicCacheAhead(timed, cachePolicy, ctx,
+          if (!warming) timed.headers.set("X-VII-Cache-Refresh", refreshPublicCacheAhead(timed, cachePolicy, ctx,
             () => worker.fetch(request, env, ctx, true)));
           return timed;
         }
@@ -657,6 +668,18 @@ async function worldShutdown(request: Request, env: Env) {
   } });
 }
 
+function colocatedDeliveryEnvironment(env: Env, ctx: ExecutionContext, warming = false): DeliveryEnv {
+  return {
+    ...env,
+    VII_ORIGIN_MODE: "owned",
+    EXPECTED_BUILD: publicCacheBuild,
+    CATALOG_REVISIONS: "1",
+    CATALOG_DB: env.DB,
+    COLOCATED_APP: true,
+    OWNED_APP: { fetch: (upstream, sharedPersistentCacheChecked) => worker.fetch(upstream, env, ctx, false, sharedPersistentCacheChecked, warming) },
+  };
+}
+
 export default {
   scheduled: worker.scheduled,
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
@@ -675,15 +698,7 @@ export default {
       response = await worker.fetch(request, env, ctx);
     } else {
       const { default: edge } = await import("../services/vii-edge-delivery/src/index.ts");
-      response = await edge.fetch(request, {
-        ...env,
-        VII_ORIGIN_MODE: "owned",
-        EXPECTED_BUILD: publicCacheBuild,
-        CATALOG_REVISIONS: "1",
-        CATALOG_DB: env.DB,
-        COLOCATED_APP: true,
-        OWNED_APP: { fetch: (upstream, sharedPersistentCacheChecked) => worker.fetch(upstream, env, ctx, false, sharedPersistentCacheChecked) },
-      }, ctx);
+      response = await edge.fetch(request, colocatedDeliveryEnvironment(env, ctx), ctx);
     }
     if (!seed || response.status !== 200 || !response.headers.get("Content-Type")?.includes("text/html")) return response;
     const payload = await seed;

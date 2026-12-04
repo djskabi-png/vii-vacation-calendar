@@ -8,11 +8,13 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 test("customer navigation never starts catalog or QQQAAA maintenance", async () => {
   const worker = await read("worker/index.ts");
   const fetchBody = worker.slice(worker.indexOf("async fetch("));
-  assert.doesNotMatch(fetchBody, /visitor catalog heartbeat|visitor quality heartbeat|qualityHeartbeatWindow|shouldStartQualityHeartbeat|runScheduledMaintenance|runQualityChecks|runSupplierCatalogScheduleTick|runHomeSliderSync/);
+  assert.doesNotMatch(fetchBody, /visitor catalog heartbeat|visitor quality heartbeat|qualityHeartbeatWindow|shouldStartQualityHeartbeat|runScheduledMaintenance|runQualityChecks|runSupplierCatalogScheduleTick|runHomeSliderSync|warmColocatedPublicDocuments/);
   const scheduled = worker.slice(worker.indexOf("scheduled("), worker.indexOf("async fetch("));
   const maintenance = worker.slice(worker.indexOf("async function runScheduledMaintenance"), worker.indexOf("const worker ="));
   assert.match(maintenance, /runQualityChecks/);
-  assert.match(scheduled, /ctx.waitUntil\(scheduledPhase\(controller.scheduledTime, "home-slider-sync"/);
+  assert.match(scheduled, /const sliderSync = scheduledPhase\(controller.scheduledTime, "home-slider-sync"/);
+  assert.match(scheduled, /ctx.waitUntil\(sliderSync\)/);
+  assert.match(scheduled, /await sliderSync;\s*await scheduledPhase[\s\S]*warmColocatedPublicDocuments/);
   assert.match(scheduled, /runHomeSliderSync\(database, scheduledAt/);
   assert.match(scheduled, /await runScheduledMaintenance\(database, env, scheduledAt/);
   assert.match(scheduled, /runSupplierCatalogScheduleTick/);

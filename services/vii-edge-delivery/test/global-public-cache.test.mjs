@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from '../src/index.ts';
+import worker, {warmColocatedPublicDocuments} from '../src/index.ts';
 import {globalPublicVariant,readGlobalPublicCache,writeGlobalPublicCache} from '../src/global-public-cache.ts';
 
 function bucket(){const data=new Map();return {data,reads:0,writes:0,async get(key){this.reads++;const value=data.get(key);return value?{size:value.byteLength,body:new Response(value.slice()).body}:null;},async put(key,value){this.writes++;data.set(key,value.slice());}};}
@@ -179,4 +179,42 @@ test('only ordinary co-located regional search navigation can reuse the edge per
   assert.equal(thin.headers.get('X-VII-Edge-Cache-Skip'),'client_catalog_navigation');await thin.text();await f.drain();
   assert.deepEqual(seen,[true,undefined]);
  }finally{f.restore();}
+});
+
+test('the colocated scheduled fill makes a cold-region visitor hit the global cache without rendering', async () => {
+  const f = fixture();
+  try {
+    f.env.VII_ORIGIN_MODE = 'owned';
+    f.env.COLOCATED_APP = true;
+    f.env.OWNED_APP = { fetch: request => globalThis.fetch(request) };
+    const report = await warmColocatedPublicDocuments(f.env, f.ctx, 0);
+    assert.equal(report.completed, 1);
+    assert.equal(report.misses, 1);
+    assert.equal(f.calls, 1);
+    assert.equal(f.store.writes, 1);
+    f.region();
+    const coldRegion = await worker.fetch(request(), f.env, f.ctx);
+    assert.equal(coldRegion.headers.get('X-VII-Edge-Cache-Backend'), 'global-r2');
+    assert.equal(await coldRegion.text(), 'public /');
+    assert.equal(f.calls, 1, 'cold visitor must not wait for another render');
+    await f.drain();
+  } finally { f.restore(); }
+});
+
+test('colocated scheduled warming stops after one origin failure without a retry', async () => {
+  const f = fixture();
+  try {
+    let calls = 0;
+    f.env.VII_ORIGIN_MODE = 'owned';
+    f.env.COLOCATED_APP = true;
+    f.env.OWNED_APP = { fetch: async () => {
+      calls++;
+      return new Response('origin unavailable', { status: 503 });
+    }};
+    const report = await warmColocatedPublicDocuments(f.env, f.ctx, 0);
+    assert.equal(report.failed, 1);
+    assert.equal(report.attempted, 1);
+    assert.equal(calls, 1);
+    assert.equal(f.store.writes, 0);
+  } finally { f.restore(); }
 });

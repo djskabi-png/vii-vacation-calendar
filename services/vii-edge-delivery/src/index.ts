@@ -239,7 +239,7 @@ function temporaryFailureResponse(request: Request, attempts: 0 | 1 | 2,
   return new Response(body, { status: 503, headers });
 }
 
-async function fetchPublicRead(request: Request, origin: URL, fetchOrigin: OriginFetch, stale?: Response) {
+async function fetchPublicRead(request: Request, origin: URL, fetchOrigin: OriginFetch, stale?: Response, retryAllowed = true) {
   const anonymous = anonymousPublicRequest(origin, request, isCatalogNavigationHintCandidate(request));
   let failed: Response | undefined;
   try {
@@ -251,6 +251,7 @@ async function fetchPublicRead(request: Request, origin: URL, fetchOrigin: Origi
     if (stale) return staleRecoveryResponse(stale, 1, "origin_transport");
   }
   if (request.signal.aborted) throw request.signal.reason;
+  if (!retryAllowed) return failed ?? temporaryFailureResponse(request, 1, "origin_transport");
   await failed?.body?.cancel().catch(() => undefined);
   if (failed && stale) return staleRecoveryResponse(stale, 1, "origin_5xx");
   const headers = new Headers(anonymous.headers);
@@ -378,7 +379,7 @@ function publicSecurityHeaders(response: Response, request: Request) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionContext, refresh = false): Promise<Response> {
+async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionContext, refresh = false, warming = false): Promise<Response> {
   const url = new URL(request.url);
   const owned = env.VII_ORIGIN_MODE === "owned";
   const ownedApp = env.OWNED_APP;
@@ -471,7 +472,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const hitExpiry = Number(hit?.headers.get("X-VII-Cache-Until"));
   if (hit && Number.isFinite(hitExpiry) && hitExpiry > Date.now()) {
     const refreshAfter = Number(hit.headers.get(refreshAfterHeader));
-    if (refreshAfter > 0 && Date.now() >= refreshAfter && (refreshAttempts.get(key.url) || 0) <= Date.now() && refreshes.size < 2 && !refreshes.has(key.url)) {
+    if (!warming && refreshAfter > 0 && Date.now() >= refreshAfter && (refreshAttempts.get(key.url) || 0) <= Date.now() && refreshes.size < 2 && !refreshes.has(key.url)) {
       refreshes.add(key.url);
       refreshAttempts.delete(key.url);
       refreshAttempts.set(key.url, Date.now() + 30_000);
@@ -510,7 +511,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     && !refresh && (colocatedDocument || mainSearchDocument || regionalSearchFlight));
   const readOrigin: OriginFetch = sharedPersistentCacheChecked && ownedApp
     ? upstream => ownedApp.fetch(upstream, true) : fetchOrigin;
-  let response = publicDocumentRedirect(await fetchPublicRead(request, origin, readOrigin, staleGlobal), origin, url);
+  let response = publicDocumentRedirect(await fetchPublicRead(request, origin, readOrigin, staleGlobal, !warming), origin, url);
   response = qualifyDatedSpaPackageEntry(response, url, expectedBuild);
   let originExpiry = Number(response.headers.get("X-VII-Cache-Until"));
   // The origin computes its discovery lease after the service hop. Admit a
@@ -577,6 +578,15 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   deliveryTiming(clientHeaders, lookupMs, originMs, revisionWorld ? revisionMs : undefined);
   return new Response(stored.body, { status: stored.status, headers: clientHeaders });
 }
+const colocatedWarmRoutes = ["/", "/search", "/events", "/spas", "/hourly"];
+
+export function warmColocatedPublicDocuments(env: DeliveryEnv, ctx: EdgeExecutionContext, scheduledTime: number) {
+  // This bounded optional pass uses the actual public cache key and hard expiry.
+  // Keep date searches, places, private traffic and supplier sync out of the pass.
+  return warmCoreDocuments((request, ownedContext) => serve(request, env, ownedContext, false, true),
+    ctx, scheduledTime, colocatedWarmRoutes, 1);
+}
+
 type EdgeScheduledController = { scheduledTime: number; cron: string; noRetry?: () => void };
 export default { fetch: async (request: Request, env: DeliveryEnv, ctx: EdgeExecutionContext) => {
   try {
