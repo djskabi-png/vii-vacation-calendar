@@ -231,6 +231,18 @@ const worker = {
     // their requested page; the scheduler remains the single durable owner.
     const primary = url.hostname === "www.vii.co.il" || url.hostname === "vii.co.il";
     if (request.method === "GET" || request.method === "HEAD") {
+      const articleAlias = /^(\/(?:en|ru|fr))?\/guides\/article(?:\/?|(\.rsc))$/.exec(url.pathname);
+      const articleIds = articleAlias ? url.searchParams.getAll("id") : [];
+      if (articleIds.length === 1 && /^[a-z0-9-]+$/.test(articleIds[0])) {
+        const { magazineArticles } = await import("../app/data/magazine-data.ts");
+        const article = magazineArticles.find(({ slug }) => slug === articleIds[0]);
+        if (article) {
+          // Resolve a verified legacy ID before the dynamic article path can
+          // interpret the literal word "article" as a magazine slug.
+          const target = new URL(`${articleAlias?.[1] || ""}/guides/${article.slug}${articleAlias?.[2] || ""}`, primary ? primaryOrigin : url.origin);
+          return new Response(null, { status: 308, headers: { Location: target.href, "X-VII-App-Build": publicCacheBuild } });
+        }
+      }
       let managedOverride = false;
       const checkManaged = shouldCheckRedirect(url.pathname);
       if (database && checkManaged) {

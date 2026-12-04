@@ -286,6 +286,16 @@ test("unknown detail IDs do not silently show another place", async () => {
   }
 });
 
+test("legacy guide IDs redirect directly to the published article in the same language", async () => {
+  for (const prefix of ["", "/fr"]) {
+    const article = `${prefix}/guides/choose-the-right-place`;
+    const link = await render(`${prefix}/guides/article?id=choose-the-right-place`);
+    assert.equal(link.status, 308);
+    assert.equal(new URL(link.headers.get("location")).pathname, article);
+    assert.equal((await render(article)).status, 200);
+  }
+});
+
 test("vacation search keeps a complete Airbnb-style party breakdown", async () => {
   const searchBox = await readFile(new URL("../app/components/search-box.tsx", import.meta.url), "utf8");
   for (const label of ["מבוגרים", "ילדים", "תינוקות", "חיות מחמד", "חדרים"]) {
