@@ -14,7 +14,7 @@ test("vacation binary quick filters use the instant URL path and accessible pend
   assert.match(source, /data-quick-filter="pool"/);
   assert.match(source, /pressedControl\?\.setAttribute\("aria-busy", "true"\)/);
   assert.match(source, /event\.currentTarget/);
-  assert.match(source, /results-list[^\n]+aria-busy=\{pendingQuickFilter \? "true" : undefined\}/);
+  assert.match(source, /results-list[^\n]+aria-busy=\{Boolean\(pendingQuickFilter \|\| resultsPending\) \|\| undefined\}/);
   assert.match(source, /window\.history\.pushState\(window\.history\.state, "", nextHref\)/);
   assert.match(source, /window\.scrollTo\(window\.scrollX, preservedScrollY\)/);
   assert.match(source, /removesImplicitLandingDefault/);
