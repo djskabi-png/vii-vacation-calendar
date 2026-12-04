@@ -15,6 +15,7 @@ function fixture(){
  const ctx={pathname:'/booking',searchParams:new URLSearchParams(location.search),timer:{current:null},feedbackTimer:{current:null},pendingHref:{current:null},homeSearchEngaged:{current:false},languageFromPathname,localizedPath,committedRoute:{current:'/booking?place=vacation-11'},active:false,setActive:value=>{ctx.active=value;},setPreview:value=>{ctx.preview=typeof value==="function"?value(ctx.preview):value;},setRetryHref:value=>{ctx.retryHref=value;},URL,NAVIGATION_END_EVENT,NAVIGATION_START_EVENT,NAVIGATION_RECOVERY_DELAY_MS,recoverStalledNavigation,publishedCatalogForNavigation,
  Date:{now:()=>100000},setTimeout:(callback,ms)=>{tasks.set(++next,{callback,ms});return next;},clearTimeout:id=>tasks.delete(id),window:{location,sessionStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},addEventListener:(k,v)=>events.set(k,v),removeEventListener:k=>events.delete(k)},document:{documentElement:{dataset:{}},addEventListener:(k,v)=>events.set(k,v),removeEventListener:k=>events.delete(k)}};
  const callbacks=effects.map(effect=>new Function('ctx',`with(ctx){return ${ts.transpileModule(`const effect=${effect.getText(ast)};`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText.replace(/^const effect\s*=\s*/,'').replace(/;\s*$/,'')};}`)(ctx));
+ ctx.document.querySelector=selector => selector === '[data-vii-home-entry-engaged]' && ctx.homeSearchEngaged.current ? {} : null;
  const listenerIndex=effects.findIndex(effect=>effect.getText(ast).includes('window.addEventListener(NAVIGATION_START_EVENT'));
  const commitIndex=effects.findIndex(effect=>effect.getText(ast).includes('committedRoute.current = committed'));
  assert.ok(listenerIndex>=0&&commitIndex>=0,'the actual recovery/commit effects must exist');
@@ -57,6 +58,17 @@ test('home arrival settles progress without mounting another search', () => {
 test('actual router/back recovery retains exact target and is bounded to one document GET',()=>{
  const f=fixture();f.start('/?from=2026-11-05&guests=6#home-live-deals');assert.equal(f.ctx.active,true);assert.ok([...f.tasks.values()].some(task=>task.ms===8000));f.fire();
  assert.deepEqual(f.replaced,['https://vii.spaplus.co/?from=2026-11-05&guests=6#home-live-deals']);f.start('/trails?area=North');f.fire();assert.equal(f.replaced.length,1);assert.deepEqual([...f.values.keys()],['vii-navigation-recovery-at']);
+});
+test('an engaged home preview survives automatic recovery while other routes retain it', () => {
+ const f = fixture();
+ f.ctx.homeSearchEngaged.current = true;
+ f.start('/fr');
+ f.fire();
+ assert.deepEqual(f.replaced, []);
+ f.start('/fr/events');
+ f.fire();
+ assert.deepEqual(f.replaced, ['https://vii.spaplus.co/fr/events']);
+ f.cleanup();
 });
 test('visible commit and superseded navigation cancel recovery rather than sending the user backwards',()=>{
  const f=fixture();f.start('/events');f.start('/trails?area=North');assert.equal(f.tasks.size,2);f.ctx.pathname='/trails';f.ctx.searchParams=new URLSearchParams('area=North');f.commit();assert.equal(f.tasks.size,0);assert.equal(f.ctx.active,false);assert.equal(f.ctx.pendingHref.current,null);

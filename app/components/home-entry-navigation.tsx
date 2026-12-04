@@ -5,6 +5,7 @@ import { createPortal, flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
 import { localizedPath, stripLanguagePrefix } from "../i18n/locale-routing";
 import { useSiteLanguage } from "../i18n/locale-provider";
+import { spaDealCopy } from "../i18n/spa-deal-copy";
 import { HomeEntrySearchContext, HomeSearchHero } from "./home-search-hero";
 import { SearchBox } from "./search-box";
 import type { HomeEntryDeals } from "../lib/home-entry-offers";
@@ -13,8 +14,8 @@ import { isFreshHomeOffer } from "../lib/home-offer-freshness";
 
 const offerSections = {
   nearby: { id: "home-live-deals", he: "נופש פנוי בתאריכים הקרובים", en: "Available stays", ru: "Доступное жильё", fr: "Séjours disponibles" },
-  holiday: { id: "home-holiday-deals", he: "חופשות בחגים", en: "Holiday stays", ru: "Отдых на праздники", fr: "Séjours pour les fêtes" },
-  spa: { id: "spa-package-deals", he: "חבילות ספא בתאריכים הקרובים", en: "Spa packages for upcoming dates", ru: "Спа-пакеты на ближайшие даты", fr: "Forfaits spa à venir" },
+  holiday: { id: "home-holiday-deals", he: "נופש פנוי בחגים", en: "Available stays for holidays", ru: "Отдых в праздники", fr: "Séjours disponibles pendant les fêtes" },
+  spa: { id: "spa-package-deals", he: spaDealCopy.he.title, en: spaDealCopy.en.title, ru: spaDealCopy.ru.title, fr: spaDealCopy.fr.title },
   events: { id: "home-event-deals", he: "מקומות לאירועים בתאריכים הקרובים", en: "Event venues for upcoming dates", ru: "Площадки для мероприятий на ближайшие даты", fr: "Lieux événementiels pour les prochaines dates" },
 };
 
