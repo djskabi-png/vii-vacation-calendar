@@ -92,7 +92,11 @@ test("filter changes create restorable history entries", () => {
   for (const path of routerPaths) {
     const source = read(path);
     assert.match(source, /router\.push/);
-    assert.doesNotMatch(source, /history\.replaceState/);
+    if (path === "app/events/search/page.tsx") {
+      assert.match(source, /function updateUrl[\s\S]*?history\.pushState/);
+      assert.equal(source.match(/history\.replaceState/g)?.length, 1);
+      assert.match(source, /if \(!eventFrom \|\| searchParams\.get\("guests"\)\) return;[\s\S]*?searchParams\.set\("guests", String\(availabilityGuests\)\);\s*window\.history\.replaceState/);
+    } else assert.doesNotMatch(source, /history\.replaceState/);
   }
   const nativePaths = [
     "app/attractions/attractions-explorer.tsx",
