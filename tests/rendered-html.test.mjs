@@ -50,7 +50,8 @@ async function renderWithCorporateEnabled() {
     const core = await worker.fetch(new Request("http://localhost/sitemaps/core/1.xml", { headers: { accept: "application/xml" } }), env, ctx);
     process.stdout.write(JSON.stringify({ status: page.status, html: await page.text(), sitemapStatus: core.status, sitemap: await core.text() }));`;
   const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "--eval", program], {
-    timeout: 20_000,
+    // Include node startup and the independent module loader under suite load.
+    timeout: 60_000,
     maxBuffer: 2 * 1024 * 1024,
   });
   return JSON.parse(stdout);
