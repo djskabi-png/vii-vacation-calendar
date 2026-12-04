@@ -2,8 +2,10 @@ import { readEffectiveWorldCss } from "./helpers/world-css.mjs";
 import { readMapImplementation } from "./helpers/map-implementation-source.mjs";
 import { readWorldDataSource } from "./helpers/world-data-source.mjs";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { promisify } from "node:util";
 
 const workerPromise = import(new URL("../dist/server/index.js", import.meta.url).href);
 
@@ -21,6 +23,37 @@ async function withDeadline(promise, label) {
 async function render(pathname = "/", init = {}) {
   const { default: worker } = await workerPromise;
   return withDeadline(worker.fetch(new Request(`http://localhost${pathname}`, { ...init, headers: { accept: "text/html", ...(init.headers || {}) } }), { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } }, { waitUntil() {}, passThroughOnException() {} }), pathname);
+}
+
+async function renderWithCorporateEnabled() {
+  // Use a separate isolate because successful flag reads are cached by the Worker.
+  const workerUrl = new URL("../dist/server/index.js", import.meta.url).href;
+  const program = `
+    import { register } from "node:module";
+    const binding = \`export const env = { DB: {
+      prepare(sql) {
+        if (sql !== "SELECT world, enabled FROM vii_world_availability") throw new Error("No D1 fixture for " + sql);
+        return { all: async () => ({ results: [
+          { world: "corporate", enabled: 1 }, { world: "attractions", enabled: 0 }, { world: "gift-card", enabled: 0 }
+        ] }) };
+      }
+    } };\`;
+    const loader = \`export async function resolve(specifier, context, next) {
+      if (specifier === "cloudflare:workers") return { shortCircuit: true, url: \${JSON.stringify("data:text/javascript," + encodeURIComponent(binding))} };
+      return next(specifier, context);
+    }\`;
+    register("data:text/javascript," + encodeURIComponent(loader));
+    const { default: worker } = await import(${JSON.stringify(workerUrl)});
+    const env = { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } };
+    const ctx = { waitUntil() {}, passThroughOnException() {} };
+    const page = await worker.fetch(new Request("http://localhost/corporate", { headers: { accept: "text/html" } }), env, ctx);
+    const core = await worker.fetch(new Request("http://localhost/sitemaps/core/1.xml", { headers: { accept: "application/xml" } }), env, ctx);
+    process.stdout.write(JSON.stringify({ status: page.status, html: await page.text(), sitemapStatus: core.status, sitemap: await core.text() }));`;
+  const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "--eval", program], {
+    timeout: 20_000,
+    maxBuffer: 2 * 1024 * 1024,
+  });
+  return JSON.parse(stdout);
 }
 
 async function readSitemapDocuments() {
@@ -90,12 +123,12 @@ for (const [pathname, expected] of [
   ["/discover/place/spa-6", /ספא במלון דיוויד אינטרקונטיננטל/],
   ["/join", /מצטרפים בדרך שמתאימה בדיוק לעסק שלכם/],
   ["/gift-card", /גיפט קארד אחד/],
-  ["/corporate", /כל מה שצריך כדי לעשות טוב לאנשים שלכם/],
+  ["/corporate", null],
   ["/accessibility", /הצהרת נגישות/],
 ]) {
   test(`server renders ${pathname}`, async () => {
     const response = await render(pathname);
-    if (pathname === "/activities" || pathname === "/gift-card") {
+    if (pathname === "/activities" || pathname === "/gift-card" || pathname === "/corporate") {
       assert.equal(response.status, 307);
       assert.ok(response.headers.get("location"));
       return;
@@ -488,9 +521,9 @@ test("spa booking uses only the supplier handoff while other discovery stays in 
 });
 
 test("gift cards, corporate experiences and MASU form one internal journey", async () => {
-  const [giftResponse, corporateResponse, masuResponse, homeResponse, sitemap, worldData, businessSource, eventSource, discoverySource, translations] = await Promise.all([
+  const [giftResponse, corporate, masuResponse, homeResponse, sitemap, worldData, businessSource, eventSource, discoverySource, translations] = await Promise.all([
     render("/gift-card"),
-    render("/corporate"),
+    renderWithCorporateEnabled(),
     render("/discover/place/masu-home-wellness"),
     render("/"),
     readSitemapDocuments(),
@@ -500,12 +533,15 @@ test("gift cards, corporate experiences and MASU form one internal journey", asy
     readFile(new URL("../app/discover/place/client-page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/i18n/translations.generated.json", import.meta.url), "utf8"),
   ]);
-  const [giftHtml, corporateHtml, masuHtml, homeHtml] = await Promise.all([
-    giftResponse.text(), corporateResponse.text(), masuResponse.text(), homeResponse.text(),
+  const [giftHtml, masuHtml, homeHtml] = await Promise.all([
+    giftResponse.text(), masuResponse.text(), homeResponse.text(),
   ]);
+  const corporateHtml = corporate.html;
   const sitemapXml = sitemap.documents.map((document) => document.xml).join("\n");
   assert.equal(giftResponse.status, 307);
   assert.equal(giftHtml, "");
+  assert.equal(corporate.status, 200);
+  assert.match(corporateHtml, /כל מה שצריך כדי לעשות טוב לאנשים שלכם/);
   assert.match(corporateHtml, /למנהלות רווחה, משאבי אנוש ומועדוני צרכנות/);
   assert.match(corporateHtml, /מועדוני צרכנות וארגונים/);
   assert.match(corporateHtml, /חבילות מלאות שקל להתחיל מהן/);
@@ -525,7 +561,9 @@ test("gift cards, corporate experiences and MASU form one internal journey", asy
   }
   assert.match(homeHtml, /masu-experience--stay/);
   assert.doesNotMatch(sitemapXml, /\/gift-card</);
-  assert.match(sitemapXml, /\/corporate</);
+  assert.doesNotMatch(sitemapXml, /\/corporate</);
+  assert.equal(corporate.sitemapStatus, 200);
+  assert.match(corporate.sitemap, /\/corporate</);
   assert.match(sitemapXml, /masu-home-wellness/);
   assert.match(worldData, /id: "masu-home-wellness"/);
   assert.doesNotMatch(worldData, /id: "masu-home-wellness"[^\n]*rating:/);
