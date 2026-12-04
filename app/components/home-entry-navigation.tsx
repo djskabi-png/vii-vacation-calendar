@@ -9,7 +9,7 @@ import { HomeBodyLoading } from "./home-body-loading";
 import { SearchBox } from "./search-box";
 import { WorldEntrySearchContext } from "./world-entry-search-context";
 import { HOME_ENTRY_READY_EVENT, nationalSearchEntryMode } from "../lib/home-entry-intent";
-import { NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
+import { NAVIGATION_END_EVENT, NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
 import type { WorldAvailability } from "../lib/world-availability";
 import type { SearchMode } from "../data/search-taxonomy";
 
@@ -113,7 +113,6 @@ export function HomeEntryNavigation({ children, availableWorlds }: { children: R
   }, [entry]);
 
   useLayoutEffect(() => {
-    if (entry && transferredEntry !== entry) return;
     function onClick(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-vii-home-entry]") : null;
@@ -121,12 +120,33 @@ export function HomeEntryNavigation({ children, availableWorlds }: { children: R
       const destination = new URL(link.href);
       const destinationPath = pathKey(destination.pathname);
       const mode = nationalSearchEntryMode(destinationPath);
-      if (destination.origin !== location.origin || !mode || !availableWorlds[mode] || destinationPath === pathname || destination.search || destination.hash) return;
+      if (destination.origin !== location.origin || !mode || !availableWorlds[mode] || destination.search || destination.hash) return;
+      const previous = entry && !entry.restored ? entry : null;
+      if (previous?.destination === destinationPath) {
+        event.preventDefault();
+        return;
+      }
+      if (destinationPath === pathname) {
+        if (previous?.sourcePath === pathname) {
+          event.preventDefault();
+          previous.stopWatchingSearch?.();
+          restoreSource(previous);
+          setEntry(null);
+          setTransferredEntry(null);
+          window.dispatchEvent(new Event(NAVIGATION_END_EVENT));
+          router.replace(destinationPath, { scroll: false });
+        }
+        return;
+      }
       const main = document.querySelector<HTMLElement>("#main-content") ?? document.querySelector<HTMLElement>("main");
       const header = link.closest("header.site-header") ?? document.querySelector("header.site-header");
       const container = previewContainer.current;
       if (!main || !header || !container) return;
       event.preventDefault();
+      if (previous) {
+        previous.stopWatchingSearch?.();
+        restoreSource(previous);
+      }
       const preview = document.createElement("main");
       preview.className = mode === "vacation" ? "home-page" : "world-entry-preview";
       preview.dataset.viiHomeEntry = "";
@@ -192,7 +212,7 @@ export function HomeEntryNavigation({ children, availableWorlds }: { children: R
       document.removeEventListener("click", onClick, true);
       delete document.documentElement.dataset.viiHomeEntryReady;
     };
-  }, [availableWorlds, entry, pathname, router, transferredEntry]);
+  }, [availableWorlds, entry, pathname, router]);
 
   useLayoutEffect(() => {
     if (!entry) return;
