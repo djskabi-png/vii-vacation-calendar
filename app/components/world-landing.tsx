@@ -1,7 +1,7 @@
 import { ManagedHomeQuickSearches } from "./managed-home-quick-searches";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { WorldTopicImage } from "./world-topic-image";
+import { SpaLandingHero } from "./national-world-heroes";
 import { BreadcrumbTrail } from "./breadcrumb-trail";
 import { PageShell } from "./page-shell";
 import { DiscoveryCard } from "./discovery-card";
@@ -142,23 +142,14 @@ export async function WorldLanding({
         targetId="world-results"
       >
         {searchMode ? <><SearchBox mode={searchMode} compact showWorlds worldEntrySlot={world === "hourly" && !initialSearchLocation} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFeatures={initialSpaFilters} /><WorldQuickSearches mode={searchMode} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} /></> : null}
-      </DiscoveryWorldHero> : world === "spa" && searchMode ? <section className="spa-discovery-hero">
-        <div className="shell spa-discovery-hero__layout">
-          <div className="spa-discovery-hero__content">
-            <BreadcrumbTrail className="spa-discovery-hero__breadcrumbs" items={breadcrumbItems || [{ name: "ראשי", path: "/" }, { name: worldLabel }]} />
-            <SemanticWorldHeading mode={searchMode} title={title} description={description} />
-            <div className="spa-discovery-hero__proof" aria-label="יתרונות החיפוש" tabIndex={0}>
-              <span><b><SpaCatalogCount fallback={items.length} /></b> בתי ספא</span>
-              <span>מחירים וחבילות במקום אחד</span>
-              <span>חיפוש לפי אזור וחוויה</span>
-            </div>
-          </div>
-          <div className="spa-discovery-hero__visual">
-            {heroPresentation ? <WorldTopicImage image={heroPresentation.heroImages[0]} /> : null}
-          </div>
-          <div className="spa-discovery-hero__search"><SearchBox mode={searchMode} compact showWorlds worldEntrySlot={!initialSearchLocation && !hasTransactionalLandingState} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFeatures={initialSpaFilters} /></div>
-        </div>
-      </section> : <>
+      </DiscoveryWorldHero> : world === "spa" && searchMode ? <SpaLandingHero
+        breadcrumbs={breadcrumbItems || [{ name: "ראשי", path: "/" }, { name: worldLabel }]}
+        heading={<SemanticWorldHeading mode={searchMode} title={title} description={description} />}
+        count={<SpaCatalogCount fallback={items.length} />}
+        image={heroPresentation?.heroImages[0]}
+      >
+        <SearchBox mode={searchMode} compact showWorlds worldEntrySlot={!initialSearchLocation && !hasTransactionalLandingState} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFeatures={initialSpaFilters} />
+      </SpaLandingHero> : <>
         {searchMode && <section className="world-hero"><div className="shell world-hero__inner"><SearchBox mode={searchMode} compact showWorlds initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFeatures={initialSpaFilters} /></div></section>}
         <BreadcrumbTrail className="world-breadcrumbs" items={breadcrumbItems || [{ name: "ראשי", path: "/" }, { name: worldLabel }]} />
         <section className="world-page-heading shell">

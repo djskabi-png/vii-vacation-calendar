@@ -24,11 +24,11 @@ test('popular searches stay in one horizontally scrollable row on desktop and mo
  assert.doesNotMatch(mobileCss,/\.home-page \.home-visual-searches\s*>\s*div:last-child\s*\{[^}]*grid-template-columns:repeat\(2/);
 });
 test('world openings retain H1, intro, search, breadcrumbs and truthful imagery without slogan stacking',()=>{
- const hero=read('app/components/discovery-world-hero.tsx');
+ const hero=read('app/components/discovery-world-hero-view.tsx');
  assert.doesNotMatch(hero,/className="discovery-world-hero__eyebrow"/);
- for(const text of ['<h1>{translate(presentation.title)}</h1>','{translate(presentation.description)}','<BreadcrumbTrail','<WorldTopicImage','{children}'])assert.ok(hero.includes(text),text);
+ for(const text of ['<h1>{presentation.title}</h1>','{presentation.description}','<BreadcrumbTrail','<WorldTopicImage','{children}'])assert.ok(hero.includes(text),text);
  assert.doesNotMatch(read('app/components/world-landing.tsx'),/>הפסקה טובה מתחילה כאן</);
- assert.doesNotMatch(read('app/events/page.tsx'),/className="events-hero__eyebrow"/);
+ assert.doesNotMatch(read('app/components/national-world-heroes.tsx'),/className="events-hero__eyebrow"/);
  assert.match(read('app/events/page.tsx'),/<SearchBox mode="events"/);
 });
 test('search-depth keeps useful SEO, FAQs, reviews and semantic related links without production labels',()=>{

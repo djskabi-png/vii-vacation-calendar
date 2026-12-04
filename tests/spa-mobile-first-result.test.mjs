@@ -10,9 +10,11 @@ test("spa mobile uses the premium hero and keeps the functional filter rail comp
   ]);
 
   assert.match(landing, /searchMode && world !== "spa" && world !== "hourly" && <WorldQuickSearches/);
-  assert.match(landing, /className="spa-discovery-hero"/);
-  assert.match(landing, /spa-discovery-hero__visual/);
-  assert.match(landing, /spa-discovery-hero__search/);
+  const hero = await readFile(new URL("../app/components/national-world-heroes.tsx", import.meta.url), "utf8");
+  assert.match(landing, /<SpaLandingHero/);
+  assert.match(hero, /className="spa-discovery-hero"/);
+  assert.match(hero, /spa-discovery-hero__visual/);
+  assert.match(hero, /spa-discovery-hero__search/);
   assert.match(css, /\.spa-discovery-hero \{[^}]*z-index: 1;[^}]*overflow: visible;/);
   assert.match(css, /@media \(max-width: 560px\)[\s\S]*?\.spa-discovery-hero__visual \{ min-height: 168px; \}/);
   assert.match(css, /\.spa-discovery-hero \+ \.section \{ padding-top: 48px; \}/);

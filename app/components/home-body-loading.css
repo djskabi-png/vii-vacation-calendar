@@ -43,9 +43,6 @@
 
 [data-vii-home-entry-pending] .site-header .header-results-search { visibility: hidden; }
 
-.world-entry-preview { background: var(--page, #f5f9f9); }
-.world-entry-preview__hero { background: var(--surface, #fff); padding-block: clamp(26px, 5vw, 64px) 26px; }
-.world-entry-preview__hero h1 { margin: 0 0 clamp(16px, 3vw, 36px); font-size: clamp(1.65rem, 4vw, 3.1rem); line-height: 1.15; }
 
 [data-vii-home-body] { display: contents; }
 

@@ -10,7 +10,6 @@ import { eventPlaceHref, type EventPlace } from "../data/site-data";
 import { bundledPublicCatalogSummaries } from "../lib/public-catalog-read.ts";
 import { PinIcon } from "../site-header";
 import { StructuredData } from "../components/structured-data";
-import { BreadcrumbTrail } from "../components/breadcrumb-trail";
 import { breadcrumbSchema, collectionSchema } from "../lib/seo";
 import { EventRegionCarousel, type EventRegionCarouselItem } from "../components/event-region-carousel";
 import { EventRail } from "../components/event-rail";
@@ -21,7 +20,7 @@ import { PlacePreviewCard } from "../components/place-preview-card";
 import { discoveryItems } from "../data/world-data";
 import { EventQuickSearches } from "../components/event-quick-searches";
 import { readEventLandingPresentation } from "../lib/event-landing-presentation";
-import { WorldTopicImage } from "../components/world-topic-image";
+import { EventsLandingHero } from "../components/national-world-heroes";
 import { SearchAfterResults } from "../components/search-after-results";
 import { serverPublicCopy } from "../i18n/server-public-copy";
 import { localizedPath, type SiteLanguage } from "../i18n/locale-routing";
@@ -83,21 +82,14 @@ export default async function EventsPage() {
     <PageShell variant="events">
       <main id="main-content" className="events-page">
         <StructuredData data={breadcrumbSchema([{ name: translate("ראשי"), path: localizedPath("/", language) }, { name: translate("אירועים"), path: localizedPath("/events", language) }])} />
-        <section className="events-hero">
-          <div className="shell events-hero__layout">
-            <div className="events-hero__content">
-              <BreadcrumbTrail className="events-hero__breadcrumbs" items={[{ name: translate("ראשי"), path: localizedPath("/", language) }, { name: translate("אירועים") }]} />
-              <span className="sr-only">{presentation.eyebrow}</span>
-              <h1>{presentation.title}</h1>
-              <p>{presentation.description}</p>
-              <div className="events-hero__proof" aria-label={translate("יתרונות החיפוש")} tabIndex={0}>{presentation.proof.map((item, index) => <span key={item}>{index === 0 ? <b>{sourceEventPlaces.length}</b> : null}{item}</span>)}</div>
-            </div>
-            <div className="events-hero__visual">
-              <WorldTopicImage image={presentation.heroImages[0]} />
-            </div>
-            <div className="events-hero__search"><SearchBox mode="events" compact showWorlds worldEntrySlot /></div>
-          </div>
-        </section>
+        <EventsLandingHero
+          breadcrumbs={[{ name: translate("ראשי"), path: localizedPath("/", language) }, { name: translate("אירועים") }]}
+          presentation={presentation}
+          count={sourceEventPlaces.length}
+          proofLabel={translate("יתרונות החיפוש")}
+        >
+          <SearchBox mode="events" compact showWorlds worldEntrySlot />
+        </EventsLandingHero>
         <Suspense fallback={<div className="shell"><ResultsLoading label={translate("טוענים מקומות שמתאימים לחיפוש...")} /></div>}>
           <EventsDiscoveryBody sourceEventPlaces={sourceEventPlaces} searchPlaces={searchPlaces} presentation={presentation} language={language} translate={translate} />
         </Suspense>

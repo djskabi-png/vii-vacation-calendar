@@ -22,7 +22,8 @@ test("provider topics use dedicated routed pages", () => {
   assert.match(route, /managedTitle=\{category\.title\}/);
   const hero = read("app/components/discovery-world-hero.tsx");
   assert.match(hero, /await serverPublicCopy\(\)/);
-  assert.match(hero, /<h1>\{translate\(presentation\.title\)\}<\/h1>/);
+  assert.match(hero, /title: translate\(presentation\.title\)/);
+  assert.match(read("app/components/discovery-world-hero-view.tsx"), /<h1>\{presentation\.title\}<\/h1>/);
   assert.doesNotMatch(results, /pushState\([^)]*category/);
   assert.match(landing, /world !== "providers"/);
 });

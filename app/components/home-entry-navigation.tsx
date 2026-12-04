@@ -7,6 +7,12 @@ import { useSiteLanguage } from "../i18n/locale-provider";
 import { HomeSearchHero } from "./home-search-hero";
 import { HomeBodyLoading } from "./home-body-loading";
 import { SearchBox } from "./search-box";
+import { DiscoveryWorldHeroView } from "./discovery-world-hero-view";
+import { EventsLandingHero, SpaLandingHero } from "./national-world-heroes";
+import { WorldQuickSearches } from "./world-quick-searches";
+import { defaultEventHero } from "../lib/event-hero-defaults";
+import { defaultWorldLandingPresentations } from "../lib/world-landing-defaults";
+import { localizedPath } from "../i18n/locale-routing";
 import { WorldEntrySearchContext } from "./world-entry-search-context";
 import { HOME_ENTRY_READY_EVENT, nationalSearchEntryMode } from "../lib/home-entry-intent";
 import { NAVIGATION_END_EVENT, NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
@@ -24,7 +30,6 @@ type Entry = {
   stopWatchingSearch?: () => void;
   keyboard: boolean;
   focused: HTMLElement | null;
-  interacted: boolean;
   restored?: boolean;
 };
 
@@ -56,11 +61,33 @@ function moveSearch(slot: HTMLElement, entry: Entry) {
   }
 }
 
-const worldEntryTitles = {
-  spa: "בתי ספא בישראל",
-  events: "מקומות לאירועים בישראל",
-  hourly: "חדרים לפי שעה בישראל",
-} as const;
+const worldEntryBreadcrumbs = { spa: "בתי ספא", events: "אירועים", hourly: "חדרים לפי שעה" } as const;
+
+function NationalWorldEntryHero({ mode }: { mode: keyof typeof worldEntryBreadcrumbs }) {
+  const { language, translate } = useSiteLanguage();
+  const breadcrumbs = [
+    { name: translate("ראשי"), path: localizedPath("/", language) },
+    { name: translate(worldEntryBreadcrumbs[mode]) },
+  ];
+  const search = <SearchBox mode={mode} compact showWorlds worldEntrySlot />;
+  const source = mode === "events" ? defaultEventHero : defaultWorldLandingPresentations[mode];
+  const title = translate(source.title);
+  const description = translate(source.description);
+  if (mode === "events") {
+    return <EventsLandingHero breadcrumbs={breadcrumbs} proofLabel={translate("יתרונות החיפוש")} presentation={{
+      ...defaultEventHero, title, description, eyebrow: translate(source.eyebrow), proof: source.proof.map(translate),
+    }}>{search}</EventsLandingHero>;
+  }
+  if (mode === "spa") {
+    return <SpaLandingHero breadcrumbs={breadcrumbs} heading={<><h1>{title}</h1><p>{description}</p></>} image={source.heroImages[0]} translate={translate}>
+      {search}
+    </SpaLandingHero>;
+  }
+  const hourly = defaultWorldLandingPresentations.hourly;
+  return <DiscoveryWorldHeroView type="hourly" breadcrumbs={breadcrumbs} countLabel={translate("מקומות לשהייה קצרה")} targetId="world-results" presentation={{
+    ...hourly, title, description, eyebrow: translate(hourly.eyebrow), proof: hourly.proof.map(translate) as typeof hourly.proof,
+  }}>{search}<WorldQuickSearches mode={mode} /></DiscoveryWorldHeroView>;
+}
 
 export function HomeEntryNavigation({ children, availableWorlds }: { children: ReactNode; availableWorlds: WorldAvailability }) {
   const pathname = pathKey(usePathname() || "/");
@@ -148,16 +175,20 @@ export function HomeEntryNavigation({ children, availableWorlds }: { children: R
         restoreSource(previous);
       }
       const preview = document.createElement("main");
-      preview.className = mode === "vacation" ? "home-page" : "world-entry-preview";
+      preview.className = mode === "vacation" ? "home-page" : mode === "events" ? "events-page"
+        : `world-page world-page--${mode} world-page--with-cross-sell${mode === "spa" ? " site-page--spa" : ""}`;
       preview.dataset.viiHomeEntry = "";
       preview.dataset.viiWorldEntryDestination = destinationPath;
       preview.dataset.world = mode;
       preview.dataset.worldSurface = mode;
       preview.style.position = "absolute";
-      preview.style.insetInline = "0";
+      const surface = header.closest(".site-page") ?? document.body;
       const positionPreview = () => {
         const top = header.getBoundingClientRect().bottom + window.scrollY;
+        const bounds = surface.getBoundingClientRect();
         preview.style.top = `${top}px`;
+        preview.style.left = `${bounds.left + surface.clientLeft + window.scrollX}px`;
+        preview.style.width = `${surface.clientWidth}px`;
         document.body.style.setProperty("--vii-home-entry-height", `${top + preview.getBoundingClientRect().height}px`);
       };
       const sizeObserver = new ResizeObserver(positionPreview);
@@ -172,9 +203,8 @@ export function HomeEntryNavigation({ children, availableWorlds }: { children: R
       const search = document.createElement("div");
       search.style.display = "contents";
       const next: Entry = { sourcePath: pathname, destination: destinationPath, mode, sourceMain: main,
-        preview, releasePreviewLayout, search, keyboard: event.detail === 0, focused: null, interacted: false };
+        preview, releasePreviewLayout, search, keyboard: event.detail === 0, focused: null };
       const noteInteraction = () => {
-        next.interacted = true;
         preview.dataset.viiHomeEntryEngaged = "";
       };
       search.addEventListener("input", noteInteraction);
@@ -240,15 +270,11 @@ export function HomeEntryNavigation({ children, availableWorlds }: { children: R
 
   useEffect(() => {
     if (!entry || !previewVisible) return;
-    // The router can take longer than the preview deadline. A visitor who
-    // started using search must keep that same form and its current input.
-    const timeout = window.setTimeout(() => { if (!entry.interacted) setEntry(null); }, 8000);
+    // NavigationProgress owns stalled-route recovery. Keep the destination
+    // visible while it retries or shows a retry action.
     const pageLeft = () => setEntry(null);
     window.addEventListener("popstate", pageLeft, { once: true });
-    return () => {
-      window.clearTimeout(timeout);
-      window.removeEventListener("popstate", pageLeft);
-    };
+    return () => window.removeEventListener("popstate", pageLeft);
   }, [entry, previewVisible]);
 
   return <WorldEntrySearchContext.Provider value={arrived && entry ? { mode: entry.mode, attach: attachSearch } : null}>
@@ -260,10 +286,7 @@ export function HomeEntryNavigation({ children, availableWorlds }: { children: R
           <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")} />
           <HomeBodyLoading label={translate("פותחים את דף הבית...")} />
         </> : <>
-          <section className="world-entry-preview__hero"><div className="shell">
-            <h1>{translate(worldEntryTitles[entry.mode])}</h1>
-            <SearchBox mode={entry.mode} compact showWorlds worldEntrySlot />
-          </div></section>
+          <NationalWorldEntryHero mode={entry.mode} />
           <HomeBodyLoading label={translate("טוענים מקומות שמתאימים לחיפוש...")} />
         </>}
       </WorldEntrySearchContext.Provider>, entry.preview,

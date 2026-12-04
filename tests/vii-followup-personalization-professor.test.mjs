@@ -68,7 +68,7 @@ test("unit cards reserve the secondary panel for size and gallery arrows have on
 });
 
 test("non-place landing headings carry explicit search intent", () => {
-  assert.match(read("../app/lib/event-landing-presentation.ts"), /מקומות לאירועים בישראל/);
+  assert.match(read("../app/lib/event-hero-defaults.ts"), /מקומות לאירועים בישראל/);
   assert.match(read("../app/guides/page.tsx"), /מדריכי נופש, ספא ואירועים בישראל/);
-  assert.match(read("../app/lib/world-landing-presentation.ts"), /חדרים לפי שעה בישראל/);
+  assert.match(read("../app/lib/world-landing-defaults.ts"), /חדרים לפי שעה בישראל/);
 });

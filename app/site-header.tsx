@@ -18,6 +18,7 @@ import type { ManagedLink } from "./lib/content-studio";
 import { useWorldAvailability } from "./components/world-availability-provider";
 import { dateLabelFromSearch, initialVacationParty, SearchBox, warmQuickChoices } from "./components/search-box";
 import { SearchWorldTabs } from "./components/world-switcher";
+import { nationalSearchEntryMode } from "./lib/home-entry-intent";
 import { useOverlayScrollbar } from "./components/use-overlay-scrollbar";
 import { CalendarIcon, GiftIcon, PinIcon, SearchIcon } from "./components/site-icons";
 import { hasInPageSearchSurface, OPEN_RESULT_SEARCH, showsHeaderSearch, usesHeaderSearchForResults } from "./lib/header-search-visibility";
@@ -240,7 +241,7 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
     <div className="menu-layer" role="dialog" aria-modal="true" aria-label={translate("תפריט האתר")} onMouseDown={(event) => event.target === event.currentTarget && closeMenu()}>
       <nav ref={menuPanelRef} className="menu-panel" aria-label={translate("ניווט מלא")}>
         <div className="menu-panel__head">
-          <Link href={homeHref} prefetch={false} onClick={closeMenu} aria-label={translate("וי פור ויקיישן, דף הבית")} data-global-feedback="true" data-loading-label={homeLoadingLabel}>
+          <Link href={homeHref} prefetch={false} data-vii-home-entry onClick={closeMenu} aria-label={translate("וי פור ויקיישן, דף הבית")} data-global-feedback="true" data-loading-label={homeLoadingLabel}>
             <img src="/vii-logo.png" alt={translate("וי פור ויקיישן")} title={translate("וי פור ויקיישן")} />
           </Link>
           <button ref={closeButtonRef} type="button" onClick={closeMenu} aria-label={translate("סגירת תפריט")}><CloseIcon /></button>
@@ -279,7 +280,7 @@ export function SiteHeader({ variant = "vacation", searchPlace, searchDestinatio
             <ArrowIcon />
           </Link>
           {managedNav.map((item) => (
-            <Link key={item.href} href={item.href} onClick={closeMenu}>
+            <Link key={item.href} href={item.href} data-vii-home-entry={nationalSearchEntryMode(item.href) ? "" : undefined} onClick={closeMenu}>
               <span><strong>{translate(item.label)}</strong><small>{translate(item.description)}</small></span>
               <ArrowIcon />
             </Link>

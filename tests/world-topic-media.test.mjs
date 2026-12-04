@@ -48,7 +48,7 @@ test("shared visual has one decorative topic image, no production label and no b
   assert.doesNotMatch(component, /figcaption|Illustrative image|תמונת המחשה/);
   assert.match(component, /srcSet=/); assert.match(component, /width=\{1200\} height=\{800\}/);
   assert.doesNotMatch(component, /<a |<Link |item\.name|figures\.map|fetch\(/);
-  for (const file of ["discovery-world-hero.tsx", "world-landing.tsx", "../events/page.tsx"]) {
+  for (const file of ["discovery-world-hero-view.tsx", "national-world-heroes.tsx"]) {
     const path = file.startsWith("../") ? `../app/${file.slice(3)}` : `../app/components/${file}`;
     const source = await readFile(new URL(path, import.meta.url), "utf8");
     assert.match(source, /<WorldTopicImage/);

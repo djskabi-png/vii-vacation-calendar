@@ -16,11 +16,14 @@ test("world landing breadcrumbs follow the search rail and precede the page head
 });
 
 test("events keeps breadcrumbs, heading and complete search inside its unique hero", () => {
-  const source = read("app/events/page.tsx");
+  const source = read("app/events/page.tsx") + read("app/components/national-world-heroes.tsx");
+  const markup = source.slice(source.indexOf('export function EventsLandingHero'));
+  assert.match(source, /<EventsLandingHero[\s\S]*?<SearchBox mode="events" compact showWorlds[\s\S]*?<\/EventsLandingHero>/);
   const hero = source.indexOf('className="events-hero"');
   const breadcrumb = source.indexOf('className="events-hero__breadcrumbs"');
   const heading = source.indexOf("<h1>{presentation.title}</h1>");
-  const search = source.indexOf('<SearchBox mode="events" compact showWorlds');
+  const search = source.indexOf('className="events-hero__search"');
+  assert.match(markup, /className="events-hero__search">\{children\}/);
   assert.ok(hero >= 0 && breadcrumb > hero && heading > breadcrumb && search > heading);
 });
 

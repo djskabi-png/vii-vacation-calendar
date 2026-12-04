@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { worldStyleSources, composeWorldStyles } from './world-style-slots.mjs';
-import { criticalCssProjection } from './public-critical-css.mjs';
+import { criticalCssProjection, nationalHeroRules } from './public-critical-css.mjs';
 
 export const publicStyleFiles = ['globals.css', 'results-view.css', 'mobile-stability.css', 'app-experience.css', 'site-polish.css', 'mobile-polish.css', 'preview-card-consistency.css', 'slider-card-compact.css', 'direct-phone-link.css', 'pwa.css', 'components/home-body-loading.css'];
 const worlds = ['vacations', 'events', 'hourly', 'spa'];
@@ -27,7 +27,7 @@ export function publicStyleBundleSources(root = process.cwd()) {
       const css = sources.slots.get(slot.marker);
       // Date/audience pickers belong to the global search, not only their world.
       const sharedPicker = /\.(?:event-date|event-calendar|event-period|vacation-party|spa-date|spa-calendar|spa-audience|spa-no-date|spa-count|spa-time|spa-no-preference)/.test(css);
-      if (world !== 'all' && slot.world !== world && !sharedPicker) selected.slots.set(slot.marker, '');
+      if (world !== 'all' && slot.world !== world && !sharedPicker) selected.slots.set(slot.marker, nationalHeroRules(css));
     }
     result[world] = `${composeWorldStyles(global, selected).replace('@import "./public-fonts.css";', fonts)}\n${tail}${world === 'all' || world === 'spa' ? `\n${spaDiscoveryCards}` : ''}`;
   }

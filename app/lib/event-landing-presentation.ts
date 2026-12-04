@@ -1,7 +1,8 @@
+import { defaultEventHero } from "./event-hero-defaults.ts";
 import { readPublishedContent, type EditorialContent } from "./content-studio.ts";
 import type { D1Database } from "../../types/cloudflare-runtime";
 import { isBannedPublicMedia, resolvePublicSliderMedia } from "./public-media-policy.ts";
-import { resolveWorldTopicImage, validWorldTopicImage, worldTopicMedia } from "./world-topic-media.ts";
+import { resolveWorldTopicImage, validWorldTopicImage } from "./world-topic-media.ts";
 import { runtimeDatabase } from "./runtime-database.ts";
 import { readOnceInServerRequest } from "./server-request-reads.ts";
 import { approvedEventDiscoveryPaths, normalizeApprovedDiscoveryHref } from "./approved-discovery-hrefs.ts";
@@ -16,8 +17,6 @@ export type EventLandingSearchItem = {
   visible: boolean;
 };
 
-type HeroImage = { src: string; alt: string };
-
 const defaultQuickSearches: EventLandingSearchItem[] = [
   { id: "birthdays", label: "ימי הולדת", note: "לופטים ומתחמים לחגיגה", href: approvedEventDiscoveryPaths.birthdays, image: "/api/vii/media/5962a5b1c42c285.jpeg", imageAlt: "מתחם מעוצב לחגיגת יום הולדת", visible: true },
   { id: "family", label: "אירועים משפחתיים", note: "מקום שמתאים לכל המשפחה", href: approvedEventDiscoveryPaths.family, image: "/api/vii/media/44677127ddf2c2e.jpeg", imageAlt: "מתחם לאירוע משפחתי", visible: true },
@@ -28,11 +27,7 @@ const defaultQuickSearches: EventLandingSearchItem[] = [
 ];
 
 export const defaultEventLandingPresentation = {
-  title: "מקומות לאירועים בישראל",
-  description: "בוחרים אזור, תאריך וכמות משתתפים ומוצאים מקום שמתאים בדיוק לאירוע שלכם.",
-  eyebrow: "מוצאים מקום לחגוג בו",
-  proof: ["מקומות בכל הארץ", "חיפוש לפי כמות וסוג אירוע", "השוואה במקום אחד"],
-  heroImages: [worldTopicMedia.events] satisfies HeroImage[],
+  ...defaultEventHero,
   quickSearchEyebrow: "מתחילים מהסגנון שלכם",
   quickSearchTitle: "חיפושים מהירים לאירוע",
   quickSearches: defaultQuickSearches

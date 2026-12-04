@@ -18,16 +18,19 @@ test("shared world pages follow search, breadcrumbs, heading, results order", as
 
 test("events landing follows the same page hierarchy", async () => {
   const source = await readFile(new URL("../app/events/page.tsx", import.meta.url), "utf8");
-  const hero = source.indexOf('className="events-hero"');
-  const breadcrumbs = source.indexOf('className="events-hero__breadcrumbs"');
-  const heading = source.indexOf("<h1>{presentation.title}</h1>");
+  const markup = await readFile(new URL("../app/components/national-world-heroes.tsx", import.meta.url), "utf8");
+  const hero = markup.indexOf('className="events-hero"');
+  const breadcrumbs = markup.indexOf('className="events-hero__breadcrumbs"');
+  const heading = markup.indexOf("<h1>{presentation.title}</h1>");
   const search = source.indexOf('<SearchBox mode="events" compact showWorlds');
   const quickSearches = source.indexOf("<EventQuickSearches");
   const results = source.indexOf('className="section shell event-region-section"');
 
   assert.ok(hero >= 0 && hero < breadcrumbs);
   assert.ok(breadcrumbs < heading);
-  assert.ok(heading < search);
+  assert.ok(heading < markup.indexOf('className="events-hero__search"'));
+  assert.ok(source.indexOf("<EventsLandingHero") < search);
+  assert.ok(search < source.indexOf("</EventsLandingHero>"));
   assert.ok(search < quickSearches && quickSearches < results);
   assert.match(source, /<SearchBox mode="events" compact showWorlds/);
 });

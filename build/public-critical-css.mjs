@@ -10,6 +10,19 @@ export function selectorKey(value) {
 }
 const selected = new Set(captures.selectors.map(selectorKey));
 
+const nationalHeroSelector = /\.(?:events-hero|spa-discovery-hero|discovery-world-hero)(?![a-z])/;
+export function nationalHeroRules(source) {
+  if (!nationalHeroSelector.test(source)) return "";
+  const root = postcss.parse(source);
+  root.walkRules(rule => {
+    if (!nationalHeroSelector.test(rule.selector)) rule.remove();
+  });
+  root.walkAtRules(rule => {
+    if (!rule.nodes?.length) rule.remove();
+  });
+  return root.toString();
+}
+
 export function criticalCssProjection(source) {
   const root = postcss.parse(source);
   root.walkRules(rule => {

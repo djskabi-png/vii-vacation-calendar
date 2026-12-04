@@ -59,6 +59,10 @@ export function WorldSwitcher({ active = "vacation" }: { active?: PublicWorldId 
   };
   const navigateFromSwitcher = (event: ReactMouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.defaultPrevented) {
+      closeSwitcher();
+      return;
+    }
     event.preventDefault();
     const href = event.currentTarget.getAttribute("href");
     if (!href) return;
@@ -74,7 +78,7 @@ export function WorldSwitcher({ active = "vacation" }: { active?: PublicWorldId 
       <summary ref={triggerRef}><span><strong className="world-label-full">{headerWorldLabel(active, language)}</strong><strong className="world-label-compact">{headerWorldCompactLabel(active, language)}</strong></span><WorldToggleIcon /></summary>
       <nav className="world-dock__panel" aria-label={translate("חיפוש ומעבר בין עולמות")}>
         <header><span>{translate("כל מה שכיף לעשות")}</span><strong>{translate("מה תרצו לחפש?")}</strong></header>
-        {headerWorldOptions(language).filter((world) => enabled(world.id)).map((world) => { const href = localizedPath(world.href, language); const isActive = world.id === (active === "activities" ? "attractions" : active); return <Link key={world.id} className={isActive ? "active" : ""} aria-current={isActive ? "page" : undefined} href={href} prefetch={false} onClick={navigateFromSwitcher}><span className={`world-mark world-mark--${world.id}`} aria-hidden="true" /><span><b>{world.label}</b><small>{translate(world.description)}</small></span></Link>; })}
+        {headerWorldOptions(language).filter((world) => enabled(world.id)).map((world) => { const href = localizedPath(world.href, language); const isActive = world.id === (active === "activities" ? "attractions" : active); return <Link key={world.id} className={isActive ? "active" : ""} aria-current={isActive ? "page" : undefined} href={href} prefetch={false} data-vii-home-entry={nationalSearchEntryMode(href) ? "" : undefined} onClick={navigateFromSwitcher}><span className={`world-mark world-mark--${world.id}`} aria-hidden="true" /><span><b>{world.label}</b><small>{translate(world.description)}</small></span></Link>; })}
       </nav>
     </details>
   );

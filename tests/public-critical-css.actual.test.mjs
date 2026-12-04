@@ -98,8 +98,26 @@ test('the three additional world roots have real desktop/mobile captures and bou
     assert.ok(markup.includes('vii-critical:'));
     assert.ok(markup.includes('media="print"'));
     assert.ok(virtual.criticalStyles[world].length > 10_000);
-    assert.ok(virtual.criticalStyles[world].length < 220_000);
+    // Spa additionally carries the actual Events hero's first-paint rules for a cross-world click.
+    assert.ok(virtual.criticalStyles[world].length < (world === 'spa' ? 221_000 : 220_000));
     assert.ok(virtual.criticalStyles[world].includes('Rubik'));
+  }
+});
+
+test('each search world can paint the real destination hero before Flight arrives', () => {
+  const entry = readFileSync('app/components/home-entry-navigation.tsx', 'utf8');
+  const events = readFileSync('app/events/page.tsx', 'utf8');
+  const landing = readFileSync('app/components/world-landing.tsx', 'utf8');
+  const discovery = readFileSync('app/components/discovery-world-hero.tsx', 'utf8');
+  assert.doesNotMatch(entry, /world-entry-preview__hero/);
+  for (const [hero, page] of [['EventsLandingHero', events], ['SpaLandingHero', landing], ['DiscoveryWorldHeroView', discovery]]) {
+    assert.ok(entry.includes('<' + hero));
+    assert.ok(page.includes('<' + hero));
+  }
+  for (const world of ['vacations', 'spa', 'events', 'hourly']) {
+    for (const prefix of ['events-hero', 'spa-discovery-hero', 'discovery-world-hero']) {
+      assert.ok(virtual.criticalStyles[world].includes('.' + prefix + '__layout{'), world + ': ' + prefix);
+    }
   }
 });
 

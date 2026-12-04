@@ -26,11 +26,12 @@ test("event landing management accepts safe complete presentation data and rejec
 });
 
 test("content studio seeds and exposes the events landing as a versioned public control", async () => {
-  const [inventory, editor, route, page] = await Promise.all([
+  const [inventory, editor, route, page, hero] = await Promise.all([
     readFile(new URL("../app/lib/content-studio-inventory.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/admin/content-studio/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/admin/content-studio/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/events/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/national-world-heroes.tsx", import.meta.url), "utf8"),
   ]);
   assert.match(inventory, /type: "events", key: "landing"/);
   assert.match(inventory, /key === "landing" \? "\/events"/);
@@ -38,7 +39,8 @@ test("content studio seeds and exposes the events landing as a versioned public 
   assert.match(editor, /הוספת חיפוש מהיר/);
   assert.match(route, /validEventLandingAttributes/);
   assert.match(page, /readEventLandingPresentation/);
-  assert.match(page, /<WorldTopicImage image=\{presentation\.heroImages\[0\]\}/);
+  assert.match(page, /<EventsLandingHero[\s\S]*?presentation=\{presentation\}/);
+  assert.match(hero, /<WorldTopicImage image=\{presentation\.heroImages\[0\]\}/);
   assert.match(page, /<EventQuickSearches/);
   assert.equal(defaultEventLandingPresentation.quickSearches.length, 6);
 });

@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import * as content from '../app/lib/content-studio.ts';
 import * as faq from '../app/lib/world-landing-faq.ts';
 import * as media from '../app/lib/world-topic-media.ts';
+import * as defaults from '../app/lib/world-landing-defaults.ts';
 
 const source = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 function presentation(db) {
@@ -15,6 +16,7 @@ function presentation(db) {
     if (name === './content-studio.ts') return content;
     if (name === './world-landing-faq.ts') return faq;
     if (name === './world-topic-media.ts') return media;
+    if (name === './world-landing-defaults.ts') return defaults;
     if (name === './runtime-database.ts') return { runtimeDatabase: async () => db };
     throw Error('Unexpected dependency: ' + name);
   }, module, module.exports);
