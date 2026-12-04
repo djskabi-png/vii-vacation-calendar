@@ -52,6 +52,7 @@ export default async function HomePage() {
         <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")}>
           <Suspense fallback={null}><HomeManagedSearches language={language} /></Suspense>
         </HomeSearchHero>
+        <div data-vii-home-entry-offer-slot style={{ display: "contents" }} />
 
         <Suspense fallback={null}><HomeNearbyDealsSeeded locale={language} /></Suspense>
         <Suspense fallback={null}><HomeHolidayDealsSeeded locale={language} /></Suspense>

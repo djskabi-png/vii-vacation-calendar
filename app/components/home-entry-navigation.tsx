@@ -7,6 +7,9 @@ import { localizedPath, stripLanguagePrefix } from "../i18n/locale-routing";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { HomeEntrySearchContext, HomeSearchHero } from "./home-search-hero";
 import { SearchBox } from "./search-box";
+import type { HomeEntryDeals } from "../lib/home-deals-snapshot";
+import { dealClockKey } from "../lib/deal-clock";
+import { isFreshHomeOffer } from "../lib/home-offer-freshness";
 
 type Entry = {
   sourcePath: string;
@@ -16,8 +19,12 @@ type Entry = {
   preview: HTMLElement;
   releasePreviewLayout: () => void;
   search: HTMLElement;
+  offerHost: HTMLElement;
+  stopWatchingOffers?: () => void;
   keyboard: boolean;
   focused: HTMLElement | null;
+  interacted: boolean;
+  deals: HomeEntryDeals | null;
 };
 
 function pathKey(path: string) {
@@ -45,7 +52,28 @@ function moveSearch(slot: HTMLElement, entry: Entry) {
   }
 }
 
-export function HomeEntryNavigation({ children, vacationEnabled }: { children: ReactNode; vacationEnabled: boolean }) {
+function moveOffers(slot: HTMLElement, entry: Entry) {
+  if (entry.stopWatchingOffers) return;
+  const home = slot.closest("main");
+  const target = home?.querySelector("[data-vii-home-entry-offer-slot]");
+  if (!home || !target || !entry.deals) return;
+  const verifiedCards = "#home-live-deals-rail a[href], #home-holiday-deals-rail a[href], #spa-package-deals-rail a[href], #home-event-deals-rail a[href]";
+  const stop = () => {
+    observer.disconnect();
+    window.clearTimeout(timeout);
+    entry.offerHost.remove();
+  };
+  const observer = new MutationObserver(() => { if (home.querySelector(verifiedCards)) stop(); });
+  const timeout = window.setTimeout(stop, 8000);
+  entry.stopWatchingOffers = stop;
+  if (home.querySelector(verifiedCards)) stop();
+  else {
+    target.append(entry.offerHost);
+    observer.observe(home, { childList: true, subtree: true });
+  }
+}
+
+export function HomeEntryNavigation({ children, vacationEnabled, deals }: { children: ReactNode; vacationEnabled: boolean; deals?: HomeEntryDeals | null }) {
   const pathname = pathKey(usePathname() || "/");
   const { language, translate } = useSiteLanguage();
   const [entry, setEntry] = useState<Entry | null>(null);
@@ -60,13 +88,14 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
   const attachSearch = useCallback((slot: HTMLDivElement | null) => {
     if (!slot || !entry) return;
     moveSearch(slot, entry);
+    moveOffers(slot, entry);
     // On Safari the active popover closes if its host leaves the document.
     // Keep the preview attached until the real slot has received that host.
     restoreSource(entry);
     setTransferredEntry(entry);
   }, [entry]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!vacationEnabled || entry || !/^\/(events|spas|hourly)(?:\/|$)/.test(stripLanguagePrefix(pathname))) return;
     function onClick(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -96,8 +125,14 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       };
       const search = document.createElement("div");
       search.style.display = "contents";
+      const offerHost = document.createElement("div");
+      offerHost.style.display = "contents";
+      const now = new Date();
+      const verified = deals && dealClockKey(now) === deals.clockKey && isFreshHomeOffer(deals, now.getTime()) ? deals : null;
       const next: Entry = { sourcePath: pathname, destination: home, sourceMain: main,
-        originalDisplay: main.style.display, preview, releasePreviewLayout, search, keyboard: event.detail === 0, focused: null };
+        originalDisplay: main.style.display, preview, releasePreviewLayout, search, offerHost, keyboard: event.detail === 0, focused: null, interacted: false, deals: verified };
+      search.addEventListener("input", () => { next.interacted = true; });
+      search.addEventListener("click", () => { next.interacted = true; });
       search.addEventListener("focusin", event => {
         if (event.target instanceof HTMLElement) next.focused = event.target;
       });
@@ -124,7 +159,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
     }
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [entry, home, pathname, vacationEnabled]);
+  }, [deals, entry, home, pathname, vacationEnabled]);
 
   useLayoutEffect(() => {
     if (!entry) return;
@@ -146,12 +181,16 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
     return () => {
       restoreSource(entry);
       entry.search.remove();
+      entry.stopWatchingOffers?.();
+      entry.offerHost.remove();
     };
   }, [entry]);
 
   useEffect(() => {
     if (!entry || !previewVisible) return;
-    const timeout = window.setTimeout(() => setEntry(null), 8000);
+    // The router can take longer than the preview deadline. A visitor who
+    // started using search must keep that same form and its current input.
+    const timeout = window.setTimeout(() => { if (!entry.interacted) setEntry(null); }, 8000);
     const pageLeft = () => setEntry(null);
     window.addEventListener("popstate", pageLeft, { once: true });
     return () => {
@@ -165,8 +204,25 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
     {previewVisible && entry ? createPortal(
       <HomeEntrySearchContext.Provider value={attachPreviewSearch}>
         <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")} />
+        {entry.deals && <div ref={element => { if (element && !entry.offerHost.isConnected) element.append(entry.offerHost); }} style={{ display: "contents" }} />}
       </HomeEntrySearchContext.Provider>, entry.preview,
     ) : null}
+    {entry?.deals ? createPortal(<section className="section home-vacation-discovery" aria-label={translate("נופש פנוי בתאריכים הקרובים")}>
+          <div className="shell home-vacation-strip">
+            <div className="home-vacation-strip__head"><h2>{translate("נופש פנוי בתאריכים הקרובים")}</h2></div>
+            <div className="home-vacation-strip__track home-vacation-strip__track--destinations" data-vii-home-entry-offers>
+              {entry.deals.deals.map(({ siteID, name, city, image, priceGuests, roomID }) => {
+                const { dates, period } = entry.deals!;
+                const query = new URLSearchParams({ id: `vacation-${siteID}`, from: dates.from, till: dates.till, guests: String(priceGuests), source: "home-deals", period });
+                if (roomID) query.set("roomID", String(roomID));
+                return <a key={siteID} className="home-vacation-card home-vacation-card--destination" href={localizedPath("/business", language) + "?" + query}>
+                  {image && <img src={image} alt="" decoding="async" />}
+                  <div><h3>{name}</h3><p>{city}</p></div>
+                </a>;
+              })}
+            </div>
+          </div>
+        </section>, entry.offerHost) : null}
     {entry ? createPortal(<SearchBox homePreview showWorlds homeEntryPath={entry.destination} />, entry.search) : null}
   </HomeEntrySearchContext.Provider>;
 }

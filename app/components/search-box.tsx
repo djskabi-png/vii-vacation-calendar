@@ -55,7 +55,7 @@ import { discoveryJson, peekFreshDiscoveryJson } from "../lib/discovery-client-c
 import { useManagedGeography } from "./use-managed-geography";
 import { headerSearchTitle, headerWorldCompactLabel } from "../data/world-switcher-labels";
 import { OPEN_RESULT_SEARCH, QUICK_CHOICES_DOCUMENT_SEED, usesHeaderSearchForResults } from "../lib/header-search-visibility";
-import { destinationInventory, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
+import { destinationInventory, destinationOptionKey, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, DESTINATION_PAGE_SIZE, RECENT_SEARCH_PAGE_SIZE, type RecentSearch } from "../lib/destination-picker";
 import { builtInQuickDestination, parseQuickChoices, quickChoiceWorlds, type QuickChoice, type QuickChoiceWorld } from "../lib/quick-choices";
 import { destinationPickerCopy } from "../i18n/destination-picker-copy";
 import { flexibleStayLabels, inlineSearchDateCopy } from "../i18n/inline-search-date-copy";
@@ -1085,7 +1085,7 @@ export function SearchBox({ homeEntryPath, mode: routeMode = "vacation", compact
   const visibleNamedPlaces = useMemo(() => matchingNamedPlaces(placeInventory, locationQuery, Math.max(3, DESTINATION_PAGE_SIZE - matchingLocations.length), translate), [placeInventory, locationQuery, matchingLocations.length, translate]);
   const visibleDestinations = matchingLocations.slice(0, DESTINATION_PAGE_SIZE - visibleNamedPlaces.length);
   const suggestionIds = [
-    ...visibleDestinations.map(place => `${suggestionsId}-destination-${place.key}`),
+    ...visibleDestinations.map(place => `${suggestionsId}-destination-${destinationOptionKey(place)}`),
     ...visibleNamedPlaces.map(place => `${suggestionsId}-place-${place.id}`),
   ];
   const focusedSuggestion = activeSuggestion && suggestionIds.includes(activeSuggestion) ? activeSuggestion : undefined;
@@ -1332,8 +1332,9 @@ export function SearchBox({ homeEntryPath, mode: routeMode = "vacation", compact
               {placeInventoryLoading && visibleDestinations.length === 0 ? <p role="status">{translate("מחפשים מקומות...")}</p> : null}
               <div id={suggestionsId} role="listbox" aria-label={translate("חיפוש יעד")} className="inline-search__matches">
               {visibleDestinations.map((place) => {
-                const optionId = `${suggestionsId}-destination-${place.key}`;
-                return <button type="button" role="option" id={optionId} tabIndex={-1} key={place.key} className="inline-search__option" data-destination-level={place.level} aria-selected={activeSuggestion === optionId} onClick={() => chooseLocation(place.value)}>
+                const key = destinationOptionKey(place);
+                const optionId = `${suggestionsId}-destination-${key}`;
+                return <button type="button" role="option" id={optionId} tabIndex={-1} key={key} className="inline-search__option" data-destination-level={place.level} aria-selected={activeSuggestion === optionId} onClick={() => chooseLocation(place.value)}>
                   <QuickChoiceIcon name={place.level} /><span><strong>{translate(place.value)}</strong><small>{destinationKinds[place.level]}</small></span>
                 </button>;
               })}

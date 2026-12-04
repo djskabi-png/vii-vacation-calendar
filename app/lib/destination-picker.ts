@@ -7,6 +7,10 @@ export const DESTINATION_PAGE_SIZE = 8;
 export const QUICK_DESTINATIONS = ["כל הארץ", "צפון", "מרכז", "דרום", "ירושלים והרי יהודה", "אילת והערבה"];
 export type Destination = { key: string; value: string; level: PublicGeographyNode["level"] | "country"; aliases: string[] };
 
+export function destinationOptionKey(destination: Pick<Destination, "level" | "value">) {
+  return destination.level + ":" + normalizeGeographicName(destination.value);
+}
+
 const primaryRegions = new Set(vacationLocationGroups[0].options.map(canonicalSearchLocation));
 const subregions = new Set(vacationLocationGroups[1].options.map(canonicalSearchLocation));
 const knownSettlements = new Set([...vacationLocationGroups[2].options, "חיפה", "תל אביב", "ירושלים"]);

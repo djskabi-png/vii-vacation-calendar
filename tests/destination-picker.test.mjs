@@ -2,7 +2,7 @@ import { readEffectiveWorldCss } from "./helpers/world-css.mjs";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { destinationInventory, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, RECENT_SEARCHES_KEY, RECENT_SEARCH_PAGE_SIZE, QUICK_DESTINATIONS } from '../app/lib/destination-picker.ts';
+import { destinationInventory, destinationOptionKey, fallbackDestinationLevel, matchingDestinations, matchingNamedPlaces, readRecentSearches, rememberRecentSearch, RECENT_SEARCHES_KEY, RECENT_SEARCH_PAGE_SIZE, QUICK_DESTINATIONS } from '../app/lib/destination-picker.ts';
 import { destinationPickerCopy } from '../app/i18n/destination-picker-copy.ts';
 const node = (key,title,level='city',parentKey='area:2',extra={}) => ({key,title,level,parentKey,titleEn:'',slug:'',featured:false,unassigned:false,gpsLat:null,gpsLong:null,...extra});
 const nodes=[node('district:1','צפון','district',null),node('area:2','גליל עליון','area','district:1'),...Array.from({length:1244},(_,i)=>node(`city:${i}`,`יישוב בדיקה ${i}`)),node('city:9999','ישרש','city','area:2',{titleEn:'Yashresh'}),node('city:118','בית ליד','city',null)];
@@ -13,6 +13,13 @@ test('canonical aliases collapse equivalent regions but never merge city and met
 test('partial geography feeds retain usable destination suggestions', () => {
   assert.ok(destinationInventory([null, {}, node('city:1', '')], ['נתניה']).length >= 6);
   assert.ok(matchingDestinations(destinationInventory([], []), 'מרכז').length > 0);
+});
+test('a tap target keeps its identity when managed geography replaces a bundled destination', () => {
+  const bundled = matchingDestinations(destinationInventory([], ['כנרת']), 'כנרת')[0];
+  const managed = matchingDestinations(destinationInventory([node('area:17', 'כנרת', 'area')], ['כנרת']), 'כנרת')[0];
+  assert.notEqual(bundled.key, managed.key);
+  assert.equal(destinationOptionKey(bundled), destinationOptionKey(managed));
+  assert.notEqual(destinationOptionKey(managed), destinationOptionKey({ ...managed, level: 'city' }));
 });
 test('quick, supplier and managed destinations keep their geographic levels', () => {
   assert.deepEqual(QUICK_DESTINATIONS.map(label => fallbackDestinationLevel(label)), ["country", "district", "district", "district", "area", "area"]);
