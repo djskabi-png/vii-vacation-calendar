@@ -729,7 +729,7 @@ test("keeps calendar contexts, real listing ids and maps", async () => {
   assert.match(searchBox, /SearchWorldTabs/);
   assert.match(searchBox, /בחרו כמות משתתפים/);
   assert.doesNotMatch(searchBox, /mode === "events" \? 40/);
-  assert.match(eventsPage, /<SearchBox mode="events" compact showWorlds \/>/);
+  assert.match(eventsPage, /<SearchBox mode="events" compact showWorlds worldEntrySlot \/>/);
   assert.match(map, /tile\.openstreetmap\.org/);
   assert.match(map, /World_Imagery/);
   assert.match(map, /map-preview-image/);
