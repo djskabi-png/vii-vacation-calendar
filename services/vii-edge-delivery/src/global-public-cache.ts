@@ -13,10 +13,10 @@ const routing=['Next-Router-State-Tree','Next-Router-Prefetch','Next-Router-Segm
 
 // Canonical public documents keep their complete path/locale/build identity.
 // Transactional search parameters and router-state variants remain excluded.
-export function globalPublicVariant(request:Request,build:string){
+export function globalPublicVariant(request:Request,build:string,now=new Date()){
  if(build.startsWith('pending-')||request.method!=='GET'||request.headers.has('Authorization')||request.headers.has('Next-Action')||request.headers.has('X-Server-Action'))return false;
  const url=new URL(request.url),rsc=url.pathname.endsWith('.rsc');
- if(url.hostname==='vii.spaplus.co'&&publicDiscoveryCachePolicy(request))return true;
+ if(url.hostname==='vii.spaplus.co'&&publicDiscoveryCachePolicy(request,now))return true;
  const path=rsc?url.pathname.slice(0,-4)||'/':url.pathname;
  const base=path.replace(/^\/(?:en|fr|ru)(?=\/|$)/,'')||'/';
  const canonical=paths.has(base)||/^\/(?:last-minute|weekend|vacations|villas|zimmers|suites|luxury-suites|suite-complexes|vacation-apartments|hospitality-complexes|events|spas|hourly|holidays|destinations|providers|trails|attractions|activities|guides|questions|corporate|gift-card|contact|accessibility|legal|discover\/place)(?:\/[a-z0-9-]+)*$/.test(base);

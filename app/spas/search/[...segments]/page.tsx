@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { StructuredData } from "../../../components/structured-data";
 import { WorldLanding } from "../../../components/world-landing";
-import { spaPlacesFromSites } from "../../../data/world-data";
+import { spaSearchCardsFromSites } from "../../../lib/spa-discovery-card";
 import type { SpaPlusSite } from "../../../data/spaplus";
 import { publicCatalogSummaries } from "../../../lib/public-catalog-read.ts";
 import {
@@ -58,7 +58,7 @@ export default async function SpaSearchLandingPage({ params, searchParams }: Pro
   const cleanQuery = spaQueryWithoutRedundantLocation(state?.region || locationPage || undefined, query);
   if (cleanQuery) permanentRedirect(await serverLocalePath(path + (cleanQuery.size ? `?${cleanQuery}` : "")));
   const [sites, page, editorial] = await Promise.all([publicCatalogSummaries<SpaPlusSite>("spa"), publishedSearchPage(path), publicSearchContent(path)]);
-  const spaPlaces = spaPlacesFromSites(sites);
+  const spaPlaces = spaSearchCardsFromSites(sites);
   const title = editorial?.h1 || page?.title || (locationPage ? `ספא ב${locationPage.label}` : spaSearchTitle(state!));
   const description = editorial?.summary || page?.description || (locationPage ? `${title}, עם חבילות וטיפולים מאומתים, פרטי מקום ברורים ואפשרות להמשיך לבקשת הזמנה באתר.` : spaSearchDescription(state!));
   const items = locationPage ? spaPlaces.filter((item) => matchesSearchLocation(item, locationPage.label)) : spaPlaces.filter((item) => spaItemMatchesSearch(item, state!));

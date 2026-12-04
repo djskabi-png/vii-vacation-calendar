@@ -6,6 +6,7 @@ import { useSiteLanguage, type SiteLanguage } from "../i18n/locale-provider";
 import { PreviewGalleryStatus, usePreviewGallery } from "./use-preview-gallery";
 import { ResponsiveCardImage } from "./responsive-card-image";
 import { openPlaceInSameTabOnMobile } from "../lib/mobile-place-navigation";
+import { PREVIEW_CARD_IMAGE_LIMIT } from "../lib/public-media-policy";
 
 const galleryCopy: Record<SiteLanguage, { previous: string; next: string; image: string }> = {
   he: { previous: "התמונה הקודמת", next: "התמונה הבאה", image: "תמונה" },
@@ -54,7 +55,7 @@ export function PreviewCardGallery({
   const { language } = useSiteLanguage();
   const copy = galleryCopy[language];
   const uniqueImages = [...new Set(images.filter(Boolean))];
-  const galleryImages = showAllImages ? uniqueImages : uniqueImages.slice(0, 10);
+  const galleryImages = showAllImages ? uniqueImages : uniqueImages.slice(0, PREVIEW_CARD_IMAGE_LIMIT);
   const { imageIndex, navigationIndex, setImageIndex, warmImages, pending, error } = usePreviewGallery(galleryImages);
   const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
   const touchStart = useRef<number | null>(null);

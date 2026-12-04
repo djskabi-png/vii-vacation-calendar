@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { WorldLanding } from "../components/world-landing";
-import { spaPlacesFromSites } from "../data/world-data";
+import { spaSearchCardsFromSites } from "../lib/spa-discovery-card";
 import { bundledPublicCatalogSummaries } from "../lib/public-catalog-read.ts";
 import { PublishedCatalogSeed } from "../lib/published-catalog-seed";
 import { SpaCatalogProvider } from "../components/spa-catalog-context";
@@ -47,10 +47,7 @@ export default async function SpasPage({ searchParams }: { searchParams?: Promis
     serverPublicCopy(),
     bundledPublicCatalogSummaries<SpaPlusSite>("spa"),
   ]);
-  // Spa filters consume supplier facilities and offer indexes. The legacy
-  // narrative search text is not used by this landing's cards, filters or map.
-  const spaPlaces = spaPlacesFromSites(sites)
-    .map(({ filterText: _filterText, searchTerms: _searchTerms, ...place }) => place);
+  const spaPlaces = spaSearchCardsFromSites(sites);
   const hasTransactionalSearch = Object.entries(params || {}).some(([key, value]) => key !== "location" && value !== undefined && value !== "" && (!Array.isArray(value) || value.length > 0));
   return <>
     <StructuredData data={breadcrumbSchema([

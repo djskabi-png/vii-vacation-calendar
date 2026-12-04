@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StructuredData } from "../../components/structured-data";
 import { WorldLanding } from "../../components/world-landing";
-import { spaPlacesFromSites } from "../../data/world-data";
+import { spaSearchCardsFromSites } from "../../lib/spa-discovery-card";
 import type { SpaPlusSite } from "../../data/spaplus";
 import { publicCatalogSummaries } from "../../lib/public-catalog-read.ts";
 import { getSpaLanding, spaItemMatches, spaLandingHref, spaLandings } from "../../data/spa-landings";
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function SpaLandingPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ date?: string | string[] }> }) {
   const landing = getSpaLanding((await params).slug);
   if (!landing) notFound();
-  const spaPlaces = spaPlacesFromSites(await publicCatalogSummaries<SpaPlusSite>("spa"));
+  const spaPlaces = spaSearchCardsFromSites(await publicCatalogSummaries<SpaPlusSite>("spa"));
   const path = spaLandingHref(landing);
   const page = await publishedSearchPage(path);
   const title = page?.title || landing.title;

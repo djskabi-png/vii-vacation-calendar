@@ -18,7 +18,7 @@ import { publicCatalogEntryAllowed } from "../../lib/public-catalog-policy.ts";
 import { projectSergeyPublicCatalogValue } from "../../lib/sergey-public-catalog-projection.ts";
 import { bundledPublicSearchCatalogSummaries, mergeBundledDetail, projectPublicSearchCatalogEntries } from "../../lib/public-catalog-read.ts";
 import { readPublicSearchCatalogSnapshot } from "../../lib/public-search-catalog-snapshot.ts";
-import { spaPlacesFromSites } from "../../lib/spa-discovery-card.ts";
+import { spaSearchCardsFromSites } from "../../lib/spa-discovery-card.ts";
 import type { SpaPlusSite } from "../../data/spaplus.ts";
 
 const noStore = { "Cache-Control": "no-store" };
@@ -99,7 +99,7 @@ export async function catalogResponse(request: Request, db: D1Database | null): 
     if (!accepted.ok) return accepted;
     const body = await accepted.json();
     const entries = body.entries.map((entry: { supplierId: number; summary: SpaPlusSite }) => ({
-      supplierId: entry.supplierId, summary: spaPlacesFromSites([entry.summary])[0],
+      supplierId: entry.supplierId, summary: spaSearchCardsFromSites([entry.summary])[0],
     }));
     const headers = new Headers(accepted.headers); headers.delete("Content-Length");
     return Response.json({ ...body, entries }, { status: accepted.status, headers });

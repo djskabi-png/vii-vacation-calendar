@@ -201,6 +201,30 @@ test('the colocated scheduled fill makes a cold-region visitor hit the global ca
   } finally { f.restore(); }
 });
 
+test('the scheduled SPA Flight is reused across regions without sharing dated, private or different router variants', async () => {
+  const f = fixture();
+  const path = '/spas.rsc?_rsc=KsQaSH2L7Z4e6Q5N';
+  const headers = { Accept: 'text/x-component', RSC: '1', 'X-Vinext-Interception-Context': '/' };
+  try {
+    f.env.VII_ORIGIN_MODE = 'owned';
+    f.env.COLOCATED_APP = true;
+    f.env.OWNED_APP = { fetch: incoming => globalThis.fetch(incoming) };
+    const warmed = await warmColocatedPublicDocuments(f.env, f.ctx, 5 * 120_000);
+    assert.equal(warmed.completed, 1);
+    assert.equal(f.calls, 1);
+    f.region();
+    const cross = await worker.fetch(request(path, headers), f.env, f.ctx);
+    assert.equal(cross.headers.get('X-VII-Edge-Cache-Backend'), 'global-r2');
+    assert.equal(await cross.text(), 'public /spas.rsc');
+    assert.equal(f.calls, 1);
+    for (const req of [request(path + '&date=2026-12-06', headers), request(path, {...headers, 'Next-Url': '/spas'}), request(path, {...headers, Cookie:'private_preview=opaque'})]) {
+      const reads=f.store.reads,writes=f.store.writes;
+      await (await worker.fetch(req, f.env, f.ctx)).arrayBuffer(); await f.drain();
+      assert.equal(f.store.reads,reads);assert.equal(f.store.writes,writes);
+    }
+  } finally { f.restore(); }
+});
+
 test('colocated scheduled warming stops after one origin failure without a retry', async () => {
   const f = fixture();
   try {

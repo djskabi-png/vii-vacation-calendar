@@ -6,6 +6,7 @@ import { spaViiCopyOrNull } from "../data/spa-vii-copy.ts";
 import { spaPackageHasService, spaSourceServiceTerms } from "../data/spa-landings.ts";
 import { verifiedSpaMapLocation } from "./spa-map-location.ts";
 import { spaPackagePriceIndex, type SpaServiceOffer } from "./spa-search-prices.ts";
+import { PREVIEW_CARD_IMAGE_LIMIT, resolvePublicSliderMedia } from "./public-media-policy.ts";
 
 const spaAreaCoordinates: Record<string, { lat: number; lng: number }> = {
   "נהריה": { lat: 33.006, lng: 35.095 },
@@ -84,3 +85,21 @@ export const spaPlacesFromSites = (sites: SpaPlusSite[]): DiscoveryItem[] => sit
     indexable: true,
   };
 });
+
+export function spaSearchCardsFromSites(sites: SpaPlusSite[]): DiscoveryItem[] {
+  return spaPlacesFromSites(sites).map(({ filterText: _filterText, searchTerms: _searchTerms, ...card }) => {
+    // The listing previews only the first ten distinct display images. Keep
+    // their supplier URLs and the exact order after the card's media policy.
+    const topic = `${card.world} ${card.name} ${card.area} ${card.features.join(" ")}`;
+    const seen = new Set([resolvePublicSliderMedia({ image: card.image, topic }).image]);
+    const images: string[] = [];
+    for (const image of card.images ?? []) {
+      const display = resolvePublicSliderMedia({ image, topic }).image;
+      if (seen.has(display)) continue;
+      seen.add(display);
+      images.push(image);
+      if (seen.size >= PREVIEW_CARD_IMAGE_LIMIT) break;
+    }
+    return { ...card, images };
+  });
+}

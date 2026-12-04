@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { HomeSearchHero } from "./home-search-hero";
 import { HomeBodyLoading } from "./home-body-loading";
-import { SearchBox } from "./search-box";
+import { SearchBox, warmSpaSearchCalendar } from "./search-box";
 import { DiscoveryWorldHeroView } from "./discovery-world-hero-view";
 import { EventsLandingHero, SpaLandingHero } from "./national-world-heroes";
 import { WorldQuickSearches } from "./world-quick-searches";
@@ -171,6 +171,7 @@ export function HomeEntryNavigation({ children, availableWorlds }: { children: R
       const container = previewContainer.current;
       if (!main || !header || !container) return;
       event.preventDefault();
+      if (mode === "spa") warmSpaSearchCalendar();
       if (previous) {
         previous.stopWatchingSearch?.();
         restoreSource(previous);

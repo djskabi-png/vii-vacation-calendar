@@ -1,3 +1,5 @@
+export const PREVIEW_CARD_IMAGE_LIMIT = 10;
+
 const BANNED_MEDIA_PATHS = new Set([
   "/media/c3a6274bfd08091a.jpeg",
   "/gallery/1775671890054446.jpeg",

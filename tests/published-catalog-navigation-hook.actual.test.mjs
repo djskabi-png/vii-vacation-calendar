@@ -56,27 +56,20 @@ async function environment(run){
   }
 }
 
-test('the initial SPA and vacation catalog requests share the exact normal transport and recover from a failed start',()=>environment(async e=>{
-  const spaPath='/api/catalog?world=spa&view=cards';
+test('server-rendered SPA cards avoid a competing bootstrap request and early vacation fetches recover',()=>environment(async e=>{
   const vacationPath='/api/catalog?world=vacations&view=search';
   e.install();
   assert.equal(initialResultsCatalogBootstrap('/'), '');
   assert.equal(initialResultsCatalogBootstrap('/business'), '');
   assert.equal(initialResultsCatalogBootstrap('/account'), '');
-  let expire;
-  runInNewContext(initialResultsCatalogBootstrap('/spas/'),{window,AbortController,setTimeout:callback=>{expire=callback;},fetch:globalThis.fetch});
-  assert.equal(window.__viiEarlyResultsCatalog.url,spaPath);
-  const value=await discoveryJson(spaPath,'early-spa-fixture',{retries:0});
-  assert.equal(value.entries[0].summary.id,7);
-  assert.equal(e.reads(),1);
-  assert.equal(window.__viiEarlyResultsCatalog,undefined);
-  expire();
+  assert.equal(initialResultsCatalogBootstrap('/spas/'), '');
+  assert.equal(e.reads(),0);
 
   runInNewContext(initialResultsCatalogBootstrap('/vacations/north'),{window,AbortController,setTimeout:()=>{},fetch:async()=>new Response(null,{status:503})});
   assert.equal(window.__viiEarlyResultsCatalog.url,vacationPath);
   const fallback=await discoveryJson(vacationPath,'early-vacation-fallback-fixture',{retries:0});
   assert.equal(fallback.entries[0].summary.id,7);
-  assert.equal(e.reads(),2);
+  assert.equal(e.reads(),1);
   assert.equal(window.__viiEarlyResultsCatalog,undefined);
 }));
 

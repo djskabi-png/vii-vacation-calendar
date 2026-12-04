@@ -11,8 +11,7 @@ export function regionalVacationPreloadPath(pathname: string, isAdmin: boolean):
 
 export function initialResultsCatalogBootstrap(pathname: string): string {
   const path = pathname.replace(/\/$/, "");
-  const url = path === "/spas" ? "/api/catalog?world=spa&view=cards"
-    : path === "/search" || regionalVacationPreloadPath(path, false) ? "/api/catalog?world=vacations&view=search" : null;
+  const url = path === "/search" || regionalVacationPreloadPath(path, false) ? "/api/catalog?world=vacations&view=search" : null;
   if (!url) return "";
 
   // Begin the same public GET that the hydrated results will consume. Native

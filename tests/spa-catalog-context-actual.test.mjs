@@ -12,7 +12,7 @@ test('one accepted catalog refresh updates both SPA count and result items while
     useState:initial=>{const index=cursor++;if(!(index in cells))cells[index]=typeof initial==='function'?initial():initial;return[cells[index],value=>cells[index]=typeof value==='function'?value(cells[index]):value];},
     useRef:initial=>{const index=cursor++;return cells[index]??(cells[index]={current:initial});},useEffect:fn=>{if(first)effects.push(fn);}};
   const jsx={jsx(type,props){if(type?.ctx)type.ctx.current=props.value;return{type,props};},Fragment:'fragment'};
-  const seed={entries:initial,complete:true};
+  const seed={entries:initial,complete:false};
   const context={AbortController,Date,console,window:{requestIdleCallback(fn){idle.push(fn);return 1;},cancelIdleCallback(){}},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},fetch(){throw Error('cards must use the bounded body reader');}};
   const hookExports={};context.exports=hookExports;context.require=id=>id==='react'?react:id.includes('published-catalog-seed')?{usePublishedCatalogSeed:()=>seed}:id.includes('discovery-client-cache')?{discoveryJson:(url,key,options)=>{requests.push({url,key,options});return new Promise(resolve=>resolveRequest=resolve);}}:{};
   vm.runInNewContext('(function(){'+compile('../app/lib/use-published-catalog.ts')+'\n})()',context);

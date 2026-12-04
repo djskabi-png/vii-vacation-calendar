@@ -23,18 +23,19 @@ export const publicWarmRequests: ReadonlyArray<{path:string;headers:Record<strin
   ]),
 ]);
 type Context = { waitUntil(promise: Promise<unknown>): unknown };
+type WarmTarget = string | { path: string; headers: Record<string, string> };
 
-/** Keep only the eight core public HTML shells warm between releases. The release gate
- * primes the full family once. This steady-state pass is sequential and stops after two
- * origin MISSes or the first failure, so a broken cache cannot recreate the old 66-read
- * origin fan-out incident. The rotating start prevents one route from always being last. */
-export async function warmCoreDocuments(read: (request: Request, ctx: Context) => Promise<Response>, ctx: Context, cycleStart = 0, routes: readonly string[] = publicWarmRoutes, missLimit = 2) {
+/** Keep a small set of canonical public routes warm between releases. The steady-state
+ * pass is sequential and stops at the miss limit or first failure. The rotating start
+ * prevents one route from always being last. */
+export async function warmCoreDocuments(read: (request: Request, ctx: Context) => Promise<Response>, ctx: Context, cycleStart = 0, routes: readonly WarmTarget[] = publicWarmRoutes, missLimit = 2) {
   const started = Date.now();
   const report = { policy: 'core-html-v1', attempted: 0, completed: 0, hits: 0, misses: 0, failed: 0, skipped: 0, failedPath: '', elapsedMs: 0 };
   const offset = Math.floor(cycleStart / 120_000) % routes.length;
   const targets = [...routes.slice(offset), ...routes.slice(0, offset)];
-  for (const path of targets) {
+  for (const target of targets) {
     if (Date.now() - started >= 30_000 || report.misses >= missLimit || report.failed) break;
+    const { path, headers } = typeof target === "string" ? { path: target, headers: { Accept: "text/html" } } : target;
     report.attempted++;
     const controller = new AbortController();
     const tasks = new Set<Promise<unknown>>();
@@ -46,7 +47,7 @@ export async function warmCoreDocuments(read: (request: Request, ctx: Context) =
     try {
       const work = (async () => {
         const response = await read(new Request(`https://vii.spaplus.co${path}`, {
-          method: 'GET', headers: { Accept: 'text/html', 'Accept-Language': 'he-IL,he;q=0.9,en;q=0.8' }, signal: controller.signal,
+          method: 'GET', headers: { ...headers, 'Accept-Language': 'he-IL,he;q=0.9,en;q=0.8' }, signal: controller.signal,
         }), ownedContext);
         await response.arrayBuffer();
         while (tasks.size) await Promise.allSettled([...tasks]);

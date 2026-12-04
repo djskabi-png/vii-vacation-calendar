@@ -31,6 +31,9 @@ const DatePickerLoading = ({ error, retry }: { error?: Error | null; retry?: () 
 const loadVacationDates = () => import("../calendar-demo");
 const loadEventDates = () => import("./event-date-picker");
 const loadSpaDates = () => import("./spa-date-picker");
+export function warmSpaSearchCalendar() {
+  void loadSpaDates().catch(() => undefined);
+}
 const CalendarDemo = dynamic(() => loadVacationDates().then((module) => module.CalendarDemo), { ssr: false, loading: DatePickerLoading });
 const EventDatePicker = dynamic(() => loadEventDates().then((module) => module.EventDatePicker), { ssr: false, loading: DatePickerLoading });
 const SpaDatePicker = dynamic(() => loadSpaDates().then((module) => module.SpaDatePicker), { ssr: false, loading: DatePickerLoading });

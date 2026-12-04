@@ -1,5 +1,5 @@
 import { warmHolidaySnapshots } from './holiday-warm.ts';
-import { regionalWarmPaths, warmCoreDocuments } from './public-warm.ts';
+import { browserRscHashes, regionalWarmPaths, warmCoreDocuments } from './public-warm.ts';
 import {publicDiscoveryCachePolicy} from '../../../shared/public-discovery-cache.ts';
 import {globalPublicVariant,readGlobalPublicCache,writeGlobalPublicCache,type PublicCacheBucket} from './global-public-cache.ts';
 import { qualityGateway, type QualityGatewayEnvironment } from './quality-gateway.ts';
@@ -137,9 +137,9 @@ function publicCatalogRead(request: Request, url = new URL(request.url)) {
   return true;
 }
 
-function eligible(request: Request, url: URL) {
+function eligible(request: Request, url: URL, now: Date) {
   if(publicCatalogRead(request,url))return true;
-  if(!privateRequest(request)&&publicDiscoveryCachePolicy(request))return true;
+  if(!privateRequest(request)&&publicDiscoveryCachePolicy(request, now))return true;
   if (privateRequest(request) || url.pathname.startsWith("/api/") || /^\/(?:admin|account|favorites|booking|handoff|join)(?:\/|$)/.test(url.pathname)) return false;
   const rsc = url.pathname.endsWith(".rsc");
   const path = (rsc ? url.pathname.slice(0, -4) || "/" : url.pathname).replace(/^\/(?:en|ru|fr)(?=\/|$)/, "") || "/";
@@ -151,14 +151,14 @@ function eligible(request: Request, url: URL) {
   return !rsc;
 }
 
-function safePublicRead(request: Request, url: URL) {
+function safePublicRead(request: Request, url: URL, now: Date) {
   // These two extra search fields are passed through unchanged, even when
   // the main application's cache policy intentionally declines admission.
   if (["children", "rooms"].some(key => url.searchParams.getAll(key).length > 1)) return false;
   const eligibilityOnly = new URL(url);
   eligibilityOnly.searchParams.delete("children");
   eligibilityOnly.searchParams.delete("rooms");
-  return eligible(request, eligibilityOnly);
+  return eligible(request, eligibilityOnly, now);
 }
 
 function datedSpaPackageEntry(url: URL) {
@@ -407,8 +407,12 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const clockNow = new Date(Date.now());
   const discovery=publicDiscoveryCachePolicy(request, clockNow);
   const catalog=publicCatalogRead(request,url);
-  const isEligible = eligible(request, url);
-  if (owned && env.COLOCATED_APP && url.pathname.endsWith(".rsc") && safePublicRead(request, url)) {
+  const isEligible = eligible(request, url, clockNow);
+  const spaHomeFlight = owned && env.COLOCATED_APP && env.PUBLIC_CACHE && isEligible && url.searchParams.size === 1
+    && ((url.pathname === "/spas.rsc" && request.headers.get("X-Vinext-Interception-Context") === "/")
+      || (url.pathname === "/.rsc" && request.headers.get("X-Vinext-Interception-Context") === "/spas"))
+    && globalPublicVariant(request, env.EXPECTED_BUILD || EXPECTED_BUILD, clockNow);
+  if (owned && env.COLOCATED_APP && !spaHomeFlight && url.pathname.endsWith(".rsc") && safePublicRead(request, url, clockNow)) {
     // The application already owns the Flight cache, including the current
     // catalog revision. On this worker a second edge lookup only adds a
     // serial storage read ahead of the same application.
@@ -429,7 +433,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   const revisionMs = Math.round(performance.now() - revisionStarted);
   if (!isEligible || (revisionWorld && !catalogRevision)) {
     const originStarted = performance.now();
-    if (safePublicRead(request, url)) {
+    if (safePublicRead(request, url, clockNow)) {
       const response = await fetchPublicRead(request, new URL(url.pathname + url.search, privateOrigin), fetchOrigin);
       const headers = new Headers(response.headers);
       deliveryTiming(headers, 0, Math.round(performance.now() - originStarted), revisionWorld ? revisionMs : undefined);
@@ -462,7 +466,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   let hit = cache && !refresh ? await boundedMatch(cache, key) : undefined;
   if(hit&&(!Number.isFinite(Number(hit.headers.get('X-VII-Cache-Until')))||Number(hit.headers.get('X-VII-Cache-Until'))<=Date.now()))hit=undefined;
   let hitLayer='available';
-  const globalVariant=catalog||globalPublicVariant(request,expectedBuild);
+  const globalVariant=catalog||globalPublicVariant(request,expectedBuild,clockNow);
   let staleGlobal:Response|undefined;
   if(!hit&&!refresh&&globalVariant){
     const global=await readGlobalPublicCache(env.PUBLIC_CACHE,key,expectedBuild,{allowStale:true});
@@ -508,7 +512,7 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
     && regionalWarmPaths.includes(url.pathname.slice(0, -4).replace(/^\/(?:en|ru|fr)(?=\/)/, ""));
   const mainSearchDocument = ordinaryDocument && /^\/(?:en\/|ru\/|fr\/)?search\/?$/.test(url.pathname);
   const sharedPersistentCacheChecked = Boolean(ownedApp && owned && env.PUBLIC_CACHE && globalVariant
-    && !refresh && (colocatedDocument || mainSearchDocument || regionalSearchFlight));
+    && !refresh && (colocatedDocument || mainSearchDocument || regionalSearchFlight || spaHomeFlight));
   const readOrigin: OriginFetch = sharedPersistentCacheChecked && ownedApp
     ? upstream => ownedApp.fetch(upstream, true) : fetchOrigin;
   let response = publicDocumentRedirect(await fetchPublicRead(request, origin, readOrigin, staleGlobal, !warming), origin, url);
@@ -578,7 +582,10 @@ async function serve(request: Request, env: DeliveryEnv, ctx: EdgeExecutionConte
   deliveryTiming(clientHeaders, lookupMs, originMs, revisionWorld ? revisionMs : undefined);
   return new Response(stored.body, { status: stored.status, headers: clientHeaders });
 }
-const colocatedWarmRoutes = ["/", "/search", "/events", "/spas", "/hourly"];
+const colocatedWarmRoutes = ["/", "/search", "/events", "/spas", "/hourly",
+  { path: `/spas.rsc?_rsc=${browserRscHashes["/"]}`, headers: { Accept: "text/x-component", RSC: "1", "X-Vinext-Interception-Context": "/" } },
+  { path: `/.rsc?_rsc=${browserRscHashes["/spas"]}`, headers: { Accept: "text/x-component", RSC: "1", "X-Vinext-Interception-Context": "/spas" } },
+];
 
 export function warmColocatedPublicDocuments(env: DeliveryEnv, ctx: EdgeExecutionContext, scheduledTime: number) {
   // This bounded optional pass uses the actual public cache key and hard expiry.

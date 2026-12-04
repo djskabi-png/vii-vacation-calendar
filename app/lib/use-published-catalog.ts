@@ -77,7 +77,8 @@ export function usePublishedCatalog<T>(world: SupplierCatalogWorld, map: (value:
     }
     let idleHandle: number | undefined;
     let timerHandle: ReturnType<typeof globalThis.setTimeout> | undefined;
-    if ((seed === null || !seedComplete) && !browserCatalog) void load();
+    const visibleSpaCards = world === "spa" && view === "cards" && Boolean(seed?.length);
+    if ((seed === null || !seedComplete) && !browserCatalog && !visibleSpaCards) void load();
     else if ("requestIdleCallback" in window) idleHandle = window.requestIdleCallback(() => void load(), { timeout: 2_500 });
     else timerHandle = globalThis.setTimeout(() => void load(), 1_000);
     const refreshOnReturn = () => {
