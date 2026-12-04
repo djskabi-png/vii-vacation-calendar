@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { HomeEntryNavigation } from "./home-entry-navigation";
-import type { HomeEntryDeals } from "../lib/home-deals-snapshot";
+import type { HomeEntryDeals } from "../lib/home-entry-offers";
 import type { ControllableWorld, WorldAvailability } from "../lib/world-availability";
 import { contactVisibilityChangedEvent, emptyContactVisibility, isContactVisible, worldAvailabilityStorageKey, type ContactVisibility } from "../lib/contact-visibility";
 

@@ -18,21 +18,7 @@ import { NavigationProgress } from "./components/navigation-progress";
 import { navigationProgressCriticalCss } from "./components/navigation-progress-style";
 import { ExperienceCollector } from './components/experience-collector';
 import { preparedRailIntentBootstrap } from "./lib/prepared-rail-intent";
-import { readHomeEntryDeals } from "./lib/home-deals-snapshot";
-
-async function readEarlyHomeDeals(locale: "he" | "en" | "ru" | "fr") {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      readHomeEntryDeals({ guests: 2, locale }),
-      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 500); }),
-    ]);
-  } catch {
-    return null;
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
+import { readHomeEntryDeals } from "./lib/home-entry-offers";
 
 const baseMetadata: Metadata = {
   metadataBase: new URL("https://vii.spaplus.co/"),
@@ -170,10 +156,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const isAdmin = normalizedPathname === "/admin" || normalizedPathname.startsWith("/admin/");
   const isFlight = requestHeaders.get('rsc') === '1' || (requestHeaders.get('accept') || '').includes('text/x-component');
   preloadRegionalVacationCatalog(normalizedPathname, isAdmin, hasCatalogNavigationHint(requestHeaders));
+  const worlds = readWorldAvailability();
   const [worldAvailability, contactVisibility, homeEntryDeals] = await Promise.all([
-    readWorldAvailability(),
+    worlds,
     readContactVisibility(),
-    /^\/(events|spas|hourly)(?:\/|$)/.test(normalizedPathname) ? readEarlyHomeDeals(locale) : null,
+    /^\/(events|spas|hourly)(?:\/|$)/.test(normalizedPathname) ? readHomeEntryDeals(locale, worlds) : null,
   ]);
   const requestedWorld = isAdmin ? null : worldForPath(normalizedPathname);
   if (requestedWorld && !worldAvailability[requestedWorld]) {

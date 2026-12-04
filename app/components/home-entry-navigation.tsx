@@ -7,9 +7,16 @@ import { localizedPath, stripLanguagePrefix } from "../i18n/locale-routing";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { HomeEntrySearchContext, HomeSearchHero } from "./home-search-hero";
 import { SearchBox } from "./search-box";
-import type { HomeEntryDeals } from "../lib/home-deals-snapshot";
+import type { HomeEntryDeals } from "../lib/home-entry-offers";
 import { dealClockKey } from "../lib/deal-clock";
 import { isFreshHomeOffer } from "../lib/home-offer-freshness";
+
+const offerSections = {
+  nearby: { id: "home-live-deals", he: "נופש פנוי בתאריכים הקרובים", en: "Available stays", ru: "Доступное жильё", fr: "Séjours disponibles" },
+  holiday: { id: "home-holiday-deals", he: "חופשות בחגים", en: "Holiday stays", ru: "Отдых на праздники", fr: "Séjours pour les fêtes" },
+  spa: { id: "spa-package-deals", he: "חבילות ספא בתאריכים הקרובים", en: "Spa packages for upcoming dates", ru: "Спа-пакеты на ближайшие даты", fr: "Forfaits spa à venir" },
+  events: { id: "home-event-deals", he: "מקומות לאירועים בתאריכים הקרובים", en: "Event venues for upcoming dates", ru: "Площадки для мероприятий на ближайшие даты", fr: "Lieux événementiels pour les prochaines dates" },
+};
 
 type Entry = {
   sourcePath: string;
@@ -57,7 +64,7 @@ function moveOffers(slot: HTMLElement, entry: Entry) {
   const home = slot.closest("main");
   const target = home?.querySelector("[data-vii-home-entry-offer-slot]");
   if (!home || !target || !entry.deals) return;
-  const verifiedCards = "#home-live-deals-rail a[href], #home-holiday-deals-rail a[href], #spa-package-deals-rail a[href], #home-event-deals-rail a[href]";
+  const verifiedCards = `#${offerSections[entry.deals.kind].id}-rail a[href]`;
   const stop = () => {
     observer.disconnect();
     window.clearTimeout(timeout);
@@ -82,6 +89,7 @@ export function HomeEntryNavigation({ children, vacationEnabled, deals }: { chil
   const arrived = entry?.destination === pathname;
   const pending = entry?.sourcePath === pathname;
   const previewVisible = pending || arrived && transferredEntry !== entry;
+  const offerTitle = entry?.deals ? offerSections[entry.deals.kind][language] : "";
   const attachPreviewSearch = useCallback((slot: HTMLDivElement | null) => {
     if (slot && entry && !entry.search.isConnected) moveSearch(slot, entry);
   }, [entry]);
@@ -131,8 +139,12 @@ export function HomeEntryNavigation({ children, vacationEnabled, deals }: { chil
       const verified = deals && dealClockKey(now) === deals.clockKey && isFreshHomeOffer(deals, now.getTime()) ? deals : null;
       const next: Entry = { sourcePath: pathname, destination: home, sourceMain: main,
         originalDisplay: main.style.display, preview, releasePreviewLayout, search, offerHost, keyboard: event.detail === 0, focused: null, interacted: false, deals: verified };
-      search.addEventListener("input", () => { next.interacted = true; });
-      search.addEventListener("click", () => { next.interacted = true; });
+      const noteInteraction = () => {
+        next.interacted = true;
+        preview.dataset.viiHomeEntryEngaged = "";
+      };
+      search.addEventListener("input", noteInteraction);
+      search.addEventListener("click", noteInteraction);
       search.addEventListener("focusin", event => {
         if (event.target instanceof HTMLElement) next.focused = event.target;
       });
@@ -207,19 +219,15 @@ export function HomeEntryNavigation({ children, vacationEnabled, deals }: { chil
         {entry.deals && <div ref={element => { if (element && !entry.offerHost.isConnected) element.append(entry.offerHost); }} style={{ display: "contents" }} />}
       </HomeEntrySearchContext.Provider>, entry.preview,
     ) : null}
-    {entry?.deals ? createPortal(<section className="section home-vacation-discovery" aria-label={translate("נופש פנוי בתאריכים הקרובים")}>
+    {entry?.deals ? createPortal(<section className="section home-vacation-discovery" aria-label={offerTitle}>
           <div className="shell home-vacation-strip">
-            <div className="home-vacation-strip__head"><h2>{translate("נופש פנוי בתאריכים הקרובים")}</h2></div>
+            <div className="home-vacation-strip__head"><h2>{offerTitle}</h2></div>
             <div className="home-vacation-strip__track home-vacation-strip__track--destinations" data-vii-home-entry-offers>
-              {entry.deals.deals.map(({ siteID, name, city, image, priceGuests, roomID }) => {
-                const { dates, period } = entry.deals!;
-                const query = new URLSearchParams({ id: `vacation-${siteID}`, from: dates.from, till: dates.till, guests: String(priceGuests), source: "home-deals", period });
-                if (roomID) query.set("roomID", String(roomID));
-                return <a key={siteID} className="home-vacation-card home-vacation-card--destination" href={localizedPath("/business", language) + "?" + query}>
-                  {image && <img src={image} alt="" decoding="async" />}
-                  <div><h3>{name}</h3><p>{city}</p></div>
-                </a>;
-              })}
+              {entry.deals.deals.map(({ id, name, city, image, href }) =>
+                <a key={id} className="home-vacation-card home-vacation-card--destination" href={localizedPath(href, language)}>
+                  {image.startsWith("/media/") && <img src={image} alt="" title="" data-image-role="decorative" decoding="async" />}
+                  <div><h3>{name}</h3>{city && <p>{city}</p>}</div>
+                </a>)}
             </div>
           </div>
         </section>, entry.offerHost) : null}

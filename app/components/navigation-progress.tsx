@@ -103,6 +103,10 @@ export function NavigationProgress() {
       if (manualRetry) return;
       timer.current = setTimeout(() => {
         if (pendingHref.current !== intent || window.location.href !== sourceHref) return;
+        // The home preview already owns an active form. Replacing the whole
+        // document here discards typed input while its route is still loading.
+        if (/^\/(?:(?:en|ru|fr)\/?)?$/.test(next.pathname)
+          && document.querySelector("[data-vii-home-entry-engaged]")) return;
         try {
           recoverStalledNavigation(next.href, { currentHref: window.location.href, now: Date.now(), storage: window.sessionStorage, replace: value => window.location.replace(value) });
         } catch { /* Browser storage policy can disable automatic recovery. */ }

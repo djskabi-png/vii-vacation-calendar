@@ -93,15 +93,3 @@ export async function readHomeDealsTabs(options: HomeDealsSnapshotOptions) {
     display: { periods: activePeriods, defaultPeriod },
   }));
 }
-
-/** A small, verified model for the routes whose logo opens the interactive home preview. */
-export async function readHomeEntryDeals(options: HomeDealsSnapshotOptions) {
-  const now = options.now ?? new Date();
-  const sources = await homeDealsSnapshotSources(options.locale);
-  const selected = await homeDealsSnapshotForPeriod(options, now, sources[0].defaultPeriod, sources);
-  if (!selected?.deals.length) return null;
-  const { period, dates, clockKey, cache } = selected;
-  return { period, dates, clockKey, cache, deals: selected.deals.slice(0, 3).map(({ siteID, name, image, city, priceGuests, roomID }) => ({ siteID, name, image, city, priceGuests, roomID })) };
-}
-
-export type HomeEntryDeals = NonNullable<Awaited<ReturnType<typeof readHomeEntryDeals>>>;
