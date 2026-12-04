@@ -1536,6 +1536,7 @@
         "app/components/gallery-experience.tsx",
         "app/components/place-preview-card.tsx",
         "app/components/preview-card-gallery.tsx",
+        "app/lib/public-media-policy.ts",
         "app/components/responsive-card-image.tsx",
         "app/components/resilient-image.tsx",
         "app/components/trail-nearby-worlds.tsx",
