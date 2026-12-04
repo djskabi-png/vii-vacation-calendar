@@ -10,9 +10,9 @@ let effect;
 function visit(node){if(ts.isCallExpression(node)&&node.expression.getText(ast)==='useEffect'&&node.arguments[0].getText(ast).includes('"/api/spa/search-availability"'))effect=node.arguments[0].getText(ast);ts.forEachChild(node,visit);}visit(ast);
 assert.ok(effect,'actual spa availability effect');
 const js=ts.transpileModule('globalThis.start='+effect,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
-function harness(healthy=false,requestedDate='2026-11-06'){const states=[],timers=new Map(),requests=[];let id=0;
+function harness(healthy=false,requestedDate='2026-11-06',acceptedSeed=null){const states=[],timers=new Map(),requests=[];let id=0;
   const dateMode=spaSearchDateMode(requestedDate,new Date('2026-11-01T16:00:00Z'));
-  const context={requestedDate,dateMode,AbortController,DOMException,URLSearchParams,setAvailability:value=>states.push(value),window:{setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},clearTimeout(id){timers.delete(id);}},fetch:(url,{signal})=>{
+  const context={requestedDate,dateMode,acceptedSeed,AbortController,DOMException,URLSearchParams,setAvailability:value=>states.push(value),window:{setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},clearTimeout(id){timers.delete(id);}},fetch:(url,{signal})=>{
     requests.push(url);
     return healthy?Promise.resolve(Response.json({mode:'check',availableSiteIds:[158]})):new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
   }};
@@ -45,4 +45,9 @@ test('day seven starts at midnight in Israel and skips availability even after t
   assert.equal(spaSearchDateMode('2026-11-07',new Date('2026-11-01T22:00:00Z')),'check');
   const h=harness(false,'2026-11-07');
   assert.deepEqual(h.requests,[]);assert.equal(h.timers.size,0);
+});
+test('an accepted server snapshot, including zero slots, skips the client request',()=>{
+  const h=harness(false,'2026-11-06',{ date:'2026-11-06', availableSiteIds:[] });
+  assert.deepEqual(h.requests,[]);
+  assert.equal(h.timers.size,0);
 });

@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: page?.title || landing.title, description: page?.description || landing.description, alternates: { canonical: path }, openGraph: { type: "website", url: path, title: page?.title || landing.title, description: page?.description || landing.description } };
 }
 
-export default async function SpaLandingPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function SpaLandingPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ date?: string | string[] }> }) {
   const landing = getSpaLanding((await params).slug);
   if (!landing) notFound();
   const spaPlaces = spaPlacesFromSites(await publicCatalogSummaries<SpaPlusSite>("spa"));
@@ -32,9 +32,10 @@ export default async function SpaLandingPage({ params }: { params: Promise<{ slu
   const title = page?.title || landing.title;
   const description = page?.description || landing.description;
   const items = spaPlaces.filter((item) => spaItemMatches(item, landing));
+  const date = (await searchParams)?.date;
   return <>
     <StructuredData data={breadcrumbSchema([{ name: "ראשי", path: "/" }, { name: "בתי ספא", path: "/spas" }, { name: title, path }])} />
     <StructuredData data={collectionSchema(title, description, path, items.map((item) => ({ name: item.name, path: `/discover/place/${item.id}`, image: item.image })))} />
-    <WorldLanding world="spa" title={title} description={description} items={spaPlaces} searchMode="spa" activeSpaFilter={landing.id} initialSpaFilters={[landing.id]} breadcrumbItems={[{ name: "ראשי", path: "/" }, { name: "בתי ספא", path: "/spas" }, { name: title }]} collectionTitle={`${title}, ${items.length} מקומות מתאימים`} />
+    <WorldLanding world="spa" title={title} description={description} items={spaPlaces} searchMode="spa" spaSearchDate={typeof date === "string" ? date : undefined} activeSpaFilter={landing.id} initialSpaFilters={[landing.id]} breadcrumbItems={[{ name: "ראשי", path: "/" }, { name: "בתי ספא", path: "/spas" }, { name: title }]} collectionTitle={`${title}, ${items.length} מקומות מתאימים`} />
   </>;
 }

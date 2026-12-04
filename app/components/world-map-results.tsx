@@ -26,6 +26,7 @@ import { useManagedGeography } from "./use-managed-geography";
 import { NearbySearchNotice } from "./nearby-search-notice";
 import { publicAvailabilityNotice } from "../lib/public-availability-notice";
 import { spaSearchDateMode } from "../lib/spa-deal-window";
+import type { SpaSearchAvailabilitySeed } from "../lib/spa-search-availability";
 import { matchesSearchLocation } from "../data/search-taxonomy";
 import { SelectedResultFilters } from "./selected-result-filters";
 import { ModernSelect } from "./modern-select";
@@ -64,7 +65,9 @@ function SpaFilterIcon({ id }: { id: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" {...shared}><path d="M5 4h12v7a6 6 0 0 1-12 0V4Zm12 2h1a3 3 0 0 1 0 6h-1M4 21h15" /><path d="M8 1v3m4-3v3" /></svg>;
 }
 
-function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, initialSpaAudience, initialSpaFilters }: { items: DiscoveryItem[]; activeSpaFilter?: string; initialLocation?: string; initialSpaAudience?: string; initialSpaFilters?: string[] }) {
+type WorldMapResultOptions = { items: DiscoveryItem[]; activeSpaFilter?: string; initialLocation?: string; initialSpaAudience?: string; initialSpaFilters?: string[]; initialSpaAvailability?: SpaSearchAvailabilitySeed | null };
+
+function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, initialSpaAudience, initialSpaFilters, initialSpaAvailability }: WorldMapResultOptions) {
   const items = useSpaCatalogItems() ?? initialItems;
   const catalogLoading = useSpaCatalogLoading();
   const router = useRouter();
@@ -84,7 +87,12 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
   const requestedMaxPrice=searchParams.has("maxPrice")?Math.max(0,Number(searchParams.get("maxPrice"))||0):Infinity;
   useEffect(()=>{setMinimumPrice(searchParams.get("minPrice")||"");setMaximumPrice(searchParams.get("maxPrice")||"");setPriceError(false);},[searchQuery]);
   const dateMode = requestedDate ? spaSearchDateMode(requestedDate) : null;
-  const [availability, setAvailability] = useState<{ status: "idle" | "loading" | "ready" | "unavailable"; checkedDate: string; sites: Set<number> }>({ status: "idle", checkedDate: "", sites: new Set() });
+  const [clientAvailability, setAvailability] = useState<{ status: "idle" | "loading" | "ready" | "unavailable"; checkedDate: string; sites: Set<number> }>({ status: "idle", checkedDate: "", sites: new Set() });
+  const acceptedSeed = initialSpaAvailability?.date === requestedDate ? initialSpaAvailability : null;
+  const serverAvailability = useMemo(() => acceptedSeed ? {
+    status: "ready" as const, checkedDate: acceptedSeed.date, sites: new Set(acceptedSeed.availableSiteIds),
+  } : null, [acceptedSeed]);
+  const availability = serverAvailability ?? clientAvailability;
   const [availabilityRetry, setAvailabilityRetry] = useState(0);
   const [location, setLocation] = useState(requestedLocation);
   const managedGeography = useManagedGeography(location !== "כל הארץ");
@@ -111,7 +119,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [filtersOpen]);
   useEffect(() => {
-    if (dateMode !== "check") return;
+    if (dateMode !== "check" || acceptedSeed) return;
     const controller = new AbortController();
     let active = true;
     const deadline = window.setTimeout(() => controller.abort(new DOMException("Spa availability timed out", "TimeoutError")), 12_000);
@@ -131,7 +139,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
       })
       .finally(() => window.clearTimeout(deadline));
     return () => { active = false; window.clearTimeout(timer); window.clearTimeout(deadline); controller.abort(); };
-  }, [requestedDate, dateMode, availabilityRetry]);
+  }, [requestedDate, dateMode, acceptedSeed, availabilityRetry]);
   const [visibleMapCount, setVisibleMapCount] = useState(0);
   const [mapVisibleIds, setMapVisibleIds] = useState<string[] | null>(null);
   const [activeMapPlaceId, setActiveMapPlaceId] = useState<string | null>(null);
@@ -362,12 +370,12 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
   </div>;
 }
 
-export function WorldMapResults({ items, world, activeSpaFilter, initialLocation, initialSpaAudience, initialSpaFilters }: { items: DiscoveryItem[]; world: "spa" | "hourly"; activeSpaFilter?: string; initialLocation?: string; initialSpaAudience?: string; initialSpaFilters?: string[] }) {
+export function WorldMapResults({ items, world, ...spaOptions }: WorldMapResultOptions & { world: "spa" | "hourly" }) {
   const { mapOpen, mapInteractive, openMap, closeMap } = useMapViewState();
   const { viewMode, setViewMode } = useResultsViewMode(world);
   const [activeMapPlaceId, setActiveMapPlaceId] = useState<string | null>(null);
 
-  if (world === "spa") return <SpaResults items={items} activeSpaFilter={activeSpaFilter} initialLocation={initialLocation} initialSpaAudience={initialSpaAudience} initialSpaFilters={initialSpaFilters} />;
+  if (world === "spa") return <SpaResults items={items} {...spaOptions} />;
 
   return <div className={`world-map-results world-map-results--${world}`}>
     <div className="world-map-results__toolbar">

@@ -1186,6 +1186,7 @@
         "app/lib/spaplus-catalog-client.ts",
         "app/lib/spa-deal-window.ts",
         "app/lib/spa-search-prices.ts",
+        "app/lib/spa-search-availability.ts",
         "app/api/spa/deals/",
         "app/api/spa/search-availability/",
         "app/data/spa-landings.ts",

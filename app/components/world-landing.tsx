@@ -28,6 +28,8 @@ import { serverLocalePath } from "../i18n/server-public-copy";
 import { StructuredData } from "./structured-data";
 import { readWorldAvailability } from "../lib/world-availability";
 import { faqSchema } from "../lib/seo";
+import { spaSearchDateMode } from "../lib/spa-deal-window";
+import { readSpaSearchAvailability, type SpaSearchAvailabilitySeed } from "../lib/spa-search-availability";
 
 const crossSellByWorld = {
   hourly: {
@@ -71,6 +73,7 @@ export async function WorldLanding({
   initialSearchLocation,
   initialSpaAudience,
   initialSpaFilters,
+  spaSearchDate,
   breadcrumbItems,
   collectionTitle: customCollectionTitle,
   providerCategory,
@@ -91,6 +94,7 @@ export async function WorldLanding({
   initialSearchLocation?: string;
   initialSpaAudience?: string;
   initialSpaFilters?: string[];
+  spaSearchDate?: string;
   breadcrumbItems?: BreadcrumbTrailItem[];
   collectionTitle?: string;
   providerCategory?: ProviderCategoryId;
@@ -105,6 +109,9 @@ export async function WorldLanding({
     ? crossSellByWorld[world]
     : null;
   const attractionsAvailability = world === "spa" ? readWorldAvailability() : null;
+  const spaAvailability = world === "spa" && spaSearchDate && spaSearchDateMode(spaSearchDate) === "check"
+    ? readSpaSearchAvailability(spaSearchDate).then(({ seed }) => seed).catch(() => null)
+    : null;
   const worldLabel = world === "spa" ? "בתי ספא" : world === "hourly" ? "חדרים לפי שעה" : world === "providers" ? "ספקים" : world === "activities" ? "אטרקציות" : "מקומות";
   const publishedItems = Promise.resolve(items);
   const immediateItems = Array.isArray(items) ? items : undefined;
@@ -165,7 +172,7 @@ export async function WorldLanding({
       {world === "providers" && <SpecialWorldSearch active="providers" targetId="world-results" description="שם, שירות או תחום" showPopular={false} nameSearchLabel="חיפוש ספק" nearbyHref={hidePopularSearches ? undefined : await serverLocalePath("/providers/near-me")} />}
       {beforeResults}
       <Suspense fallback={<section id="world-results" className="section shell"><ResultsLoading label="טוענים תוצאות" /></section>}>
-        <WorldLandingResults {...{ world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq }} hasBeforeResults={Boolean(beforeResults)} showRegionalAvailability={!hasTransactionalLandingState} inventory={items} />
+        <WorldLandingResults {...{ world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq, spaAvailability }} hasBeforeResults={Boolean(beforeResults)} showRegionalAvailability={!hasTransactionalLandingState} inventory={items} />
       </Suspense>
       {crossSell && <section className="section section-tint world-cross-sell"><div className="shell"><h2>{crossSell.title}</h2><p>{crossSell.description}</p><div>{crossSell.links.filter(link => allowAttractions || link.href !== "/attractions").map((link, index) => <Link key={link.href} className={`button ${index === 0 ? "primary" : "secondary"}`} href={link.href}>{link.label}</Link>)}</div></div></section>}
     </main>
@@ -191,21 +198,23 @@ type WorldLandingResultsProps = {
   effectiveManagedFaq: Array<{ question: string; answer: string }>;
   hasBeforeResults: boolean;
   showRegionalAvailability: boolean;
+  spaAvailability: SpaSearchAvailabilitySeed | Promise<SpaSearchAvailabilitySeed | null> | null;
   inventory: DiscoveryItem[] | Promise<DiscoveryItem[]>;
 };
 
-async function DeferredWorldLandingResults({ inventory, ...props }: WorldLandingResultsProps) {
-  return <WorldLandingResults {...props} inventory={await inventory} />;
+async function DeferredWorldLandingResults({ inventory, spaAvailability, ...props }: WorldLandingResultsProps) {
+  const [items, seed] = await Promise.all([inventory, spaAvailability]);
+  return <WorldLandingResults {...props} inventory={items} spaAvailability={seed} />;
 }
 
 function WorldLandingResults(props: WorldLandingResultsProps) {
-  const { world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq, hasBeforeResults, showRegionalAvailability, inventory } = props;
-  if (!Array.isArray(inventory)) return <DeferredWorldLandingResults {...props} />;
+  const { world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq, hasBeforeResults, showRegionalAvailability, inventory, spaAvailability } = props;
+  if (!Array.isArray(inventory) || spaAvailability instanceof Promise) return <DeferredWorldLandingResults {...props} />;
   const items = inventory;
   return <>
       <section id="world-results" className={world === "spa" && !hasBeforeResults ? "section shell spa-results--after-search" : "section shell"}>
         {world !== "providers" && (world !== "spa" && world !== "hourly" && <div className="section-head world-results-title"><div><h2>{collectionTitle}</h2></div>{sourceNote && <p className="source-note">{sourceNote}</p>}</div>)}
-        {world === "hourly" ? <HourlyResults items={items} initialLocation={initialSearchLocation} initialFilters={initialFilters} /> : world === "providers" ? <ProviderResults items={items} category={providerCategory} /> : world === "spa" ? <WorldMapResults items={items} world="spa" activeSpaFilter={activeSpaFilter} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFilters={initialSpaFilters} /> : <div className="discovery-grid">{items.map((item) => <DiscoveryCard key={item.id} item={item} />)}</div>}
+        {world === "hourly" ? <HourlyResults items={items} initialLocation={initialSearchLocation} initialFilters={initialFilters} /> : world === "providers" ? <ProviderResults items={items} category={providerCategory} /> : world === "spa" ? <WorldMapResults items={items} world="spa" activeSpaFilter={activeSpaFilter} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFilters={initialSpaFilters} initialSpaAvailability={spaAvailability} /> : <div className="discovery-grid">{items.map((item) => <DiscoveryCard key={item.id} item={item} />)}</div>}
       </section>
       {managedBody ? <section className="section shell managed-search-editorial" aria-labelledby="managed-search-content"><h2 id="managed-search-content">מה חשוב לדעת</h2>{managedBody.split(/\n{2,}/).filter(Boolean).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</section> : null}
       {effectiveManagedFaq.length ? <><StructuredData data={faqSchema(effectiveManagedFaq)} /><section className="section shell managed-search-faq" aria-labelledby="managed-search-faq"><h2 id="managed-search-faq">שאלות נפוצות</h2>{effectiveManagedFaq.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section></> : null}

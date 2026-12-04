@@ -77,6 +77,7 @@ export default async function SpaSearchLandingPage({ params, searchParams }: Pro
       description={description}
       items={spaPlaces}
       searchMode="spa"
+      spaSearchDate={typeof query?.date === "string" ? query.date : undefined}
       initialSearchLocation={locationPage?.label || state!.region?.label}
       initialSpaAudience={state?.audience?.id}
       initialSpaFilters={state?.features.map((entry) => entry.id)}
