@@ -124,7 +124,8 @@ test("dated result families preserve their approved truthful inclusion policy", 
   assert.match(events, /resultsPending \? <ResultsLoading label=\{translate\(eventAvailabilityPending/);
 
   const spa = await read("app/components/world-map-results.tsx");
-  assert.match(spa, /!requestedDate \|\| \(datedAvailabilityReady && availability\.sites\.has/);
+  assert.match(spa, /const browseWithoutDateCheck = dateMode === null \|\| dateMode === "browse"/);
+  assert.match(spa, /browseWithoutDateCheck \|\| \(dateCovered && availability\.sites\.has/);
   assert.doesNotMatch(spa, /!requestedDate \|\| !dateCovered \|\| availability\.sites\.has/);
   assert.match(spa, /availabilityFailed \? <div className="spa-results__empty" role="alert"/);
 });
