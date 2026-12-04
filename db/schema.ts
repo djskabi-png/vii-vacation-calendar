@@ -8,6 +8,7 @@ export const discoveryOfferCache = sqliteTable("vii_discovery_offer_cache_v1", {
   retryAfter: integer("retry_after").notNull().default(0),
   leaseUntil: integer("lease_until").notNull().default(0),
   leaseToken: text("lease_token"),
+  homeSnapshotUntil: integer("home_snapshot_until").notNull().default(0),
 });
 
 export const bizConversionSnapshots = sqliteTable("vii_biz_conversion_snapshots_v1", {

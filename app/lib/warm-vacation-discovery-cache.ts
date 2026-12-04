@@ -40,7 +40,7 @@ export async function refreshVacationDiscoveryPeriod(db: D1Database | null, peri
     key: ["vacation-near", dates.from, dates.till, guests],
     db,
     policy: scheduledPolicy ?? vacationPeriodRefreshPolicy(period),
-    ...(scheduledPolicy ? { waitForRefresh: true, requireDurable: true } : {}),
+    ...(scheduledPolicy ? { waitForRefresh: true, requireDurable: true, keepHomeSnapshot: true } : {}),
     load: async () => getHomeDeals({ period, now, guests, ...await vacationDiscoveryInputs(db) }),
     validate: value => validVacationDiscoverySnapshot(value, dates),
   });

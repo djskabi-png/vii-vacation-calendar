@@ -903,6 +903,8 @@
         "drizzle/meta/_journal.json",
         "drizzle/0014_supplier_catalog_generation_index.sql",
         "drizzle/meta/0014_snapshot.json",
+        "drizzle/0015_home_discovery_retention.sql",
+        "drizzle/meta/0015_snapshot.json",
         "app/lib/business-amenities-cache.ts",
         "app/api/vii/business-amenities/route.ts",
         "app/lib/sergey-amenities.ts",

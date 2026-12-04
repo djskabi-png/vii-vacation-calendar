@@ -1,5 +1,5 @@
 import type { D1Database } from "../../types/cloudflare-runtime";
-import { cachedDiscovery, discoveryCacheIdentity, readCachedDiscovery, readDiscoveryObservations } from "./discovery-offer-cache.ts";
+import { cachedDiscovery, discoveryCacheIdentity, readCachedDiscovery, readDiscoveryObservations, retainHomeDiscoverySnapshots } from "./discovery-offer-cache.ts";
 import { getDiscoveryHolidays, readDiscoveryHolidays } from "./discovery-holidays.ts";
 import { firstDealDate } from "./deal-clock.ts";
 import { discoveryVacationCatalog, type DiscoveryVacationPlace } from "./discovery-vacation-catalog.ts";
@@ -123,7 +123,7 @@ export function homeSliderSyncTiming(rows: readonly ScheduledTarget[], now: numb
 
 async function refreshTarget(db: D1Database, target: Target, now: Date, holidays: HomeHoliday[], policy: Policy, spaToken?: string) {
   if (target.period) return refreshVacationDiscoveryPeriod(db, target.period, 2, now, policy);
-  const common = { db, key: target.key, policy, requireDurable: true, waitForRefresh: true };
+  const common = { db, key: target.key, policy, requireDurable: true, waitForRefresh: true, keepHomeSnapshot: true };
   if (target.holiday) {
     const holiday = target.holiday;
     return cachedDiscovery({ ...common, validate: validDeals,
@@ -234,6 +234,11 @@ export async function runHomeSliderSync(db: D1Database, now = new Date(), input:
   try {
     const { targets, holidays, calendarMissing } = await homeSliderTargets(db, now, input.worlds ?? await readWorldAvailability(), !input.only);
     const batch = await prepare(db, targets.filter(target => target.enabled), calendarMissing);
+    if (!input.only) {
+      await retainHomeDiscoverySnapshots(db, [...batch.groups.keys()], Date.now()).catch(() => {
+        console.warn("VII home discovery retention update failed");
+      });
+    }
     const jobs = [...batch.groups.values()].flatMap(rows => {
       if (input.only && !rows.some(row => row.id === input.only)) return [];
       const timing = homeSliderSyncTiming(rows, Date.now());

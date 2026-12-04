@@ -7,10 +7,11 @@ export class DiscoverySnapshotMissingError extends Error {
   readonly code = "discovery_snapshot_missing";
   constructor() { super("discovery_unavailable"); this.name = "DiscoverySnapshotMissingError"; }
 }
-type Options<T> = { key: readonly unknown[]; load: (previous?: T) => Promise<T>; db?: D1Database | null; now?: () => number; validate?: (value: unknown) => boolean; policy?: { freshMs: number; staleMs: number }; waitForRefresh?: boolean; deferCleanup?: boolean; requireDurable?: boolean; timing?: ReturnType<typeof requestStageTiming> };
+type Options<T> = { key: readonly unknown[]; load: (previous?: T) => Promise<T>; db?: D1Database | null; now?: () => number; validate?: (value: unknown) => boolean; policy?: { freshMs: number; staleMs: number }; waitForRefresh?: boolean; deferCleanup?: boolean; requireDurable?: boolean; keepHomeSnapshot?: boolean; timing?: ReturnType<typeof requestStageTiming> };
 type Row = { payload: string | null; checked_at: number; stale_until: number; retry_after: number; lease_until: number };
 const TABLE = "vii_discovery_offer_cache_v1";
 const FRESH = 900_000, STALE = 86_400_000, COOLDOWN = 120_000, LEASE = 60_000, MAX_BYTES = 1_048_576;
+const retained = "(stale_until > ? AND (stale_until - checked_at > ? OR home_snapshot_until > ?))";
 const memory = new Map<string, Row>();
 const flights = new WeakMap<D1Database, Map<string, Promise<DiscoveryCacheResult<unknown>>>>();
 const localFlights = new Map<string, Promise<DiscoveryCacheResult<unknown>>>();
@@ -56,6 +57,16 @@ export async function readDiscoveryObservations(db: D1Database, keys: readonly s
     FROM ${TABLE} WHERE cache_key IN (${ids.map(() => "?").join(",")})`).bind(...ids).all<Omit<Row, "payload"> & { cache_key: string }>();
   if (!result.success) throw new Error("discovery_observations_unavailable");
   return new Map(result.results.map(row => [row.cache_key, row]));
+}
+
+export async function retainHomeDiscoverySnapshots(db: D1Database, keys: readonly string[], now: number) {
+  for (let index = 0; index < keys.length; index += 90) {
+    const batch = keys.slice(index, index + 90);
+    await db.prepare(`UPDATE ${TABLE} SET home_snapshot_until = stale_until
+      WHERE cache_key IN (${batch.map(() => "?").join(",")})
+        AND payload IS NOT NULL AND checked_at > 0 AND stale_until > ? AND home_snapshot_until < stale_until`)
+      .bind(...batch, now).run();
+  }
 }
 
 export async function readAvailableDiscoveryValues<T>(
@@ -118,8 +129,8 @@ async function durableRead<T>(db: D1Database, key: string, options: Options<T>):
       db.prepare(`DELETE FROM ${TABLE}
         WHERE NOT EXISTS (SELECT 1 FROM ${TABLE} WHERE cache_key = ?)
         AND cache_key IN (SELECT cache_key FROM ${TABLE} WHERE lease_until <= ?
-          ORDER BY (stale_until > ? AND stale_until - checked_at > ?) ASC, checked_at ASC, cache_key DESC
-          LIMIT (SELECT CASE WHEN COUNT(*) >= 512 THEN COUNT(*) - 511 ELSE 0 END FROM ${TABLE}))`).bind(key, now, now, STALE),
+          ORDER BY ${retained} ASC, checked_at ASC, cache_key DESC
+          LIMIT (SELECT CASE WHEN COUNT(*) >= 512 THEN COUNT(*) - 511 ELSE 0 END FROM ${TABLE}))`).bind(key, now, now, STALE, now),
       db.prepare(`INSERT OR IGNORE INTO ${TABLE} (cache_key, lease_until, lease_token)
         SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM ${TABLE}) < 512`).bind(key, now + LEASE, token),
     ]));
@@ -140,17 +151,24 @@ async function durableRead<T>(db: D1Database, key: string, options: Options<T>):
   const context = getRequestExecutionContext();
   const refresh = async (): Promise<DiscoveryCacheResult<T>> => { try {
     const fresh = await options.load(value), checked = clock(), encoded = payload(fresh, options);
-    const saved = await measure("availability_cache_write", () => db.prepare(`UPDATE ${TABLE} SET payload = ?, checked_at = ?, stale_until = ?, retry_after = 0, lease_until = 0, lease_token = NULL WHERE cache_key = ? AND lease_token = ?`).bind(encoded, checked, checked + policy(options).staleMs, key, token).run());
+    const staleUntil = checked + policy(options).staleMs;
+    // Home's scheduled refresh can protect its accepted row from churn.
+    // The protection expires no later than the offer's own freshness.
+    const saved = await measure("availability_cache_write", () => db.prepare(`UPDATE ${TABLE}
+      SET payload = ?, checked_at = ?, stale_until = ?, retry_after = 0, lease_until = 0, lease_token = NULL,
+        home_snapshot_until = CASE WHEN ? = 1 THEN ? ELSE MIN(home_snapshot_until, ?) END
+      WHERE cache_key = ? AND lease_token = ?`).bind(encoded, checked, staleUntil, options.keepHomeSnapshot ? 1 : 0, staleUntil, staleUntil, key, token).run());
     if (!saved.meta.changes) {
       const current = await read(db, key), currentValue = parse(current, options, clock());
       return current && currentValue !== undefined ? result(currentValue, current, "fresh") : unavailable();
     }
-    const cleanup = db.prepare(`DELETE FROM ${TABLE} WHERE cache_key IN (SELECT cache_key FROM ${TABLE} WHERE lease_until <= ? ORDER BY (stale_until > ? AND stale_until - checked_at > ?) DESC, checked_at DESC, cache_key LIMIT 512 OFFSET 512)`).bind(checked, checked, STALE).run().catch(() => {});
+    const cleanup = db.prepare(`DELETE FROM ${TABLE} WHERE cache_key IN (SELECT cache_key FROM ${TABLE}
+      WHERE lease_until <= ? ORDER BY ${retained} DESC, checked_at DESC, cache_key LIMIT 512 OFFSET 512)`).bind(checked, checked, STALE, checked).run().catch(() => {});
     // Admission remains synchronous. After writing a verified quote, pruning
     // the table is housekeeping and need not delay an exact search response.
     if (options.deferCleanup && context) context.waitUntil(cleanup);
     else await cleanup;
-    return result(fresh, { payload: encoded, checked_at: checked, stale_until: checked + policy(options).staleMs, retry_after: 0, lease_until: 0 }, "refreshed");
+    return result(fresh, { payload: encoded, checked_at: checked, stale_until: staleUntil, retry_after: 0, lease_until: 0 }, "refreshed");
   } catch {
     await db.prepare(`UPDATE ${TABLE} SET retry_after = ?, lease_until = 0, lease_token = NULL WHERE cache_key = ? AND lease_token = ?`).bind(clock() + COOLDOWN, key, token).run().catch(() => {});
     const current = await read(db, key), previous = parse(current, options, clock());

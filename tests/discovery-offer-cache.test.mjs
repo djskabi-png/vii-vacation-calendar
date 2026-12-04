@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cachedDiscovery, readCachedDiscovery } from "../app/lib/discovery-offer-cache.ts";
+import { cachedDiscovery, discoveryCacheIdentity, readCachedDiscovery, retainHomeDiscoverySnapshots } from "../app/lib/discovery-offer-cache.ts";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { runWithExecutionContext } from "vinext/shims/request-context";
@@ -93,6 +93,35 @@ test("daily evidence survives short-lived offer cache churn without exceeding ad
   } finally { await mf.dispose(); }
 });
 
+test("accepted scheduled home offers survive exact search churn until their original expiry", async () => {
+  const { mf, db } = await d1();
+  let now = 900_000_000;
+  const policy = { freshMs: 300_000, staleMs: 1_800_000 };
+  const oldHome = ["previously-accepted-home-offers"];
+  const newHome = ["scheduled-home-offers"];
+  try {
+    await cachedDiscovery({ key: oldHome, db, now: () => now, policy, load: async () => [501] });
+    await retainHomeDiscoverySnapshots(db, [await discoveryCacheIdentity(oldHome)], now);
+    await cachedDiscovery({ key: newHome, db, now: () => now, policy, keepHomeSnapshot: true, load: async () => [502] });
+    const acceptedAt = now;
+    now += 1000;
+    await db.batch(Array.from({ length: 510 }, (_, index) => db.prepare(
+      "INSERT INTO vii_discovery_offer_cache_v1 (cache_key,payload,checked_at,stale_until) VALUES (?, ?, ?, ?)",
+    ).bind(`search-churn-${index}`, "[]", now, now + 86_400_000)));
+    await cachedDiscovery({ key: ["one-more-dated-search"], db, now: () => now, load: async () => [] });
+    assert.deepEqual((await readCachedDiscovery({ key: oldHome, db, now: () => now, policy })).value, [501]);
+    assert.deepEqual((await readCachedDiscovery({ key: newHome, db, now: () => now, policy })).value, [502]);
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM vii_discovery_offer_cache_v1").first()).n, 512);
+    now = acceptedAt + policy.staleMs;
+    await assert.rejects(readCachedDiscovery({ key: newHome, db, now: () => now, policy }), /discovery_unavailable/);
+    await cachedDiscovery({ key: ["after-home-expiry"], db, now: () => now, load: async () => [] });
+    const remaining = await db.prepare("SELECT COUNT(*) AS n FROM vii_discovery_offer_cache_v1 WHERE home_snapshot_until > 0").first();
+    assert.equal(remaining.n, 1);
+  } finally {
+    await mf.dispose();
+  }
+});
+
 test("local cache serves last good value on refresh failure", async () => {
   let now = 2_000_000; let calls = 0;
   const first = await cachedDiscovery({ key: ["spa", "today", "couple"], load: async () => ({ offers: [1] }), now: () => now });
@@ -114,7 +143,10 @@ async function d1() {
   const { Miniflare } = dependency("miniflare");
   const mf = new Miniflare({ modules: true, script: "export default {fetch(){return new Response('ok')}}", compatibilityDate: "2026-05-15", d1Databases: { DB: "discovery-cache-test" } });
   const db=await mf.getD1Database("DB");
-  try { await db.prepare(readFileSync(new URL('../drizzle/0009_discovery_offer_cache.sql',import.meta.url),'utf8')).run(); }
+  try {
+    await db.prepare(readFileSync(new URL('../drizzle/0009_discovery_offer_cache.sql',import.meta.url),'utf8')).run();
+    await db.prepare(readFileSync(new URL('../drizzle/0015_home_discovery_retention.sql',import.meta.url),'utf8')).run();
+  }
   catch(error){await mf.dispose();throw error;}
   return { mf, db };
 }

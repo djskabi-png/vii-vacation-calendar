@@ -7,6 +7,7 @@ import { createSourceLoader } from "./helpers/source-module-loader.mjs";
 function fixture() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(new URL("../drizzle/0009_discovery_offer_cache.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("../drizzle/0015_home_discovery_retention.sql", import.meta.url), "utf8"));
   const statement = (sql, args = []) => ({
     bind: (...next) => statement(sql, next),
     first: async () => sqlite.prepare(sql).get(...args) ?? null,
