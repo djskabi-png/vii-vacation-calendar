@@ -28,16 +28,20 @@ test('event rail follows all result cards and empty recovery and retains eligibi
 
 test('regional Spa rail follows the complete world-results section; national slot stays before it', () => {
   const source = read('app/components/world-landing.tsx');
-  ordered(source, ['{beforeResults}', '<WorldLandingResults {...']);
-  ordered(source.slice(source.indexOf('function WorldLandingResults(')), ['<section id="world-results"', '<WorldMapResults', '</section>\n      {managedBody', '<RegionalAvailability world="spa"', '<SearchAfterResults']);
+  ordered(source, ['<SpaNationalBrowseContent>{beforeResults}</SpaNationalBrowseContent>', '<WorldLandingResults {...']);
+  ordered(source.slice(source.indexOf('function WorldLandingResults(')), [
+    'const resultContent =', '<WorldMapResults', '<SpaNationalResultsSection>{resultContent}</SpaNationalResultsSection>',
+    '<section id="world-results"', '>{resultContent}</section>', '<RegionalAvailability world="spa"', '<SearchAfterResults',
+  ]);
   assert.equal(source.match(/<RegionalAvailability world="spa"/g)?.length, 1);
   assert.match(source, /world === "spa" && !hasBeforeResults && showRegionalAvailability/);
-  assert.match(read('app/spas/page.tsx'), /beforeResults=\{params\?\.date \? undefined : <SpaPackageDeals sectionId="spa-world-package-deals"/);
+  assert.match(read('app/spas/page.tsx'), /nationalSpaSearch beforeResults=\{<SpaPackageDeals sectionId="spa-world-package-deals"/);
+  assert.match(read('app/components/spa-catalog-context.tsx'), /params.has\("date"\);\s*return hidden \? null : children/);
 });
 
 test('other worlds keep discovery sliders after their actual results', () => {
   const landing = read('app/components/world-landing.tsx');
-  ordered(landing, ['<section id="world-results"', '<HourlyResults', '<ProviderResults', '<SearchAfterResults']);
+  ordered(landing.slice(landing.indexOf('function WorldLandingResults(')), ['const resultContent =', '<HourlyResults', '<ProviderResults', '<section id="world-results"', '>{resultContent}</section>', '<SearchAfterResults']);
   ordered(read('app/attractions/page.tsx'), ['<AttractionsExplorer', '<SearchAfterResults']);
   ordered(read('app/trails/page.tsx'), ['<TrailsExplorer', '<SearchAfterResults']);
   const regional = read('app/components/regional-availability.tsx');

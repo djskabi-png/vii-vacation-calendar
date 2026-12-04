@@ -50,6 +50,7 @@ import { languageFromPathname, localizedPath, type SiteLanguage } from "../i18n/
 import { cleanVacationPath } from "../data/vacation-landings";
 import { cleanAccommodationPath } from "../data/accommodation-landings";
 import { spaSearchHref, spaSearchStateFromValues } from "../data/spa-search-landings";
+import { isSpaDateOnlyNavigation, warmSpaSearchDate } from "../lib/spa-search-availability-client";
 import { canonicalSearchLocation, uniqueSearchLocations } from "../lib/geographic-names.ts";
 import { eventSearchHref, hourlySearchHref, mergeSearchHref } from "../data/world-search-landings";
 import "./inline-search.css";
@@ -906,6 +907,21 @@ function SearchBoxBody({ homeEntryPath, mode: routeMode = "vacation", compact = 
         searchTimeout.current = window.setTimeout(finishSearch, 240);
         return;
       }
+      if (mode === "spa") {
+        const mountedResults = document.querySelector<HTMLElement>("main [data-vii-spa-calendar-results]");
+        if (mountedResults && isSpaDateOnlyNavigation(new URL(location.href), new URL(target, location.origin))) {
+          window.history.pushState(window.history.state, "", target);
+          closeEditor();
+          reportSearch();
+          window.requestAnimationFrame(() => {
+            if (!mountedResults.isConnected || location.pathname + location.search !== target) return;
+            mountedResults.focus({ preventScroll: true });
+            mountedResults.scrollIntoView({ block: "start" });
+          });
+          finishSearch();
+          return;
+        }
+      }
       // Keep search transitions inside the app router. A document-level
       // navigation reloads the header, locale runtime, styles and route data,
       // which made every search feel like a cold page load.
@@ -1271,6 +1287,7 @@ function SearchBoxBody({ homeEntryPath, mode: routeMode = "vacation", compact = 
             advanceSearchToGuests();
           }}
           onConfirm={({ date, withoutDate }) => {
+            if (date && document.querySelector("main [data-vii-spa-calendar-results]")) warmSpaSearchDate(date);
             const selection = { date, withoutDate };
             spaDateRef.current = selection;
             setSpaDate(selection);
