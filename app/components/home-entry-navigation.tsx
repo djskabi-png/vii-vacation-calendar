@@ -29,6 +29,7 @@ type Entry = {
   releasePreviewLayout: () => void;
   search: HTMLElement;
   offerHost: HTMLElement;
+  stopWatchingSearch?: () => void;
   stopWatchingOffers?: () => void;
   keyboard: boolean;
   focused: HTMLElement | null;
@@ -97,12 +98,40 @@ export function HomeEntryNavigation({ children, vacationEnabled, deals }: { chil
   }, [entry]);
   const attachSearch = useCallback((slot: HTMLDivElement | null) => {
     if (!slot || !entry) return;
-    moveSearch(slot, entry);
+    entry.stopWatchingSearch?.();
     moveOffers(slot, entry);
-    // On Safari the active popover closes if its host leaves the document.
-    // Keep the preview attached until the real slot has received that host.
-    restoreSource(entry);
-    setTransferredEntry(entry);
+    const transfer = () => {
+      entry.stopWatchingSearch?.();
+      if (!slot.isConnected) return;
+      moveSearch(slot, entry);
+      restoreSource(entry);
+      setTransferredEntry(entry);
+    };
+    const activeEditor = '[data-mobile-editor="true"]';
+    const editor = entry.search.querySelector<HTMLElement>(activeEditor);
+    if (!editor) {
+      transfer();
+      return;
+    }
+
+    // Moving the active top layer can close Safari's editor and keyboard.
+    // Reveal the real Home behind it, then transfer the same search once
+    // the visitor has selected a destination or closed the editor.
+    entry.releasePreviewLayout();
+    const previewVisibility = entry.preview.style.visibility;
+    const editorVisibility = editor.style.visibility;
+    entry.preview.style.visibility = "hidden";
+    editor.style.visibility = "visible";
+    const observer = new MutationObserver(() => {
+      if (!entry.search.querySelector(activeEditor)) transfer();
+    });
+    observer.observe(entry.search, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-mobile-editor"] });
+    entry.stopWatchingSearch = () => {
+      observer.disconnect();
+      entry.preview.style.visibility = previewVisibility;
+      editor.style.visibility = editorVisibility;
+      entry.stopWatchingSearch = undefined;
+    };
   }, [entry]);
 
   useLayoutEffect(() => {
@@ -198,6 +227,7 @@ export function HomeEntryNavigation({ children, vacationEnabled, deals }: { chil
   useEffect(() => {
     if (!entry) return;
     return () => {
+      entry.stopWatchingSearch?.();
       restoreSource(entry);
       entry.search.remove();
       entry.stopWatchingOffers?.();
