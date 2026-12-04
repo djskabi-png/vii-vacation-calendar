@@ -36,11 +36,11 @@ export const homeEntryIntentBootstrap = `(function(){
     var target=event.target;
     var link=target instanceof Element && target.closest('a[href]');
     if(!link) return;
-    if(!link.hasAttribute('data-vii-home-entry')) { cancel(); return; }
     if(document.documentElement.hasAttribute('data-vii-home-entry-ready')
-      ||(link.target&&link.target!=='_self')||link.hasAttribute('download')) return;
+      ||(link.target&&link.target.toLowerCase()!=='_self')||link.hasAttribute('download')
+      ||link.getAttribute?.('aria-disabled')==='true'||link.closest?.('[inert]')) return;
     var to=new URL(link.href,location.href);
-    if(to.origin!==location.origin||to.search||to.hash||!/^\\/(?:(?:en|fr|ru)(?:\\/|$))?(?:(?:spas|events|hourly)\\/?)?$/.test(to.pathname)) return;
+    if(to.origin!==location.origin||to.search||to.hash||!/^\\/(?:(?:en|fr|ru)(?:\\/|$))?(?:(?:spas|events|hourly)\\/?)?$/.test(to.pathname)) { cancel(); return; }
     if(location.pathname.replace(/\\/+$/, '')===to.pathname.replace(/\\/+$/, '')) return;
     event.preventDefault();
     if(pending) return;

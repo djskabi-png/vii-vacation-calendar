@@ -142,8 +142,9 @@ export function HomeEntryNavigation({ children, availableWorlds }: { children: R
   useLayoutEffect(() => {
     function onClick(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-vii-home-entry]") : null;
-      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || (link.target && link.target.toLowerCase() !== "_self") || link.hasAttribute("download")
+        || link.getAttribute("aria-disabled") === "true" || link.closest("[inert]")) return;
       const destination = new URL(link.href);
       const destinationPath = pathKey(destination.pathname);
       const mode = nationalSearchEntryMode(destinationPath);

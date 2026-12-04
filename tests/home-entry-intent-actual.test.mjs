@@ -109,3 +109,22 @@ test("early national world tabs replay the selected world and leave regional rou
   assert.equal(nationalSearchEntryMode("/fr/events/search/north"), null);
   assert.equal(fixture.click(1).defaultPrevented, undefined);
 });
+
+test("ordinary footer and editorial links get early destination navigation without changing query, anchor or new-tab clicks", async () => {
+  const fixture = browser("/guides");
+  fixture.anchor.hasAttribute = () => false;
+  fixture.anchor.href = "https://vii.spaplus.co/spas";
+  assert.equal(fixture.click(1).defaultPrevented, true);
+  fixture.events.get(HOME_ENTRY_READY_EVENT)();
+  await Promise.resolve();
+  assert.equal(fixture.renderedClicks.length, 1);
+
+  for (const href of ["/spas?date=2027-01-01", "/events#details", "/hourly/search/north", "https://other.example/spas"]) {
+    const ordinary = browser("/guides");
+    ordinary.anchor.hasAttribute = () => false;
+    ordinary.anchor.href = new URL(href, "https://vii.spaplus.co").href;
+    assert.equal(ordinary.click(1).defaultPrevented, undefined, href);
+  }
+  fixture.anchor.target = "_blank";
+  assert.equal(fixture.click(1).defaultPrevented, undefined);
+});
