@@ -111,7 +111,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       const destinationPath = pathKey(destination.pathname);
       if (destination.origin !== location.origin || stripLanguagePrefix(destinationPath) !== "/" || destination.search || destination.hash) return;
       const main = document.querySelector<HTMLElement>("#main-content") ?? document.querySelector<HTMLElement>("main");
-      const header = link.closest("header");
+      const header = link.closest("header.site-header") ?? document.querySelector("header.site-header");
       const container = previewContainer.current;
       if (!main || !header || !container) return;
       event.preventDefault();

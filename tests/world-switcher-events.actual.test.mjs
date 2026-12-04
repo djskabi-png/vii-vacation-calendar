@@ -23,7 +23,7 @@ function harness() {
     if (name === "next/navigation") return { useRouter: () => router, usePathname: () => "/", useSearchParams: () => new URLSearchParams() };
     if (name.includes("world-navigation")) return { publicWorldNavigation: worldList, worlds: worldList };
     if (name.includes("locale-provider")) return { useSiteLanguage: () => ({ language: "he", translate: value => value }) };
-    if (name.includes("locale-routing")) return { localizedPath: value => value };
+    if (name.includes("locale-routing")) return { localizedPath: value => value, stripLanguagePrefix: value => value };
     if (name.includes("vacation-landings")) return { cleanVacationPath: value => value };
     if (name.includes("spa-search-landings")) return { spaSearchHref: () => "/spas" , spaSearchStateFromValues: value => value };
     if (name.includes("world-search-landings")) return { eventSearchHref: () => "/events", hourlySearchHref: () => "/hourly" };
@@ -60,4 +60,15 @@ test("actual SearchWorldTabs rapid duplicate clicks push once and a different ta
   const click = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault() {} };
   spa.props.onClick(click); spa.props.onClick(click); events.props.onClick(click);
   assert.deepEqual(h.pushes, ["/spa", "/events"]); assert.equal(h.events.length, 2);
+});
+
+test("SearchWorldTabs does not push or announce an already handled home preview", () => {
+  const h=harness();
+  let closed=0;
+  const tree=h.module.exports.SearchWorldTabs({active:"spa",onNavigate:()=>{closed++;}});
+  const link=h.find(tree,node=>node.props?.href==="/vacation")[0];
+  link.props.onClick({button:0,defaultPrevented:true,currentTarget:{hasAttribute:name=>name==="data-vii-home-entry"}});
+  assert.equal(closed,1);
+  assert.equal(h.pushes.length,0);
+  assert.equal(h.events.length,0);
 });

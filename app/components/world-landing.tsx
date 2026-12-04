@@ -103,7 +103,7 @@ export async function WorldLanding({
   const crossSell = world === "hourly" || world === "spa" || world === "providers"
     ? crossSellByWorld[world]
     : null;
-  const allowAttractions = world !== "spa" || (await readWorldAvailability()).attractions;
+  const attractionsAvailability = world === "spa" ? readWorldAvailability() : null;
   const worldLabel = world === "spa" ? "בתי ספא" : world === "hourly" ? "חדרים לפי שעה" : world === "providers" ? "ספקים" : world === "activities" ? "אטרקציות" : "מקומות";
   const collectionTitle = customCollectionTitle || (world === "spa"
     ? "בתי ספא לפי אזור וסוג חוויה"
@@ -115,9 +115,11 @@ export async function WorldLanding({
 
   const requestedLocale = (await headers()).get("x-vii-locale");
   const presentationLocale = requestedLocale === "en" || requestedLocale === "fr" || requestedLocale === "ru" ? requestedLocale : "he";
-  const managedPresentation = world === "spa" || world === "hourly" || world === "providers"
-    ? await readWorldLandingPresentation(world, presentationLocale)
-    : null;
+  const [managedPresentation, availability] = await Promise.all([
+    world === "spa" || world === "hourly" || world === "providers" ? readWorldLandingPresentation(world, presentationLocale) : null,
+    attractionsAvailability,
+  ]);
+  const allowAttractions = availability?.attractions ?? true;
   const effectiveManagedFaq = managedFaq?.length ? managedFaq : world === "hourly" ? managedPresentation?.faqs || [] : [];
   const heroPresentation = managedPresentation ? {
     ...managedPresentation,

@@ -16,22 +16,20 @@ import { approvedWorldLocationForLabel } from "../lib/world-location-pages.ts";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const page = await publishedSearchPage("/hourly");
-  const canonical = await serverLocalePath("/hourly");
-  const { translate } = await serverPublicCopy();
+  const [page, canonical, { translate }] = await Promise.all([publishedSearchPage("/hourly"), serverLocalePath("/hourly"), serverPublicCopy()]);
   const title = page?.title ? translate(page.title) : undefined;
   const description = page?.description ? translate(page.description) : undefined;
   return { title, description, alternates: { canonical }, openGraph: { type: "website", url: canonical, title, description } };
 }
 
 export async function HourlyLanding({ initialLocation, hidePopularSearches }: { initialLocation?: string; hidePopularSearches?: boolean }) {
-  const hourlyPlaces = hourlyPlacesFromCatalog(await publicCatalogSummaries<(typeof hourlyCatalog.places)[number]>("rooms"));
+  const path = hourlySearchHref(initialLocation);
+  const [catalog, page] = await Promise.all([publicCatalogSummaries<(typeof hourlyCatalog.places)[number]>("rooms"), publishedSearchPage(path)]);
+  const hourlyPlaces = hourlyPlacesFromCatalog(catalog);
   const title = initialLocation ? `חדרים לפי שעה ב${initialLocation}` : "חדרים לפי שעה";
   const description = initialLocation
     ? `חדרים וסוויטות לשהייה קצרה ב${initialLocation}, עם סינון לפי מחיר ומאפייני המקום.`
     : "בוחרים אזור ומחייגים ישירות למקום, בלי להזמין לילה שלם.";
-  const path = hourlySearchHref(initialLocation);
-  const page = await publishedSearchPage(path);
   const displayTitle = page?.title || title;
   const displayDescription = page?.description || description;
   const matchingItems = initialLocation
