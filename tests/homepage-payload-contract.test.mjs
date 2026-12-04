@@ -14,7 +14,8 @@ test("homepage sends only slider data to its hydrated showcase", () => {
   assert.match(fallback, /homeShowcaseHourly/);
   assert.doesNotMatch(fallback, /sergey-hourly-catalog|publicCatalog/);
   assert.doesNotMatch(page, /spaPlaces=|publicCatalogSummaries<SpaPlusSite>/);
-  assert.match(page, /spaDeals=\{<Suspense fallback=\{null\}><HomeSpaDealsSeeded \/><\/Suspense>\}/);
+  assert.match(page, /spaDeals=\{<HomeSpaDealsSeeded \/>\}/);
+  assert.match(page, /<Suspense fallback=\{<HomeBodyLoading[^\n]+\/>\}>\s*<HomeBody language=\{language\} \/>/);
   assert.match(page, /<HomeShowcase properties=\{homeShowcaseProperties\} eventPlaces=\{homeShowcaseEvents\}/);
   assert.match(page, /hourlyPlaces=\{homeShowcaseHourly\}/);
   assert.match(showcase, /Pick<Property, "slug" \| "name" \| "location" \| "area" \| "image" \| "videos">\[\]/);

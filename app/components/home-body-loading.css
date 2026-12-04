@@ -35,3 +35,5 @@
 }
 
 [data-vii-home-entry-source] ~ * { display: none; }
+
+[data-vii-home-entry-pending] .site-header .header-results-search { visibility: hidden; }

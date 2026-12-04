@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
-import { localizedPath } from "../i18n/locale-routing";
+import { stripLanguagePrefix } from "../i18n/locale-routing";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { HomeEntrySearchContext, HomeSearchHero } from "./home-search-hero";
 import { HomeBodyLoading } from "./home-body-loading";
@@ -31,6 +31,7 @@ function pathKey(path: string) {
 function restoreSource(entry: Entry) {
   if (entry.sourceMain.style.display === "none") entry.sourceMain.style.display = entry.originalDisplay;
   delete entry.sourceMain.dataset.viiHomeEntrySource;
+  delete document.documentElement.dataset.viiHomeEntryPending;
   entry.releasePreviewLayout();
   entry.preview.remove();
 }
@@ -52,11 +53,11 @@ function moveSearch(slot: HTMLElement, entry: Entry) {
 
 export function HomeEntryNavigation({ children, vacationEnabled }: { children: ReactNode; vacationEnabled: boolean }) {
   const pathname = pathKey(usePathname() || "/");
-  const { language, translate } = useSiteLanguage();
+  const { translate } = useSiteLanguage();
   const [entry, setEntry] = useState<Entry | null>(null);
   const [transferredEntry, setTransferredEntry] = useState<Entry | null>(null);
-  const home = pathKey(localizedPath("/", language));
-  const arrived = entry?.destination === pathname;
+  const atHome = stripLanguagePrefix(pathname) === "/";
+  const arrived = Boolean(entry && atHome);
   const pending = entry?.sourcePath === pathname;
   const previewVisible = pending || arrived && transferredEntry !== entry;
   const attachPreviewSearch = useCallback((slot: HTMLDivElement | null) => {
@@ -100,13 +101,14 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
   }, [entry]);
 
   useLayoutEffect(() => {
-    if (!vacationEnabled || entry || pathname === home) return;
+    if (!vacationEnabled || entry || atHome) return;
     function onClick(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-vii-home-entry]") : null;
       if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
       const destination = new URL(link.href);
-      if (destination.origin !== location.origin || pathKey(destination.pathname) !== home || destination.search || destination.hash) return;
+      const destinationPath = pathKey(destination.pathname);
+      if (destination.origin !== location.origin || stripLanguagePrefix(destinationPath) !== "/" || destination.search || destination.hash) return;
       const main = document.querySelector<HTMLElement>("#main-content") ?? document.querySelector<HTMLElement>("main");
       if (!main) return;
       const preview = document.createElement("main");
@@ -129,7 +131,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       };
       const search = document.createElement("div");
       search.style.display = "contents";
-      const next: Entry = { sourcePath: pathname, destination: home, sourceMain: main,
+      const next: Entry = { sourcePath: pathname, destination: destinationPath, sourceMain: main,
         originalDisplay: main.style.display, preview, releasePreviewLayout, search, keyboard: event.detail === 0, focused: null, interacted: false };
       const noteInteraction = () => {
         next.interacted = true;
@@ -149,6 +151,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       main.before(spacer);
       document.body.append(preview);
       main.dataset.viiHomeEntrySource = "";
+      document.documentElement.dataset.viiHomeEntryPending = "";
       main.style.display = "none";
       window.scrollTo(0, 0);
       positionPreview();
@@ -169,7 +172,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       document.removeEventListener("click", onClick, true);
       delete document.documentElement.dataset.viiHomeEntryReady;
     };
-  }, [entry, home, pathname, vacationEnabled]);
+  }, [atHome, entry, pathname, vacationEnabled]);
 
   useLayoutEffect(() => {
     if (!entry) return;
