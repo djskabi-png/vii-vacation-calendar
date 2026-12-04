@@ -16,6 +16,8 @@ import { hasQuickChoicesDocumentSeed } from '../app/lib/header-search-visibility
 import { rewriteCanonicalStream } from '../worker/stream-canonical.ts';
 import { rewriteOriginStream } from '../worker/stream-origin.ts';
 import { mayHaveLegacyRedirect } from '../app/lib/redirect-path-policy.ts';
+import { spaSearchAvailabilityResponse } from '../app/lib/spa-search-availability.ts';
+import { eventDealDate } from '../app/lib/event-deal-dates.ts';
 
 const source=await readFile(new URL('../worker/index.ts',import.meta.url),'utf8');
 const transform=context=>root=>{
@@ -25,6 +27,7 @@ const transform=context=>root=>{
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='./public-gallery-media.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadGallery'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/.well-known/vii-quality-jwks.json/route.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadQualityKeys'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/api/vii/quick-choices/route.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadQuickChoices'),undefined,[]);
+    if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/lib/spa-search-availability.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadSpaAvailability'),undefined,[]);
     if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword&&node.arguments[0]?.text==='../app/lib/legacy-route-map.ts') return ts.factory.createCallExpression(ts.factory.createIdentifier('loadLegacy'),undefined,[]);
     return ts.visitEachChild(node,visit,context);
   };
@@ -32,7 +35,7 @@ const transform=context=>root=>{
 };
 const executable=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},transformers:{before:[transform]}}).outputText.replace(/^export \{\};?\s*$/gm,'');
 function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter,database=()=>undefined,loadLegacy=async()=>({legacyDisposition:()=>null,looksLikeUninventoriedLegacyPath:()=>false})}){
-  const dependencies={PUBLIC_CATALOG_NAVIGATION_HEADER,isCatalogNavigationHintCandidate,catalogPlaceWorld,loadApp,loadGallery:async()=>({servePublicGalleryMedia}),loadQualityKeys:async()=>({GET:publicQualityKeys}),loadQuickChoices:async()=>({publicQuickChoicesResponse}),readPublishedQuickChoices,cloudflareDatabaseForEnv:database,deploymentMediaAliases:{},shouldCheckRedirect:()=>false,
+  const dependencies={PUBLIC_CATALOG_NAVIGATION_HEADER,isCatalogNavigationHintCandidate,catalogPlaceWorld,loadApp,loadGallery:async()=>({servePublicGalleryMedia}),loadQualityKeys:async()=>({GET:publicQualityKeys}),loadQuickChoices:async()=>({publicQuickChoicesResponse}),loadSpaAvailability:async()=>({spaSearchAvailabilityResponse}),readPublishedQuickChoices,cloudflareDatabaseForEnv:database,deploymentMediaAliases:{},shouldCheckRedirect:()=>false,
     mayHaveLegacyRedirect,loadLegacy,publicCachePolicy,
     readPublicCache:async(...args)=>{onCacheRead();return read(...args);},refreshPublicCacheAhead:()=> 'fresh',
     storePublicCache:response=>response,editorialWorldLinks:[],withServerRequestReads,rewriteCanonicalStream,rewriteOriginStream,HTMLRewriter:htmlRewriter};
@@ -40,6 +43,40 @@ function instance({loadApp,read=async()=>null,onCacheRead=()=>{},htmlRewriter,da
 }
 const ctx={waitUntil(){}};
 const request=path=>new Request(`https://vii.spaplus.co${path}`,{headers:{Accept:'text/html'}});
+
+test('the exact public SPA date reaches the accepted snapshot without loading the application', async () => {
+  const date = eventDealDate(2);
+  const path = `/api/spa/search-availability?date=${date}`;
+  let reads = 0;
+  let application = 0;
+  let rows = [{ date, siteID: 12, available: 0 }, { date, siteID: 35, available: 1 }];
+  const DB = { prepare: sql => {
+    assert.match(sql, /^SELECT .* FROM vii_discovery_offer_cache_v1 WHERE cache_key = \?$/);
+    return { bind: () => ({ first: async () => {
+      reads++;
+      const now = Date.now();
+      return { payload: JSON.stringify(rows), checked_at: now - 100, stale_until: now + 120_000 };
+    } }) };
+  } };
+  const worker = instance({ database: env=>env.DB, loadApp: () => ({default: {fetch: () => {
+    application++;
+    return Response.json({ app: true });
+  }}}) });
+  const response = await worker.fetch(request(path), { DB }, ctx);
+  assert.deepEqual(await response.json(), { mode: 'check', availableSiteIds: [35] });
+  assert.match(response.headers.get('Server-Timing'), /vii-spa-snapshot;dur=\d+/);
+  assert.equal(response.headers.get('Cache-Control'), 'private, max-age=30');
+  rows = [];
+  assert.equal((await worker.fetch(request(path), { DB }, ctx)).status, 503);
+  const forward = await worker.fetch(request(`/api/spa/search-availability?date=${eventDealDate(8)}`), { DB }, ctx);
+  assert.deepEqual(await forward.json(), { mode: 'browse' });
+  assert.equal(reads, 2);
+  assert.equal(application, 0);
+  for (const route of [`${path}&date=${date}`, `${path}&unexpected=1`]) {
+    assert.deepEqual(await (await worker.fetch(request(route), { DB }, ctx)).json(), { app: true });
+  }
+  assert.equal(application, 2);
+});
 
 test('the public quick list reads only published D1 choices without loading the app or serving stale values', async () => {
   let reads = 0;

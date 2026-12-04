@@ -241,6 +241,19 @@ const worker = {
     // could exhaust the Worker request budget. Public requests now render only
     // their requested page; the scheduler remains the single durable owner.
     const primary = url.hostname === "www.vii.co.il" || url.hostname === "vii.co.il";
+    // An exact availability read only needs the accepted D1 snapshot. Keep
+    // the same response contract without running the application router.
+    if (database && url.origin === temporaryOrigin && request.method === "GET"
+      && url.pathname === "/api/spa/search-availability"
+      && url.searchParams.size === 1 && url.searchParams.has("date")
+      && !["Authorization", "Next-Action", "X-Server-Action", "RSC"].some(name => request.headers.has(name))) {
+      const { spaSearchAvailabilityResponse } = await import("../app/lib/spa-search-availability.ts");
+      const readStarted = performance.now();
+      const response = await spaSearchAvailabilityResponse(url.searchParams.get("date") || "", database);
+      response.headers.set("X-VII-App-Build", publicCacheBuild);
+      response.headers.set("X-VII-Data-Origin", "cloudflare-d1");
+      return appendServerTiming(response, [`vii-spa-snapshot;dur=${Math.round(performance.now() - readStarted)}`, `vii-worker-entry;dur=${Math.round(performance.now() - workerStarted)}`]);
+    }
     if (request.method === "GET" || request.method === "HEAD") {
       const articleAlias = /^(\/(?:en|ru|fr))?\/guides\/article(?:\/?|(\.rsc))$/.exec(url.pathname);
       const articleIds = articleAlias ? url.searchParams.getAll("id") : [];
