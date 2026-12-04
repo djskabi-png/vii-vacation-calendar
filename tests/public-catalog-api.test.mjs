@@ -201,7 +201,7 @@ test("search paints bounded snapshots and replaces them with the accepted catalo
   // catalog hook tests. Keep this family wiring guard independent of syntax.
   assert.match(hook, /usePublishedCatalogSeed\(world\)/);
   assert.match(hook, /peekFreshPublishedSearchCatalog\(world\)/);
-  assert.match(hook, /if \(\(seed === null \|\| !seedComplete\) && !browserCatalog\) void load\(\)/);
+  assert.match(hook, /if \(\(seed === null \|\| !seedComplete\) && !browserCatalog && !visibleSpaCards\) void load\(\)/);
   assert.match(hook, /visibilitychange/);
   assert.match(vacationLayout, /bundledPublicCatalogSummaries<Property>\("vacations"\)/);
   assert.match(eventLayout, /serverPublicSearchCatalog<EventPlace>\("events"\)/);
