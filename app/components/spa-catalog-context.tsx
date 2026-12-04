@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, type ReactNode } from "react";
+import { cloneElement, createContext, useContext, type ReactElement, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import type { DiscoveryItem } from "../data/world-data";
 import { usePublishedCatalog } from "../lib/use-published-catalog";
@@ -7,7 +7,16 @@ import { usePublishedCatalog } from "../lib/use-published-catalog";
 const Context = createContext<{ items: DiscoveryItem[]; loading: boolean } | null>(null);
 const card = (value: unknown) => value as DiscoveryItem;
 
-export function SpaCatalogProvider({ children, keepVisibleSnapshot = false }: { children: ReactNode; keepVisibleSnapshot?: boolean }) {
+type SpaNationalSlotProps = {
+  nationalSlot: "popular" | "rail" | "results";
+  children: ReactElement<{ hidden?: boolean; className?: string }>;
+};
+
+export function SpaCatalogProvider(props: { children: ReactNode; keepVisibleSnapshot?: boolean; nationalSlot?: never } | SpaNationalSlotProps) {
+  return props.nationalSlot ? <SpaNationalSlot {...props} /> : <SpaCatalogFeed {...props} />;
+}
+
+function SpaCatalogFeed({ children, keepVisibleSnapshot = false }: { children: ReactNode; keepVisibleSnapshot?: boolean }) {
   const { items, loading } = usePublishedCatalog("spa", card, "cards", keepVisibleSnapshot);
   return <Context.Provider value={{ items, loading: loading && items.length === 0 }}>{children}</Context.Provider>;
 }
@@ -18,18 +27,16 @@ export function SpaCatalogCount({ fallback }: { fallback: number }) {
   return <>{catalog?.loading ? null : catalog?.items.length ?? fallback}</>;
 }
 
-// The national SPA listing can update a date in place. Its browse-only
-// sections follow the same URL as its results, including on browser back.
-export function SpaNationalBrowseContent({ children, hideOnSearch = false }: { children: ReactNode; hideOnSearch?: boolean }) {
+// Keep one existing Flight export so an open tab on the preceding release
+// can render the original server-provided shell during a deployment.
+function SpaNationalSlot({ nationalSlot, children }: SpaNationalSlotProps) {
   const params = useSearchParams();
-  const hidden = hideOnSearch
+  const dated = params.has("date");
+  if (nationalSlot === "results") {
+    return cloneElement(children, { className: dated ? "section shell spa-results--after-search" : "section shell" });
+  }
+  const hidden = nationalSlot === "popular"
     ? [...params].some(([key, value]) => key !== "location" && Boolean(value))
-    : params.has("date");
-  return hidden ? null : children;
-}
-
-export function SpaNationalResultsSection({ children }: { children: ReactNode }) {
-  const dated = useSearchParams().has("date");
-  return <section id="world-results" className={dated ? "section shell spa-results--after-search" : "section shell"}
-    data-vii-spa-calendar-results tabIndex={-1}>{children}</section>;
+    : dated;
+  return hidden ? null : cloneElement(children, { hidden: false });
 }

@@ -7,15 +7,15 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 test("live availability requests have bounded exits instead of permanent loading states", () => {
   const search = read("../app/components/use-vii-live-search.ts");
   const calendar = read("../app/components/use-vii-stay-calendar.ts");
-  const spa = read("../app/components/world-map-results.tsx");
+  const spa = read("../app/lib/spa-search-availability-client.ts");
   assert.match(search, /discoveryJson\("\/api\/vii\/live-search"/);
   assert.match(calendar, /const deadline = window\.setTimeout\([\s\S]*?status: "error"[\s\S]*?controller\.abort\(\);/);
   assert.match(calendar, /8_000/);
-  assert.match(spa, /Spa availability timed out/);
+  assert.match(spa, /const deadline = setTimeout\(\(\) => controller\.abort\(\), 12_000\)/);
   // The actual deadline/cancellation state transitions are exercised in
   // spa-availability-client-deadline-actual.test.mjs. A fixed 6s assertion
   // rejected valid measured 7s production responses without testing an exit.
-  assert.match(spa, /window\.clearTimeout\(deadline\)/);
+  assert.match(spa, /\.finally\(\(\) => clearTimeout\(deadline\)\)/);
 });
 
 test("unit gallery sources keep every supplier and unit classification", () => {

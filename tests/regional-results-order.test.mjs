@@ -28,15 +28,15 @@ test('event rail follows all result cards and empty recovery and retains eligibi
 
 test('regional Spa rail follows the complete world-results section; national slot stays before it', () => {
   const source = read('app/components/world-landing.tsx');
-  ordered(source, ['<SpaNationalBrowseContent>{beforeResults}</SpaNationalBrowseContent>', '<WorldLandingResults {...']);
+  ordered(source, ['<SpaCatalogProvider nationalSlot="rail">', '{beforeResults}</div></SpaCatalogProvider>', '<WorldLandingResults {...']);
   ordered(source.slice(source.indexOf('function WorldLandingResults(')), [
-    'const resultContent =', '<WorldMapResults', '<SpaNationalResultsSection>{resultContent}</SpaNationalResultsSection>',
-    '<section id="world-results"', '>{resultContent}</section>', '<RegionalAvailability world="spa"', '<SearchAfterResults',
+    'const resultContent =', '<WorldMapResults', '<SpaCatalogProvider nationalSlot="results">',
+    '>{resultContent}</section></SpaCatalogProvider>', '<RegionalAvailability world="spa"', '<SearchAfterResults',
   ]);
   assert.equal(source.match(/<RegionalAvailability world="spa"/g)?.length, 1);
   assert.match(source, /world === "spa" && !hasBeforeResults && showRegionalAvailability/);
   assert.match(read('app/spas/page.tsx'), /nationalSpaSearch beforeResults=\{<SpaPackageDeals sectionId="spa-world-package-deals"/);
-  assert.match(read('app/components/spa-catalog-context.tsx'), /params.has\("date"\);\s*return hidden \? null : children/);
+  assert.match(read('app/components/spa-catalog-context.tsx'), /return hidden \? null : cloneElement\(children, \{ hidden: false \}\)/);
 });
 
 test('other worlds keep discovery sliders after their actual results', () => {

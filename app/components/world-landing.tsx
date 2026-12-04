@@ -22,7 +22,7 @@ import { DiscoveryWorldHero } from "./discovery-world-hero";
 import { readWorldLandingPresentation } from "../lib/world-landing-presentation";
 import { activityRegion, activityType } from "../lib/activity-discovery-taxonomy";
 import { RegionalAvailability } from "./regional-availability";
-import { SpaCatalogCount, SpaNationalBrowseContent, SpaNationalResultsSection } from "./spa-catalog-context";
+import { SpaCatalogCount, SpaCatalogProvider } from "./spa-catalog-context";
 import { headers } from "next/headers";
 import { serverLocalePath } from "../i18n/server-public-copy";
 import { StructuredData } from "./structured-data";
@@ -142,7 +142,7 @@ export async function WorldLanding({
     || Boolean(initialSpaAudience)
     || Boolean(initialSpaFilters?.length)
     || Object.entries(initialFilters || {}).some(([key, value]) => key !== "location" && key !== "area" && key !== "region" && value !== "" && value !== false && value !== 0);
-  const popularSearches = <div className="shell world-popular-searches"><ManagedHomeQuickSearches world={world === "activities" ? "attractions" : world} /></div>;
+  const popularSearches = <div className="shell world-popular-searches" hidden={hasTransactionalLandingState}><ManagedHomeQuickSearches world={world === "activities" ? "attractions" : world} /></div>;
 
   return <PageShell variant={world} searchDestination={initialSearchLocation}>
     <main id="main-content" className={`world-page world-page--${world}${crossSell ? " world-page--with-cross-sell" : ""}`}>
@@ -171,11 +171,11 @@ export async function WorldLanding({
           {searchMode && world !== "spa" && world !== "hourly" && <WorldQuickSearches mode={searchMode} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} />}
         </section>
       </>}
-      {nationalSpaSearch ? <SpaNationalBrowseContent hideOnSearch>{popularSearches}</SpaNationalBrowseContent> : !hasTransactionalLandingState ? popularSearches : null}
+      {nationalSpaSearch ? <SpaCatalogProvider nationalSlot="popular">{popularSearches}</SpaCatalogProvider> : !hasTransactionalLandingState ? popularSearches : null}
       {world === "providers" && <SpecialWorldSearch active="providers" targetId="world-results" description="שם, שירות או תחום" showPopular={false} nameSearchLabel="חיפוש ספק" nearbyHref={hidePopularSearches ? undefined : await serverLocalePath("/providers/near-me")} />}
-      {nationalSpaSearch ? <SpaNationalBrowseContent>{beforeResults}</SpaNationalBrowseContent> : beforeResults}
+      {nationalSpaSearch ? <SpaCatalogProvider nationalSlot="rail"><div hidden={Boolean(spaSearchDate)}>{beforeResults}</div></SpaCatalogProvider> : beforeResults}
       <Suspense fallback={<section id="world-results" className="section shell"><ResultsLoading label="טוענים תוצאות" /></section>}>
-        <WorldLandingResults {...{ world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq, spaAvailability, nationalSpaSearch }} hasBeforeResults={Boolean(beforeResults)} showRegionalAvailability={!hasTransactionalLandingState} inventory={items} />
+        <WorldLandingResults {...{ world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq, spaAvailability, nationalSpaSearch, spaSearchDate }} hasBeforeResults={Boolean(beforeResults)} showRegionalAvailability={!hasTransactionalLandingState} inventory={items} />
       </Suspense>
       {crossSell && <section className="section section-tint world-cross-sell"><div className="shell"><h2>{crossSell.title}</h2><p>{crossSell.description}</p><div>{crossSell.links.filter(link => allowAttractions || link.href !== "/attractions").map((link, index) => <Link key={link.href} className={`button ${index === 0 ? "primary" : "secondary"}`} href={link.href}>{link.label}</Link>)}</div></div></section>}
     </main>
@@ -201,6 +201,7 @@ type WorldLandingResultsProps = {
   effectiveManagedFaq: Array<{ question: string; answer: string }>;
   hasBeforeResults: boolean;
   nationalSpaSearch: boolean;
+  spaSearchDate?: string;
   showRegionalAvailability: boolean;
   spaAvailability: SpaSearchAvailabilitySeed | Promise<SpaSearchAvailabilitySeed | null> | null;
   inventory: DiscoveryItem[] | Promise<DiscoveryItem[]>;
@@ -212,7 +213,7 @@ async function DeferredWorldLandingResults({ inventory, spaAvailability, ...prop
 }
 
 function WorldLandingResults(props: WorldLandingResultsProps) {
-  const { world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq, hasBeforeResults, showRegionalAvailability, inventory, spaAvailability, nationalSpaSearch } = props;
+  const { world, collectionTitle, sourceNote, activeSpaFilter, initialSearchLocation, initialSpaAudience, initialSpaFilters, providerCategory, initialFilters, managedBody, effectiveManagedFaq, hasBeforeResults, showRegionalAvailability, inventory, spaAvailability, nationalSpaSearch, spaSearchDate } = props;
   if (!Array.isArray(inventory) || spaAvailability instanceof Promise) return <DeferredWorldLandingResults {...props} />;
   const items = inventory;
   const resultContent = <>
@@ -220,7 +221,7 @@ function WorldLandingResults(props: WorldLandingResultsProps) {
     {world === "hourly" ? <HourlyResults items={items} initialLocation={initialSearchLocation} initialFilters={initialFilters} /> : world === "providers" ? <ProviderResults items={items} category={providerCategory} /> : world === "spa" ? <WorldMapResults items={items} world="spa" activeSpaFilter={activeSpaFilter} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFilters={initialSpaFilters} initialSpaAvailability={spaAvailability} /> : <div className="discovery-grid">{items.map((item) => <DiscoveryCard key={item.id} item={item} />)}</div>}
   </>;
   return <>
-      {nationalSpaSearch ? <SpaNationalResultsSection>{resultContent}</SpaNationalResultsSection>
+      {nationalSpaSearch ? <SpaCatalogProvider nationalSlot="results"><section id="world-results" className={spaSearchDate ? "section shell spa-results--after-search" : "section shell"} data-vii-spa-calendar-results tabIndex={-1}>{resultContent}</section></SpaCatalogProvider>
         : <section id="world-results" className={world === "spa" && !hasBeforeResults ? "section shell spa-results--after-search" : "section shell"}>{resultContent}</section>}
       {managedBody ? <section className="section shell managed-search-editorial" aria-labelledby="managed-search-content"><h2 id="managed-search-content">מה חשוב לדעת</h2>{managedBody.split(/\n{2,}/).filter(Boolean).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</section> : null}
       {effectiveManagedFaq.length ? <><StructuredData data={faqSchema(effectiveManagedFaq)} /><section className="section shell managed-search-faq" aria-labelledby="managed-search-faq"><h2 id="managed-search-faq">שאלות נפוצות</h2>{effectiveManagedFaq.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section></> : null}
