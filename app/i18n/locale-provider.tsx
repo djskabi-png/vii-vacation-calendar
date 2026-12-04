@@ -1543,6 +1543,14 @@ function applyLanguageToRoot(root: Node, language: SiteLanguage) {
           : "\u041f\u043e\u043a\u0430\u0437\u0430\u0442\u044c " + count + " " + russianPlace;
     if (textNode.nodeValue !== label) textNode.nodeValue = label;
   });
+
+  // A home body can arrive after the document was translated. Reveal its
+  // sections only after their text and links have been localized together.
+  elements.forEach((element) => {
+    if (element.getAttribute("data-vii-home-body-locale") === language) {
+      element.setAttribute("data-vii-home-body-ready", "");
+    }
+  });
 }
 
 export function LocaleProvider({ children, initialLanguage = "he", initialAuxiliarySeed }: { children: ReactNode; initialLanguage?: SiteLanguage; initialAuxiliarySeed?: AuxiliarySeed }) {
@@ -1635,6 +1643,8 @@ export function LocaleProvider({ children, initialLanguage = "he", initialAuxili
     void Promise.all([loadTranslations(language), loadAuxiliaryTranslations(language)]).then(() => {
       if (active) setTranslationVersion((version) => version + 1);
     }).catch(() => {
+      if (!active) return;
+      document.documentElement.dataset.viiLocaleUnavailable = "";
       revealLocalizedDocument();
     });
     return () => { active = false; };

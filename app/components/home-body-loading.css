@@ -42,3 +42,15 @@
 [data-vii-home-entry-pending] body { min-block-size: var(--vii-home-entry-height, 100svh); }
 
 [data-vii-home-entry-pending] .site-header .header-results-search { visibility: hidden; }
+
+[data-vii-home-body] { display: contents; }
+
+.home-body-localization-loader { display: none; }
+
+html[data-locale]:not([data-vii-locale-unavailable]) .home-page > [data-vii-home-body-locale]:not([data-vii-home-body-ready]) {
+  display: none;
+}
+
+html[data-locale]:not([data-vii-locale-unavailable]) .home-page:has(> [data-vii-home-body-locale]:not([data-vii-home-body-ready])) > .home-body-localization-loader {
+  display: block;
+}

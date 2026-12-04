@@ -46,7 +46,7 @@ async function HomeOptionalWorlds() {
 }
 
 function HomeBody({ language }: { language: SiteLanguage }) {
-  return <div data-vii-home-body style={{ display: "contents" }}>
+  return <div data-vii-home-body data-vii-home-body-locale={language === "he" ? undefined : language}>
     <HomeManagedSearches language={language} />
     <HomeNearbyDealsSeeded locale={language} />
     <HomeHolidayDealsSeeded locale={language} />
@@ -83,6 +83,7 @@ export default async function HomePage() {
         <Suspense fallback={<HomeBodyLoading label={translate("פותחים את דף הבית...")} />}>
           <HomeBody language={language} />
         </Suspense>
+        {language !== "he" && <div className="home-body-localization-loader"><HomeBodyLoading label={translate("פותחים את דף הבית...")} /></div>}
       </main>
     </PageShell>
   );
