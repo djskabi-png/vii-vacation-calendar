@@ -17,6 +17,19 @@ test('existing R2 object remains primary and never requests recovery',async()=>{
  const response=await servePublicGalleryMedia(new Request('https://vii.spaplus.co/api/vii/media/'+manifest.files[0].filename),bucket,{fetch:async()=>{reads++;throw Error('must not read')}});
  assert.equal(await response.text(),'stored');assert.equal(response.headers.get('X-VII-Media'),'stored');assert.equal(reads,0);
 });
+test('home preview media reads stored objects and never invokes public recovery', async () => {
+  const url = `https://vii.spaplus.co/api/vii/media/${manifest.files[0].filename}?stored=1`;
+  let fetches = 0;
+  const assets = { fetch: async () => { fetches++; throw Error('Unexpected recovery'); } };
+  const missing = await servePublicGalleryMedia(new Request(url), absent, assets);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('X-VII-Media'), 'missing');
+  const bucket = { get: async () => ({ body: 'stored', httpMetadata: { contentType: 'image/jpeg' } }) };
+  const stored = await servePublicGalleryMedia(new Request(url), bucket, assets);
+  assert.equal(stored.headers.get('X-VII-Media'), 'stored');
+  assert.equal(await stored.text(), 'stored');
+  assert.equal(fetches, 0);
+});
 test('recovery rejects wrong image bytes and unknown paths without origin or object writes',async()=>{
  const file=manifest.files[0];const bytes=readFileSync(new URL('../public'+file.path,import.meta.url));bytes[50]^=1;
  const response=await servePublicGalleryMedia(new Request('https://vii.spaplus.co/api/vii/media/'+file.filename),absent,{fetch:async()=>new Response(bytes,{headers:{'Content-Type':file.contentType}})});assert.equal(response.status,404);

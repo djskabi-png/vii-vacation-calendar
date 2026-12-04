@@ -17,7 +17,7 @@ const near = {
 const spa = {
   days: [day], clockKey: "test", checkedAt, offers: {
     [day]: { single: [], couple: [
-      { siteId: 1, packageId: 2, title: "A package", city: "A city", image: "/media/spa.jpg", href: `/discover/place/spa-1?date=${day}&package=2` },
+      { siteId: 1, packageId: 2, title: "A package", city: "A city", image: "/api/vii/supplier-media/example", href: `/discover/place/spa-1?date=${day}&package=2` },
     ], group: [] },
   },
 };
@@ -52,6 +52,7 @@ test("prepared home entry uses verified spa and event cards when vacation is emp
   const seed = await read("he", Promise.resolve(worlds));
   assert.equal(seed.kind, "spa");
   assert.equal(seed.deals[0].href, spa.offers[day].couple[0].href);
+  assert.equal(seed.deals[0].image, "/api/vii/supplier-media/example?stored=1");
   const eventSeed = await read("he", Promise.resolve({ ...worlds, spa: false }));
   assert.equal(eventSeed.kind, "events");
   assert.equal(eventSeed.deals[0].href, `/events/place/event-13?from=${day}&guests=20&slot=evening&roomID=2`);

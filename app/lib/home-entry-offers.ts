@@ -31,6 +31,11 @@ function vacationCard(deal: HomeDeal, source: string, period: string): EntryCard
 const previewBudgetMs = 500;
 const seedCache = new Map<SiteLanguage, { until: number; values: HomeEntryDeals[] }>();
 
+function previewImage(image: string) {
+  if (/^\/api\/vii\/(?:media|supplier-media)\/[^/?#]+$/.test(image)) return `${image}?stored=1`;
+  return image.startsWith("/media/") ? image : "";
+}
+
 /** Prime a few real links from the same readers and in the same order as Home.
  * Each small result must carry its own expiry, and none can refresh a supplier. */
 export async function readHomeEntryDeals(locale: SiteLanguage, availability: Promise<WorldAvailability>) {
@@ -79,7 +84,9 @@ export async function readHomeEntryDeals(locale: SiteLanguage, availability: Pro
   const settled: Array<HomeEntryDeals | null> = readers.map(() => null);
   const all = Promise.all(readers.map(async (reader, index) => {
     const seed = await reader.catch(() => null);
-    if (seed?.deals.length) settled[index] = { ...seed, deals: seed.deals.slice(0, 3) };
+    if (seed?.deals.length) settled[index] = {
+      ...seed, deals: seed.deals.slice(0, 3).map(deal => ({ ...deal, image: previewImage(deal.image) })),
+    };
   }));
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

@@ -18,10 +18,15 @@ async function recover(token: string) {
   return recovered ? storedSupplierMedia(bucket, token) : null;
 }
 
-export async function HEAD(_request: Request, context: { params: Promise<{ token: string }> }) {
+async function readMedia(request: Request, token: string) {
+  const media = await stored(token);
+  return media || (new URL(request.url).searchParams.has("stored") ? null : recover(token));
+}
+
+export async function HEAD(request: Request, context: { params: Promise<{ token: string }> }) {
   const token = decodeURIComponent((await context.params).token);
   try {
-    const media = await stored(token) || await recover(token);
+    const media = await readMedia(request, token);
     if (!media) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store", "X-VII-Media": "missing" } });
     return new Response(null, { headers: {
       "Content-Type": media.manifest.contentType,
@@ -34,10 +39,10 @@ export async function HEAD(_request: Request, context: { params: Promise<{ token
   } catch { return new Response(null, { status: 503, headers: { "Cache-Control": "no-store", "X-VII-Media": "corrupt" } }); }
 }
 
-export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ token: string }> }) {
   const token = decodeURIComponent((await context.params).token);
   try {
-    const media = await stored(token) || await recover(token);
+    const media = await readMedia(request, token);
     if (!media) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store", "X-VII-Media": "missing" } });
     return new Response(media.object.body as ReadableStream, { headers: {
       "Content-Type": media.manifest.contentType,

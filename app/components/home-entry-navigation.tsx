@@ -224,9 +224,11 @@ export function HomeEntryNavigation({ children, vacationEnabled, deals }: { chil
           <div className="shell home-vacation-strip">
             <div className="home-vacation-strip__head"><h2>{offerTitle}</h2></div>
             <div className="home-vacation-strip__track home-vacation-strip__track--destinations" data-vii-home-entry-offers>
-              {entry.deals.deals.map(({ id, name, city, image, href }) =>
+              {entry.deals.deals.map(({ id, name, city, image, href }, index) =>
                 <a key={id} className="home-vacation-card home-vacation-card--destination" href={localizedPath(href, language)}>
-                  {image.startsWith("/media/") && <img src={image} alt="" title="" data-image-role="decorative" decoding="async" />}
+                  {image && <img src={image} alt="" title="" data-image-role="decorative" decoding="async"
+                    fetchPriority={index === 0 ? "high" : "auto"}
+                    onError={event => { event.currentTarget.hidden = true; }} />}
                   <div><h3>{name}</h3>{city && <p>{city}</p>}</div>
                 </a>)}
             </div>
