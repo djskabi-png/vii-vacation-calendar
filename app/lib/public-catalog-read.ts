@@ -263,6 +263,12 @@ export async function publicCatalogCheckoutSummary<T>(world: "vacations" | "even
   // eligible. Only inability to read a generation uses the bundled fallback.
   const [summary] = await publicSummaries(world, selected ?? lastAccepted());
   if (!summary) return undefined;
+  if (world === "spa") {
+    if (catalogIdentity(world, summary) !== identity) return undefined;
+  } else {
+    const prefix = world === "vacations" ? "vacation" : "event";
+    if ((summary as { slug?: unknown }).slug !== `${prefix}-${identity}`) return undefined;
+  }
   return (published ? applyEditorial(world, summary, published.content) : summary) as T;
 }
 

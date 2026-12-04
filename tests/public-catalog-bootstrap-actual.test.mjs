@@ -75,6 +75,8 @@ test('checkout reads only the requested accepted listing, respecting publication
     assert.deepEqual(db.summaryRowCounts, [1]);
     assert.ok(await publicCatalogCheckoutSummary('events', 2, null), 'predecessor bundle contains this fixture event');
     assert.equal(await publicCatalogCheckoutSummary('events', 2, db), undefined, 'an accepted generation must not resurrect a removed place');
+    sqlite.prepare("UPDATE supplier_catalog_entries SET summary_json = json_set(summary_json, '$.slug', 'event-900020') WHERE supplier_id = ?").run(id);
+    assert.equal(await publicCatalogCheckoutSummary('events', id, db), undefined, 'a mismatched canonical listing must not enter checkout');
   } finally { sqlite.close(); }
 });
 
