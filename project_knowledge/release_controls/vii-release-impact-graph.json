@@ -1244,6 +1244,7 @@
         "app/components/home-body-loading.tsx",
         "app/components/home-body-loading.css",
         "app/lib/home-entry-intent.ts",
+        "app/lib/home-entry-offers.ts",
         "app/components/use-offer-expiry.ts",
         "app/components/use-prepared-rail-intent.ts",
         "tests/home-deals-tab-reconciliation.actual.test.mjs",
