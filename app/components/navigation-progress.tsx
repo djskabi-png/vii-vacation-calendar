@@ -96,6 +96,8 @@ export function NavigationProgress() {
         // document here discards typed input while its route is still loading.
         if (/^\/(?:(?:en|ru|fr)\/?)?$/.test(next.pathname)
           && document.querySelector("[data-vii-home-entry-engaged]")) return;
+        const activeSearch = document.querySelector<HTMLElement>("[data-vii-world-entry-destination][data-vii-home-entry-engaged]");
+        if (activeSearch?.dataset.viiWorldEntryDestination === next.pathname.replace(/\/+$/, "")) return;
         try {
           if (recoverStalledNavigation(next.href, { currentHref: window.location.href, now: Date.now(), storage: window.sessionStorage, replace: value => window.location.replace(value) })) return;
         } catch { /* Browser storage policy can disable automatic recovery. */ }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
-import { HOME_ENTRY_READY_EVENT, homeEntryIntentBootstrap } from "../app/lib/home-entry-intent.ts";
+import { HOME_ENTRY_READY_EVENT, homeEntryIntentBootstrap, nationalSearchEntryMode } from "../app/lib/home-entry-intent.ts";
 
 function browser(pathname = "/fr/events") {
   const events = new Map();
@@ -91,4 +91,21 @@ test("clicking the logo on the localized homepage follows the normal link", () =
     assert.equal(fixture.click(1).defaultPrevented, undefined, path);
     assert.equal(fixture.timers.size, 0, path);
   }
+});
+
+test("early national world tabs replay the selected world and leave regional routes native", async () => {
+  for (const [href, mode] of [["/spas", "spa"], ["/en/events/", "events"], ["/ru/hourly", "hourly"]]) {
+    const fixture = browser("/fr/business");
+    fixture.anchor.href = "https://vii.spaplus.co" + href;
+    assert.equal(nationalSearchEntryMode(href), mode);
+    assert.equal(fixture.click(1).defaultPrevented, true, href);
+    fixture.events.get(HOME_ENTRY_READY_EVENT)();
+    await Promise.resolve();
+    assert.equal(fixture.renderedClicks.length, 1, href);
+    assert.deepEqual(fixture.fullNavigations, []);
+  }
+  const fixture = browser();
+  fixture.anchor.href = "https://vii.spaplus.co/fr/events/search/north";
+  assert.equal(nationalSearchEntryMode("/fr/events/search/north"), null);
+  assert.equal(fixture.click(1).defaultPrevented, undefined);
 });

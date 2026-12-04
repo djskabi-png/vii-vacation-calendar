@@ -62,7 +62,7 @@ export function WorldAvailabilityProvider({ initial, initialContacts = emptyCont
   const whatsappVerified = verifiedPath !== null && verifiedPath === pathname;
   // Keep the home experience behind this existing client reference for open tabs across releases.
   return <Context.Provider value={state}><ContactsContext.Provider value={{ policy: contacts, whatsappVerified }}>
-    {enableHomeEntry ? <HomeEntryNavigation vacationEnabled={state.vacation}>{children}</HomeEntryNavigation> : children}
+    {enableHomeEntry ? <HomeEntryNavigation availableWorlds={state}>{children}</HomeEntryNavigation> : children}
   </ContactsContext.Provider></Context.Provider>;
 }
 

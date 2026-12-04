@@ -141,7 +141,7 @@ export async function WorldLanding({
         countLabel={world === "hourly" ? "מקומות לשהייה קצרה" : "ספקים ושירותים"}
         targetId="world-results"
       >
-        {searchMode ? <><SearchBox mode={searchMode} compact showWorlds initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFeatures={initialSpaFilters} /><WorldQuickSearches mode={searchMode} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} /></> : null}
+        {searchMode ? <><SearchBox mode={searchMode} compact showWorlds worldEntrySlot={world === "hourly" && !initialSearchLocation} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFeatures={initialSpaFilters} /><WorldQuickSearches mode={searchMode} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} /></> : null}
       </DiscoveryWorldHero> : world === "spa" && searchMode ? <section className="spa-discovery-hero">
         <div className="shell spa-discovery-hero__layout">
           <div className="spa-discovery-hero__content">
@@ -156,7 +156,7 @@ export async function WorldLanding({
           <div className="spa-discovery-hero__visual">
             {heroPresentation ? <WorldTopicImage image={heroPresentation.heroImages[0]} /> : null}
           </div>
-          <div className="spa-discovery-hero__search"><SearchBox mode={searchMode} compact showWorlds initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFeatures={initialSpaFilters} /></div>
+          <div className="spa-discovery-hero__search"><SearchBox mode={searchMode} compact showWorlds worldEntrySlot={!initialSearchLocation && !hasTransactionalLandingState} initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFeatures={initialSpaFilters} /></div>
         </div>
       </section> : <>
         {searchMode && <section className="world-hero"><div className="shell world-hero__inner"><SearchBox mode={searchMode} compact showWorlds initialLocation={initialSearchLocation} initialSpaAudience={initialSpaAudience} initialSpaFeatures={initialSpaFilters} /></div></section>}

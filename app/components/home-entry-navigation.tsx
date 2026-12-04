@@ -3,17 +3,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { stripLanguagePrefix } from "../i18n/locale-routing";
 import { useSiteLanguage } from "../i18n/locale-provider";
-import { HomeEntrySearchContext, HomeSearchHero } from "./home-search-hero";
+import { HomeSearchHero } from "./home-search-hero";
 import { HomeBodyLoading } from "./home-body-loading";
 import { SearchBox } from "./search-box";
-import { HOME_ENTRY_READY_EVENT } from "../lib/home-entry-intent";
+import { WorldEntrySearchContext } from "./world-entry-search-context";
+import { HOME_ENTRY_READY_EVENT, nationalSearchEntryMode } from "../lib/home-entry-intent";
 import { NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
+import type { WorldAvailability } from "../lib/world-availability";
+import type { SearchMode } from "../data/search-taxonomy";
 
 type Entry = {
   sourcePath: string;
   destination: string;
+  mode: SearchMode;
   sourceMain: HTMLElement;
   preview: HTMLElement;
   releasePreviewLayout: () => void;
@@ -22,6 +25,7 @@ type Entry = {
   keyboard: boolean;
   focused: HTMLElement | null;
   interacted: boolean;
+  restored?: boolean;
 };
 
 function pathKey(path: string) {
@@ -29,6 +33,8 @@ function pathKey(path: string) {
 }
 
 function restoreSource(entry: Entry) {
+  if (entry.restored) return;
+  entry.restored = true;
   delete entry.sourceMain.dataset.viiHomeEntrySource;
   delete document.documentElement.dataset.viiHomeEntryPending;
   entry.releasePreviewLayout();
@@ -50,15 +56,20 @@ function moveSearch(slot: HTMLElement, entry: Entry) {
   }
 }
 
-export function HomeEntryNavigation({ children, vacationEnabled }: { children: ReactNode; vacationEnabled: boolean }) {
+const worldEntryTitles = {
+  spa: "בתי ספא בישראל",
+  events: "מקומות לאירועים בישראל",
+  hourly: "חדרים לפי שעה בישראל",
+} as const;
+
+export function HomeEntryNavigation({ children, availableWorlds }: { children: ReactNode; availableWorlds: WorldAvailability }) {
   const pathname = pathKey(usePathname() || "/");
   const router = useRouter();
   const { translate } = useSiteLanguage();
   const previewContainer = useRef<HTMLDivElement>(null);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [transferredEntry, setTransferredEntry] = useState<Entry | null>(null);
-  const atHome = stripLanguagePrefix(pathname) === "/";
-  const arrived = Boolean(entry && atHome);
+  const arrived = Boolean(entry && pathname === entry.destination);
   const pending = entry?.sourcePath === pathname;
   const previewVisible = pending || arrived && transferredEntry !== entry;
   const attachPreviewSearch = useCallback((slot: HTMLDivElement | null) => {
@@ -102,24 +113,26 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
   }, [entry]);
 
   useLayoutEffect(() => {
-    if (!vacationEnabled || entry || atHome) return;
+    if (entry && transferredEntry !== entry) return;
     function onClick(event: MouseEvent) {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-vii-home-entry]") : null;
       if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
       const destination = new URL(link.href);
       const destinationPath = pathKey(destination.pathname);
-      if (destination.origin !== location.origin || stripLanguagePrefix(destinationPath) !== "/" || destination.search || destination.hash) return;
+      const mode = nationalSearchEntryMode(destinationPath);
+      if (destination.origin !== location.origin || !mode || !availableWorlds[mode] || destinationPath === pathname || destination.search || destination.hash) return;
       const main = document.querySelector<HTMLElement>("#main-content") ?? document.querySelector<HTMLElement>("main");
       const header = link.closest("header.site-header") ?? document.querySelector("header.site-header");
       const container = previewContainer.current;
       if (!main || !header || !container) return;
       event.preventDefault();
       const preview = document.createElement("main");
-      preview.className = "home-page";
+      preview.className = mode === "vacation" ? "home-page" : "world-entry-preview";
       preview.dataset.viiHomeEntry = "";
-      preview.dataset.world = "vacation";
-      preview.dataset.worldSurface = "vacation";
+      preview.dataset.viiWorldEntryDestination = destinationPath;
+      preview.dataset.world = mode;
+      preview.dataset.worldSurface = mode;
       preview.style.position = "absolute";
       preview.style.insetInline = "0";
       const positionPreview = () => {
@@ -128,14 +141,17 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
         document.body.style.setProperty("--vii-home-entry-height", `${top + preview.getBoundingClientRect().height}px`);
       };
       const sizeObserver = new ResizeObserver(positionPreview);
+      let layoutReleased = false;
       const releasePreviewLayout = () => {
+        if (layoutReleased) return;
+        layoutReleased = true;
         sizeObserver.disconnect();
         window.removeEventListener("resize", positionPreview);
         document.body.style.removeProperty("--vii-home-entry-height");
       };
       const search = document.createElement("div");
       search.style.display = "contents";
-      const next: Entry = { sourcePath: pathname, destination: destinationPath, sourceMain: main,
+      const next: Entry = { sourcePath: pathname, destination: destinationPath, mode, sourceMain: main,
         preview, releasePreviewLayout, search, keyboard: event.detail === 0, focused: null, interacted: false };
       const noteInteraction = () => {
         next.interacted = true;
@@ -176,7 +192,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       document.removeEventListener("click", onClick, true);
       delete document.documentElement.dataset.viiHomeEntryReady;
     };
-  }, [atHome, entry, pathname, router, vacationEnabled]);
+  }, [availableWorlds, entry, pathname, router, transferredEntry]);
 
   useLayoutEffect(() => {
     if (!entry) return;
@@ -215,15 +231,23 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
     };
   }, [entry, previewVisible]);
 
-  return <HomeEntrySearchContext.Provider value={arrived ? attachSearch : null}>
+  return <WorldEntrySearchContext.Provider value={arrived && entry ? { mode: entry.mode, attach: attachSearch } : null}>
     {children}
     <div ref={previewContainer} data-vii-home-entry-host />
     {previewVisible && entry ? createPortal(
-      <HomeEntrySearchContext.Provider value={attachPreviewSearch}>
-        <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")} />
-        <HomeBodyLoading label={translate("פותחים את דף הבית...")} />
-      </HomeEntrySearchContext.Provider>, entry.preview,
+      <WorldEntrySearchContext.Provider value={{ mode: entry.mode, attach: attachPreviewSearch }}>
+        {entry.mode === "vacation" ? <>
+          <HomeSearchHero headline={translate("החופש שלכם מתחיל כאן")} />
+          <HomeBodyLoading label={translate("פותחים את דף הבית...")} />
+        </> : <>
+          <section className="world-entry-preview__hero"><div className="shell">
+            <h1>{translate(worldEntryTitles[entry.mode])}</h1>
+            <SearchBox mode={entry.mode} compact showWorlds worldEntrySlot />
+          </div></section>
+          <HomeBodyLoading label={translate("טוענים מקומות שמתאימים לחיפוש...")} />
+        </>}
+      </WorldEntrySearchContext.Provider>, entry.preview,
     ) : null}
-    {entry ? createPortal(<SearchBox homePreview showWorlds homeEntryPath={entry.destination} />, entry.search) : null}
-  </HomeEntrySearchContext.Provider>;
+    {entry ? createPortal(<SearchBox mode={entry.mode} homePreview={entry.mode === "vacation"} compact={entry.mode !== "vacation"} showWorlds homeEntryPath={entry.destination} />, entry.search, entry.destination) : null}
+  </WorldEntrySearchContext.Provider>;
 }

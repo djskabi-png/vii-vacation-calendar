@@ -40,6 +40,7 @@ import { isWholeCountrySelection, searchLocationOptions, vacationLocationGroups,
 import { CalendarIcon, GiftIcon, PeopleIcon, PinIcon, PlaceIcon, SearchIcon } from "./site-icons";
 import { QuickChoiceIcon } from "./quick-choice-icon";
 import { SearchWorldTabs } from "./world-switcher";
+import { WorldEntrySearchContext } from "./world-entry-search-context";
 import { useOverlayScrollbar } from "./use-overlay-scrollbar";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { languageFromPathname, localizedPath, type SiteLanguage } from "../i18n/locale-routing";
@@ -227,7 +228,18 @@ function normalizeHourlyPrice(value: string | null) {
 
 const emptyHomeSearchParams = new URLSearchParams();
 
-export function SearchBox({ homeEntryPath, mode: routeMode = "vacation", compact = false, homePreview = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0, onEditorClose }: { homeEntryPath?: string; mode?: SearchMode; compact?: boolean; homePreview?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number; onEditorClose?: () => void }) {
+type SearchBoxProps = { worldEntrySlot?: boolean; homeEntryPath?: string; mode?: SearchMode; compact?: boolean; homePreview?: boolean; forceExpanded?: boolean; showWorlds?: boolean; initialLocation?: string; initialGuests?: number; basePath?: string; vacationType?: string; initialSpaAudience?: string; initialSpaFeatures?: string[]; openDatesRequest?: number; openLocationRequest?: number; onEditorClose?: () => void };
+
+export function SearchBox(props: SearchBoxProps) {
+  const entry = useContext(WorldEntrySearchContext);
+  const mode = props.mode ?? "vacation";
+  if (props.worldEntrySlot && entry?.mode === mode) {
+    return <div ref={entry.attach} data-vii-world-search-slot={mode} style={{ display: "contents" }} />;
+  }
+  return <SearchBoxBody {...props} />;
+}
+
+function SearchBoxBody({ homeEntryPath, mode: routeMode = "vacation", compact = false, homePreview = false, forceExpanded = false, showWorlds = true, initialLocation, initialGuests, basePath, vacationType, initialSpaAudience, initialSpaFeatures = [], openDatesRequest = 0, openLocationRequest = 0, onEditorClose }: SearchBoxProps) {
   const router = useRouter();
   const { enabled } = useWorldAvailability();
   const routeSearchParams = useSearchParams();

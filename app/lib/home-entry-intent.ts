@@ -1,5 +1,16 @@
 export const HOME_ENTRY_READY_EVENT = "vii:home-entry-ready";
 
+export function nationalSearchEntryMode(pathname: string) {
+  const path = pathname.replace(/^\/(en|fr|ru)(?=\/|$)/, "").replace(/\/+$/, "") || "/";
+  switch (path) {
+    case "/": return "vacation";
+    case "/spas": return "spa";
+    case "/events": return "events";
+    case "/hourly": return "hourly";
+    default: return null;
+  }
+}
+
 // The logo is clickable as soon as its HTML appears. Retain an early tap
 // briefly so the normal router can handle it when the search host is ready.
 export const homeEntryIntentBootstrap = `(function(){
@@ -29,7 +40,7 @@ export const homeEntryIntentBootstrap = `(function(){
     if(document.documentElement.hasAttribute('data-vii-home-entry-ready')
       ||(link.target&&link.target!=='_self')||link.hasAttribute('download')) return;
     var to=new URL(link.href,location.href);
-    if(to.origin!==location.origin||to.search||to.hash||!/^\\/(?:(?:en|fr|ru)\\/?)?$/.test(to.pathname)) return;
+    if(to.origin!==location.origin||to.search||to.hash||!/^\\/(?:(?:en|fr|ru)(?:\\/|$))?(?:(?:spas|events|hourly)\\/?)?$/.test(to.pathname)) return;
     if(location.pathname.replace(/\\/+$/, '')===to.pathname.replace(/\\/+$/, '')) return;
     event.preventDefault();
     if(pending) return;

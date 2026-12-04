@@ -95,7 +95,7 @@ export default async function EventsPage() {
             <div className="events-hero__visual">
               <WorldTopicImage image={presentation.heroImages[0]} />
             </div>
-            <div className="events-hero__search"><SearchBox mode="events" compact showWorlds /></div>
+            <div className="events-hero__search"><SearchBox mode="events" compact showWorlds worldEntrySlot /></div>
           </div>
         </section>
         <Suspense fallback={<div className="shell"><ResultsLoading label={translate("טוענים מקומות שמתאימים לחיפוש...")} /></div>}>

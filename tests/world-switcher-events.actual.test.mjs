@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
+import { nationalSearchEntryMode } from "../app/lib/home-entry-intent.ts";
 
 const source = readFileSync(new URL("../app/components/world-switcher.tsx", import.meta.url), "utf8");
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -30,6 +31,7 @@ function harness() {
     if (name.includes("world-switcher-labels")) return { headerWorldLabel: () => "Vacation", headerWorldCompactLabel: () => "V", headerWorldOptions: () => worldList };
     if (name.includes("world-availability-provider")) return { useWorldAvailability: () => ({ enabled: () => true }) };
     if (name.includes("navigation-recovery")) return { NAVIGATION_START_EVENT: "vii:navigation-start" };
+    if (name.includes("home-entry-intent")) return { nationalSearchEntryMode };
     if (name === "lucide-react") return { ChevronDown: () => null };
     throw new Error(`unexpected import ${name}`);
   }});

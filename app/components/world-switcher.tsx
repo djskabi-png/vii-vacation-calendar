@@ -13,6 +13,7 @@ import { eventSearchHref, hourlySearchHref } from "../data/world-search-landings
 import { headerWorldCompactLabel, headerWorldLabel, headerWorldOptions } from "../data/world-switcher-labels";
 import { useWorldAvailability } from "./world-availability-provider";
 import { NAVIGATION_END_EVENT, NAVIGATION_RECOVERY_DELAY_MS, NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
+import { nationalSearchEntryMode } from "../lib/home-entry-intent";
 
 type SearchWorld = "vacation" | "spa" | "events" | "hourly";
 const primaryWorlds = ["vacation", "spa", "events", "hourly"] as const;
@@ -116,7 +117,7 @@ export function SearchWorldTabs({ active, location, onNavigate, onSelectWorld }:
         }
         if (links.length) timer = window.setTimeout(warmNext, 850);
       };
-      timer = window.setTimeout(warmNext, moreOpen ? 100 : 650);
+      timer = window.setTimeout(warmNext, moreOpen ? 100 : 1800);
     };
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
@@ -204,10 +205,10 @@ export function SearchWorldTabs({ active, location, onNavigate, onSelectWorld }:
           <span>{translate(world.shortLabel)}</span>
         </>;
         const selected = world.id === active;
-        const basePath = stripLanguagePrefix(href);
+        const entryMode = /[?#]/.test(href) ? null : nationalSearchEntryMode(href);
         return onSelectWorld
           ? <button key={world.id} type="button" className={`search-world-choice${selected ? " active" : ""}`} aria-pressed={selected} onClick={() => onSelectWorld(worldId)}>{label}</button>
-          : <Link key={world.id} href={href} prefetch={false} scroll={false} className={selected ? "active" : ""} aria-current={selected ? "page" : undefined} aria-busy={href === pendingHref || undefined} data-vii-home-entry={basePath === "/" ? "" : undefined} data-vii-warm-world={/^\/(spas|events|hourly)$/.test(basePath) ? "" : undefined} onClick={navigateWithinSearch(href)}>{label}</Link>;
+          : <Link key={world.id} href={href} prefetch={false} scroll={false} className={selected ? "active" : ""} aria-current={selected ? "page" : undefined} aria-busy={href === pendingHref || undefined} data-vii-home-entry={entryMode ? "" : undefined} data-vii-warm-world={entryMode && entryMode !== "vacation" ? "" : undefined} onClick={navigateWithinSearch(href)}>{label}</Link>;
       })}
       <details ref={moreRef} className="search-world-tabs__more" open={moreOpen} onKeyDown={event => {
         if (!moreOpen || event.key !== "Escape") return;
