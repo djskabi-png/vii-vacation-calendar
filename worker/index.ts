@@ -233,13 +233,14 @@ const worker = {
     if (request.method === "GET" || request.method === "HEAD") {
       const articleAlias = /^(\/(?:en|ru|fr))?\/guides\/article(?:\/?|(\.rsc))$/.exec(url.pathname);
       const articleIds = articleAlias ? url.searchParams.getAll("id") : [];
-      if (articleIds.length === 1 && /^[a-z0-9-]+$/.test(articleIds[0])) {
+      if (articleAlias && articleIds.length === 1 && /^[a-z0-9-]+$/.test(articleIds[0])) {
         const { magazineArticles } = await import("../app/data/magazine-data.ts");
         const article = magazineArticles.find(({ slug }) => slug === articleIds[0]);
         if (article) {
-          // Resolve a verified legacy ID before the dynamic article path can
-          // interpret the literal word "article" as a magazine slug.
-          const target = new URL(`${articleAlias?.[1] || ""}/guides/${article.slug}${articleAlias?.[2] || ""}`, primary ? primaryOrigin : url.origin);
+          // Match a known legacy ID before rendering the application.
+          const target = new URL(`${articleAlias[1] || ""}/guides/${article.slug}${articleAlias[2] || ""}`, primary ? primaryOrigin : url.origin);
+          const flightToken = articleAlias[2] && url.searchParams.get("_rsc");
+          if (flightToken) target.searchParams.set("_rsc", flightToken);
           return new Response(null, { status: 308, headers: { Location: target.href, "X-VII-App-Build": publicCacheBuild } });
         }
       }
