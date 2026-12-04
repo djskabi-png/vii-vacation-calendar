@@ -48,7 +48,7 @@ test("supplier request requires a verified detail room as well as the exact vaca
   assert.match(business, /property\.roomOptions\?\.some\(\(room\) => room\.supplierRoomID === supplierQuote\.roomIDs\[0\]\)/);
   assert.match(business, /תמונת היחידה/);
   assert.doesNotMatch(business, /תמונת המתחם, לא היחידה/);
-  assert.match(page, /await liveSupplierPlaceDetail\(property\.slug\)/);
+  assert.match(page, /liveSupplierPlaceDetail\(property\.slug, \{ forBooking: true \}\)/);
   assert.match(page, /supplierRoomVerified: Boolean\(supplierRoomID && selectedUnit\)/);
   assert.match(booking, /props\.supplierRoomVerified && props\.supplierRoomID && supplierQuote\.roomIDs\.includes\(props\.supplierRoomID\)/);
   assert.match(booking, /המקום אישר את ההזמנה\. לא בוצע חיוב דרך V\./);

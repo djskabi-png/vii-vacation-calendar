@@ -12,7 +12,7 @@ import { getProviderDetails } from "../data/provider-details";
 import BookingPageClient from "./client-page";
 import { supplierLegacySlug, unavailableLegacySearchHref } from "../data/supplier-legacy-links";
 import { liveSupplierPlaceDetail, supplierPlaceDetail, type SupplierPlaceDetail } from "../data/supplier-place-detail";
-import { publicCatalogDetail, publicCatalogSummaries } from "../lib/public-catalog-read.ts";
+import { publicCatalogCheckoutSummary, publicCatalogDetail, publicCatalogSummaries } from "../lib/public-catalog-read.ts";
 import spaLegacyAliases from "../data/spaplus-legacy-aliases.json";
 import { serverPublicCopy } from "../i18n/server-public-copy";
 import { localizedPath } from "../i18n/locale-routing";
@@ -72,15 +72,20 @@ async function resolveBooking(params: Awaited<Props["searchParams"]>) {
   const demoProperty = params.world === "vacation"
     ? findFictionalProperty(params.place)
     : undefined;
-  const properties = !demoProperty && (params.place?.startsWith("vacation-") || params.world === "vacation")
-    ? await publicCatalogSummaries<Property>("vacations") : [];
-  const property = demoProperty || properties.find((item) => item.slug === params.place);
+  const vacationId = /^vacation-([1-9]\d*)$/.exec(params.place || "")?.[1];
+  const property = demoProperty || (vacationId
+    ? await publicCatalogCheckoutSummary<Property>("vacations", Number(vacationId))
+    : params.place?.startsWith("vacation-") || params.world === "vacation"
+      ? (await publicCatalogSummaries<Property>("vacations")).find(item => item.slug === params.place)
+      : undefined);
   if (property) {
     const selectedUnitIndex = Math.max(0, Number(params.unitIndex || "0") - 1);
     const supplierRoomID = /^vacation-\d+$/.test(property.slug) && Number.isSafeInteger(Number(params.roomID)) && Number(params.roomID) > 0 ? Number(params.roomID) : undefined;
     const staticSupplierDetail = supplierPlaceDetail(property.slug);
-    const currentSupplierDetail = supplierRoomID ? await liveSupplierPlaceDetail(property.slug) : undefined;
-    const acceptedDetail = supplierRoomID ? await publicCatalogDetail<SupplierPlaceDetail>("vacations", Number(property.slug.slice(9))) : null;
+    const [currentSupplierDetail, acceptedDetail] = supplierRoomID ? await Promise.all([
+      liveSupplierPlaceDetail(property.slug, { forBooking: true }),
+      publicCatalogDetail<SupplierPlaceDetail>("vacations", Number(property.slug.slice(9))),
+    ]) : [undefined, null];
     const selectedUnit = supplierRoomID
       ? (currentSupplierDetail || acceptedDetail)?.rooms.find((room) => room.id === supplierRoomID)
       : params.unitIndex ? property.roomOptions?.[selectedUnitIndex] : undefined;
@@ -116,9 +121,11 @@ async function resolveBooking(params: Awaited<Props["searchParams"]>) {
     };
   }
 
-  const eventPlaces = params.place?.startsWith("event-") || params.world === "events"
-    ? await publicCatalogSummaries<EventPlace>("events") : [];
-  const eventPlace = eventPlaces.find((item) => item.slug === params.place);
+  const eventId = /^event-([1-9]\d*)$/.exec(params.place || "")?.[1];
+  const eventPlace = eventId ? await publicCatalogCheckoutSummary<EventPlace>("events", Number(eventId))
+    : params.place?.startsWith("event-") || params.world === "events"
+      ? (await publicCatalogSummaries<EventPlace>("events")).find(item => item.slug === params.place)
+      : undefined;
   if (eventPlace) return { world: "events", placeId: eventPlace.slug, placeName: eventPlace.name, offerId, offerName: "הזמנת אירוע", price: "מחיר לפי תאריך והרכב" };
 
   const spaSites = params.place?.startsWith("spa-") || params.world === "spa"
@@ -170,8 +177,8 @@ export default async function BookingPage({ searchParams }: Props) {
   }
   if (params.place?.startsWith("spa-") || params.world === "spa") {
     const placeId = (spaLegacyAliases as Record<string, string>)[params.place || ""] || params.place || "";
-    const sites = await publicCatalogSummaries<SpaPlusSite>("spa");
-    const site = sites.find((entry) => `spa-${entry.id}` === placeId);
+    const supplierId = /^spa-([1-9]\d*)$/.exec(placeId)?.[1];
+    const site = supplierId ? await publicCatalogCheckoutSummary<SpaPlusSite>("spa", Number(supplierId)) : undefined;
     if (!site) notFound();
     const details = getSpaDetails(placeId, site);
     if (!details) notFound();

@@ -7,7 +7,7 @@ import type { SpaPlusSite } from "../data/spaplus";
 import { catalogPlaceRevisionSql, readSupplierCatalogDetails, readSupplierCatalogEntry, readSupplierCatalogReviewDetails, readSupplierCatalogReviewPreviews, readSupplierCatalogState, readSupplierCatalogSummaries, readSupplierCatalogSelectedSummaries, readSupplierCatalogSelectedSummariesPinned, type SupplierCatalogWorld } from "./supplier-catalog-store.ts";
 import { runtimeCatalogDatabase } from "./published-supplier-ids.ts";
 import { publicCatalogDatabase } from "./runtime-database.ts";
-import { preparePublishedItemsRead, readPublishedItems, type ContentType, type EditorialContent } from "./content-studio.ts";
+import { preparePublishedItemsRead, readPublishedContent, readPublishedItems, type ContentType, type EditorialContent } from "./content-studio.ts";
 import { managedVacationPriority } from "./vacation-priority.ts";
 import { publicCatalogEntryAllowed } from "./public-catalog-policy.ts";
 import { localGalleryMediaUrl } from "./legacy-gallery-media.ts";
@@ -246,6 +246,24 @@ function contentTypeForWorld(world: SupplierCatalogWorld): ContentType {
   if (world === "vacations") return "vacation";
   if (world === "rooms") return "hourly";
   return world;
+}
+
+/** Checkout already has one supplier identity. Read its accepted summary and
+ * published copy without loading a complete world into the request. */
+export async function publicCatalogCheckoutSummary<T>(world: "vacations" | "events" | "spa", supplierId: number, database?: D1Database | null): Promise<T | undefined> {
+  if (!Number.isSafeInteger(supplierId) || supplierId <= 0) return undefined;
+  const identity = String(supplierId);
+  const lastAccepted = () => bundled(world).filter(row => catalogIdentity(world, row) === identity);
+  const db = database === undefined ? await runtimeCatalogDatabase() : database;
+  const [selected, published] = db ? await Promise.all([
+    readSupplierCatalogSelectedSummaries(db, world, [supplierId]).catch(() => null),
+    readPublishedContent(db, contentTypeForWorld(world), identity).catch(() => null),
+  ]) : [null, null];
+  // An empty read from an accepted generation means the place is no longer
+  // eligible. Only inability to read a generation uses the bundled fallback.
+  const [summary] = await publicSummaries(world, selected ?? lastAccepted());
+  if (!summary) return undefined;
+  return (published ? applyEditorial(world, summary, published.content) : summary) as T;
 }
 
 function applyEditorial(world: SupplierCatalogWorld, value: unknown, content: EditorialContent) {

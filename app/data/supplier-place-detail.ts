@@ -64,7 +64,7 @@ function plain(value: unknown) {
 }
 
 export async function liveSupplierPlaceDetail(slug: string, options: { token?: string; fetchImpl?: typeof fetch;
-  fallback?: SupplierPlaceDetail | null; listing?: { name: string; location: string; area: string } } = {}): Promise<SupplierPlaceDetail | undefined> {
+  fallback?: SupplierPlaceDetail | null; listing?: { name: string; location: string; area: string }; forBooking?: boolean } = {}): Promise<SupplierPlaceDetail | undefined> {
   const match = /^(vacation|event)-(\d+)$/.exec(slug);
   const fallback = options.fallback === undefined ? supplierPlaceDetail(slug) : options.fallback || undefined;
   if (!match || !fallback) return fallback;
@@ -78,8 +78,10 @@ export async function liveSupplierPlaceDetail(slug: string, options: { token?: s
     const headers = { Authorization: `Bearer ${token}`, Accept: "application/json" };
     const [response, locationResponse, typesResponse] = await Promise.all([
       fetchImpl(`https://bizonline.co.il/api/ai/vii/${world}/${match[2]}`, { headers, cache: "no-store", signal: AbortSignal.timeout(12_000) }),
-      fetchImpl("https://bizonline.co.il/api/ai/vii/locations", { headers, cache: "no-store", signal: AbortSignal.timeout(6_000) }).catch(() => null),
-      fetchImpl(`https://bizonline.co.il/api/ai/vii/${world}/types`, { headers, cache: "no-store", signal: AbortSignal.timeout(6_000) }).catch(() => null),
+      // Checkout needs the verified room, guest basis and cancellation terms.
+      // Presentation dictionaries only label the place page and its amenities.
+      options.forBooking ? null : fetchImpl("https://bizonline.co.il/api/ai/vii/locations", { headers, cache: "no-store", signal: AbortSignal.timeout(6_000) }).catch(() => null),
+      options.forBooking ? null : fetchImpl(`https://bizonline.co.il/api/ai/vii/${world}/types`, { headers, cache: "no-store", signal: AbortSignal.timeout(6_000) }).catch(() => null),
     ]);
     if (!response.ok) return fallback;
     const detail = record(parseOrderedJson(await response.text()));

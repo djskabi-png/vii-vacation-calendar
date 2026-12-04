@@ -2,6 +2,28 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { liveSupplierPlaceDetail, supplierPlaceDetail } from "../app/data/supplier-place-detail.ts";
 
+test("checkout needs one supplier detail read and preserves the room and cancellation terms", async () => {
+  const requests = [];
+  const detail = await liveSupplierPlaceDetail("vacation-41", {
+    forBooking: true,
+    token: "test-token",
+    fetchImpl: async url => {
+      requests.push(new URL(url).pathname);
+      return Response.json({ id: 41, active: true,
+        galleries: { main: { pictures: ["/gallery/cover.jpg"] } },
+        rooms: [{ roomID: 87, roomName: "סוויטת טוהר", maxGuests: 4, basisGuests: 2 }],
+        policy: { cancellationTerms: "תנאי ספק מעודכנים" },
+      });
+    },
+  });
+  assert.deepEqual(requests, ["/api/ai/vii/vacations/41"]);
+  assert.equal(detail.rooms[0].id, 87);
+  assert.equal(detail.rooms[0].name, "סוויטת טוהר");
+  assert.equal(detail.rooms[0].basisGuests, 2);
+  assert.equal(detail.rooms[0].guests, 4);
+  assert.equal(detail.policy.cancellationTerms, "תנאי ספק מעודכנים");
+});
+
 test("a current supplier detail replaces stored photos, reviews, rooms and venue facts", async () => {
   const detail = await liveSupplierPlaceDetail("vacation-1", {
     token: "test-token",

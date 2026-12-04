@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { readCatalogBootstrap, publicCatalogSummariesFromDatabase } from "../app/lib/public-catalog-read.ts";
+import { readCatalogBootstrap, publicCatalogCheckoutSummary, publicCatalogSummariesFromDatabase } from "../app/lib/public-catalog-read.ts";
 
 function database() {
   const sqlite = new DatabaseSync(":memory:");
@@ -61,6 +61,22 @@ function accept(sqlite, runId, ids, count = ids.length) {
   sqlite.prepare('INSERT OR REPLACE INTO supplier_catalog_state VALUES (?, ?, ?, ?)').run('events', runId, count, '2026-11-08T00:00:00Z');
   for (const id of ids) sqlite.prepare('INSERT INTO supplier_catalog_entries (supplier_id, run_id, world, summary_json) VALUES (?, ?, ?, ?)').run(id, runId, 'events', JSON.stringify({ supplierId: id, world: 'events', name: `Place ${id}`, description: 'מקום אירועים', location: 'מרכז', area: 'מרכז', slug: `event-${id}`, image: '/image.jpg', images: ['/image.jpg'] }));
 }
+
+test('checkout reads only the requested accepted listing, respecting publication and editable copy', async () => {
+  const { sqlite, db } = database();
+  try {
+    const id = 900019;
+    accept(sqlite, 'checkout-current', [id, 900020]);
+    sqlite.prepare('INSERT INTO vii_content_items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(`events:${id}:he`, 'events', String(id), 'events', 'he', 'published', null, 1, 1);
+    sqlite.prepare('INSERT INTO vii_content_versions VALUES (?, ?, ?)').run(`events:${id}:he`, 1, content('שם מהממשק'));
+    const selected = await publicCatalogCheckoutSummary('events', id, db);
+    assert.equal(selected.slug, `event-${id}`);
+    assert.equal(selected.name, 'שם מהממשק');
+    assert.deepEqual(db.summaryRowCounts, [1]);
+    assert.ok(await publicCatalogCheckoutSummary('events', 2, null), 'predecessor bundle contains this fixture event');
+    assert.equal(await publicCatalogCheckoutSummary('events', 2, db), undefined, 'an accepted generation must not resurrect a removed place');
+  } finally { sqlite.close(); }
+});
 
 test('warm accepted reader skips summary rows and still applies fresh editorial changes', async () => {
   const { sqlite, db } = database();
