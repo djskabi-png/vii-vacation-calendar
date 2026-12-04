@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import ts from 'typescript';
 import * as React from 'react';
 import {renderToString} from 'react-dom/server';
@@ -8,6 +9,7 @@ import {createRoot,hydrateRoot} from 'react-dom/client';
 import {JSDOM} from 'jsdom';
 import {fetchPublishedSearchCatalog,peekFreshPublishedSearchCatalog} from '../app/lib/published-catalog-client-cache.ts';
 import {discoveryJson} from '../app/lib/discovery-client-cache.ts';
+import {initialResultsCatalogBootstrap} from '../app/lib/regional-catalog-preload.ts';
 
 let sequence=0;
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -53,6 +55,30 @@ async function environment(run){
     globalThis.fetch=oldFetch;Date.now=oldNow;
   }
 }
+
+test('the initial SPA and vacation catalog requests share the exact normal transport and recover from a failed start',()=>environment(async e=>{
+  const spaPath='/api/catalog?world=spa&view=cards';
+  const vacationPath='/api/catalog?world=vacations&view=search';
+  e.install();
+  assert.equal(initialResultsCatalogBootstrap('/'), '');
+  assert.equal(initialResultsCatalogBootstrap('/business'), '');
+  assert.equal(initialResultsCatalogBootstrap('/account'), '');
+  let expire;
+  runInNewContext(initialResultsCatalogBootstrap('/spas/'),{window,AbortController,setTimeout:callback=>{expire=callback;},fetch:globalThis.fetch});
+  assert.equal(window.__viiEarlyResultsCatalog.url,spaPath);
+  const value=await discoveryJson(spaPath,'early-spa-fixture',{retries:0});
+  assert.equal(value.entries[0].summary.id,7);
+  assert.equal(e.reads(),1);
+  assert.equal(window.__viiEarlyResultsCatalog,undefined);
+  expire();
+
+  runInNewContext(initialResultsCatalogBootstrap('/vacations/north'),{window,AbortController,setTimeout:()=>{},fetch:async()=>new Response(null,{status:503})});
+  assert.equal(window.__viiEarlyResultsCatalog.url,vacationPath);
+  const fallback=await discoveryJson(vacationPath,'early-vacation-fallback-fixture',{retries:0});
+  assert.equal(fallback.entries[0].summary.id,7);
+  assert.equal(e.reads(),2);
+  assert.equal(window.__viiEarlyResultsCatalog,undefined);
+}));
 
 test('actual client-navigation mount uses the fresh accepted snapshot on its first render and clones once',()=>environment(async e=>{
   await fetchPublishedSearchCatalog('vacations');

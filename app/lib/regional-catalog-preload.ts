@@ -9,6 +9,28 @@ export function regionalVacationPreloadPath(pathname: string, isAdmin: boolean):
   return match && regionalVacationSlugs.has(match[1]) ? match[0] : null;
 }
 
+export function initialResultsCatalogBootstrap(pathname: string): string {
+  const path = pathname.replace(/\/$/, "");
+  const url = path === "/spas" ? "/api/catalog?world=spa&view=cards"
+    : path === "/search" || regionalVacationPreloadPath(path, false) ? "/api/catalog?world=vacations&view=search" : null;
+  if (!url) return "";
+
+  // Begin the same public GET that the hydrated results will consume. Native
+  // fetch preloads are not reliably reused by WebKit for this request.
+  return `(function(url){
+    var controller=new AbortController();
+    var entry={url:url,promise:null};
+    setTimeout(function(){
+      controller.abort();
+      if(window.__viiEarlyResultsCatalog===entry)delete window.__viiEarlyResultsCatalog;
+    },10000);
+    entry.promise=fetch(url,{signal:controller.signal}).then(function(response){
+      return response.ok?response.json():undefined;
+    }).catch(function(){return undefined});
+    window.__viiEarlyResultsCatalog=entry;
+  })(${JSON.stringify(url)});`;
+}
+
 export function preloadRegionalVacationCatalog(pathname: string, isAdmin: boolean, freshClientNavigation = false): void {
   // Only a sanitized fresh-client hint skips the read. Ordinary Flight and
   // HTML retain their complete server seed and failure behavior.

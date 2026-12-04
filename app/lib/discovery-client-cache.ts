@@ -21,6 +21,12 @@ const defaultFreshMs = 120_000;
 const defaultStaleMs = 86_400_000;
 let initialDocumentReady: Promise<void> | undefined;
 
+declare global {
+  interface Window {
+    __viiEarlyResultsCatalog?: { url: string; promise: Promise<unknown> };
+  }
+}
+
 /** Start discovery I/O immediately, but never commit a cached or network
  * result while the initial document is still being parsed. Waiting for the
  * full window load also waits for unrelated images and can strand rails on a
@@ -110,6 +116,13 @@ async function fetchWithDeadline(url: string, init: RequestInit, timeoutMs: numb
   });
   try {
     const completeJson = async () => {
+      const early = typeof window === "undefined" ? undefined : window.__viiEarlyResultsCatalog;
+      if (early?.url === url && init.cache === "default" && (!init.method || init.method.toUpperCase() === "GET") && !init.headers && !init.body && !init.credentials) {
+        delete window.__viiEarlyResultsCatalog;
+        const value = await early.promise;
+        if (controller.signal.aborted) throw controller.signal.reason;
+        if (value !== undefined) return value;
+      }
       const response = await fetch(url, { ...init, signal: controller.signal });
       if (!response.ok) throw new DiscoveryResponseError(response.status);
       return await response.json();
