@@ -8,3 +8,12 @@ export function publicStyleWorld(pathname: string): 'all' | 'vacations' | 'event
   // the full original cascade until their own dependency inventory is proven.
   return 'all';
 }
+
+export function publicNavigationStyleWorld(pathname: string, sourcePath: string | null) {
+  const spa = /^\/(?:(en|ru|fr)\/)?spas\/?$/.exec(pathname);
+  const home = spa?.[1] ? `/${spa[1]}` : "/";
+  // The full home bundle already contains the complete SPA cascade. Request
+  // the same immutable resource for this Flight so React can reuse it.
+  if (spa && (sourcePath === home || (home !== "/" && sourcePath === `${home}/`))) return "all";
+  return publicStyleWorld(pathname);
+}

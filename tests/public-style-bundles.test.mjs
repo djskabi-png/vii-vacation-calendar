@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { publicStyleBundleSources, publicStyleFiles } from '../build/public-style-bundles.mjs';
 import { worldStyleSources, composeWorldStyles } from '../build/world-style-slots.mjs';
-import { publicStyleWorld } from '../app/lib/public-style-world.ts';
+import { publicNavigationStyleWorld, publicStyleWorld } from '../app/lib/public-style-world.ts';
 
 test('full public bundle preserves byte order of every original stylesheet', () => {
   const bundles = publicStyleBundleSources();
@@ -18,6 +18,16 @@ test('full public bundle preserves byte order of every original stylesheet', () 
     assert.ok(!bundles[world].includes('.spa-hours-list'), world);
   }
   assert.ok(bundles.all.indexOf(spaCards) < bundles.all.indexOf(spaOwned));
+});
+
+test('only flights from the same-language home can reuse the full SPA cascade', () => {
+  assert.equal(publicNavigationStyleWorld('/spas', '/'), 'all');
+  assert.equal(publicNavigationStyleWorld('/fr/spas', '/fr/'), 'all');
+  assert.equal(publicNavigationStyleWorld('/spas', null), 'spa');
+  assert.equal(publicNavigationStyleWorld('/fr/spas', '/'), 'spa');
+  assert.equal(publicNavigationStyleWorld('/spas', '/events'), 'spa');
+  assert.equal(publicNavigationStyleWorld('/spas/search/center', '/'), 'spa');
+  assert.equal(publicNavigationStyleWorld('/hourly', '/'), 'hourly');
 });
 
 test('world bundles remove only nonselected slots, retain shared pickers and cascade order', () => {

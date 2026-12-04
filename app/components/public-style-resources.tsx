@@ -1,9 +1,9 @@
 import bundles, { criticalStyles } from 'virtual:vii-public-style-bundles';
-import { publicStyleWorld } from '../lib/public-style-world';
+import { publicNavigationStyleWorld } from '../lib/public-style-world';
 import { hasQualifiedCriticalTemplate, publicStylesReadyBootstrap } from '../lib/public-critical-style-policy';
 
-export function PublicStyleResources({ initialPath, isFlight = true }: { initialPath: string; isFlight?: boolean }) {
-  const world = publicStyleWorld(initialPath);
+export function PublicStyleResources({ initialPath, isFlight = true, sourcePath = null }: { initialPath: string; isFlight?: boolean; sourcePath?: string | null }) {
+  const world = publicNavigationStyleWorld(initialPath, isFlight ? sourcePath : null);
   const href = bundles[world];
   // The Worker supplies the destination path on HTML and Flight requests.
   // Keep this a Server Component: an already open predecessor client must
