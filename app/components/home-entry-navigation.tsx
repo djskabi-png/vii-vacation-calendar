@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { stripLanguagePrefix } from "../i18n/locale-routing";
 import { useSiteLanguage } from "../i18n/locale-provider";
 import { HomeEntrySearchContext, HomeSearchHero } from "./home-search-hero";
 import { HomeBodyLoading } from "./home-body-loading";
 import { SearchBox } from "./search-box";
 import { HOME_ENTRY_READY_EVENT } from "../lib/home-entry-intent";
+import { NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
 
 type Entry = {
   sourcePath: string;
@@ -53,6 +54,7 @@ function moveSearch(slot: HTMLElement, entry: Entry) {
 
 export function HomeEntryNavigation({ children, vacationEnabled }: { children: ReactNode; vacationEnabled: boolean }) {
   const pathname = pathKey(usePathname() || "/");
+  const router = useRouter();
   const { translate } = useSiteLanguage();
   const [entry, setEntry] = useState<Entry | null>(null);
   const [transferredEntry, setTransferredEntry] = useState<Entry | null>(null);
@@ -111,6 +113,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       if (destination.origin !== location.origin || stripLanguagePrefix(destinationPath) !== "/" || destination.search || destination.hash) return;
       const main = document.querySelector<HTMLElement>("#main-content") ?? document.querySelector<HTMLElement>("main");
       if (!main) return;
+      event.preventDefault();
       const preview = document.createElement("main");
       preview.className = "home-page";
       preview.dataset.viiHomeEntry = "";
@@ -155,8 +158,8 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       main.style.display = "none";
       window.scrollTo(0, 0);
       positionPreview();
-      // Keep the ordinary Link responsible for history and the route request.
-      // Only the already available search control is mounted immediately.
+      // The shared host owns this transition as soon as it can mount the
+      // search, even if a source page's Link has not hydrated yet.
       flushSync(() => {
         setTransferredEntry(null);
         setEntry(next);
@@ -164,6 +167,8 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       positionPreview();
       sizeObserver.observe(preview);
       window.addEventListener("resize", positionPreview);
+      window.dispatchEvent(new CustomEvent(NAVIGATION_START_EVENT, { detail: { href: destination.href } }));
+      router.push(destinationPath, { scroll: false });
     }
     document.addEventListener("click", onClick, true);
     document.documentElement.dataset.viiHomeEntryReady = "";
@@ -172,7 +177,7 @@ export function HomeEntryNavigation({ children, vacationEnabled }: { children: R
       document.removeEventListener("click", onClick, true);
       delete document.documentElement.dataset.viiHomeEntryReady;
     };
-  }, [atHome, entry, pathname, vacationEnabled]);
+  }, [atHome, entry, pathname, router, vacationEnabled]);
 
   useLayoutEffect(() => {
     if (!entry) return;
