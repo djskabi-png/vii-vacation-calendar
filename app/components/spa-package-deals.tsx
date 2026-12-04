@@ -34,9 +34,10 @@ import type { PreparedSpaOffers } from "../lib/home-spa-snapshot.ts";
 import { useOfferExpiry } from "./use-offer-expiry";
 import { usePreparedRailIntent } from "./use-prepared-rail-intent";
 import { spaAllPackagesLabel } from "../i18n/spa-deal-link-copy.ts";
+import { ResultsLoading } from "./results-loading";
 type DealResponse = { cache?:{status:string}; availabilityStatus?:"verified"|"refreshing"; region?:string; expandedRegions?:Record<string,Partial<Record<SpaDealAudience,boolean>>>; checkedAt:string; days:string[]; offers:Record<string,Record<SpaDealAudience,SpaPackageDeal[]>> };
 const audiences:SpaDealAudience[] = ["single","couple","group"];
-export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateOffset,fixedDate,fixedWeekday,sectionTitle,layout="rail",deferUntilNearViewport=false,prepared}:{sectionId?:string;region?:string;fixedDateOffset?:0|1;fixedDate?:string;fixedWeekday?:SpaWeekdaySlug;sectionTitle?:string;layout?:"rail"|"grid";deferUntilNearViewport?:boolean;prepared?:PreparedSpaOffers}) {
+export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateOffset,fixedDate,fixedWeekday,sectionTitle,layout="rail",deferUntilNearViewport=false,prepared,stableLandingLayout=false}:{sectionId?:string;region?:string;fixedDateOffset?:0|1;fixedDate?:string;fixedWeekday?:SpaWeekdaySlug;sectionTitle?:string;layout?:"rail"|"grid";deferUntilNearViewport?:boolean;prepared?:PreparedSpaOffers;stableLandingLayout?:boolean}) {
  usePreparedRailIntent(sectionId, Boolean(prepared));
  const {language,translate} = useSiteLanguage();
  const active = useSectionActivation(`${sectionId}-title`,deferUntilNearViewport,"900px 0px");
@@ -163,7 +164,7 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
  const showPriceOrder = layout === "grid" && data?.availabilityStatus !== "refreshing" && !expandedRegion;
  if (prepared && !visibleOffers.length) return null;
  return <section id={sectionId} data-vii-prepared-rail={prepared ? "" : undefined}
-  className={`section shell spa-package-deals${layout==="grid"?" spa-package-deals--grid":""}`} aria-labelledby={`${sectionId}-title`} data-no-translate>
+  className={`section shell spa-package-deals${layout==="grid"?" spa-package-deals--grid":""}${stableLandingLayout ? " spa-package-deals--stable-landing" : ""}`} aria-labelledby={`${sectionId}-title`} data-no-translate>
   <div className="section-head spa-package-deals__head">
     <h2 id={`${sectionId}-title`}>{title}</h2>
     {layout === "rail" ? <div className="spa-package-deals__actions">
@@ -178,7 +179,7 @@ export function SpaPackageDeals({sectionId="spa-package-deals",region,fixedDateO
   </div>
   <div className={refreshing?"spa-package-deals__results is-refreshing":"spa-package-deals__results"} aria-busy={requestPending} aria-live="polite" inert={refreshing || undefined}>
    {unsupportedDate?<p className="event-rail-status" role="status">{{he:"החבילות לתאריך הזה עדיין לא פורסמו",en:"Packages for this date have not been published yet",ru:"Пакеты на эту дату ещё не опубликованы",fr:"Les forfaits pour cette date ne sont pas encore publiés"}[language]}</p>:null}
-   {!unsupportedDate&&status==="loading"&&!data?<div role="status" className="home-live-deals__loading"><p>{text.loading}</p><div className="home-live-deals__loading-cards" aria-hidden="true">{[0,1,2].map(index=><div className="home-live-deals__loading-card" key={index}><div className="home-live-deals__loading-image"/><div className="home-live-deals__loading-lines"><span/><span/><span/></div></div>)}</div></div>:null}
+   {!unsupportedDate&&status==="loading"&&!data?(stableLandingLayout ? <ResultsLoading label={text.loading} /> : <div role="status" className="home-live-deals__loading"><p>{text.loading}</p><div className="home-live-deals__loading-cards" aria-hidden="true">{[0,1,2].map(index=><div className="home-live-deals__loading-card" key={index}><div className="home-live-deals__loading-image"/><div className="home-live-deals__loading-lines"><span/><span/><span/></div></div>)}</div></div>):null}
    {!unsupportedDate&&status==="error"?<div role="alert" className={`event-rail-status${data?" event-rail-status--overlay":""}`}><p>{text.error}</p><button type="button" className="button secondary" onClick={()=>{followupCountRef.current=0;setResult({key:requestKey,data:null,status:"loading"});setAttempt(value=>value+1);}}>{text.retry}</button></div>:null}
    {!unsupportedDate&&status==="ready"&&!offers.length?<p className="event-rail-status">{text.empty}</p>:null}
    {expandedRegion && offers.length > 0 ? <p className="regional-availability__expansion">{regionalExpansionCopy[language]}</p> : null}
