@@ -37,6 +37,6 @@ export async function PlaceEntryHeading({ path, vacationId }: { path: string; va
   const place = await readPlaceHeading(path, vacationId).catch(() => null);
   if (!place?.name) return null;
   return <section className="shell property-title place-entry-heading">
-    <div><h1>{place.name}</h1>{place.location ? <p>{[place.location, place.area].filter(Boolean).join(", ")}</p> : null}</div>
+    <div><div className="place-entry-heading__title" role="heading" aria-level={1}>{place.name}</div>{place.location ? <p>{[place.location, place.area].filter(Boolean).join(", ")}</p> : null}</div>
   </section>;
 }

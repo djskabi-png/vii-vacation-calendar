@@ -67,6 +67,7 @@ html[data-locale]:not([data-vii-locale-unavailable]) .home-page:has(> [data-vii-
 .global-route-loading[data-vii-route-loading="place"] { position: relative; padding: 0 0 48px; }
 .global-route-loading[data-vii-route-loading="place"] > .vii-loading-mark { position: absolute; inset-block-start: clamp(160px, 24svh, 220px); }
 .place-entry-heading { justify-self: center; }
+.place-entry-heading__title { font-size: clamp(2.2rem, 5vw, 4rem); font-weight: 700; margin-block-end: 8px; }
 .site-page--spa .global-route-loading[data-vii-route-loading] { background: var(--page, #fbf8fc); }
 .regional-search-loading { min-block-size: calc(100svh - 62px); }
 .regional-search-loading__feedback { display: grid; justify-items: center; padding-block: clamp(42px, 10svh, 88px); }
