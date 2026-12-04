@@ -30,6 +30,6 @@ test("event map is available from the inline results toolbar", () => {
   const selectors=guard.match(/button\.closest<HTMLElement>\("([^"]+)"\)/)?.[1].split(", ");
   assert.ok(selectors?.includes(".event-list"));
   const eventPage=fs.readFileSync(new URL("../app/events/search/page.tsx",import.meta.url),"utf8");
-  assert.match(eventPage,/section className=\{`event-list results-view/);
+  assert.match(eventPage,/section[^\r\n]*className=\{`event-list results-view/);
   assert.match(eventPage,/results-toolbar__actions[\s\S]*results-map-control/);
 });
