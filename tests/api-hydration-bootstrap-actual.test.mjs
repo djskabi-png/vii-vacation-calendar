@@ -6,7 +6,18 @@ import ts from 'typescript';
 const source=fs.readFileSync(new URL('../app/layout.tsx',import.meta.url),'utf8');
 const ast=ts.createSourceFile('layout.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 let script;
-function visit(node){if(ts.isVariableDeclaration(node)&&node.name.getText(ast)==='apiHydrationGate')script=node.initializer.text;ts.forEachChild(node,visit);}visit(ast);assert.ok(script);
+function visit(node){
+ if(ts.isVariableDeclaration(node)&&node.name.getText(ast)==='apiHydrationGate'){
+  const initializer=node.initializer;
+  if(ts.isTemplateExpression(initializer)){
+   assert.deepEqual(initializer.templateSpans.map(part=>part.expression.getText(ast)),['earlyCatalog']);
+   // This fixture exercises the gate on routes without the early catalog read.
+   script=initializer.head.text+initializer.templateSpans.map(part=>part.literal.text).join('');
+  }else script=initializer.text;
+ }
+ ts.forEachChild(node,visit);
+}
+visit(ast);assert.ok(script);
 function fixture(readyState='loading'){
  const events=new Map(),frames=[],calls=[],timers=new Map();let timerId=0;
  const original=(input,init)=>{calls.push({input,init});return Promise.resolve({ok:true});};
