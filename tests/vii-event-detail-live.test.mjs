@@ -5,7 +5,9 @@ import { test } from "node:test";
 const detail = await readFile(new URL("../app/events/place/client-page.tsx", import.meta.url), "utf8");
 
 test("event detail checks selected date, party and current morning/evening slot through supplier search", () => {
-  assert.match(detail, /useViiLiveSearch\("events", eventDate && Number\(eventGuests\) > 0 \? eventDate : null, eventDate && Number\(eventGuests\) > 0 \? eventDate : null, Number\(eventGuests\), undefined, undefined, eventSlot\)/);
+  assert.match(detail, /setTimeout\(\(\) => setSettledGuests\(guestCount\), 250\)/);
+  assert.match(detail, /const quoteDate = eventDate && validGuestCount && !quotePendingInput \? eventDate : null/);
+  assert.match(detail, /useViiLiveSearch\("events", quoteDate, quoteDate, settledGuests, undefined, undefined, eventSlot\)/);
   assert.doesNotMatch(detail, /eventHours|setEventHours/);
   assert.match(detail, /supplierResult\?\.available === true && supplierResult\.total && supplierResult\.start/);
   assert.match(detail, /supplierResult\?\.reason === "no_prices"/);
