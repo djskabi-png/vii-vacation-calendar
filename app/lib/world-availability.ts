@@ -6,7 +6,9 @@ export type ControllableWorld = typeof controllableWorlds[number];
 export type WorldAvailability = Record<ControllableWorld, boolean>;
 
 export const defaultWorldAvailability = Object.fromEntries(controllableWorlds.map((id) => [id, true])) as WorldAvailability;
-const unavailableWorldAvailability: WorldAvailability = { ...defaultWorldAvailability, attractions: false, "gift-card": false };
+// These entry points require verified availability on a cold read; an
+// unavailable database must not temporarily add them to the public menu.
+const unavailableWorldAvailability: WorldAvailability = { ...defaultWorldAvailability, corporate: false, attractions: false, "gift-card": false };
 
 let initialized: Promise<Awaited<ReturnType<typeof requiredRuntimeDatabase>>> | null = null;
 let cached: { until: number; value: WorldAvailability } | null = null;

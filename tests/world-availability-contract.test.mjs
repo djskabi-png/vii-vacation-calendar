@@ -15,6 +15,7 @@ test("world launch control has one persisted source and is wired across public c
   ]);
   assert.match(state, /vii_world_availability/);
   assert.match(state, /worldForPath/);
+  assert.match(state, /unavailableWorldAvailability: WorldAvailability = \{ \.\.\.defaultWorldAvailability, corporate: false, attractions: false, "gift-card": false \}/);
   assert.match(route, /authorizedAdminSession/);
   assert.match(route, /setWorldAvailability/);
   assert.match(route, /requestOriginMatches/);
