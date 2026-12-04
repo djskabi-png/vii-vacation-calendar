@@ -3,34 +3,19 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { canShowDatedSearchResult, datedSearchResultTier, hasConfirmedDatedAvailability, hasConfirmedEventAvailability } from "../app/lib/dated-availability-eligibility.ts";
 import { collapseVacationPartyRooms, vacationRoomGuests, vacationRoomsFromSearchParams } from "../app/lib/vacation-party.ts";
-import { matchVacationHoliday, startVacationHolidayMatch } from "../app/lib/vacation-holiday-match-client.ts";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("submitting a date range starts one holiday match read for the results view", async (t) => {
-  const requests = [];
-  const replies = [];
-  t.mock.method(globalThis, "fetch", url => {
-    requests.push(new URL(url, "https://vii.example"));
-    const reply = Promise.withResolvers();
-    replies.push(reply);
-    return reply.promise;
-  });
-  const dates = { from: "2027-02-10", till: "2027-02-12" };
-  startVacationHolidayMatch(new URLSearchParams({ ...dates, guests: "6" }), "he");
-  assert.equal(requests.length, 1);
-  const resultsView = matchVacationHoliday(dates, 6, "all");
-  const differentGuests = matchVacationHoliday(dates, 20, "all");
-  assert.equal(requests.length, 2);
-  assert.equal(requests[0].pathname, "/api/vii/home-holiday-deals");
-  assert.deepEqual(Object.fromEntries(requests[0].searchParams), { guests: "6", part: "all", proof: "verified-offers-v1", matchFrom: dates.from, matchTill: dates.till });
-  startVacationHolidayMatch(new URLSearchParams({ ...dates, guests: "2", holiday: "123" }), "he");
-  startVacationHolidayMatch(new URLSearchParams({ ...dates, guests: "3" }), "he");
-  assert.equal(requests.length, 2);
-  replies[0].resolve(Response.json({ matched: false }));
-  replies[1].resolve(Response.json({ matched: true, holiday: { id: 123 } }));
-  assert.deepEqual(await resultsView, { matched: false });
-  assert.deepEqual(await differentGuests, { matched: true, holiday: { id: 123 } });
+test("regular date submission and result rendering have no holiday-matching path", async () => {
+  const searchBox = await read("app/components/search-box.tsx");
+  const results = await read("app/search/page.tsx");
+  const holidayHook = await read("app/components/use-vii-live-search.ts");
+  assert.doesNotMatch(searchBox, /startVacationHolidayMatch|vacation-holiday-match-client/);
+  assert.doesNotMatch(results, /inferredHolidayCandidate|holidayDetectionPending|matchFrom|matchTill/);
+  assert.match(results, /const holidaySearchId = explicitHolidaySearchId;/);
+  assert.match(results, /const selectedStay = holidaySearchId \? null : requestedStay;/);
+  assert.doesNotMatch(holidayHook, /candidate\?|matchVacationHoliday|matchFrom|matchTill/);
+  assert.match(holidayHook, /id: String\(id\)/);
 });
 
 test("a one-room party shares availability while a multi-room party still checks both inventory types", async () => {
@@ -102,14 +87,13 @@ test("dated result families preserve their approved truthful inclusion policy", 
   const vacation = await read("app/search/page.tsx");
   assert.match(vacation, /\.filter\(\(property\) => eligibleForSelectedStay\(property\)\)/);
   assert.match(vacation, /if \(selectedStay \|\| holidaySearchId\) \{\s*const tierPriority = datedTier\(a\) - datedTier\(b\)/);
-  assert.match(vacation, /const selectedStay = holidaySearchId \|\| holidayDetectionPending \? null : requestedStay/);
-  assert.match(vacation, /holidayDetectionPending \? "בודקים את התאריכים והזמינות\.\.\."/);
-  assert.match(vacation, /!undatedSearch && !holidayDetectionPending/);
+  assert.match(vacation, /const selectedStay = holidaySearchId \? null : requestedStay/);
+  assert.doesNotMatch(vacation, /holidayDetectionPending|inferredHolidayCandidate/);
   const holidayHook = await read("app/components/use-vii-live-search.ts");
-  assert.match(holidayHook, /response\.matched === false && !id/);
+  assert.doesNotMatch(holidayHook, /response\.matched === false && !id/);
   const holidayRoute = await read("app/api/vii/home-holiday-deals/route.ts");
-  assert.match(holidayRoute, /validHolidayMatch && !validRequestedId/);
-  assert.match(holidayRoute, /matched: false, deals: \[\], availabilityStatus: "not_applicable"/);
+  assert.match(holidayRoute, /if \(!validRequestedId\) return Response\.json\(\{ error: "invalid_holiday" \}/);
+  assert.doesNotMatch(holidayRoute, /matchFrom|matchTill|holidayForRequestedStay/);
   assert.match(vacation, /result\.minimumNights && result\.minimumNights > 1 \? \{ minimumNights: result\.minimumNights \}/);
 
   const card = await read("app/components/property-card.tsx");

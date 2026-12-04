@@ -7,7 +7,6 @@ import { discoveryJson } from "../lib/discovery-client-cache.ts";
 import { EVENT_DISCOVERY_VERSION, EVENT_DISCOVERY_MAX_AGE_MS, eventDiscoveryResponseMatches } from "../lib/event-discovery-contract.ts";
 import { exactVacationDiscoveryBody } from "../lib/exact-vacation-discovery.ts";
 import { exactVacationDiscovery } from "../lib/exact-vacation-discovery-client.ts";
-import { matchVacationHoliday } from "../lib/vacation-holiday-match-client.ts";
 import { EVENT_SEARCH_REQUEST_HEADER } from "../lib/event-search-request.ts";
 import { consumeEarlyEventVenueQuote, EVENT_VENUE_QUOTE_TIMEOUT_MS } from "../lib/event-venue-quote-preload";
 
@@ -149,32 +148,25 @@ export function useViiHolidayLiveSearch(
   guests: number,
   part = "all",
   retry = 0,
-  candidate?: { from: string; till: string } | null,
 ) {
-  const candidateKey = candidate ? `${candidate.from}|${candidate.till}` : "";
-  const key = id || candidateKey ? `vacations-holiday|${id || `match:${candidateKey}`}|${guests}|${part}|${retry}` : "";
+  const key = id ? `vacations-holiday|${id}|${guests}|${part}|${retry}` : "";
   const [value, setValue] = useState<{ key: string; state: HolidayLiveSearchState } | null>(null);
 
   useEffect(() => {
-    if (!key) return;
+    if (!key || !id) return;
     const controller = new AbortController();
-    let matchedHoliday: { id: number; name?: string } | null = id ? { id } : null;
+    let matchedHoliday: { id: number; name?: string } | null = { id };
     const wait = (delay: number) => new Promise<void>((resolve, reject) => {
       const timer = window.setTimeout(resolve, delay);
       controller.signal.addEventListener("abort", () => { window.clearTimeout(timer); reject(controller.signal.reason); }, { once: true });
     });
     const load = async () => {
-      const params = new URLSearchParams({ guests: String(guests), part, proof: "verified-offers-v1",
-        ...(id ? { id: String(id) } : candidate ? { matchFrom: candidate.from, matchTill: candidate.till } : {}) });
+      const params = new URLSearchParams({ guests: String(guests), part, proof: "verified-offers-v1", id: String(id) });
       for (let attempt = 0; attempt < 4; attempt += 1) {
-        const response = await (candidate && !id && retry === 0 && attempt === 0 ? matchVacationHoliday(candidate, guests, part) : discoveryJson(`/api/vii/home-holiday-deals?${params}`, `${key}:attempt:${attempt}`, {
+        const response = await discoveryJson(`/api/vii/home-holiday-deals?${params}`, `${key}:attempt:${attempt}`, {
           signal: controller.signal, cache: "no-store" as const, retries: 0, staleWhileRevalidate: false,
-        })) as { matched?: boolean; holiday?: { id: number; name?: string }; availabilityStatus?: string; checkedAt?: string | null; stayPlan?: { minNights: number; maxNights: number }; deals?: Array<{ siteID: number; from: string; till: string; total: number | null; nights: number; priceGuests: number; onlineBooking?: boolean; roomID?: number }> };
+        }) as { matched?: boolean; holiday?: { id: number; name?: string }; availabilityStatus?: string; checkedAt?: string | null; stayPlan?: { minNights: number; maxNights: number }; deals?: Array<{ siteID: number; from: string; till: string; total: number | null; nights: number; priceGuests: number; onlineBooking?: boolean; roomID?: number }> };
         if (controller.signal.aborted) return;
-        if (response.matched === false && !id) {
-          if (!controller.signal.aborted) setValue({ key, state: { ...idle, status: "ready", holidayId: null, matched: false } });
-          return;
-        }
         if (!response.holiday || !Number.isSafeInteger(response.holiday.id) || response.holiday.id <= 0) throw new Error("invalid_holiday");
         matchedHoliday = response.holiday;
         if (response.availabilityStatus === "refreshing" && attempt < 3) {
@@ -194,7 +186,7 @@ export function useViiHolidayLiveSearch(
     };
     load().catch(() => { if (!controller.signal.aborted) setValue({ key, state: { ...idle, status: matchedHoliday ? "error" : "ready", holidayId: matchedHoliday?.id ?? null, holidayName: matchedHoliday?.name, matched: Boolean(matchedHoliday) } }); });
     return () => controller.abort();
-  }, [candidate?.from, candidate?.till, guests, id, key, part, retry]);
+  }, [guests, id, key, part, retry]);
 
   if (!key) return { ...idle, holidayId: null, matched: false } satisfies HolidayLiveSearchState;
   return value?.key === key ? value.state : { ...idle, status: "loading" as const, holidayId: id, matched: Boolean(id) } satisfies HolidayLiveSearchState;

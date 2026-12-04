@@ -73,7 +73,6 @@ import { semanticNearbyPath } from "../lib/homepage-search-href";
 import { NAVIGATION_END_EVENT, NAVIGATION_RECOVERY_DELAY_MS, NAVIGATION_START_EVENT } from "../lib/navigation-recovery";
 import { applyVacationBedroomSelection, MAX_VACATION_BEDROOMS, minimumVacationBedrooms } from "../lib/vacation-party";
 import { startExactVacationDiscovery } from "../lib/exact-vacation-discovery-client.ts";
-import { startVacationHolidayMatch } from "../lib/vacation-holiday-match-client.ts";
 import { fetchPublishedSearchCatalog } from "../lib/published-catalog-client-cache.ts";
 
 type SpaAudience = "single" | "couple" | "group" | "day-pass";
@@ -938,7 +937,6 @@ function SearchBoxBody({ homeEntryPath, mode: routeMode = "vacation", compact = 
         void Promise.resolve().then(() => {
           const params = new URL(target, window.location.origin).searchParams;
           startExactVacationDiscovery(params, language);
-          startVacationHolidayMatch(params, language);
           return fetchPublishedSearchCatalog("vacations");
         }).catch(() => {});
       }

@@ -467,11 +467,11 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const explicitHolidaySearchId = Number.isSafeInteger(rawHolidayId) && rawHolidayId > 0 && [2, 6, 20].includes(guests) ? rawHolidayId : null;
   const holidayPart = ["all", "opening", "middle", "ending"].includes(searchParams.get("holidayPart") || "") ? searchParams.get("holidayPart")! : "all";
   const requestedStay = useMemo(() => vacationStayFromSearch(searchParams, language), [language, searchParams]);
-  const inferredHolidayCandidate = explicitHolidaySearchId || !requestedStay || ![2, 6, 20].includes(guests) ? null : requestedStay;
-  const holidaySupplierSearch = useViiHolidayLiveSearch(explicitHolidaySearchId, guests, holidayPart, onlineSearchRetry, inferredHolidayCandidate);
-  const holidaySearchId = explicitHolidaySearchId ?? holidaySupplierSearch.holidayId;
-  const holidayDetectionPending = Boolean(inferredHolidayCandidate) && holidaySupplierSearch.status === "loading";
-  const selectedStay = holidaySearchId || holidayDetectionPending ? null : requestedStay;
+  // Holiday offers are an explicit product journey. A regular date search must
+  // retain its requested stay and never probe the holiday matcher.
+  const holidaySupplierSearch = useViiHolidayLiveSearch(explicitHolidaySearchId, guests, holidayPart, onlineSearchRetry);
+  const holidaySearchId = explicitHolidaySearchId;
+  const selectedStay = holidaySearchId ? null : requestedStay;
   const flexibleSearch = useMemo(() => flexibleVacationSearchFromParams(searchParams), [searchParams]);
   const periodSearch = Boolean(flexibleSearch || holidaySearchId);
   const undatedSearch = !selectedStay && !periodSearch && !hasSearchDate(searchParams);
@@ -908,7 +908,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
   const flexibleAvailabilityError = Boolean(flexibleSearch) && flexibleSupplierSearch.status === "error" && flexibleWholePropertySupplierSearch.status === "error";
   // A fast availability reply can arrive before the URL's filters are applied.
   const datedFiltersPending = !undatedSearch && appliedSearchQuery !== searchQuery;
-  const datedAvailabilityPending = datedFiltersPending || holidayDetectionPending || Boolean(selectedStay) && (supplierSearch.status === "loading" || wholePropertySupplierSearch.status === "loading" || legacyAvailabilityPending) || flexibleAvailabilityPending || Boolean(holidaySearchId) && holidaySupplierSearch.status === "loading";
+  const datedAvailabilityPending = datedFiltersPending || Boolean(selectedStay) && (supplierSearch.status === "loading" || wholePropertySupplierSearch.status === "loading" || legacyAvailabilityPending) || flexibleAvailabilityPending || Boolean(holidaySearchId) && holidaySupplierSearch.status === "loading";
   const datedAvailabilityError = Boolean(selectedStay) && supplierSearch.status === "error" && wholePropertySupplierSearch.status === "error" || flexibleAvailabilityError || Boolean(holidaySearchId) && holidaySupplierSearch.status === "error";
   const onlineCheckPending = onlineOnly && (onlineCapabilities.status === "loading" || datedAvailabilityPending);
   const resultsPending = datedAvailabilityPending || onlineCheckPending || catalogLoading;
@@ -1348,8 +1348,8 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
                 ? "לא הצלחנו לאמת כרגע אילו מקומות תומכים בהזמנה אונליין. מוצגים כל המקומות כדי שלא לאבד אפשרויות."
                 : undatedSearch
                 ? onlineCapabilities.status === "loading" ? "טוענים מקומות להזמנה אונליין..." : onlineCapabilities.status === "error" ? "לא הצלחנו להחיל כרגע את סינון ההזמנה אונליין. מוצגים כל המקומות באזור, בלי סימון הזמנה אונליין." : "לא נמצאו מקומות להזמנה אונליין בבחירה הזו."
-                : holidayDetectionPending ? "בודקים את התאריכים והזמינות..." : invalidDatedSearch ? "בחרו תאריכים תקינים לבדיקת זמינות." : datedAvailabilityError ? "לא הצלחנו לבדוק הזמנה אונליין כרגע." : datedAvailabilityPending ? "בודקים אילו מקומות ניתן להזמין אונליין..." : "לא נמצאו מקומות להזמנה אונליין בבחירה הזו.")}</p>
-              {!undatedSearch && !holidayDetectionPending && (invalidDatedSearch || !datedAvailabilityPending && !datedAvailabilityError && !resultSet.length) ? <button className="button secondary" type="button" onClick={() => setOpenDatesRequest((value) => value + 1)}>בחירת תאריכים</button> : null}
+                : invalidDatedSearch ? "בחרו תאריכים תקינים לבדיקת זמינות." : datedAvailabilityError ? "לא הצלחנו לבדוק הזמנה אונליין כרגע." : datedAvailabilityPending ? "בודקים אילו מקומות ניתן להזמין אונליין..." : "לא נמצאו מקומות להזמנה אונליין בבחירה הזו.")}</p>
+              {!undatedSearch && (invalidDatedSearch || !datedAvailabilityPending && !datedAvailabilityError && !resultSet.length) ? <button className="button secondary" type="button" onClick={() => setOpenDatesRequest((value) => value + 1)}>בחירת תאריכים</button> : null}
               {(capabilityUnavailable || datedAvailabilityError) ? <button className="button secondary" type="button" onClick={() => setOnlineSearchRetry((value) => value + 1)}>לנסות שוב</button> : null}
               {!onlineCheckPending && !resultSet.length ? <button className="button subtle" type="button" onClick={() => changeOnlineFilter(false)}>הסרת סינון הזמנה אונליין</button> : null}
             </div> : null}

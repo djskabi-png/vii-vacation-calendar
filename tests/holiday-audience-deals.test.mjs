@@ -161,18 +161,18 @@ test("holiday change-search handoff opens the real date editor after hydration w
   assert.match(search, /const \[openDatesRequest, setOpenDatesRequest\] = useState\(0\)/);
   assert.doesNotMatch(search, /canonicalParams\.delete\("editSearch"\)/, "the editor intent must survive the initial mount");
   assert.doesNotMatch(search, /history\.replaceState/, "URL cleanup must not remount and immediately close the editor");
-  assert.match(search, /useViiHolidayLiveSearch\(explicitHolidaySearchId, guests, holidayPart, onlineSearchRetry, inferredHolidayCandidate\)/);
-  assert.match(search, /holidayDetectionPending/);
+  assert.match(search, /useViiHolidayLiveSearch\(explicitHolidaySearchId, guests, holidayPart, onlineSearchRetry\)/);
+  assert.doesNotMatch(search, /inferredHolidayCandidate|holidayDetectionPending/);
   assert.match(search, /resultsPending/);
   assert.match(search, /<ResultsLoading label=/);
   assert.match(search, /!resultsPending && resultSet\.length > filtered\.length/);
   assert.match(search, /!resultsPending && !mapOpen && <ProgressiveResults/);
   assert.match(search, /מוצגת לכל מקום השהייה הקצרה ביותר שהספק אישר/);
   assert.match(liveSearch, /home-holiday-deals/);
-  assert.match(liveSearch, /matchFrom: candidate\.from, matchTill: candidate\.till/);
+  assert.match(liveSearch, /id: String\(id\)/);
   assert.match(liveSearch, /staleWhileRevalidate: false/);
   assert.match(liveSearch, /response\.availabilityStatus === "refreshing"/);
-  assert.doesNotMatch(liveSearch, /home-holidays\?all=1/, "direct search must resolve the holiday and its offers atomically");
+  assert.doesNotMatch(liveSearch, /home-holidays\?all=1/, "explicit holiday search must resolve its offers atomically");
   assert.match(liveSearch, /deal\.nights > 1 \? "nightly_average" : "stay_total"/);
 });
 
@@ -184,17 +184,18 @@ test("holiday transition loader is branded, responsive, and motion-safe", () => 
   assert.match(styles, /prefers-reduced-motion: no-preference/);
 });
 
-test("direct holiday detection and the multi-night snapshot resolve atomically without a stale one-night phase", () => {
+test("explicit holiday resolution uses its identifier without a stale one-night phase", () => {
   const route = readFileSync(new URL("../app/api/vii/home-holiday-deals/route.ts", import.meta.url), "utf8");
   const liveSearch = readFileSync(new URL("../app/components/use-vii-live-search.ts", import.meta.url), "utf8");
-  assert.match(route, /holidayForRequestedStay\(holidays, \{ from: matchFrom!, till: matchTill! \}\)/);
+  assert.match(route, /if \(!validRequestedId\) return Response\.json/);
+  assert.doesNotMatch(route, /matchFrom|matchTill|holidayForRequestedStay/);
   assert.match(route, /const id = holiday\.id/);
   assert.match(liveSearch, /status: "loading", holidayId: response\.holiday\.id/);
   assert.match(liveSearch, /matchedHoliday \? "error" : "ready"/);
-  assert.doesNotMatch(liveSearch, /holiday-search-match/, "a stale calendar cache must never release the ordinary one-night search");
+  assert.doesNotMatch(liveSearch, /matchVacationHoliday|matchFrom|matchTill/, "a regular search must never invoke holiday matching");
 });
 
-test("a direct exact URL at a supplier holiday start is promoted to the flexible holiday search", () => {
+test("holiday date matching remains server support for explicit packages, not an automatic regular-search promotion", () => {
   const holidays = [
     { id: 116, name: "סילבסטר", from: "2026-12-31", till: "2027-01-01", nights: 1 },
     { id: 140, name: "חנוכה", from: "2026-12-04", till: "2026-12-11", nights: 2 },

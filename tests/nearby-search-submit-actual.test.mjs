@@ -27,12 +27,11 @@ for(const mode of ['vacation','events','spa','hourly'])test(`actual ${mode} subm
  document:{querySelector:()=>null},isSpaDateOnlyNavigation,canUpdateWorldSearchLocally,window:{location:{origin:'https://vii.spaplus.co',pathname:'/old',search:''},setTimeout:()=>0,dispatchEvent:()=>{}},CustomEvent,NAVIGATION_START_EVENT:'vii:navigation-start',NAVIGATION_RECOVERY_DELAY_MS:8000,searchTimeout:{current:undefined},finishSearch:()=>{},trackSearchSubmitted:value=>{tracking=value},recordRecentSearch:value=>{recent=value},localizedPath:path=>path,router:{push:value=>{target=value}}};
  ctx.semanticNearbyPath=semanticNearbyPath;
  ctx.startExactVacationDiscovery=params=>warmups.push(['exact',params.get('from')]);
- ctx.startVacationHolidayMatch=params=>warmups.push(['holiday',params.get('from')]);
  ctx.fetchPublishedSearchCatalog=async world=>{warmups.push(['catalog',world]);};
  actualFunction('search',ctx)();assert.ok(target);assert.deepEqual(recent,{mode,location:'כל הארץ',href:target});const url=new URL(target,'https://vii.spaplus.co');assert.equal(url.searchParams.has('sort'),false);assert.equal(url.searchParams.has('location'),false);assert.equal(url.searchParams.has('lat'),false);assert.equal(url.searchParams.has('lng'),false);assert.doesNotMatch(target,/32\.08|34\.78/);
  assert.equal(url.pathname,{vacation:'/vacations/near-me',events:'/events/near-me',spa:'/spas/near-me',hourly:'/hourly/near-me'}[mode]);
  await Promise.resolve();
- assert.deepEqual(warmups,mode==='vacation'?[['exact','2026-11-26'],['holiday','2026-11-26'],['catalog','vacations']]:[]);
+ assert.deepEqual(warmups,mode==='vacation'?[['exact','2026-11-26'],['catalog','vacations']]:[]);
  if(mode==='vacation')assert.equal(url.searchParams.get('type'),'וילות');
  if(mode==='spa')assert.equal(url.searchParams.get('features'),'pool,heated-pool');
  assert.equal(tracking.location,'כל הארץ');if(mode==='vacation'){assert.equal(url.searchParams.get('from'),'2026-11-26');assert.equal(url.searchParams.get('children'),'2');assert.equal(url.searchParams.get('rooms'),'2')}
