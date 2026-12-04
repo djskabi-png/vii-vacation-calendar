@@ -26,7 +26,9 @@ test("event listing pages bound preview galleries without dropping venues", () =
   assert.match(eventsPage, /bundledPublicCatalogSummaries<EventPlace>\("events"\)/, "the events landing must not block first paint on the live catalog database");
   assert.doesNotMatch(eventsPage, /publicCatalogSummaries<EventPlace>\("events"\)/);
   assert.match(eventsPage, /sourceEventPlaces\.map\(\(place\) =>/);
-  assert.match(eventsPage, /new Map\(searchPlaces\.map\(place => \[place\.slug, place\]\)\)/);
+  assert.match(eventsPage, /<Suspense fallback={[\s\S]*?<EventsDiscoveryBody[^>]*searchPlaces={searchPlaces}/);
+  assert.match(eventsPage, /const acceptedPlaces = await searchPlaces/);
+  assert.match(eventsPage, /new Map\(acceptedPlaces\.map\(place => \[place\.slug, place\]\)\)/);
   assert.match(eventsPage, /const accepted = searchPlacesBySlug\.get\(place\.slug\)/);
   assert.match(eventsPage, /const media = accepted\?\.image \? accepted : place/);
   assert.match(eventsPage, /image: media\.image/);
