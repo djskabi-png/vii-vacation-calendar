@@ -55,7 +55,8 @@ test('navigation feedback is immediate, localized, accessible and explicitly fin
   assert.match(progressSource, /delete document\.documentElement\.dataset\.navigationPending/);
   assert.match(progressSource, /window\.addEventListener\(NAVIGATION_END_EVENT, finish\)/);
   assert.match(progressSource, /committed !== previousCommitted/);
-  assert.match(progressSource, /feedbackTimer\.current = setTimeout[\s\S]*?4_000/);
+  assert.match(progressSource, /timer\.current = setTimeout[\s\S]*?setRetryHref\(next\.href\)[\s\S]*?NAVIGATION_RECOVERY_DELAY_MS/);
+  assert.match(progressSource, /<SiteLoadingMark \/>/);
   assert.match(progressSource, /role="status"/);
   assert.match(progressSource, /className="sr-only" role="status"/);
   for (const language of ['he', 'en', 'ru', 'fr']) assert.match(progressSource, new RegExp(`${language}: \\[`));

@@ -19,7 +19,7 @@ export function criticalCssProjection(source) {
       if (parent.type === 'atrule' && /keyframes$/i.test(parent.name)) return;
       parent = parent.parent;
     }
-    const sharedInteraction = /\.(?:site-header|mobile-menu|search-|location-|modern-select|sr-only|cookie-|locale-|language-|world-dock|world-mark|header-|icon-button|menu-button|brand|saved-viewed|accessibility-|calendar-|demo-month|compact-|flexible-|guest-|party-|counter-|dialog-backdrop|event-calendar|vacation-party|spa-calendar|spa-package-deals|spa-deal-card|regional-search-loading|global-route-loading|vii-results-loading)/.test(rule.selector);
+    const sharedInteraction = /\.(?:site-header|mobile-menu|search-|location-|modern-select|sr-only|cookie-|locale-|language-|world-dock|world-mark|header-|icon-button|menu-button|brand|saved-viewed|accessibility-|calendar-|demo-month|compact-|flexible-|guest-|party-|counter-|dialog-backdrop|event-calendar|vacation-party|spa-calendar|spa-package-deals|spa-deal-card|regional-search-loading|global-route-loading|vii-results-loading|vii-loading-mark|home-body-loading)/.test(rule.selector);
     // A hidden element cannot be selected by a visible-viewport capture. Its
     // hiding rule is nevertheless critical: omitting it reveals closed drawers
     // and shifts every following section before the complete stylesheet loads.
@@ -28,7 +28,8 @@ export function criticalCssProjection(source) {
       (node.prop === 'visibility' && /hidden|collapse/.test(node.value)) ||
       (node.prop === 'content-visibility')
     ));
-    if (!selected.has(selectorKey(rule.selector)) && !sharedInteraction && !layoutSuppression) rule.remove();
+    const homeTransition = /\[data-vii-home-(?:entry|body)/.test(rule.selector);
+    if (!selected.has(selectorKey(rule.selector)) && !sharedInteraction && !homeTransition && !layoutSuppression) rule.remove();
   });
   root.walkAtRules(rule => {
     if (rule.nodes && rule.nodes.length === 0) rule.remove();

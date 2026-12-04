@@ -177,10 +177,9 @@ test("holiday change-search handoff opens the real date editor after hydration w
 });
 
 test("holiday transition loader is branded, responsive, and motion-safe", () => {
-  const source = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   const shared = readFileSync(new URL("../app/components/results-loading.tsx", import.meta.url), "utf8");
   const styles = readFileSync(new URL("../app/components/home-body-loading.css", import.meta.url), "utf8");
-  assert.match(source, /\.vii-results-loading \{/);
+  assert.match(styles, /\.vii-results-loading \{/);
   assert.match(shared, /<SiteLoadingMark \/>/);
   assert.match(styles, /prefers-reduced-motion: no-preference/);
 });

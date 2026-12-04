@@ -1325,7 +1325,7 @@ export function SearchExperience({ landing, embedded = false, beforeResults }: {
             </div>
           </aside>
 
-          <section className={`results-list ${pendingQuickFilter ? "is-filtering" : ""}`} aria-label="תוצאות" aria-busy={pendingQuickFilter ? "true" : undefined}>
+          <section className={`results-list ${pendingQuickFilter ? "is-filtering" : ""}`} aria-label="תוצאות" aria-busy={Boolean(pendingQuickFilter || resultsPending) || undefined}>
             <section className="results-heading">
               <div className="vacation-results-heading">
                 <div><h1>{translate(landing?.title || (area === "הכל" ? "נופש ברחבי הארץ" : `נופש ב${area}`))}</h1><div className="results-heading__meta">{((!catalogLoading && !catalogError) || properties.length > 0) && !onlineCheckPending && !datedAvailabilityPending && !datedAvailabilityError && !undatedCapabilityUnavailable ? <p className="results-heading__inventory discovery-results-count" aria-live="polite">{inventorySummary}</p> : null}</div></div>

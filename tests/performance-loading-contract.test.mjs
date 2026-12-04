@@ -330,7 +330,7 @@ test("homepage destination cards acknowledge the click and warm only on intent",
   assert.match(showcase, /data-global-feedback="true"/);
   assert.match(showcase, /waiting: "רק רגע, כבר נכנסים"/);
   assert.match(styles, /\.home-vacation-card__pending/);
-  assert.match(loading, /aria-busy="true"/);
+  assert.match(loading, /<RegionalSearchLoading/);
   assert.match(loading, /he: "טוענים מקומות באזור"/);
 });
 

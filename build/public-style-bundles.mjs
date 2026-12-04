@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { worldStyleSources, composeWorldStyles } from './world-style-slots.mjs';
 import { criticalCssProjection } from './public-critical-css.mjs';
 
-export const publicStyleFiles = ['globals.css', 'results-view.css', 'mobile-stability.css', 'app-experience.css', 'site-polish.css', 'mobile-polish.css', 'preview-card-consistency.css', 'slider-card-compact.css', 'direct-phone-link.css', 'pwa.css'];
+export const publicStyleFiles = ['globals.css', 'results-view.css', 'mobile-stability.css', 'app-experience.css', 'site-polish.css', 'mobile-polish.css', 'preview-card-consistency.css', 'slider-card-compact.css', 'direct-phone-link.css', 'pwa.css', 'components/home-body-loading.css'];
 const worlds = ['vacations', 'events', 'hourly', 'spa'];
 const virtualId = 'virtual:vii-public-style-bundles';
 

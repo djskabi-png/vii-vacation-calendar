@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { WorldLanding } from "../components/world-landing";
 import { spaPlacesFromSites } from "../data/world-data";
-import { publicCatalogSummaries } from "../lib/public-catalog-read.ts";
+import { bundledPublicCatalogSummaries } from "../lib/public-catalog-read.ts";
 import { PublishedCatalogSeed } from "../lib/published-catalog-seed";
 import { SpaCatalogProvider } from "../components/spa-catalog-context";
 import type { SpaPlusSite } from "../data/spaplus";
@@ -44,7 +44,7 @@ export default async function SpasPage({ searchParams }: { searchParams?: Promis
   const [page, { translate }, sites] = await Promise.all([
     publishedSearchPage("/spas"),
     serverPublicCopy(),
-    publicCatalogSummaries<SpaPlusSite>("spa"),
+    bundledPublicCatalogSummaries<SpaPlusSite>("spa"),
   ]);
   // Spa filters consume supplier facilities and offer indexes. The legacy
   // narrative search text is not used by this landing's cards, filters or map.
@@ -57,6 +57,6 @@ export default async function SpasPage({ searchParams }: { searchParams?: Promis
       { name: "בתי ספא", path: "/spas/" },
     ])} />
     <StructuredData data={collectionSchema(page?.title || "בתי ספא בישראל", page?.description || "בתי ספא וחבילות לפי אזור וסוג החוויה.", "/spas", spaPlaces.map((place) => ({ name: place.name, path: `/discover/place/${place.id}`, image: place.image })))} />
-    <PublishedCatalogSeed world="spa" entries={spaPlaces}><SpaCatalogProvider keepVisibleSnapshot><WorldLanding world="spa" title={translate(page?.title || "בתי ספא בישראל")} description={translate(page?.description || "בוחרים אזור, תאריך וסוג חוויה ומוצאים את הספא שמתאים לכם.")} items={spaPlaces} searchMode="spa" beforeResults={<SpaPackageDeals sectionId="spa-world-package-deals" />} hidePopularSearches={hasTransactionalSearch} /></SpaCatalogProvider></PublishedCatalogSeed>
+    <PublishedCatalogSeed world="spa" entries={spaPlaces} complete={false}><SpaCatalogProvider keepVisibleSnapshot><WorldLanding world="spa" title={translate(page?.title || "בתי ספא בישראל")} description={translate(page?.description || "בוחרים אזור, תאריך וסוג חוויה ומוצאים את הספא שמתאים לכם.")} items={spaPlaces} searchMode="spa" beforeResults={<SpaPackageDeals sectionId="spa-world-package-deals" />} hidePopularSearches={hasTransactionalSearch} /></SpaCatalogProvider></PublishedCatalogSeed>
   </>;
 }

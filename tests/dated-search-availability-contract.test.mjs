@@ -120,7 +120,8 @@ test("dated result families preserve their approved truthful inclusion policy", 
   assert.match(events, /matchesEventSearchLocation\(place, area\) && matchesHardFilters\(place\)/);
   assert.match(events, /orderEventResults\(baseOrdered/);
   assert.doesNotMatch(events, /matchesHardFilters\(place\) && confirmedEventPlace\(place\)/);
-  assert.match(events, /datedEventSearch && \(eventAvailabilityPending \|\| eventAvailabilityNeedsRetry/);
+  assert.match(events, /datedEventSearch && !resultsPending && \(eventAvailabilityNeedsRetry/);
+  assert.match(events, /resultsPending \? <ResultsLoading label=\{translate\(eventAvailabilityPending/);
 
   const spa = await read("app/components/world-map-results.tsx");
   assert.match(spa, /!requestedDate \|\| \(datedAvailabilityReady && availability\.sites\.has/);
@@ -147,7 +148,8 @@ test("vacation result cards wait for the requested filters and availability", as
   assert.match(search, /!resultsPending && mapOpen && <div className="airbnb-map-split"/);
   const results = search.slice(search.indexOf('<section className={`results-list'));
   const beforeResults = results.slice(0, results.indexOf('<ProgressiveResults'));
-  assert.match(beforeResults, /aria-busy="true"/);
+  assert.match(beforeResults, /aria-busy=\{Boolean\(pendingQuickFilter \|\| resultsPending\)/);
+  assert.match(beforeResults, /resultsPending \? <ResultsLoading/);
   assert.doesNotMatch(beforeResults, /<PropertyCard\b/);
 });
 
@@ -160,7 +162,7 @@ test("result lists reserve availability notices for loading, empty results or re
   assert.match(vacationResults, /holidaySearchId && !resultsPending \? <div className="availability-demo-summary availability-demo-summary--live"/);
   assert.doesNotMatch(event, /מוצגים מקומות שבהם הקיבולת|מוצגות תוצאות הבדיקה האחרונה/);
   assert.match(vacation, /showOnlineBookingNotice = onlineOnly && \(\s*onlineCheckPending \|\| capabilityUnavailable \|\| datedAvailabilityError \|\| invalidDatedSearch \|\| !resultSet\.length/);
-  assert.match(vacationResults, /showOnlineBookingNotice \?/);
+  assert.match(vacationResults, /showOnlineBookingNotice && !onlineCheckPending \?/);
   assert.match(vacationResults, /הסרת סינון הזמנה אונליין/);
   assert.match(event, /eventAvailabilityNeedsRetry = eventAvailabilityError \|\| \(supplierSearch\.stale && !resultSet\.length\)/);
   assert.match(event, /לא נמצאו מקומות פנויים בבחירה הזו/);

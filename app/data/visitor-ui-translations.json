@@ -711,5 +711,8 @@
   "טוענים מקומות שמתאימים לחיפוש...": {"en":"Loading places that match your search…","fr":"Chargement des lieux correspondant à votre recherche…","ru":"Загружаем места, подходящие по вашему запросу…"},
   "נצפו לאחרונה": {"en":"Recently viewed","fr":"Consultés récemment","ru":"Недавно просмотренные"},
   "טוענים מקומות באזור": {"en":"Loading places in the area","fr":"Chargement des lieux aux alentours","ru":"Загружаем места в этом районе"},
+  "טוענים תוצאות": {"en":"Loading results","fr":"Chargement des résultats","ru":"Загрузка результатов"},
+  "טוענים את פרטי ההזמנה": {"en":"Loading booking details","fr":"Chargement de la réservation","ru":"Загрузка данных бронирования"},
+  "הפתיחה מתעכבת": {"en":"The page is taking longer","fr":"La page tarde à s’ouvrir","ru":"Страница загружается дольше"},
   "סוויטות מפנקות ומאובזרות לאירוח, שאחת מהן היא סוויטה משפחתית": {"en":"well-appointed guest suites, including one family suite","fr":"suites bien équipées, dont une suite familiale","ru":"хорошо оборудованных люксов, включая один семейный"}
 }

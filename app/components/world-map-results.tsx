@@ -36,7 +36,7 @@ import { useDocumentSeed } from "./use-document-seed";
 import { useStableResultOrder } from "./use-stable-result-order";
 import { discoverySortLabel, discoverySortOptions, numericPriceLabel, orderDiscoveryResults, orderGroupedDiscoveryResults, type DiscoverySortKey } from "../lib/discovery-result-sort";
 import { MapSplitResultList } from "./map-split-result-list";
-import { useSpaCatalogItems } from "./spa-catalog-context";
+import { useSpaCatalogItems, useSpaCatalogLoading } from "./spa-catalog-context";
 
 const spaFilters = spaLandings;
 
@@ -65,9 +65,10 @@ function SpaFilterIcon({ id }: { id: string }) {
 
 function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, initialSpaAudience, initialSpaFilters }: { items: DiscoveryItem[]; activeSpaFilter?: string; initialLocation?: string; initialSpaAudience?: string; initialSpaFilters?: string[] }) {
   const items = useSpaCatalogItems() ?? initialItems;
+  const catalogLoading = useSpaCatalogLoading();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { language } = useSiteLanguage();
+  const { language, translate } = useSiteLanguage();
   const documentSeed = useDocumentSeed();
   const promotionWeight=usePublicPromotionWeights("spa");
   const promotionFlags=usePublicPromotionFlags("spa");
@@ -162,6 +163,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
 
   const dateCovered = availability.status === "ready" && availability.checkedDate === requestedDate && availability.dates.includes(requestedDate);
   const checkingDate = Boolean(requestedDate) && (availability.checkedDate !== requestedDate || availability.status === "idle" || availability.status === "loading");
+  const resultsPending = catalogLoading || checkingDate;
   const availabilityFailed = Boolean(requestedDate) && availability.status === "unavailable";
   const datedAvailabilityReady = Boolean(requestedDate) && dateCovered;
   const filtered = useMemo(() => amenityFiltered.filter((item) => (
@@ -184,7 +186,7 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     return turboOrder(ordered,"spa",ordered.flatMap(item=>{const value=promotionFlags(item.id);return value?[value]:[];}),sort==="recommended"&&!requestedDate,item=>item.id,item=>exact.has(item.id)?0:1);
   }, [documentSeed, filtered, nearbyRecovery, sort, sortModel, promotionFlags, requestedDate]);
 
-  const resultItems = useStableResultOrder(rankedItems, JSON.stringify([location, spaAudience, requestedDate, requestedMinPrice, requestedMaxPrice, selectedFilters, sort, availabilityRetry]), "id", sort === "recommended" || sort === "popular", !checkingDate && !availabilityFailed);
+  const resultItems = useStableResultOrder(rankedItems, JSON.stringify([location, spaAudience, requestedDate, requestedMinPrice, requestedMaxPrice, selectedFilters, sort, availabilityRetry]), "id", sort === "recommended" || sort === "popular", !resultsPending && !availabilityFailed);
   useEffect(() => {
     if (checkingDate || availabilityFailed) return;
     const timer = window.setTimeout(() => trackSearchResults({
@@ -315,18 +317,18 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
     return () => window.clearTimeout(timer);
   }, [nearby.defaultSort, initialLocation, initialSpaAudience, initialSpaFilters, searchQuery, sortOptions]);
   const expandedResultLabel = { he: `${displayed.length} בתי ספא באזור ובסביבה`, en: `${displayed.length} spas in the area and nearby`, ru: `${displayed.length} спа в выбранном районе и окрестностях`, fr: `${displayed.length} spas dans le secteur et aux alentours` }[language];
-  const resultLabel = !mapOpen && resultItems.length > filtered.length ? expandedResultLabel : mapOpen
+  const resultLabel = resultsPending ? "\u00a0" : !mapOpen && resultItems.length > filtered.length ? expandedResultLabel : mapOpen
     ? `${visibleMapCount} בתי ספא באזור המוצג במפה`
     : `${displayed.length} בתי ספא${mapVisibleIds ? " באזור שבחרתם במפה" : location === "כל הארץ" ? " בישראל" : ` ב${location}`}`;
 
   const availabilityNotice = publicAvailabilityNotice({ requestedDate, checkingDate, status: availability.status, dateCovered }, language);
   return <div className="world-map-results world-map-results--spa spa-results"><NearbySortStatus state={nearby} />
-    {resultItems.length > filtered.length && <NearbySearchNotice dated={Boolean(requestedDate)} />}
-    {availabilityNotice && !checkingDate && <p className="source-note" role="status" data-no-translate>{availabilityNotice.text}</p>}
+    {!resultsPending && resultItems.length > filtered.length && <NearbySearchNotice dated={Boolean(requestedDate)} />}
+    {availabilityNotice && !resultsPending && <p className="source-note" role="status" data-no-translate>{availabilityNotice.text}</p>}
         <nav className="spa-results__landing-links" aria-label="בחירות ספא מהירות"><div className="spa-results__filter-group"><div>{spaFilters.filter((filter) => ["couples", "day-pass", "meal", "lodging", "hourly-room", "hotel", "boutique", "pool", "indoor-pool", "outdoor-pool", "heated-pool", "hammam", "jacuzzi", "sauna", "gym"].includes(filter.id)).map((filter) => { const selected = selectedFilters.includes(filter.id); const pending = pendingFilterId === filter.id; return <Link key={filter.id} href={spaLandingContext(filter.id)} scroll={false} aria-current={selected ? "page" : undefined} aria-busy={pending} className={`${selected ? "selected" : ""}${pending ? " is-loading" : ""}`} onClick={(event) => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { setPendingFilterId(filter.id); setSelectedFilters((current) => current.includes(filter.id) ? current.filter((id) => id !== filter.id) : [...current, filter.id]); } }}><span className="spa-results__filter-icon">{pending ? <span className="spa-results__filter-spinner" aria-hidden="true" /> : <SpaFilterIcon id={filter.id} />}</span><span className="spa-results__filter-label">{pending ? "מעדכנים..." : filter.label}</span><span className="spa-results__filter-check" aria-hidden="true">✓</span></Link>; })}</div></div></nav>
 
     <div className="spa-results__heading">
-      <h2 className="discovery-results-count" aria-live="polite">{checkingDate ? <span aria-hidden="true">&nbsp;</span> : resultLabel}</h2>
+      <h2 className="discovery-results-count" aria-live="polite">{resultLabel}</h2>
       <div className="spa-results__view-actions">
         <ResultsViewToggle value={viewMode} onChange={setViewMode} />
         <ModernSelect className="discovery-sort-control compact-result-select" compact label={discoverySortLabel(language)} value={sort} onChange={changeSort} options={sortOptions} />
@@ -354,8 +356,8 @@ function SpaResults({ items: initialItems, activeSpaFilter, initialLocation, ini
         {priceError?<p role="alert">המחיר המינימלי צריך להיות נמוך מהמחיר המקסימלי או שווה לו.</p>:null}
       </form>
     </section>
-    {!checkingDate && !availabilityFailed ? <RecommendedPlacesBanner world="spa" items={filtered.map(item=>({id:item.id,name:item.name,image:item.image,location:item.location,href:localizedPath(discoveryPlacePath(item, requestedDate),language)}))} /> : null}
-    {checkingDate ? <ResultsLoading label={availabilityNotice?.text || "בודקים מקומות פנויים לתאריך שבחרתם..."} /> : availabilityFailed ? <div className="spa-results__empty" role="alert"><strong>לא הצלחנו לבדוק זמינות כרגע</strong><p>לא נציג תוצאות רגילות כאילו הן פנויות. אפשר לנסות שוב או להמשיך בלי תאריך.</p><button type="button" className="button secondary" onClick={() => setAvailabilityRetry((value) => value + 1)}>לנסות שוב</button><button type="button" className="button subtle" onClick={clearDateAndFilters}>המשך בלי תאריך</button></div> : resultItems.length > 0 ? mapOpen ? <div className="airbnb-map-split world-map-split"><MapSplitResultList items={displayed} getId={(item) => item.id} activeId={activeMapPlaceId} className={`airbnb-map-split__results discovery-grid results-view results-view--${viewMode}`}>{(item) => <DiscoveryCard key={item.id} item={item} mapActive={activeMapPlaceId === item.id} onActiveChange={(active) => setActiveMapPlaceId(active ? item.id : null)} />}</MapSplitResultList><div className="airbnb-map-split__map"><DeferredDiscoveryMap focusKey={location} items={resultItems} initialItems={resultItems} tone="spa" autoLoad onClose={closeResultsMap} onVisibleCountChange={setVisibleMapCount} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div> : <ProgressiveResults className={`discovery-grid results-view results-view--${viewMode}`} resetKey={`${location}|${spaAudience}|${requestedDate}|${availability.status}|${selectedFilters.join(",")}|${sort}|${viewMode}`}>{displayed.map((item) => <DiscoveryCard key={item.id} item={item} />)}</ProgressiveResults> : <div className="spa-results__empty"><strong>לא נמצאו מתחמים שמתאימים לתאריך ולסינונים</strong><p>אפשר לבחור תאריך או אזור אחר.</p><button type="button" className="button secondary" onClick={clearDateAndFilters}>הצגת כל מתחמי הספא בלי תאריך</button></div>}
+    {!resultsPending && !availabilityFailed ? <RecommendedPlacesBanner world="spa" items={filtered.map(item=>({id:item.id,name:item.name,image:item.image,location:item.location,href:localizedPath(discoveryPlacePath(item, requestedDate),language)}))} /> : null}
+    {resultsPending ? <ResultsLoading label={availabilityNotice?.text || translate("טוענים מקומות שמתאימים לחיפוש...")} /> : availabilityFailed ? <div className="spa-results__empty" role="alert"><strong>לא הצלחנו לבדוק זמינות כרגע</strong><p>לא נציג תוצאות רגילות כאילו הן פנויות. אפשר לנסות שוב או להמשיך בלי תאריך.</p><button type="button" className="button secondary" onClick={() => setAvailabilityRetry((value) => value + 1)}>לנסות שוב</button><button type="button" className="button subtle" onClick={clearDateAndFilters}>המשך בלי תאריך</button></div> : resultItems.length > 0 ? mapOpen ? <div className="airbnb-map-split world-map-split"><MapSplitResultList items={displayed} getId={(item) => item.id} activeId={activeMapPlaceId} className={`airbnb-map-split__results discovery-grid results-view results-view--${viewMode}`}>{(item) => <DiscoveryCard key={item.id} item={item} mapActive={activeMapPlaceId === item.id} onActiveChange={(active) => setActiveMapPlaceId(active ? item.id : null)} />}</MapSplitResultList><div className="airbnb-map-split__map"><DeferredDiscoveryMap focusKey={location} items={resultItems} initialItems={resultItems} tone="spa" autoLoad onClose={closeResultsMap} onVisibleCountChange={setVisibleMapCount} onVisiblePlaceIdsChange={setMapVisibleIds} activePlaceId={activeMapPlaceId} onActivePlaceChange={setActiveMapPlaceId} /></div></div> : <ProgressiveResults className={`discovery-grid results-view results-view--${viewMode}`} resetKey={`${location}|${spaAudience}|${requestedDate}|${availability.status}|${selectedFilters.join(",")}|${sort}|${viewMode}`}>{displayed.map((item) => <DiscoveryCard key={item.id} item={item} />)}</ProgressiveResults> : <div className="spa-results__empty"><strong>לא נמצאו מתחמים שמתאימים לתאריך ולסינונים</strong><p>אפשר לבחור תאריך או אזור אחר.</p><button type="button" className="button secondary" onClick={clearDateAndFilters}>הצגת כל מתחמי הספא בלי תאריך</button></div>}
   </div>;
 }
 

@@ -10,6 +10,7 @@ const newTabPolicy = await readFile(new URL("../app/lib/new-tab-policy.ts", impo
 const newTabNavigation = await readFile(new URL("../app/components/new-tab-navigation.tsx", import.meta.url), "utf8");
 const loading = await readFile(new URL("../app/components/public-route-loading.tsx", import.meta.url), "utf8");
 const css = await readEffectiveWorldCss();
+const loadingCss = await readFile(new URL("../app/components/home-body-loading.css", import.meta.url), "utf8");
 
 test("a changed stay cannot retain a second deal-status owner", () => {
   assert.doesNotMatch(business, /HomeDealDetailStatus|confirm-home-deal/);
@@ -34,5 +35,6 @@ test("vacation detail links retain the requested new-tab policy and a stable loa
   assert.match(newTabNavigation, /attributeFilter: \["target", "rel"\]/);
   assert.match(loading, /global-route-loading/);
   assert.match(loading, /<SiteHeader variant=\{variant\} \/>/);
-  assert.match(css, /\.global-route-loading \{[^}]*min-height: calc\(100svh - 62px\);[^}]*background: #f7fbfb;/);
+  assert.match(css, /\.global-route-loading \{[^}]*background: #f7fbfb;/);
+  assert.match(loadingCss, /\.global-route-loading\[data-vii-route-loading\] \{[^}]*min-height: calc\(100svh - 62px\)/);
 });

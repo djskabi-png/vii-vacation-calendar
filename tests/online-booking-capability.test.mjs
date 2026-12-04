@@ -137,7 +137,8 @@ test("search list, nearby, map, draft and badge share capability without changin
   assert.doesNotMatch(page, /בחרו תאריכי כניסה ויציאה כדי לראות מקומות שניתן להזמין אונליין/);
   assert.match(page, /const startingPrices = useStartingPrices\("vacations", true\);/);
   assert.equal((page.match(/catalogStartingPrices=\{startingPrices\[property\.slug\]\}/g) || []).length, 2);
-  assert.match(page, /aria-busy=\{onlineCheckPending\}/);
+  assert.match(page, /showOnlineBookingNotice && !onlineCheckPending/);
+  assert.match(page, /resultsPending \? <ResultsLoading/);
   assert.match(page, /onlineOnly && undatedCapabilityUnavailable/);
   assert.match(page, /capabilityUnavailable: onlineCapabilities\.status === "error"|const capabilityUnavailable = onlineCapabilities\.status === "error"/);
   assert.match(page, /מוצגים כל המקומות כדי שלא לאבד אפשרויות/);

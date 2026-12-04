@@ -1,4 +1,3 @@
-import "./home-body-loading.css";
 import { SiteLoadingMark } from "./site-loading-mark";
 
 export function HomeBodyLoading({ label }: { label: string }) {

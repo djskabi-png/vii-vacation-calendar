@@ -54,3 +54,19 @@ html[data-locale]:not([data-vii-locale-unavailable]) .home-page > [data-vii-home
 html[data-locale]:not([data-vii-locale-unavailable]) .home-page:has(> [data-vii-home-body-locale]:not([data-vii-home-body-ready])) > .home-body-localization-loader {
   display: block;
 }
+
+.global-route-loading[data-vii-route-loading] {
+  min-height: calc(100svh - 62px);
+  width: 100%;
+  padding: clamp(88px, 18svh, 154px) 16px 48px;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+}
+.global-route-loading[data-vii-route-loading="place"] { padding-block-start: clamp(88px, 20svh, 176px); }
+.site-page--spa .global-route-loading[data-vii-route-loading] { background: var(--page, #fbf8fc); }
+.regional-search-loading { min-block-size: calc(100svh - 62px); }
+.regional-search-loading__feedback { display: grid; justify-items: center; padding-block: clamp(42px, 10svh, 88px); }
+.vii-results-loading { min-block-size: 220px; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 22px; color: var(--ink-soft); text-align: center; }
+.vii-results-loading .vii-loading-mark { inline-size: 68px; block-size: 68px; }
+.vii-results-loading .vii-loading-mark img { inline-size: 47px; block-size: 38px; }

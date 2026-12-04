@@ -22,7 +22,7 @@ export function usePublishedCatalog<T>(world: SupplierCatalogWorld, map: (value:
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState((seed === null || !seedComplete) && !browserCatalog);
   const seededAt = useRef(Date.now());
-  const hasAcceptedContent = useRef((seed !== null && (!keepVisibleSnapshot || seedComplete)) || browserCatalog !== null);
+  const hasAcceptedContent = useRef((seed !== null && (!keepVisibleSnapshot || seedComplete || view === "cards")) || browserCatalog !== null);
   useEffect(() => {
     // Interactive results hold one accepted publication for the current
     // view. Reload/navigation receives fresh data and availability still
