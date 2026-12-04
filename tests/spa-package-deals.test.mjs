@@ -43,7 +43,9 @@ test('homepage preserves discovery before package rail; root spa has shared opti
   assert.match(seeded,/<SpaPackageDeals deferUntilNearViewport prepared=\{prepared\}/);
   assert.doesNotMatch(home,/featuredSpas\.map/);
   const root=await readFile(new URL('../app/spas/page.tsx',import.meta.url),'utf8');
-  assert.match(root,/beforeResults=\{params\?\.date \? undefined : <SpaPackageDeals/);
+  assert.match(root,/nationalSpaSearch beforeResults=\{<SpaPackageDeals/);
+  const landing=await readFile(new URL('../app/components/world-landing.tsx',import.meta.url),'utf8');
+  assert.match(landing,/<SpaCatalogProvider nationalSlot="rail"><div hidden=\{Boolean\(spaSearchDate\)\}>\{beforeResults\}/);
 });
 test('spa audience choice is a distinct secondary control, not another date-tab row',async()=>{const component=await readFile(new URL('../app/components/spa-package-deals.tsx',import.meta.url),'utf8');const css=await readFile(new URL('../app/components/spa-package-deals.css',import.meta.url),'utf8');assert.match(component,/spa-package-deals__audiences-label/);assert.match(component,/spa-package-deals__audience-options/);assert.match(css,/\.spa-package-deals__days button\[aria-pressed=true\]/);assert.match(css,/\.spa-package-deals__audiences button\[aria-pressed=true\]\s*\{/);assert.match(css,/\.spa-package-deals__audiences button \{[^}]*min-height:44px[^}]*border:0[^}]*background:transparent/);assert.doesNotMatch(css,/\.spa-package-deals__controls button\[aria-pressed=true\]/);});
 test('spa audience selection keeps the most recently chosen date during pending route navigation',async()=>{const component=await readFile(new URL('../app/components/spa-package-deals.tsx',import.meta.url),'utf8');assert.match(component,/const pendingDateRef = useRef\(date\)/);assert.match(component,/const targetDate = nextDate \|\| pendingDateRef\.current \|\| date/);assert.match(component,/onClick=\{\(\)=>select\(undefined,value\)\}/);assert.match(component,/query\.set\("spaDealDate",targetDate\)/);});

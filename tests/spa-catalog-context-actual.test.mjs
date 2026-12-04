@@ -18,7 +18,7 @@ test('one accepted catalog refresh updates both SPA count and result items while
   vm.runInNewContext('(function(){'+compile('../app/lib/use-published-catalog.ts')+'\n})()',context);
   const providerExports={};context.exports=providerExports;context.require=id=>id==='react'?react:id==='react/jsx-runtime'?jsx:id.includes('use-published-catalog')?hookExports:{};
   vm.runInNewContext('(function(){'+compile('../app/components/spa-catalog-context.tsx')+'\n})()',context);
-  const render=()=>{cursor=0;const provider=providerExports.SpaCatalogProvider({children:null});first=false;return provider;};
+  const render=()=>{cursor=0;const feed=providerExports.SpaCatalogProvider({children:null});const provider=feed.type(feed.props);first=false;return provider;};
   render();const cleanup=effects[0]();
   assert.equal(providerExports.SpaCatalogCount({fallback:99}).props.children,2);
   assert.equal(requests.length,0);idle[0]();assert.equal(requests.length,1);
@@ -30,4 +30,32 @@ test('one accepted catalog refresh updates both SPA count and result items while
   assert.equal(providerExports.useSpaCatalogItems()[0].name,'accepted');
   assert.equal(providerExports.useSpaCatalogItems()[0].priceLabel,'₪ 500');
   assert.equal(requests.length,1);cleanup();assert.equal(requests[0].options.signal.aborted,true);
+});
+
+test('the mounted national SPA slots follow the date in the URL without starting another catalog refresh',()=>{
+  const slots={};
+  let query=new URLSearchParams();
+  vm.runInNewContext(compile('../app/components/spa-catalog-context.tsx'),{
+    exports:slots,
+    require(id) {
+      if(id==='react')return {createContext:()=>({}),cloneElement:(child,props)=>({...child,props:{...child.props,...props}})};
+      if(id==='react/jsx-runtime')return {jsx:(type,props)=>({type,props})};
+      if(id==='next/navigation')return {useSearchParams:()=>query};
+      return {usePublishedCatalog(){throw new Error('SPA slot must reuse the mounted catalogue');}};
+    },
+  });
+  const render = (nationalSlot,props={}) => {
+    const slot=slots.SpaCatalogProvider({nationalSlot,children:{type:'section',props}});
+    return slot.type(slot.props);
+  };
+  assert.equal(render('rail',{hidden:true}).props.hidden,false);
+  assert.equal(render('results').props.className,'section shell');
+  query.set('date','2026-12-07');
+  assert.equal(render('rail'),null);
+  assert.equal(render('popular'),null);
+  assert.equal(render('results').props.className,'section shell spa-results--after-search');
+  query.delete('date');
+  query.set('withoutDate','1');
+  assert.equal(render('rail').props.hidden,false);
+  assert.equal(render('popular'),null);
 });

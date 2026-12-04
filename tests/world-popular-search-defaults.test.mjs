@@ -52,6 +52,7 @@ test('popular event links use approved clean pages rather than ignored parameter
 test('transactional and nearby world pages suppress the editorial popular-search rail',()=>{
  assert.match(worldLandingSource,/hidePopularSearches = false/);
  assert.match(worldLandingSource,/hasTransactionalLandingState/);
- assert.match(worldLandingSource,/!hasTransactionalLandingState \? <div className="shell world-popular-searches"/);
+ assert.match(worldLandingSource,/className="shell world-popular-searches" hidden=\{hasTransactionalLandingState\}/);
+ assert.match(worldLandingSource,/nationalSlot="popular">\{popularSearches\}<\/SpaCatalogProvider> : !hasTransactionalLandingState \? popularSearches : null/);
  assert.match(spasPageSource,/hidePopularSearches=\{hasTransactionalSearch\}/);
 });
