@@ -28,7 +28,7 @@ function vacationCard(deal: HomeDeal, source: string, period: string): EntryCard
   return { id: deal.siteID, name: deal.name, city: deal.city, image: deal.image, href: `/business?${query}` };
 }
 
-const previewBudgetMs = 500;
+const previewBudgetMs = 1_150;
 const seedCache = new Map<SiteLanguage, { until: number; values: HomeEntryDeals[] }>();
 
 function previewImage(image: string) {
@@ -81,20 +81,25 @@ export async function readHomeEntryDeals(locale: SiteLanguage, availability: Pro
         }) };
     }),
   ];
-  const settled: Array<HomeEntryDeals | null> = readers.map(() => null);
-  const all = Promise.all(readers.map(async (reader, index) => {
-    const seed = await reader.catch(() => null);
-    if (seed?.deals.length) settled[index] = {
-      ...seed, deals: seed.deals.slice(0, 3).map(deal => ({ ...deal, image: previewImage(deal.image) })),
-    };
+  const settled: Array<HomeEntryDeals | null | undefined> = readers.map(() => undefined);
+  const verified = readers.map((reader, index) => reader.catch(() => null).then(seed => {
+    settled[index] = seed?.deals.length
+      ? { ...seed, deals: seed.deals.slice(0, 3).map(deal => ({ ...deal, image: previewImage(deal.image) })) }
+      : null;
   }));
+  const leading = async () => {
+    for (const [index, read] of verified.entries()) {
+      await read;
+      if (settled[index]) return;
+    }
+  };
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await Promise.race([all, new Promise<void>(resolve => { timer = setTimeout(resolve, previewBudgetMs); })]);
+    await Promise.race([leading(), new Promise<void>(resolve => { timer = setTimeout(resolve, previewBudgetMs); })]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
-  const values = settled.filter((seed): seed is HomeEntryDeals => seed !== null);
+  const values = settled.filter((seed): seed is HomeEntryDeals => Boolean(seed));
   if (values.length) seedCache.set(locale, { until: +now + 15_000, values });
   return selectAllowedSeed(values, await availability);
 }

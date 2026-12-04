@@ -19,6 +19,7 @@ import { navigationProgressCriticalCss } from "./components/navigation-progress-
 import { ExperienceCollector } from './components/experience-collector';
 import { preparedRailIntentBootstrap } from "./lib/prepared-rail-intent";
 import { readHomeEntryDeals } from "./lib/home-entry-offers";
+import { homeEntryIntentBootstrap } from "./lib/home-entry-intent";
 
 const baseMetadata: Metadata = {
   metadataBase: new URL("https://vii.spaplus.co/"),
@@ -155,12 +156,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const normalizedPathname = stripLocale(pathname);
   const isAdmin = normalizedPathname === "/admin" || normalizedPathname.startsWith("/admin/");
   const isFlight = requestHeaders.get('rsc') === '1' || (requestHeaders.get('accept') || '').includes('text/x-component');
+  const homeEntrySource = /^\/(events|spas|hourly)(?:\/|$)/.test(normalizedPathname);
   preloadRegionalVacationCatalog(normalizedPathname, isAdmin, hasCatalogNavigationHint(requestHeaders));
   const worlds = readWorldAvailability();
   const [worldAvailability, contactVisibility, homeEntryDeals] = await Promise.all([
     worlds,
     readContactVisibility(),
-    /^\/(events|spas|hourly)(?:\/|$)/.test(normalizedPathname) ? readHomeEntryDeals(locale, worlds) : null,
+    homeEntrySource ? readHomeEntryDeals(locale, worlds) : null,
   ]);
   const requestedWorld = isAdmin ? null : worldForPath(normalizedPathname);
   if (requestedWorld && !worldAvailability[requestedWorld]) {
@@ -176,7 +178,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const searchFilterIntentBootstrap = !isAdmin
     ? '(function(){document.addEventListener("click",function(event){if(!event.isTrusted)return;var target=event.target;if(!(target instanceof Element))return;var header=target.closest("button[data-vii-header-search]");if(header&&!header.disabled)window.__viiEarlyHeaderSearch={url:location.pathname+location.search,at:Date.now()};var button=target.closest("button[data-vii-search-filters]");if(button&&!button.disabled)window.__viiEarlySearchFilter={button:button,url:location.pathname+location.search,at:Date.now()};var field=target.closest("[data-vii-search-location]");if(field&&!field.disabled)window.__viiEarlySearchLocation={button:field,url:location.pathname+location.search,at:Date.now(),event:event};var price=target.closest("button[data-vii-hourly-price]");if(price&&!price.disabled){var intent={id:price.id,url:location.pathname+location.search,at:Date.now(),event:event};window.__viiEarlyHourlyPrice=intent;setTimeout(function(){if(window.__viiEarlyHourlyPrice===intent)window.dispatchEvent(new Event("vii:hourly-price-intent"))},0)}},true)})();'
     : "";
-  const publicIntents = searchFilterIntentBootstrap + (isAdmin ? "" : preparedRailIntentBootstrap);
+  const publicIntents = searchFilterIntentBootstrap + (isAdmin ? "" : preparedRailIntentBootstrap)
+    + (homeEntrySource && worldAvailability.vacation && !isFlight ? homeEntryIntentBootstrap : "");
   const calendarIntentBootstrap = normalizedPathname === "/business"
     ? '(function(){document.addEventListener("click",function(event){var target=event.target;var trigger=target instanceof Element && target.closest("[data-vii-calendar-launch]");if(trigger&&!trigger.disabled)window.__viiEarlyCalendarIntent={url:location.pathname+location.search,at:Date.now()}},true)})();'
     : null;

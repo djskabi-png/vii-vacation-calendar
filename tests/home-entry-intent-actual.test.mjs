@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import vm from "node:vm";
+import { HOME_ENTRY_READY_EVENT, homeEntryIntentBootstrap } from "../app/lib/home-entry-intent.ts";
+
+function browser() {
+  const events = new Map();
+  const timers = new Map();
+  const renderedClicks = [];
+  const fullNavigations = [];
+  let next = 0;
+  const location = {
+    href: "https://vii.spaplus.co/fr/events",
+    origin: "https://vii.spaplus.co",
+    assign: href => fullNavigations.push(href),
+  };
+  const anchor = {
+    href: "https://vii.spaplus.co/fr",
+    isConnected: true,
+    hasAttribute: key => key === "data-vii-home-entry",
+    dispatchEvent: event => renderedClicks.push(event),
+  };
+  class Element { closest() { return anchor; } }
+  vm.runInNewContext(homeEntryIntentBootstrap, {
+    URL, location, queueMicrotask,
+    MouseEvent: class { constructor(type, init) { Object.assign(this, { type }, init); } },
+    Element,
+    clearTimeout: id => timers.delete(id),
+    setTimeout: callback => { timers.set(++next, callback); return next; },
+    window: { addEventListener: (name, listener) => events.set(name, listener) },
+    document: {
+      documentElement: { hasAttribute: () => false },
+      addEventListener: (name, listener) => events.set(name, listener),
+    },
+  });
+  const element = new Element();
+  function click(detail, props = {}) {
+    const event = { isTrusted: true, button: 0, target: element, detail, preventDefault() { this.defaultPrevented = true; }, ...props };
+    events.get("click")(event);
+    return event;
+  }
+  return { anchor, events, timers, fullNavigations, renderedClicks, click, element };
+}
+
+test("one early logo click reaches its original localized link after the host attaches", async () => {
+  const fixture = browser();
+  assert.equal(fixture.click(0).defaultPrevented, true);
+  assert.equal(fixture.click(1).defaultPrevented, true);
+  assert.equal(fixture.timers.size, 1);
+  fixture.events.get(HOME_ENTRY_READY_EVENT)();
+  await Promise.resolve();
+  assert.equal(fixture.timers.size, 0);
+  assert.equal(fixture.renderedClicks.length, 1);
+  assert.equal(fixture.renderedClicks[0].detail, 0);
+  assert.deepEqual(fixture.fullNavigations, []);
+});
+
+test("modified clicks stay native and a missing host has one document fallback", () => {
+  const fixture = browser();
+  assert.equal(fixture.click(1, { metaKey: true }).defaultPrevented, undefined);
+  assert.equal(fixture.timers.size, 0);
+  fixture.click(1);
+  [...fixture.timers.values()][0]();
+  assert.deepEqual(fixture.fullNavigations, [fixture.anchor.href]);
+  assert.equal(fixture.timers.size, 0);
+});
+
+test("back cancels an early logo click", async () => {
+  const fixture = browser();
+  fixture.click(1);
+  fixture.events.get("popstate")();
+  fixture.events.get(HOME_ENTRY_READY_EVENT)();
+  await Promise.resolve();
+  assert.equal(fixture.timers.size, 0);
+  assert.deepEqual(fixture.renderedClicks, []);
+  assert.deepEqual(fixture.fullNavigations, []);
+});

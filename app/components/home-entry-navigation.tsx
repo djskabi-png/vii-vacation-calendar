@@ -11,6 +11,7 @@ import { SearchBox } from "./search-box";
 import type { HomeEntryDeals } from "../lib/home-entry-offers";
 import { dealClockKey } from "../lib/deal-clock";
 import { isFreshHomeOffer } from "../lib/home-offer-freshness";
+import { HOME_ENTRY_READY_EVENT } from "../lib/home-entry-intent";
 
 const offerSections = {
   nearby: { id: "home-live-deals", he: "נופש פנוי בתאריכים הקרובים", en: "Available stays", ru: "Доступное жильё", fr: "Séjours disponibles" },
@@ -171,7 +172,12 @@ export function HomeEntryNavigation({ children, vacationEnabled, deals }: { chil
       window.addEventListener("resize", positionPreview);
     }
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    document.documentElement.dataset.viiHomeEntryReady = "";
+    document.dispatchEvent(new Event(HOME_ENTRY_READY_EVENT));
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      delete document.documentElement.dataset.viiHomeEntryReady;
+    };
   }, [deals, entry, home, pathname, vacationEnabled]);
 
   useLayoutEffect(() => {
