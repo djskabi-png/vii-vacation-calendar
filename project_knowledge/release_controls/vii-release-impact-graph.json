@@ -1241,6 +1241,7 @@
         "app/api/vii/home-holidays/",
         "app/components/home-live-deals.tsx",
         "app/components/home-entry-navigation.tsx",
+        "app/components/world-entry-search-context.ts",
         "app/components/home-body-loading.tsx",
         "app/components/home-body-loading.css",
         "app/lib/home-entry-intent.ts",
